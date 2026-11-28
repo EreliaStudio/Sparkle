@@ -1158,11 +1158,11 @@ namespace
 				raster.polygonOffsetUnits = variant.units;
 				raster.apply(context);
 				spk::OpenGL::State::Clear::depth(context);
-				spk::Buffer::Builder cameraBuilder;
-				cameraBuilder.pushBack(result.viewProjection[0]);
+				spk::ByteStream::Writer cameraBuilder;
+				cameraBuilder << result.viewProjection[0];
 				const auto cameraData = std::move(cameraBuilder).build();
 				spk::UniformBuffer cameraBuffer(4, sizeof(spk::Matrix4x4));
-				cameraBuffer.bind(&cameraData);
+				cameraBuffer.bind(cameraData);
 				cameraBuffer.activate(context);
 				program.activate(context);
 				for (auto &[coordinate, entry] : scene.chunks)
@@ -1176,11 +1176,11 @@ namespace
 						{
 							continue;
 						}
-						spk::Buffer::Builder modelBuilder;
-						modelBuilder.pushBack(base * instance.localTransform);
+						spk::ByteStream::Writer modelBuilder;
+						modelBuilder << base * instance.localTransform;
 						const auto modelData = std::move(modelBuilder).build();
 						spk::UniformBuffer modelBuffer(5, sizeof(spk::Matrix4x4));
-						modelBuffer.bind(&modelData);
+						modelBuffer.bind(modelData);
 						modelBuffer.activate(context);
 						spk::MeshLayout::obtain(instance.mesh).activate(context);
 						program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, instance.mesh.indexCount());

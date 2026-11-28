@@ -42,16 +42,16 @@ namespace
 
 	struct GeometryData
 	{
-		spk::Buffer::Immutable vertices;
-		spk::Buffer::Immutable indices;
+		spk::ByteStream vertices;
+		spk::ByteStream indices;
 	};
 
 	GeometryData geometryData()
 	{
-		spk::Buffer::Builder vertices;
-		vertices.pushBack(Position{1.0f, 2.0f});
-		spk::Buffer::Builder indices;
-		indices.pushBack(std::uint32_t{0});
+		spk::ByteStream::Writer vertices;
+		vertices << Position{1.0f, 2.0f};
+		spk::ByteStream::Writer indices;
+		indices << std::uint32_t{0};
 		return {std::move(vertices).build(), std::move(indices).build()};
 	}
 
@@ -59,8 +59,8 @@ namespace
 	{
 		vertices.addAttribute(0, spk::VertexBuffer::Attribute::Type::Float, 2);
 		indices.setType(spk::IndexBuffer::Type::UnsignedInt);
-		vertices.bind(&data.vertices);
-		indices.bind(&data.indices);
+		vertices.bind(data.vertices);
+		indices.bind(data.indices);
 	}
 
 }

@@ -20,8 +20,8 @@ TEST(MeshLayoutTest, ConfiguresAndBindsPublishedBuffersWithoutCopying)
 {
 	auto mesh = makeMesh();
 	const auto &layout = spk::MeshLayout::obtain(mesh);
-	EXPECT_EQ(layout.vertexBuffer().buffer(), &mesh.vertexBuffer());
-	EXPECT_EQ(layout.indexBuffer().buffer(), &mesh.indexBuffer());
+	EXPECT_EQ(layout.vertexBuffer().buffer()->data().data(), mesh.vertexBuffer().data().data());
+	EXPECT_EQ(layout.indexBuffer().buffer()->data().data(), mesh.indexBuffer().data().data());
 	EXPECT_EQ(layout.vertexBuffer().stride(), sizeof(spk::Texture3DVertex));
 	EXPECT_EQ(layout.vertexBuffer().attributes().size(), 3u);
 	EXPECT_EQ(layout.indexBuffer().type(), spk::IndexBuffer::Type::UnsignedInt);
@@ -37,7 +37,7 @@ TEST(MeshLayoutTest, SharedMeshCopiesReuseLayoutAndRetainBuffers)
 	mesh = {};
 	EXPECT_EQ(&spk::MeshLayout::obtain(copy), &layout);
 	EXPECT_EQ(layout.vertexBuffer().identifier(), identifier);
-	EXPECT_EQ(layout.vertexBuffer().buffer(), &copy.vertexBuffer());
+	EXPECT_EQ(layout.vertexBuffer().buffer()->data().data(), copy.vertexBuffer().data().data());
 }
 
 TEST(MeshLayoutTest, DistinctMeshesUseDistinctResources)

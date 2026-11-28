@@ -566,26 +566,26 @@ TEST(VoxelRendererTest, SingleDrawCommandRestoresItsOwnResourcesAfterAnotherPipe
 	gl.reset(ImageSize);
 	const std::array<spk::Matrix4x4, 1> shiftedModels{spk::Matrix4x4::translation(50, 0, 0)};
 	spk::ShaderStorageBuffer otherInstances(0, 0, sizeof(spk::Matrix4x4));
-	spk::Buffer::Builder instanceDataBuilder;
-	instanceDataBuilder.insert(std::span<const spk::Matrix4x4>(shiftedModels));
+	spk::ByteStream::Writer instanceDataBuilder;
+	instanceDataBuilder.append(shiftedModels.data(), sizeof(shiftedModels));
 	auto instanceData = std::move(instanceDataBuilder).build();
-	otherInstances.bind(&instanceData);
+	otherInstances.bind(instanceData);
 	otherInstances.activate(gl.renderContext());
 
 	const std::array<std::array<float, 4>, 2> otherUVs{{{0, 0, 0, 0}, {0, 0, 0, 0}}};
 	spk::ShaderStorageBuffer otherMaterials(1, 0, sizeof(otherUVs[0]));
-	spk::Buffer::Builder materialDataBuilder;
-	materialDataBuilder.insert(std::span<const std::array<float, 4>>(otherUVs));
+	spk::ByteStream::Writer materialDataBuilder;
+	materialDataBuilder.append(otherUVs.data(), sizeof(otherUVs));
 	auto materialData = std::move(materialDataBuilder).build();
-	otherMaterials.bind(&materialData);
+	otherMaterials.bind(materialData);
 	otherMaterials.activate(gl.renderContext());
 
 	const std::array<std::uint32_t, 1> otherIndices{1};
 	spk::ShaderStorageBuffer otherRemap(2, 0, sizeof(std::uint32_t));
-	spk::Buffer::Builder remapDataBuilder;
-	remapDataBuilder.insert(std::span<const std::uint32_t>(otherIndices));
+	spk::ByteStream::Writer remapDataBuilder;
+	remapDataBuilder.append(otherIndices.data(), sizeof(otherIndices));
 	auto remapData = std::move(remapDataBuilder).build();
-	otherRemap.bind(&remapData);
+	otherRemap.bind(remapData);
 	otherRemap.activate(gl.renderContext());
 
 	const spk::Lighting::System otherLighting(spk::Light::Selection{}, spk::RGB{0, 0, 0});

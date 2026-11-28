@@ -107,9 +107,10 @@ TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoor
 	public:
 		explicit MalformedMesh(const spk::TextureMesh3D &source)
 		{
-			spk::Buffer::Builder indices;
-			indices.insert(source.indices());
-			indices.cast<std::uint32_t>()[2] = 100u;
+			spk::ByteStream::Writer indices;
+			indices.append(source.indices().data(), source.indices().size_bytes());
+			const std::uint32_t invalid = 100u;
+			indices.edit(2 * sizeof(invalid), &invalid, sizeof(invalid));
 			_attachContent(std::make_shared<const spk::MeshData>(source.vertexBuffer(), std::move(indices).build(), source.vertexLayout()));
 		}
 	};

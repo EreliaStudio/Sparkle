@@ -135,19 +135,19 @@ TEST(GPUResourceHandleTest, TextureHandleCreatesInstanceAfterOwnerWasDestroyed)
 	EXPECT_NE(identifier, 0);
 }
 
-TEST(GPUResourceHandleTest, BufferHandlesRetainBindingsWhileCpuOwnersRemainAlive)
+TEST(GPUResourceHandleTest, BufferHandlesRetainPublicationsAfterCpuOwnersAreDestroyed)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
 
-	spk::Buffer::Builder vertexBuilder;
-	vertexBuilder.pushBack(Vertex{2.0f, 3.0f});
+	spk::ByteStream::Writer vertexBuilder;
+	vertexBuilder << Vertex{2.0f, 3.0f};
 	auto vertexData = std::move(vertexBuilder).build();
 	spk::VertexBuffer::Handle vertices;
 	{
 		spk::VertexBuffer buffer;
 		buffer.addAttribute(0, spk::VertexBuffer::Attribute::Type::Float, 2);
-		buffer.bind(&vertexData);
+		buffer.bind(std::move(vertexData));
 		vertices = buffer.handle();
 	}
 	EXPECT_EQ(vertices->size(), sizeof(Vertex));
@@ -157,13 +157,13 @@ TEST(GPUResourceHandleTest, BufferHandlesRetainBindingsWhileCpuOwnersRemainAlive
 	glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vertexIdentifier);
 	EXPECT_NE(vertexIdentifier, 0);
 
-	spk::Buffer::Builder uniformBuilder;
-	uniformBuilder.pushBack(std::uint32_t{42});
+	spk::ByteStream::Writer uniformBuilder;
+	uniformBuilder << std::uint32_t{42};
 	auto uniformData = std::move(uniformBuilder).build();
 	spk::UniformBuffer::Handle uniform;
 	{
 		spk::UniformBuffer buffer(3, sizeof(std::uint32_t));
-		buffer.bind(&uniformData);
+		buffer.bind(std::move(uniformData));
 		uniform = buffer.handle();
 	}
 	EXPECT_NO_THROW(uniform.activate(openGL.renderContext()));
@@ -171,13 +171,13 @@ TEST(GPUResourceHandleTest, BufferHandlesRetainBindingsWhileCpuOwnersRemainAlive
 	glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 3, &uniformIdentifier);
 	EXPECT_NE(uniformIdentifier, 0);
 
-	spk::Buffer::Builder storageBuilder;
-	storageBuilder.pushBack(std::uint32_t{77});
+	spk::ByteStream::Writer storageBuilder;
+	storageBuilder << std::uint32_t{77};
 	auto storageData = std::move(storageBuilder).build();
 	spk::ShaderStorageBuffer::Handle storage;
 	{
 		spk::ShaderStorageBuffer buffer(4, 0, sizeof(std::uint32_t));
-		buffer.bind(&storageData);
+		buffer.bind(std::move(storageData));
 		storage = buffer.handle();
 	}
 	EXPECT_NO_THROW(storage.activate(openGL.renderContext()));
@@ -190,21 +190,21 @@ TEST(GPUResourceHandleTest, VertexArrayStateRetainsBothBufferDependencies)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
-	spk::Buffer::Builder vertexBuilder;
-	vertexBuilder.pushBack(Vertex{0.0f, 0.0f});
+	spk::ByteStream::Writer vertexBuilder;
+	vertexBuilder << Vertex{0.0f, 0.0f};
 	auto vertexData = std::move(vertexBuilder).build();
-	spk::Buffer::Builder indexBuilder;
-	indexBuilder.pushBack(std::uint32_t{0});
+	spk::ByteStream::Writer indexBuilder;
+	indexBuilder << std::uint32_t{0};
 	auto indexData = std::move(indexBuilder).build();
 	spk::VertexArray::Handle arrayHandle;
 	{
 		spk::VertexBuffer vertices;
 		vertices.addAttribute(0, spk::VertexBuffer::Attribute::Type::Float, 2);
-		vertices.bind(&vertexData);
+		vertices.bind(vertexData);
 
 		spk::IndexBuffer indices;
 		indices.setType(spk::IndexBuffer::Type::UnsignedInt);
-		indices.bind(&indexData);
+		indices.bind(indexData);
 
 		spk::VertexArray array;
 		array.setVertexBuffer(vertices);
