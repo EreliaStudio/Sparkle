@@ -16,10 +16,6 @@ namespace spk
 	class TextureMesh3D : public Mesh<Texture3DVertex>
 	{
 	public:
-		class Builder : public Mesh<Texture3DVertex>::Builder<TextureMesh3D>
-		{
-		private:
-			void _setupAttributes(VertexBuffer &vertexBuffer) override;
-		};
+		using Builder = Mesh<Texture3DVertex>::Builder<TextureMesh3D>;
 	};
 }

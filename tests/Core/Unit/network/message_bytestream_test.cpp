@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include "container/byte_stream.hpp"
 #include "network/message.hpp"
 
@@ -22,7 +23,7 @@ TEST(MessageByteStream, HeaderAndPayloadAreIndependent)
 	const spk::Message message = std::move(writer).build();
 	EXPECT_EQ(message.header().messageType, 0x1234u);
 	EXPECT_EQ(message.header().requestID, 77u);
-	EXPECT_EQ(message.payload().reader().get<std::uint32_t>(), 42u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(message.payload().reader()), 42u);
 }
 
 TEST(MessageByteStream, PayloadGetterReturnsOwnedByteStreamReference)
@@ -46,7 +47,7 @@ TEST(MessageByteStream, UniqueRebuildReusesPooledStorage)
 	EXPECT_EQ(rebuild.payload().data().data(), original);
 	rebuild.edit(0, std::uint32_t{31});
 	const auto updated = std::move(rebuild).build();
-	EXPECT_EQ(updated.payload().reader().get<std::uint32_t>(), 31u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(updated.payload().reader()), 31u);
 	EXPECT_EQ(updated.payload().data().data(), original);
 }
 
@@ -60,8 +61,8 @@ TEST(MessageByteStream, SharedPayloadStaysImmutableWhenRebuilt)
 	spk::Message::Writer rebuild(std::move(message));
 	EXPECT_NE(rebuild.payload().data().data(), original);
 	rebuild.edit(0, std::uint32_t{31});
-	EXPECT_EQ(copy.payload().reader().get<std::uint32_t>(), 17u);
-	EXPECT_EQ(std::move(rebuild).build().payload().reader().get<std::uint32_t>(), 31u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(copy.payload().reader()), 17u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(std::move(rebuild).build().payload().reader()), 31u);
 }
 
 TEST(MessageByteStream, MessageReaderAndByteStreamReaderAreSameType)
@@ -71,7 +72,7 @@ TEST(MessageByteStream, MessageReaderAndByteStreamReaderAreSameType)
 	writer.payload() << std::uint32_t{4} << std::uint32_t{9};
 	const auto message = std::move(writer).build();
 	auto reader = message.reader(sizeof(std::uint32_t));
-	EXPECT_EQ(reader.get<std::uint32_t>(), 9u);
-	EXPECT_EQ(reader.readAt<std::uint32_t>(0), 4u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 9u);
+	EXPECT_EQ(sparkle_test::readAtValue<std::uint32_t>(reader, 0), 4u);
 	EXPECT_EQ(reader.readOffset(), 2 * sizeof(std::uint32_t));
 }

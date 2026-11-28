@@ -31,7 +31,7 @@ namespace
 			writer << points;
 		}
 
-		void _decodeData(const spk::ByteStream::Reader &reader) override
+		void _decodeData(spk::ByteStream::Reader &reader) override
 		{
 			reader >> points;
 		}
@@ -54,7 +54,7 @@ namespace
 			writer << velocity;
 		}
 
-		void _decodeData(const spk::ByteStream::Reader &reader) override
+		void _decodeData(spk::ByteStream::Reader &reader) override
 		{
 			reader >> velocity;
 		}
@@ -94,7 +94,7 @@ namespace
 
 	std::vector<std::uint32_t> ids(const spk::ByteStream &bytes)
 	{
-		const auto reader = bytes.reader();
+		auto reader = bytes.reader();
 		std::uint8_t mode;
 		std::uint32_t count;
 		reader >> mode >> count;

@@ -4,7 +4,6 @@
 #include <memory>
 
 #include "geometry/mesh.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
 #include "math/vector2.hpp"
 
 namespace spk
@@ -19,10 +18,6 @@ namespace spk
 	class TextureMesh2D : public Mesh<Texture2DVertex>
 	{
 	public:
-		class Builder : public Mesh<Texture2DVertex>::Builder<TextureMesh2D>
-		{
-		private:
-			void _setupAttributes(VertexBuffer &vertexBuffer) override;
-		};
+		using Builder = Mesh<Texture2DVertex>::Builder<TextureMesh2D>;
 	};
 }

@@ -3,6 +3,7 @@
 #include <array>
 
 #include "geometry/texture_mesh_3d.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "rendering/render_command.hpp"
@@ -16,7 +17,7 @@ namespace spk
 		using Sections = std::array<Texture::Section, FaceCount>;
 
 	private:
-		TextureMesh3D _mesh;
+		MeshBuffer _layout;
 		Program _program;
 		Sampler _albedo;
 

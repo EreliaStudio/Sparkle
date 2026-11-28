@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "container/byte_stream.hpp"
@@ -166,7 +167,7 @@ TEST(VoxelVolumeStreamTest, MultipleVolumesCanBeChainedAfterOtherPayloadData)
 	writer << original << original;
 	const auto stream = std::move(writer).build();
 	auto reader = stream.reader();
-	EXPECT_EQ(reader.get<std::uint32_t>(), 99u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 99u);
 
 	Volume::Builder first(original.dimensions());
 	Volume::Builder second(original.dimensions());
@@ -273,7 +274,7 @@ TEST(VoxelVolumeStreamTest, ReaderPreservesAlreadyConsumedPrefixOnFailure)
 	writer << original;
 	const auto stream = std::move(writer).build();
 	auto reader = stream.reader();
-	EXPECT_EQ(reader.get<std::uint32_t>(), 0x12345678u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 0x12345678u);
 	const auto offset = reader.readOffset();
 
 	Volume::Builder wrongDimensions({1, 1, 1});

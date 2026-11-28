@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "engine/registry.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
+#include "graphics/palette.hpp"
 #include "rendering/engine/rendering_component.hpp"
 #include "voxel/geometry.hpp"
 
@@ -16,6 +18,8 @@ namespace spk::Voxel
 	{
 	private:
 		std::optional<Geometry> _geometry;
+		std::optional<MeshBuffer> _opaqueLayout;
+		std::optional<MeshBuffer> _translucentLayout;
 		std::optional<spk::Palette> _palette;
 		std::vector<std::uint32_t> _materialRemap;
 
@@ -32,6 +36,8 @@ namespace spk::Voxel
 		void clearPalette() noexcept;
 
 		[[nodiscard]] const Geometry *geometry() const noexcept;
+		[[nodiscard]] const MeshBuffer *opaqueLayout() const noexcept;
+		[[nodiscard]] const MeshBuffer *translucentLayout() const noexcept;
 		[[nodiscard]] const spk::Palette *palette() const noexcept;
 		[[nodiscard]] const std::vector<std::uint32_t> &materialRemap() const noexcept;
 	};

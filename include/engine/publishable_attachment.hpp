@@ -23,7 +23,7 @@ namespace spk
 			_encodeData(writer);
 		}
 
-		void _decode(const ByteStream::Reader &reader) final
+		void _decode(ByteStream::Reader &reader) final
 		{
 			std::uint8_t active;
 			reader >> active;
@@ -57,7 +57,7 @@ namespace spk
 		virtual void _encodeData(ByteStream::Writer &) const
 		{
 		}
-		virtual void _decodeData(const ByteStream::Reader &)
+		virtual void _decodeData(ByteStream::Reader &)
 		{
 		}
 	};

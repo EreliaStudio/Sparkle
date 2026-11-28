@@ -42,7 +42,7 @@ namespace
 			writer << value;
 		}
 
-		void _decode(const spk::ByteStream::Reader &reader) override
+		void _decode(spk::ByteStream::Reader &reader) override
 		{
 			reader >> value;
 			++applications;
@@ -55,7 +55,7 @@ namespace
 		{
 			return 0;
 		}
-		const auto reader = encoded.reader();
+		auto reader = encoded.reader();
 		std::uint8_t mode;
 		std::uint32_t count;
 		reader >> mode >> count;

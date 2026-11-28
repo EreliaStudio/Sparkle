@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -66,18 +67,12 @@ namespace spk
 		return *program;
 	}
 
-	UniformBuffer &NineSliceRenderCommand::_sharedBuffer()
-	{
-		static UniformBuffer buffer(RenderDataUBOBindingPoint, sizeof(RenderData));
-		return buffer;
-	}
-
 	NineSliceRenderCommand::NineSliceRenderCommand(
 		const SpriteSheet *spriteSheet,
 		Rect2D rect,
 		Vector2UInt cornerSize,
 		float depth) :
-		_meshData(_mesh(rect, cornerSize, depth)),
+		_layout(),
 		_data{
 			.geometry = {
 				rect.x,
@@ -87,6 +82,14 @@ namespace spk
 			.corner = {cornerSize.x, cornerSize.y, 0, 0}},
 		_sampler(TextureSamplerBindingPoint)
 	{
+		const auto mesh = _mesh(rect, cornerSize, depth);
+		if (!mesh.empty())
+		{
+			_layout.vertexBuffer().setLayout(MeshVertexLayout::texture2D());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
+		}
 		const SpriteSheet &sheet = _sheet(spriteSheet);
 		_sampler.setTexture(sheet.handle());
 		_sampler.validate();
@@ -94,18 +97,19 @@ namespace spk
 
 	void NineSliceRenderCommand::execute(RenderContext &context) const
 	{
-		if (_meshData.empty())
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
-		auto &buffer = _sharedBuffer();
-		buffer.setData(_data);
-		buffer.validate();
+		static thread_local UniformBuffer buffer(RenderDataUBOBindingPoint, sizeof(RenderData));
+		ByteStream::Writer writer(sizeof(RenderData));
+		writer << _data;
+		buffer.bind(std::move(writer).build());
 		buffer.activate(context);
 		auto &program = _sharedProgram();
 		program.activate(context);
 		_sampler.activate(context);
-		_meshData.layout().activate(context);
-		program.render(Program::Primitive::Triangles, _meshData.indexType(), 0, _meshData.indexCount());
+		_layout.activate(context);
+		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

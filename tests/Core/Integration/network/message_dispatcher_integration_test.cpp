@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "network/client.hpp"
@@ -25,7 +26,7 @@ namespace
 	{
 		spk::Message::Writer writer(71);
 		writer.setRequestID(message.requestID());
-		writer << message.reader().get<std::uint32_t>();
+		writer << sparkle_test::readValue<std::uint32_t>(message.reader());
 		return std::move(writer).build();
 	}
 
@@ -39,7 +40,7 @@ namespace
 			contract(client.messageDispatcher().subscribeTo(71, [this](const spk::Message &message) {
 				EXPECT_EQ(std::this_thread::get_id(), thread);
 				EXPECT_EQ(message.requestID(), 123u);
-				values.push_back(message.reader().get<std::uint32_t>());
+				values.push_back(sparkle_test::readValue<std::uint32_t>(message.reader()));
 			}))
 		{
 		}

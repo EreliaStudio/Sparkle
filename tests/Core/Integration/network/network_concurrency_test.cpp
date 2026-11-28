@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "exception.hpp"
@@ -78,7 +79,7 @@ TEST(NetworkConcurrencyTest, ClientDestructorDisconnectsActiveWorkersBeforeDestr
 		(void)client->send(makeMessage(93, attempt));
 		auto received = NetworkTestUtils::collect(server.messages(), 1, 5s);
 		ASSERT_EQ(received.size(), 1u);
-		EXPECT_EQ(received.front().message.reader().get<std::uint32_t>(), attempt);
+		EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(received.front().message.reader()), attempt);
 	}
 	server.stop();
 }
@@ -112,7 +113,7 @@ TEST(NetworkConcurrencyTest, ServerAndClientCanBeDrivenFromIndependentThreads)
 	auto received = NetworkTestUtils::collect(server.messages(), 1);
 	ASSERT_EQ(received.size(), 1u);
 	EXPECT_EQ(received.front().message.type(), 21u);
-	EXPECT_EQ(received.front().message.reader().get<std::uint32_t>(), 42u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(received.front().message.reader()), 42u);
 
 	client.disconnect();
 	server.stop();
@@ -169,7 +170,7 @@ TEST(NetworkConcurrencyTest, ClientBurstPreservesMessageOrder)
 	for (std::uint32_t sequence = 0; sequence < MessageCount; ++sequence)
 	{
 		EXPECT_EQ(
-			received[sequence].message.reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(received[sequence].message.reader()),
 			sequence);
 	}
 
@@ -196,7 +197,7 @@ TEST(NetworkConcurrencyTest, ServerQueuedBurstPreservesMessageOrder)
 	for (std::uint32_t sequence = 0; sequence < MessageCount; ++sequence)
 	{
 		EXPECT_EQ(
-			received[sequence].reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(received[sequence].reader()),
 			sequence);
 	}
 
@@ -222,7 +223,7 @@ TEST(NetworkConcurrencyTest, TargetedSendDoesNotReachOtherClients)
 	auto firstMessages = NetworkTestUtils::collect(first.messages(), 1);
 	ASSERT_EQ(firstMessages.size(), 1u);
 	EXPECT_EQ(
-		firstMessages.front().reader().get<std::uint32_t>(),
+		sparkle_test::readValue<std::uint32_t>(firstMessages.front().reader()),
 		91u);
 
 	std::vector<spk::Message> secondMessages;
@@ -310,7 +311,7 @@ TEST(NetworkConcurrencyTest, ConcurrentServerProducersAreSerializedSafely)
 	for (const spk::Message &message : received)
 	{
 		const SequencePayload payload =
-			message.reader().get<SequencePayload>();
+			sparkle_test::readValue<SequencePayload>(message.reader());
 		ASSERT_LT(payload.producer, ProducerCount);
 		EXPECT_EQ(payload.sequence, next[payload.producer]);
 		++next[payload.producer];
@@ -382,7 +383,7 @@ TEST(NetworkConcurrencyTest, ServerAndClientCanRestartAndExchangeAgain)
 		auto received = NetworkTestUtils::collect(server.messages(), 1);
 		ASSERT_EQ(received.size(), 1u);
 		EXPECT_EQ(
-			received.front().message.reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(received.front().message.reader()),
 			iteration);
 
 		client.disconnect();
@@ -532,7 +533,7 @@ TEST(NetworkStressTest, ManyClientsConnectAndExchangeConcurrently)
 		for (spk::ReceivedMessage &request : requests)
 		{
 			const std::uint32_t index =
-				request.message.reader().get<std::uint32_t>();
+				sparkle_test::readValue<std::uint32_t>(request.message.reader());
 			if (index >= ClientCount)
 			{
 				continue;
@@ -557,7 +558,7 @@ TEST(NetworkStressTest, ManyClientsConnectAndExchangeConcurrently)
 	{
 		ASSERT_EQ(responses[index].size(), 1u);
 		EXPECT_EQ(
-			responses[index].front().reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(responses[index].front().reader()),
 			index);
 	}
 }

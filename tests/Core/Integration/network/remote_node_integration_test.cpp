@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "exception.hpp"
@@ -103,7 +104,7 @@ namespace
 			for (auto iterator = requests.rbegin(); iterator != requests.rend(); ++iterator)
 			{
 				const RemotePayload payload =
-					iterator->message.reader().get<RemotePayload>();
+					sparkle_test::readValue<RemotePayload>(iterator->message.reader());
 				if (iterator->message.requestID() != requestID(payload.client, payload.sequence))
 				{
 					throw spk::Exception("Remote request ID was not preserved.");
@@ -202,7 +203,7 @@ TEST(RemoteNodeIntegrationTest, TwoClientsRemainCorrelatedAcrossOutOfOrderRemote
 		for (const spk::Message &message : responses[client])
 		{
 			const RemotePayload payload =
-				message.reader().get<RemotePayload>();
+				sparkle_test::readValue<RemotePayload>(message.reader());
 			EXPECT_EQ(payload.client, client);
 			EXPECT_EQ(message.requestID(), requestID(payload.client, payload.sequence));
 			ASSERT_LT(payload.sequence, seen.size());
@@ -318,7 +319,7 @@ TEST(RemoteNodeIntegrationTest, TwoRoutersSharingEndpointKeepOriginConnectionsIn
 	for (const auto &request : requests)
 	{
 		const RemotePayload payload =
-			request.message.reader().get<RemotePayload>();
+			sparkle_test::readValue<RemotePayload>(request.message.reader());
 		endpoint.reply(request, payloadMessage(221, payload));
 	}
 
@@ -327,10 +328,10 @@ TEST(RemoteNodeIntegrationTest, TwoRoutersSharingEndpointKeepOriginConnectionsIn
 	ASSERT_EQ(firstResponses.size(), 1u);
 	ASSERT_EQ(secondResponses.size(), 1u);
 	EXPECT_EQ(
-		firstResponses.front().reader().get<RemotePayload>().client,
+		sparkle_test::readValue<RemotePayload>(firstResponses.front().reader()).client,
 		10u);
 	EXPECT_EQ(
-		secondResponses.front().reader().get<RemotePayload>().client,
+		sparkle_test::readValue<RemotePayload>(secondResponses.front().reader()).client,
 		20u);
 
 	firstClient.disconnect();

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "exception.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 
 namespace spk::Voxel
 {
@@ -78,7 +79,21 @@ namespace spk::Voxel
 		{
 			remap = _resolveRemap(geometry, *_palette);
 		}
+		const auto createLayout = [](const Geometry::SurfaceMesh &mesh) -> std::optional<MeshBuffer> {
+			if (mesh.empty())
+			{
+				return {};
+			}
+			MeshBuffer layout(MeshVertexLayout::voxel());
+			layout.vertexBuffer().bind(mesh.vertexBuffer());
+			layout.indexBuffer().bind(mesh.indexBuffer());
+			return layout;
+		};
+		auto opaque = createLayout(geometry.opaqueMesh());
+		auto translucent = createLayout(geometry.transparentMesh());
 		_geometry = std::move(geometry);
+		_opaqueLayout = std::move(opaque);
+		_translucentLayout = std::move(translucent);
 		_materialRemap = std::move(remap);
 	}
 
@@ -96,6 +111,8 @@ namespace spk::Voxel
 	void Renderer::clearGeometry() noexcept
 	{
 		_geometry.reset();
+		_opaqueLayout.reset();
+		_translucentLayout.reset();
 		_materialRemap.clear();
 	}
 
@@ -108,6 +125,16 @@ namespace spk::Voxel
 	const Geometry *Renderer::geometry() const noexcept
 	{
 		return _geometry ? &*_geometry : nullptr;
+	}
+
+	const MeshBuffer *Renderer::opaqueLayout() const noexcept
+	{
+		return _opaqueLayout ? &*_opaqueLayout : nullptr;
+	}
+
+	const MeshBuffer *Renderer::translucentLayout() const noexcept
+	{
+		return _translucentLayout ? &*_translucentLayout : nullptr;
 	}
 
 	const spk::Palette *Renderer::palette() const noexcept

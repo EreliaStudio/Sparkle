@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "exception.hpp"
@@ -43,7 +44,7 @@ TEST(MessageTest, MessageCanBeBuiltBeforeMain)
 {
 	EXPECT_EQ(staticMessage.type(), 42u);
 	EXPECT_EQ(staticMessage.requestID(), 91u);
-	EXPECT_EQ(staticMessage.reader().get<std::uint32_t>(), 17u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(staticMessage.reader()), 17u);
 }
 
 TEST(MessageTest, WriterBuildsImmutableMessageMetadata)
@@ -69,7 +70,7 @@ TEST(MessageTest, WriterRoundTripsTriviallyCopyableValues)
 	auto reader = message.reader();
 
 	EXPECT_EQ(message.size(), sizeof(Payload));
-	EXPECT_EQ(reader.get<Payload>(), expected);
+	EXPECT_EQ(sparkle_test::readValue<Payload>(reader), expected);
 }
 
 TEST(MessageTest, WriterAndReaderStreamSeveralValuesInOrder)
@@ -112,12 +113,12 @@ TEST(MessageTest, IndependentReadersKeepIndependentOffsets)
 	auto first = message.reader();
 	auto second = message.reader();
 
-	EXPECT_EQ(first.get<std::uint32_t>(), 11u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(first), 11u);
 	EXPECT_EQ(first.readOffset(), sizeof(std::uint32_t));
 	EXPECT_EQ(second.readOffset(), 0u);
-	EXPECT_EQ(second.get<std::uint32_t>(), 11u);
-	EXPECT_EQ(second.get<std::uint32_t>(), 22u);
-	EXPECT_EQ(first.get<std::uint32_t>(), 22u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(second), 11u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(second), 22u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(first), 22u);
 }
 
 TEST(MessageTest, ReaderCanStartSeekAndResetIndependently)
@@ -127,13 +128,13 @@ TEST(MessageTest, ReaderCanStartSeekAndResetIndependently)
 	const spk::Message message = std::move(writer).build();
 
 	auto reader = message.reader(sizeof(std::uint32_t));
-	EXPECT_EQ(reader.get<std::uint32_t>(), 22u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 22u);
 
 	reader.reset();
-	EXPECT_EQ(reader.get<std::uint32_t>(), 11u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 11u);
 
 	reader.seek(sizeof(std::uint32_t));
-	EXPECT_EQ(reader.get<std::uint32_t>(), 22u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 22u);
 }
 
 TEST(MessageTest, ReaderReadAtDoesNotAdvanceCursor)
@@ -144,7 +145,7 @@ TEST(MessageTest, ReaderReadAtDoesNotAdvanceCursor)
 
 	auto reader = message.reader(sizeof(std::uint32_t));
 
-	EXPECT_EQ(reader.readAt<std::uint32_t>(0), 11u);
+	EXPECT_EQ(sparkle_test::readAtValue<std::uint32_t>(reader, 0), 11u);
 	EXPECT_EQ(reader.readOffset(), sizeof(std::uint32_t));
 
 	std::uint32_t value = 0;
@@ -160,9 +161,9 @@ TEST(MessageTest, ReaderBoundsChecksPreserveOffset)
 	const spk::Message message = std::move(writer).build();
 
 	auto reader = message.reader();
-	EXPECT_THROW((void)reader.peek<std::uint64_t>(), spk::Exception);
+	EXPECT_THROW((void)sparkle_test::peekValue<std::uint64_t>(reader), spk::Exception);
 	EXPECT_THROW(reader.skip(sizeof(std::uint64_t)), spk::Exception);
-	EXPECT_THROW((void)reader.readAt<std::uint32_t>(0), spk::Exception);
+	EXPECT_THROW((void)sparkle_test::readAtValue<std::uint32_t>(reader, 0), spk::Exception);
 	EXPECT_EQ(reader.readOffset(), 0u);
 }
 
@@ -174,7 +175,7 @@ TEST(MessageTest, WriterEditReplacesBytesBeforeBuild)
 
 	const spk::Message message = std::move(writer).build();
 
-	EXPECT_EQ(message.reader().get<std::uint32_t>(), 29u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(message.reader()), 29u);
 }
 
 TEST(MessageTest, WriterGrowthPreservesAlreadyWrittenBytes)
@@ -189,7 +190,7 @@ TEST(MessageTest, WriterGrowthPreservesAlreadyWrittenBytes)
 	}
 
 	const spk::Message message = std::move(writer).build();
-	EXPECT_EQ(message.reader().get<std::uint32_t>(), 11u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(message.reader()), 11u);
 }
 
 TEST(MessageTest, ReaderKeepsStorageAliveAfterMessageDestruction)
@@ -201,7 +202,7 @@ TEST(MessageTest, ReaderKeepsStorageAliveAfterMessageDestruction)
 		return message.reader();
 	}();
 
-	EXPECT_EQ(reader.get<std::uint32_t>(), 73u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 73u);
 }
 
 TEST(MessageTest, MessageCopiesShareImmutablePayloadStorage)
@@ -214,7 +215,7 @@ TEST(MessageTest, MessageCopiesShareImmutablePayloadStorage)
 	ASSERT_FALSE(original.empty());
 	ASSERT_FALSE(copy.empty());
 	EXPECT_EQ(original.data().data(), copy.data().data());
-	EXPECT_EQ(copy.reader().get<std::uint32_t>(), 31u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(copy.reader()), 31u);
 }
 
 TEST(MessageTest, PooledStorageIsReusedAfterLastOwnerIsDestroyed)
@@ -242,7 +243,7 @@ TEST(MessageTest, EmptyMessageReaderRejectsDataReads)
 
 	EXPECT_TRUE(reader.empty());
 	EXPECT_NO_THROW(reader.readAt(0, nullptr, 0));
-	EXPECT_THROW((void)reader.get<std::uint32_t>(), spk::Exception);
+	EXPECT_THROW((void)sparkle_test::readValue<std::uint32_t>(reader), spk::Exception);
 }
 
 TEST(MessageTest, WriterRebuildTakesUniqueMessageStorageWithoutCopy)
@@ -275,7 +276,7 @@ TEST(MessageTest, WriterRebuildTakesUniqueMessageStorageWithoutCopy)
 	EXPECT_EQ(rebuilt.type(), 52u);
 	EXPECT_EQ(rebuilt.requestID(), 91u);
 	EXPECT_EQ(rebuilt.data().data(), sourceAddress);
-	EXPECT_EQ(rebuilt.reader().get<std::uint32_t>(), 29u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(rebuilt.reader()), 29u);
 }
 
 TEST(MessageTest, WriterRebuildCopiesSharedMessageStorageBeforeEditing)
@@ -292,15 +293,15 @@ TEST(MessageTest, WriterRebuildCopiesSharedMessageStorageBeforeEditing)
 
 	ASSERT_EQ(writer.size(), sizeof(std::uint32_t));
 	EXPECT_NE(writer.data().data(), sharedAddress);
-	EXPECT_EQ(shared.reader().get<std::uint32_t>(), 31u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(shared.reader()), 31u);
 
 	writer.edit(0u, std::uint32_t{47});
 	const spk::Message rebuilt = std::move(writer).build();
 
 	EXPECT_EQ(rebuilt.type(), 53u);
 	EXPECT_EQ(rebuilt.requestID(), 92u);
-	EXPECT_EQ(rebuilt.reader().get<std::uint32_t>(), 47u);
-	EXPECT_EQ(shared.reader().get<std::uint32_t>(), 31u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(rebuilt.reader()), 47u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(shared.reader()), 31u);
 }
 
 TEST(MessageTest, WriterRebuildPreservesLiveReaderStorage)
@@ -318,8 +319,8 @@ TEST(MessageTest, WriterRebuildPreservesLiveReaderStorage)
 	writer.edit(0u, std::uint32_t{99});
 	const spk::Message rebuilt = std::move(writer).build();
 
-	EXPECT_EQ(reader.get<std::uint32_t>(), 73u);
-	EXPECT_EQ(rebuilt.reader().get<std::uint32_t>(), 99u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 73u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(rebuilt.reader()), 99u);
 }
 
 TEST(MessageTest, WriterRebuildPreservesEmptyMessageMetadata)

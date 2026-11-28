@@ -14,6 +14,7 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/image.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/opengl/shader_storage_buffer.hpp"
 #include "light/directional.hpp"
@@ -243,15 +244,25 @@ namespace
 	}
 }
 
-TEST(VoxelRendererTest, RealVolumeBakesOpaqueGeometryAndSharesItsMesh)
+TEST(VoxelRendererTest, ReplacingGeometryPreservesPreviouslyCapturedBuffers)
 {
-	const auto geometry = cubeGeometry();
-	ASSERT_GT(geometry.opaqueMesh().indexCount(), 0u);
-	EXPECT_EQ(geometry.opaqueMesh().indexCount(), 36u);
-	const auto copied = geometry;
-	EXPECT_EQ(
-		copied.opaqueMesh().layout().vertexBuffer().identifier(),
-		geometry.opaqueMesh().layout().vertexBuffer().identifier());
+	spk::Voxel::Renderer renderer;
+	const auto first = cubeGeometry();
+	const auto second = namedGeometry("slab", "stone");
+	renderer.bind(first);
+	ASSERT_NE(renderer.opaqueLayout(), nullptr);
+	const auto previous = *renderer.opaqueLayout();
+	EXPECT_EQ(previous.vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
+	renderer.bind(second);
+	ASSERT_NE(renderer.opaqueLayout(), nullptr);
+	const auto current = *renderer.opaqueLayout();
+	EXPECT_NE(previous.vertexBuffer().identifier(), current.vertexBuffer().identifier());
+	EXPECT_EQ(previous.vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
+	EXPECT_EQ(current.vertexBuffer().buffer()->data().data(), second.opaqueMesh().vertexBuffer().data().data());
+	renderer.clearGeometry();
+	EXPECT_EQ(renderer.opaqueLayout(), nullptr);
+	EXPECT_EQ(previous.indexBuffer().count(), first.opaqueMesh().indexCount());
+	EXPECT_EQ(current.indexBuffer().count(), second.opaqueMesh().indexCount());
 }
 
 TEST(VoxelRendererTest, MissingMaterialNamesAreReportedWithoutPublishingInvalidBinding)
@@ -455,8 +466,15 @@ TEST(VoxelRendererTest, InstancedDrawRendersBothModelPositions)
 	camera.setRotation(spk::Quaternion::lookAt(eye, {0, 0, 0}));
 	camera.setPerspective(0.78f, static_cast<float>(ImageSize.x) / ImageSize.y, 0.1f, 30.0f);
 	auto cameraBinding = std::make_shared<const spk::CameraUniformRenderCommand>(camera);
-	spk::DrawVoxelCommand command(
-		cubeGeometry(), makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding);
+	const auto command = [&] {
+		const auto geometry = cubeGeometry();
+		const auto &mesh = geometry.opaqueMesh();
+		spk::MeshBuffer layout(spk::MeshVertexLayout::voxel());
+		layout.vertexBuffer().bind(mesh.vertexBuffer());
+		layout.indexBuffer().bind(mesh.indexBuffer());
+		return spk::DrawVoxelCommand(
+			geometry, makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding, spk::DrawVoxelCommand::Mode::Opaque, layout);
+	}();
 	command.execute(gl.renderContext());
 
 	const auto image = gl.capture();
@@ -566,23 +584,26 @@ TEST(VoxelRendererTest, SingleDrawCommandRestoresItsOwnResourcesAfterAnotherPipe
 	gl.reset(ImageSize);
 	const std::array<spk::Matrix4x4, 1> shiftedModels{spk::Matrix4x4::translation(50, 0, 0)};
 	spk::ShaderStorageBuffer otherInstances(0, 0, sizeof(spk::Matrix4x4));
-	otherInstances.resize(1);
-	otherInstances.setDynamicData(std::span<const spk::Matrix4x4>(shiftedModels));
-	otherInstances.validate();
+	spk::ByteStream::Writer instanceDataBuilder;
+	instanceDataBuilder.append(shiftedModels.data(), sizeof(shiftedModels));
+	auto instanceData = std::move(instanceDataBuilder).build();
+	otherInstances.bind(instanceData);
 	otherInstances.activate(gl.renderContext());
 
 	const std::array<std::array<float, 4>, 2> otherUVs{{{0, 0, 0, 0}, {0, 0, 0, 0}}};
 	spk::ShaderStorageBuffer otherMaterials(1, 0, sizeof(otherUVs[0]));
-	otherMaterials.resize(2);
-	otherMaterials.setDynamicData(std::span<const std::array<float, 4>>(otherUVs));
-	otherMaterials.validate();
+	spk::ByteStream::Writer materialDataBuilder;
+	materialDataBuilder.append(otherUVs.data(), sizeof(otherUVs));
+	auto materialData = std::move(materialDataBuilder).build();
+	otherMaterials.bind(materialData);
 	otherMaterials.activate(gl.renderContext());
 
 	const std::array<std::uint32_t, 1> otherIndices{1};
 	spk::ShaderStorageBuffer otherRemap(2, 0, sizeof(std::uint32_t));
-	otherRemap.resize(1);
-	otherRemap.setDynamicData(std::span<const std::uint32_t>(otherIndices));
-	otherRemap.validate();
+	spk::ByteStream::Writer remapDataBuilder;
+	remapDataBuilder.append(otherIndices.data(), sizeof(otherIndices));
+	auto remapData = std::move(remapDataBuilder).build();
+	otherRemap.bind(remapData);
 	otherRemap.activate(gl.renderContext());
 
 	const spk::Lighting::System otherLighting(spk::Light::Selection{}, spk::RGB{0, 0, 0});

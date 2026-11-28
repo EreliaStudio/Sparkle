@@ -180,7 +180,7 @@ namespace spk::Voxel
 		_cells.swap(cells);
 	}
 
-	void Volume::Builder::load(const spk::ByteStream::Reader &reader)
+	void Volume::Builder::load(spk::ByteStream::Reader &reader)
 	{
 		_ensureActive();
 		const auto data = reader.data().subspan(reader.readOffset());
@@ -290,8 +290,8 @@ namespace spk::Voxel
 			throw spk::Exception("Voxel Volume stream append overflows");
 		}
 		const auto start = writer.size();
-		writer.resize(start + length);
-		const auto data = writer.writableData().subspan(start, length);
+		writer.resize(start + length, spk::ByteStream::Writer::Initialization::Uninitialized);
+		const auto data = writer.data().subspan(start, length);
 		writeWord(data, 0, VolumeStreamMagic);
 		writeWord(data, 4, VolumeStreamVersion);
 		writeWord(data, 8, volume._data->dimensions.x);
@@ -310,7 +310,7 @@ namespace spk::Voxel
 		return writer;
 	}
 
-	const spk::ByteStream::Reader &operator>>(const spk::ByteStream::Reader &reader, Volume::Builder &builder)
+	spk::ByteStream::Reader &operator>>(spk::ByteStream::Reader &reader, Volume::Builder &builder)
 	{
 		builder.load(reader);
 		return reader;

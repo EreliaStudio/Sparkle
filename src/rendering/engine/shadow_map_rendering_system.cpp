@@ -24,8 +24,10 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/cube_map.hpp"
 #include "graphics/opengl/framebuffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "light/channel.hpp"
@@ -81,10 +83,7 @@ namespace spk::ShadowMap
 
 		[[nodiscard]] std::uint64_t casterSignature(const Caster &caster)
 		{
-			const auto &mesh = caster.mesh.layout();
-			std::uint64_t result = mix(mesh.vertexBuffer().identifier(), mesh.vertexBuffer().generation());
-			result = mix(result, mesh.indexBuffer().identifier());
-			result = mix(result, mesh.indexBuffer().generation());
+			std::uint64_t result = caster.mesh.identifier();
 			for (std::size_t column = 0; column < 4; ++column)
 			{
 				for (std::size_t row = 0; row < 4; ++row)
@@ -270,7 +269,7 @@ namespace spk::ShadowMap
 		class DepthBatch final
 		{
 		private:
-			using Key = std::tuple<GPUResource::Identifier, GPUResource::Generation, GPUResource::Identifier, GPUResource::Generation>;
+			using Key = std::uint64_t;
 			struct Range
 			{
 				GLsizei count;
@@ -279,7 +278,7 @@ namespace spk::ShadowMap
 			};
 			using SourceCollection = std::map<Key, const Mesh *>;
 			std::map<Key, Range> _ranges;
-			Mesh _mesh;
+			MeshBuffer _layout;
 			std::vector<GLsizei> _counts;
 			std::vector<const void *> _offsets;
 			std::vector<GLint> _baseVertices;
@@ -287,8 +286,7 @@ namespace spk::ShadowMap
 
 			[[nodiscard]] static Key _key(const Mesh &mesh)
 			{
-				const auto &layout = mesh.layout();
-				return {layout.vertexBuffer().identifier(), layout.vertexBuffer().generation(), layout.indexBuffer().identifier(), layout.indexBuffer().generation()};
+				return mesh.identifier();
 			}
 
 			[[nodiscard]] bool _matches(const SourceCollection &sources) const
@@ -335,14 +333,20 @@ namespace spk::ShadowMap
 				std::size_t indexOffset = 0;
 				for (const auto &[key, mesh] : sources)
 				{
-					const auto &layout = mesh->layout();
-					const auto base = builder.addVertices(layout.vertexBuffer().cast<Vector3>());
-					const auto indices = layout.indexBuffer().cast<std::uint32_t>();
+					const auto base = builder.addVertices(mesh->vertices());
+					const auto indices = mesh->indices();
 					builder.addIndices(indices);
 					ranges.emplace(key, Range{static_cast<GLsizei>(indices.size()), indexOffset * sizeof(std::uint32_t), static_cast<GLint>(base)});
 					indexOffset += indices.size();
 				}
-				_mesh = std::move(builder).build();
+				const auto mesh = std::move(builder).build();
+				if (_layout.vertexBuffer().stride() == 0)
+				{
+					_layout.vertexBuffer().setLayout(MeshVertexLayout::shadow());
+					_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+				}
+				_layout.vertexBuffer().bind(mesh.vertexBuffer());
+				_layout.indexBuffer().bind(mesh.indexBuffer());
 				_ranges = std::move(ranges);
 			}
 
@@ -392,7 +396,7 @@ namespace spk::ShadowMap
 				{
 					model = projection * model;
 				}
-				_mesh.layout().activate(context);
+				_layout.activate(context);
 				for (std::size_t i = 0; i < _models.size(); ++i)
 				{
 					glUniformMatrix4fv(0, 1, GL_FALSE, &_models[i][0][0]);
@@ -410,6 +414,7 @@ namespace spk::ShadowMap
 			std::optional<TargetScope> _scope;
 			Vector2UInt _size{0, 0};
 			DepthBatch &_batch;
+			MeshBuffer _fallbackLayout;
 			const std::vector<Caster> &_staticCasters;
 			const std::vector<Caster> &_dynamicCasters;
 			bool _batchEnabled = true;
@@ -511,8 +516,15 @@ void main()
 					const Caster &caster = casterRef(item);
 					const auto mvp = projection * caster.transform;
 					glUniformMatrix4fv(0, 1, GL_FALSE, &mvp[0][0]);
-					caster.mesh.layout().activate(_context);
-					program().render(Program::Primitive::Triangles, caster.mesh.indexType(), 0, caster.mesh.indexCount());
+					if (_fallbackLayout.vertexBuffer().stride() == 0)
+					{
+						_fallbackLayout.vertexBuffer().setLayout(MeshVertexLayout::shadow());
+						_fallbackLayout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+					}
+					_fallbackLayout.vertexBuffer().bind(caster.mesh.vertexBuffer());
+					_fallbackLayout.indexBuffer().bind(caster.mesh.indexBuffer());
+					_fallbackLayout.activate(_context);
+					program().render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, caster.mesh.indexCount());
 				}
 			}
 

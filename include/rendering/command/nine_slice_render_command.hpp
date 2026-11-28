@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #include "geometry/texture_mesh_2d.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/sprite_sheet.hpp"
 #include "math/rect2d.hpp"
@@ -31,9 +32,8 @@ namespace spk
 		static const SpriteSheet &_sheet(const SpriteSheet *);
 		static TextureMesh2D _mesh(Rect2D, Vector2UInt, float);
 		static Program &_sharedProgram();
-		static UniformBuffer &_sharedBuffer();
 
-		TextureMesh2D _meshData;
+		MeshBuffer _layout;
 		RenderData _data;
 		Sampler _sampler;
 

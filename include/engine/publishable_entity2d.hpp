@@ -18,7 +18,7 @@ namespace spk
 			Transform2D::OnEditionContract _edited;
 
 			void _encode(ByteStream::Writer &writer) const override;
-			void _decode(const ByteStream::Reader &reader) override;
+			void _decode(ByteStream::Reader &reader) override;
 
 		public:
 			explicit TransformPart(Transform2D &transform);

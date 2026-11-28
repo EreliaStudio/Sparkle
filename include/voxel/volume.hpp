@@ -44,7 +44,7 @@ namespace spk::Voxel
 		public:
 			explicit Builder(spk::Vector3UInt dimensions);
 			void load(const Volume &volume);
-			void load(const spk::ByteStream::Reader &reader);
+			void load(spk::ByteStream::Reader &reader);
 			void bind(const Definition::Registry &registry);
 			void set(
 				spk::Vector3UInt position,
@@ -80,5 +80,5 @@ namespace spk::Voxel
 	// Uses a versioned little-endian encoding of dimensions and packed cells.
 	spk::ByteStream::Writer &operator<<(spk::ByteStream::Writer &writer, const Volume &volume);
 	spk::Message::Writer &operator<<(spk::Message::Writer &writer, const Volume &volume);
-	const spk::ByteStream::Reader &operator>>(const spk::ByteStream::Reader &reader, Volume::Builder &builder);
+	spk::ByteStream::Reader &operator>>(spk::ByteStream::Reader &reader, Volume::Builder &builder);
 }

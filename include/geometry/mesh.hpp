@@ -1,15 +1,20 @@
 #pragma once
 
 #include <algorithm>
+#include <concepts>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <numeric>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
-#include "graphics/opengl/layout_buffer.hpp"
+#include "container/byte_stream.hpp"
+#include "container/byte_view.hpp"
+#include "geometry/mesh_data.hpp"
 
 namespace spk
 {
@@ -20,16 +25,13 @@ namespace spk
 		using Vertex = TVertexType;
 		using Index = std::uint32_t;
 
-	private:
-		struct Content
-		{
-			LayoutBuffer layout;
-		};
+		static_assert(std::is_trivially_copyable_v<Vertex>);
 
-		std::shared_ptr<const Content> _content;
+	private:
+		std::shared_ptr<const MeshData> _content;
 
 	protected:
-		void _attachContent(std::shared_ptr<const Content> content)
+		void _attachContent(std::shared_ptr<const MeshData> content)
 		{
 			_content = std::move(content);
 		}
@@ -39,51 +41,35 @@ namespace spk
 		class Builder
 		{
 		private:
-			std::shared_ptr<Content> _content;
-			bool _attributesInitialized = false;
+			bool _consumed = false;
+			ByteStream::Writer _vertices;
+			ByteStream::Writer _indices;
 
 			void _check() const
 			{
-				if (_content == nullptr)
+				if (_consumed)
 				{
 					throw std::logic_error("Mesh::Builder was already consumed");
 				}
 			}
 
-			void _initializeAttributes()
-			{
-				if (_attributesInitialized)
-				{
-					return;
-				}
-
-				_setupAttributes(_content->layout.vertexBuffer());
-				_attributesInitialized = true;
-			}
-
 		protected:
-			virtual void _setupAttributes(VertexBuffer &) = 0;
 			[[nodiscard]] virtual std::size_t _vertexCount() const
 			{
-				return _content->layout.vertexBuffer().count();
+				return _vertices.size() / sizeof(Vertex);
 			}
 			virtual void _setupMesh(TMeshType &mesh)
 			{
 			}
 
 		public:
-			Builder() :
-				_content(std::make_shared<Content>())
-			{
-				_content->layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			}
+			Builder() = default;
 
 			virtual ~Builder() = default;
 
 			[[nodiscard]] Index addVertex(const Vertex &vertex)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t vertexCount = _vertexCount();
 
@@ -92,16 +78,15 @@ namespace spk
 					throw std::overflow_error("Mesh vertex index overflow");
 				}
 
-				_content->layout.vertexBuffer().pushBack(vertex);
+				_vertices.append(&vertex, sizeof(vertex));
 
 				return static_cast<Index>(vertexCount);
 			}
 
-			// Batch writes avoid per-element GPU buffer state validation and resizing.
+			// Batch writes avoid per-element buffer resizing.
 			[[nodiscard]] Index addVertices(std::span<const Vertex> vertices)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t first = _vertexCount();
 				if (first > std::numeric_limits<Index>::max() ||
@@ -109,7 +94,7 @@ namespace spk
 				{
 					throw std::overflow_error("Mesh vertex index overflow");
 				}
-				_content->layout.vertexBuffer().insert(vertices);
+				_vertices.append(vertices.data(), vertices.size_bytes());
 				return static_cast<Index>(first);
 			}
 
@@ -118,7 +103,6 @@ namespace spk
 			[[nodiscard]] Index addGeneratedVertices(std::size_t count, TGenerator &&generator)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t first = _vertexCount();
 				if (first > std::numeric_limits<Index>::max() ||
@@ -127,9 +111,13 @@ namespace spk
 					throw std::overflow_error("Mesh vertex index overflow");
 				}
 
-				auto &buffer = _content->layout.vertexBuffer();
-				buffer.template resize<Vertex>(first + count);
-				auto output = buffer.template cast<Vertex>().subspan(first, count);
+				auto &buffer = _vertices;
+				if (first + count > std::numeric_limits<std::size_t>::max() / sizeof(Vertex))
+				{
+					throw std::overflow_error("Mesh vertex byte size overflow");
+				}
+				buffer.resize((first + count) * sizeof(Vertex), ByteStream::Writer::Initialization::Uninitialized);
+				auto output = byteView<Vertex>(buffer.data()).subspan(first, count);
 				for (std::size_t index = 0; index < count; ++index)
 				{
 					output[index] = std::invoke(generator, index);
@@ -140,14 +128,14 @@ namespace spk
 			void addIndices(std::span<const Index> indices)
 			{
 				_check();
-				const auto count = _content->layout.vertexBuffer().count();
+				const auto count = _vertices.size() / sizeof(Vertex);
 				if (std::any_of(indices.begin(), indices.end(), [count](Index index) {
 						return index >= count;
 					}))
 				{
 					throw std::out_of_range("Mesh index references a missing vertex");
 				}
-				_content->layout.indexBuffer().insert(indices);
+				_indices.append(indices.data(), indices.size_bytes());
 			}
 
 			// Avoid an intermediate allocation when each vertex is already one triangle-list index.
@@ -159,14 +147,14 @@ namespace spk
 					throw std::out_of_range("Mesh sequential index references a missing vertex");
 				}
 
-				auto &buffer = _content->layout.indexBuffer();
-				const std::size_t previousCount = buffer.count();
-				if (count > std::numeric_limits<std::size_t>::max() - previousCount)
+				auto &buffer = _indices;
+				const std::size_t previousCount = buffer.size() / sizeof(Index);
+				if (previousCount > std::numeric_limits<std::size_t>::max() / sizeof(Index) || count > std::numeric_limits<std::size_t>::max() / sizeof(Index) - previousCount)
 				{
 					throw std::overflow_error("Mesh index count overflow");
 				}
-				buffer.template resize<Index>(previousCount + count);
-				auto output = buffer.template cast<Index>().subspan(previousCount, count);
+				buffer.resize((previousCount + count) * sizeof(Index), ByteStream::Writer::Initialization::Uninitialized);
+				auto output = byteView<Index>(buffer.data()).subspan(previousCount, count);
 				std::iota(output.begin(), output.end(), Index{0});
 			}
 
@@ -174,12 +162,12 @@ namespace spk
 			{
 				_check();
 
-				if (index >= _content->layout.vertexBuffer().count())
+				if (index >= _vertices.size() / sizeof(Vertex))
 				{
 					throw std::out_of_range("Mesh index references a missing vertex");
 				}
 
-				_content->layout.indexBuffer().pushBack(index);
+				_indices.append(&index, sizeof(index));
 			}
 
 			void addTriangle(Index a, Index b, Index c)
@@ -208,10 +196,13 @@ namespace spk
 			void reserve(std::size_t vertexCount, std::size_t indexCount)
 			{
 				_check();
-				_initializeAttributes();
 
-				_content->layout.vertexBuffer().template reserve<Vertex>(vertexCount);
-				_content->layout.indexBuffer().template reserve<Index>(indexCount);
+				if (vertexCount > std::numeric_limits<std::size_t>::max() / sizeof(Vertex) || indexCount > std::numeric_limits<std::size_t>::max() / sizeof(Index))
+				{
+					throw std::overflow_error("Mesh buffer size overflow");
+				}
+				_vertices.reserve(vertexCount * sizeof(Vertex));
+				_indices.reserve(indexCount * sizeof(Index));
 			}
 
 			template <typename... TArgs>
@@ -219,13 +210,13 @@ namespace spk
 			[[nodiscard]] TMeshType build(TArgs &&...args) &&
 			{
 				_check();
-				_initializeAttributes();
 
-				_content->layout.validate();
+				auto vertices = std::move(_vertices).build();
+				auto indices = std::move(_indices).build();
+				_consumed = true;
 
 				TMeshType result(std::forward<TArgs>(args)...);
-
-				result._attachContent(std::exchange(_content, nullptr));
+				result._attachContent(std::make_shared<const MeshData>(std::move(vertices), std::move(indices)));
 
 				_setupMesh(result);
 
@@ -235,29 +226,48 @@ namespace spk
 
 		Mesh() = default;
 
-		[[nodiscard]] const LayoutBuffer &layout() const
+		[[nodiscard]] const MeshData &content() const
 		{
 			if (_content == nullptr)
 			{
 				throw std::logic_error("Mesh is empty");
 			}
+			return *_content;
+		}
 
-			return _content->layout;
+		[[nodiscard]] std::uint64_t identifier() const noexcept
+		{
+			return _content ? _content->identifier() : 0;
+		}
+
+		[[nodiscard]] const ByteStream &vertexBuffer() const
+		{
+			return content().vertexBuffer();
+		}
+
+		[[nodiscard]] const ByteStream &indexBuffer() const
+		{
+			return content().indexBuffer();
+		}
+
+		[[nodiscard]] std::span<const Vertex> vertices() const
+		{
+			return _content ? byteView<const Vertex>(vertexBuffer().data()) : std::span<const Vertex>{};
+		}
+
+		[[nodiscard]] std::span<const Index> indices() const
+		{
+			return _content ? byteView<const Index>(indexBuffer().data()) : std::span<const Index>{};
 		}
 
 		[[nodiscard]] std::size_t vertexCount() const noexcept
 		{
-			return _content ? _content->layout.vertexBuffer().count() : 0;
+			return _content ? _content->vertexBuffer().size() / sizeof(Vertex) : 0;
 		}
 
 		[[nodiscard]] std::size_t indexCount() const noexcept
 		{
-			return _content ? _content->layout.indexBuffer().count() : 0;
-		}
-
-		[[nodiscard]] IndexBuffer::Type indexType() const noexcept
-		{
-			return IndexBuffer::Type::UnsignedInt;
+			return _content ? _content->indexBuffer().size() / sizeof(Index) : 0;
 		}
 
 		[[nodiscard]] bool empty() const noexcept
