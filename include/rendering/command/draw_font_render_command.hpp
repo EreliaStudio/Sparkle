@@ -1,14 +1,13 @@
 #pragma once
 
-#include <memory>
-
 #include <array>
 #include <cstddef>
+#include <memory>
 
 #include "geometry/texture_mesh_2d.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/color.hpp"
 #include "graphics/font.hpp"
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "rendering/render_command.hpp"
 

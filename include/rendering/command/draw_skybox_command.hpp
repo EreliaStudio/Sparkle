@@ -1,8 +1,7 @@
 #pragma once
 
-#include <memory>
-
 #include <array>
+#include <memory>
 
 #include "geometry/texture_mesh_3d.hpp"
 #include "graphics/opengl/layout_buffer.hpp"
