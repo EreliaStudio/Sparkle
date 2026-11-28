@@ -53,7 +53,7 @@ TEST(ShadowMapContributorTest, InitialStateAndRegistryFollowEngineContext)
 	EXPECT_EQ(contributor.owner(), &entity);
 	EXPECT_EQ(contributor.shadowMode(), Mode::None);
 	EXPECT_TRUE(contributor.meshFilter().instances().empty());
-	EXPECT_EQ(contributor.meshFilter().baseTransform(), Matrix4x4::identity());
+	EXPECT_EQ(contributor.meshFilter().baseTransform(), spk::Matrix4x4::identity());
 	EXPECT_TRUE(contributor.layers().empty());
 	EXPECT_TRUE(Registry::instance().elements(nullptr).contains(&contributor));
 

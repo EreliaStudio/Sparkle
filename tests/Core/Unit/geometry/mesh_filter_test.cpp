@@ -15,11 +15,11 @@
 
 namespace
 {
+	using sparkle_test::makeShadowMesh;
+	using sparkle_test::makeSourceMesh;
 	using spk::Matrix4x4;
 	using spk::ShadowMap::Mesh;
 	using spk::ShadowMap::MeshFilter;
-	using sparkle_test::makeShadowMesh;
-	using sparkle_test::makeSourceMesh;
 
 	static_assert(std::is_same_v<MeshFilter, spk::MeshFilter<Mesh>>);
 

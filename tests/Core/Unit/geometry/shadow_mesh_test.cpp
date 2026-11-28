@@ -10,8 +10,8 @@
 
 namespace
 {
-	using spk::ShadowMap::Mesh;
 	using sparkle_test::makeSourceMesh;
+	using spk::ShadowMap::Mesh;
 
 	constexpr float NaN = std::numeric_limits<float>::quiet_NaN();
 	constexpr float Infinity = std::numeric_limits<float>::infinity();
