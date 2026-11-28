@@ -476,8 +476,18 @@ TEST(VoxelRendererTest, InstancedDrawRendersBothModelPositions)
 	camera.setRotation(spk::Quaternion::lookAt(eye, {0, 0, 0}));
 	camera.setPerspective(0.78f, static_cast<float>(ImageSize.x) / ImageSize.y, 0.1f, 30.0f);
 	auto cameraBinding = std::make_shared<const spk::CameraUniformRenderCommand>(camera);
-	spk::DrawVoxelCommand command(
-		cubeGeometry(), makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding);
+	const auto command = [&] {
+		const auto geometry = cubeGeometry();
+		const auto &mesh = geometry.opaqueMesh();
+		spk::LayoutBuffer layout;
+		layout.vertexBuffer().setLayout(mesh.vertexLayout());
+		layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+		layout.vertexBuffer().bind(mesh.vertexBuffer());
+		layout.indexBuffer().bind(mesh.indexBuffer());
+		return spk::DrawVoxelCommand(
+			geometry, makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding,
+			spk::DrawVoxelCommand::Mode::Opaque, &layout);
+	}();
 	command.execute(gl.renderContext());
 
 	const auto image = gl.capture();
