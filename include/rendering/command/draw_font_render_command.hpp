@@ -6,7 +6,7 @@
 #include "geometry/texture_mesh_2d.hpp"
 #include "graphics/color.hpp"
 #include "graphics/font.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "rendering/render_command.hpp"
 
@@ -32,7 +32,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		LayoutBuffer _layout;
+		MeshBuffer _layout;
 		FontRenderData _data;
 		Sampler _sampler;
 

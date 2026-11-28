@@ -1,7 +1,7 @@
 #pragma once
 
 #include "geometry/color_mesh_2d.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "rendering/render_command.hpp"
 
 namespace spk
@@ -13,7 +13,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		LayoutBuffer _layout;
+		MeshBuffer _layout;
 
 	public:
 		explicit DrawColorMeshRenderCommand(ColorMesh2D mesh);
