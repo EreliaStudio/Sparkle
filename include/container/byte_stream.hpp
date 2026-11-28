@@ -4,8 +4,6 @@
 #include "exception.hpp"
 
 #include <algorithm>
-#include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -58,7 +56,7 @@ namespace spk
 			std::shared_ptr<const Storage> _buffer;
 			std::size_t _begin = 0;
 			std::size_t _end = 0;
-			mutable std::size_t _cursor = 0;
+			std::size_t _cursor = 0;
 
 			friend class ByteStream;
 			Reader(std::shared_ptr<const Storage> buffer, std::size_t begin, std::size_t end) :
@@ -85,12 +83,12 @@ namespace spk
 			{
 				return size() == 0;
 			}
-			void reset() const noexcept
+			void reset() noexcept
 			{
 				_cursor = 0;
 			}
 
-			void seek(std::size_t offset) const
+			void seek(std::size_t offset)
 			{
 				if (offset > size())
 				{
@@ -99,7 +97,7 @@ namespace spk
 				_cursor = offset;
 			}
 
-			void skip(std::size_t count) const
+			void skip(std::size_t count)
 			{
 				if (count > remaining())
 				{
@@ -117,7 +115,7 @@ namespace spk
 				return std::span<const std::byte>(_buffer->memory + _begin, size());
 			}
 
-			void pull(void *destination, std::size_t count) const
+			void read(void *destination, std::size_t count)
 			{
 				if (count > remaining())
 				{
@@ -132,9 +130,9 @@ namespace spk
 
 			template <typename TValue>
 				requires std::is_trivially_copyable_v<TValue>
-			const Reader &operator>>(TValue &value) const
+			Reader &operator>>(TValue &value)
 			{
-				pull(&value, sizeof(TValue));
+				read(&value, sizeof(TValue));
 				return *this;
 			}
 
@@ -144,42 +142,13 @@ namespace spk
 				{
 					throw spk::Exception("ByteStream reader read outside bounds.");
 				}
-				subreader(offset, offset + count).pull(destination, count);
+				if (count != 0)
+				{
+					std::memcpy(destination, _buffer->memory + _begin + offset, count);
+				}
 			}
 
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			void skip() const
-			{
-				skip(sizeof(TValue));
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			[[nodiscard]] TValue get() const
-			{
-				std::array<std::byte, sizeof(TValue)> bytes;
-				pull(bytes.data(), bytes.size());
-				return std::bit_cast<TValue>(bytes);
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			[[nodiscard]] TValue peek() const
-			{
-				return readAt<TValue>(readOffset());
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			[[nodiscard]] TValue readAt(std::size_t offset) const
-			{
-				std::array<std::byte, sizeof(TValue)> bytes;
-				readAt(offset, bytes.data(), bytes.size());
-				return std::bit_cast<TValue>(bytes);
-			}
-
-			const Reader &operator>>(std::string &value) const
+			Reader &operator>>(std::string &value)
 			{
 				std::uint32_t length = 0;
 				*this >> length;
@@ -188,7 +157,7 @@ namespace spk
 					throw spk::Exception("ByteStream string exceeds reader bounds.");
 				}
 				std::string decoded(length, '\0');
-				pull(decoded.data(), length);
+				read(decoded.data(), length);
 				value = std::move(decoded);
 				return *this;
 			}
@@ -401,38 +370,6 @@ namespace spk
 			Writer &operator<<(const std::string &value)
 			{
 				return *this << std::string_view(value);
-			}
-
-			// Transitional forwarding methods for existing serialization consumers.
-			void push(const void *source, std::size_t count)
-			{
-				append(source, count);
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			void append(const TValue &value)
-			{
-				append(&value, sizeof(TValue));
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			void push(const TValue &value)
-			{
-				append(value);
-			}
-
-			template <typename TValue>
-				requires std::is_trivially_copyable_v<TValue>
-			void edit(std::size_t offset, const TValue &value)
-			{
-				edit(offset, &value, sizeof(TValue));
-			}
-
-			[[nodiscard]] std::span<std::byte> writableData()
-			{
-				return data();
 			}
 
 			[[nodiscard]] ByteStream build() &&

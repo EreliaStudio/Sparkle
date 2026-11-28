@@ -16,7 +16,7 @@ namespace
 		{
 			return writer << value.text;
 		}
-		friend const spk::Message::Reader &operator>>(const spk::Message::Reader &reader, CustomPayload &value)
+		friend spk::Message::Reader &operator>>(spk::Message::Reader &reader, CustomPayload &value)
 		{
 			return reader >> value.text;
 		}
@@ -32,7 +32,7 @@ namespace
 	struct ReadOnly
 	{
 		std::string text;
-		friend const spk::Message::Reader &operator>>(const spk::Message::Reader &reader, ReadOnly &value)
+		friend spk::Message::Reader &operator>>(spk::Message::Reader &reader, ReadOnly &value)
 		{
 			return reader >> value.text;
 		}
@@ -52,6 +52,7 @@ TEST(MessageSerializableTest, CustomOperatorsRoundTripThroughADL)
 	writer << expected;
 	const auto message = std::move(writer).build();
 	CustomPayload actual;
-	message.reader() >> actual;
+	auto reader = message.reader();
+	reader >> actual;
 	EXPECT_EQ(actual.text, expected.text);
 }
