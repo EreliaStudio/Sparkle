@@ -61,7 +61,7 @@ namespace spk
 		p.activate(context);
 		Uniform<bool>("uEncodeSRGB", _presentSRGB && !srgbTarget).activate(context);
 		_sampler.activate(context);
-		MeshLayout::obtain(_mesh).activate(context);
+		MeshLayout::obtain(_mesh)->activate(context);
 		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 	}
 }

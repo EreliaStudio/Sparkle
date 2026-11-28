@@ -1182,7 +1182,7 @@ namespace
 						spk::UniformBuffer modelBuffer(5, sizeof(spk::Matrix4x4));
 						modelBuffer.bind(modelData);
 						modelBuffer.activate(context);
-						spk::MeshLayout::obtain(instance.mesh).activate(context);
+						spk::MeshLayout::obtain(instance.mesh)->activate(context);
 						program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, instance.mesh.indexCount());
 					}
 				}

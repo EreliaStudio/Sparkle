@@ -91,7 +91,7 @@ namespace spk
 		OpenGL::State::Blend::disabled(context).apply(context);
 		_program.activate(context);
 		_albedo.activate(context);
-		MeshLayout::obtain(_mesh).activate(context);
+		MeshLayout::obtain(_mesh)->activate(context);
 		_program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 	}
 }

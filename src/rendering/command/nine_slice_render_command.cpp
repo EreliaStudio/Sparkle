@@ -101,7 +101,7 @@ namespace spk
 		auto &program = _sharedProgram();
 		program.activate(context);
 		_sampler.activate(context);
-		MeshLayout::obtain(_meshData).activate(context);
+		MeshLayout::obtain(_meshData)->activate(context);
 		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _meshData.indexCount());
 	}
 }

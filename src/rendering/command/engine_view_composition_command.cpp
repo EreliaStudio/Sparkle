@@ -78,7 +78,7 @@ namespace spk
 		GLint programID = 0;
 		glGetIntegerv(GL_CURRENT_PROGRAM, &programID);
 		glUniform1f(glGetUniformLocation(static_cast<GLuint>(programID), "uExposure"), _exposure);
-		MeshLayout::obtain(_mesh).activate(context);
+		MeshLayout::obtain(_mesh)->activate(context);
 		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 	}
 }

@@ -127,7 +127,7 @@ void main() { fragColor = vec4(uColor.rgb * vShade, uColor.a); }
 			program.activate(context);
 			spk::Uniform<spk::Matrix4x4>("uTransform", _transform).activate(context);
 			spk::Uniform<spk::Vector4>("uColor", {_color.r, _color.g, _color.b, _color.a}).activate(context);
-			spk::MeshLayout::obtain(_mesh).activate(context);
+			spk::MeshLayout::obtain(_mesh)->activate(context);
 			program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 		}
 	};
@@ -493,7 +493,7 @@ void main()
 			program.activate(context);
 			spk::Uniform<spk::Matrix4x4>("uTransform", _transform).activate(context);
 			spk::Uniform<spk::Vector4>("uColor", _linearColor).activate(context);
-			spk::MeshLayout::obtain(_mesh).activate(context);
+			spk::MeshLayout::obtain(_mesh)->activate(context);
 			program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 		}
 	};
@@ -540,7 +540,7 @@ void main()
 			program.activate(context);
 			spk::Uniform<spk::Matrix4x4>("uTransform", _transform).activate(context);
 			spk::Uniform<spk::Vector4>("uColor", _color).activate(context);
-			spk::MeshLayout::obtain(_mesh).activate(context);
+			spk::MeshLayout::obtain(_mesh)->activate(context);
 			program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 		}
 	};

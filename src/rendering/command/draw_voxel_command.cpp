@@ -199,7 +199,7 @@ namespace spk
 		_lighting->activate(context);
 		const auto shadows = _lighting->activateShadows(context);
 		_albedo.activate(context);
-		MeshLayout::obtain(mesh).activate(context);
+		MeshLayout::obtain(mesh)->activate(context);
 		_program.renderInstanced(
 			Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, mesh.indexCount(), _instances.dynamicElementCount());
 	}

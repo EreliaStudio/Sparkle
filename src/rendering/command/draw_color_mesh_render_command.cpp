@@ -34,7 +34,7 @@ namespace spk
 		}
 		auto &p = _sharedProgram();
 		p.activate(context);
-		MeshLayout::obtain(_mesh).activate(context);
+		MeshLayout::obtain(_mesh)->activate(context);
 		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
 	}
 }

@@ -15,7 +15,7 @@ namespace spk
 		[[nodiscard]] static std::shared_ptr<const LayoutBuffer> obtain(const MeshData &mesh);
 
 		template <typename TVertex>
-		[[nodiscard]] static const LayoutBuffer &obtain(const Mesh<TVertex> &mesh)
+		[[nodiscard]] static std::shared_ptr<const LayoutBuffer> obtain(const Mesh<TVertex> &mesh)
 		{
 			return obtain(mesh.content());
 		}

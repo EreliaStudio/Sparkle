@@ -388,7 +388,7 @@ namespace spk::ShadowMap
 				{
 					model = projection * model;
 				}
-				MeshLayout::obtain(_mesh).activate(context);
+				MeshLayout::obtain(_mesh)->activate(context);
 				for (std::size_t i = 0; i < _models.size(); ++i)
 				{
 					glUniformMatrix4fv(0, 1, GL_FALSE, &_models[i][0][0]);
@@ -507,7 +507,7 @@ void main()
 					const Caster &caster = casterRef(item);
 					const auto mvp = projection * caster.transform;
 					glUniformMatrix4fv(0, 1, GL_FALSE, &mvp[0][0]);
-					MeshLayout::obtain(caster.mesh).activate(_context);
+					MeshLayout::obtain(caster.mesh)->activate(_context);
 					program().render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, caster.mesh.indexCount());
 				}
 			}
