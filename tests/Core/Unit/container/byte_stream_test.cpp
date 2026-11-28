@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <gtest/gtest.h>
 #include <string>
 #include <type_traits>
@@ -354,4 +355,65 @@ TEST(ByteStream, MovingSharedPublicationPreservesLiveReader)
 	std::uint32_t original = 0;
 	reader >> original;
 	EXPECT_EQ(original, 73u);
+}
+
+TEST(ByteStream, GrownAllocationRecyclesOnlyAfterLastReaderReleasesIt)
+{
+	const std::byte *address = nullptr;
+	{
+		spk::ByteStream::Writer writer(64);
+		writer.resize(1025);
+		ASSERT_EQ(writer.capacity(), 2048u);
+		auto stream = std::move(writer).build();
+		address = stream.data().data();
+		auto reader = stream.reader();
+		stream = {};
+		spk::ByteStream::Writer occupied(1025);
+		occupied.resize(1);
+		EXPECT_NE(occupied.data().data(), address);
+		EXPECT_EQ(reader.data().data(), address);
+		// Release the reader while the competing allocation is still alive.
+		reader = spk::ByteStream{}.reader();
+		spk::ByteStream::Writer recycled(1025);
+		recycled.resize(1);
+		EXPECT_EQ(recycled.data().data(), address);
+	}
+}
+
+TEST(ByteStream, WriterRejectsOutOfBoundsEditWithoutGrowing)
+{
+	spk::ByteStream::Writer writer;
+	writer.resize(10);
+	const std::uint32_t replacement = 42;
+	EXPECT_THROW(writer.edit(8, &replacement, sizeof(replacement)), spk::Exception);
+	EXPECT_EQ(writer.size(), 10u);
+	EXPECT_THROW(writer.edit(11, nullptr, 0), spk::Exception);
+	EXPECT_NO_THROW(writer.edit(10, nullptr, 0));
+}
+
+TEST(ByteStream, WriterMoveTransfersExclusiveStorageAndInvalidatesSource)
+{
+	spk::ByteStream::Writer source;
+	source << std::uint32_t{12};
+	const auto *address = source.data().data();
+	spk::ByteStream::Writer destination(std::move(source));
+	EXPECT_EQ(destination.data().data(), address);
+	EXPECT_THROW((void)source.size(), spk::Exception);
+	const auto published = std::move(destination).build();
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(published.reader()), 12u);
+}
+
+TEST(ByteStream, EmptyPublicationIsSafeAndWriterIsConsumed)
+{
+	spk::ByteStream::Writer writer;
+	const auto stream = std::move(writer).build();
+	EXPECT_TRUE(stream.empty());
+	EXPECT_THROW((void)writer.size(), spk::Exception);
+	EXPECT_THROW((void)std::move(writer).build(), spk::Exception);
+}
+
+TEST(ByteStream, RejectsCapacityOverflow)
+{
+	spk::ByteStream::Writer writer;
+	EXPECT_THROW(writer.reserve(std::numeric_limits<std::size_t>::max()), spk::Exception);
 }

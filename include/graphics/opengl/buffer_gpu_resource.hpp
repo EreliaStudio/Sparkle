@@ -80,7 +80,7 @@ namespace spk
 	public:
 		void bind(ByteStream buffer);
 		void unbind();
-		[[nodiscard]] const Buffer *buffer() const noexcept;
+		[[nodiscard]] const ByteStream *buffer() const noexcept;
 		void setUsage(Usage usage);
 		[[nodiscard]] Usage usage() const noexcept;
 		[[nodiscard]] std::size_t size() const noexcept;

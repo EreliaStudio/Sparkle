@@ -278,6 +278,35 @@ TEST(MeshTest, PublishedMeshKeepsItsCpuBuffersAtStableAddresses)
 	mesh = SimpleMesh{};
 	EXPECT_EQ(&copy.vertexBuffer(), vertices);
 	EXPECT_EQ(&copy.indexBuffer(), indices);
-	EXPECT_FLOAT_EQ(vertices->cast<SimpleVertex>()[0].y, 2.0f);
-	EXPECT_EQ(indices->cast<std::uint32_t>()[0], 0u);
+	EXPECT_FLOAT_EQ(spk::byteView<const SimpleVertex>(vertices->data())[0].y, 2.0f);
+	EXPECT_EQ(spk::byteView<const std::uint32_t>(indices->data())[0], 0u);
+}
+
+TEST(MeshTest, PublishedMeshAllocationsReturnToTheirCapacityPools)
+{
+	const std::byte *vertexAddress = nullptr;
+	const std::byte *indexAddress = nullptr;
+	spk::ByteStream retainedVertices;
+	{
+		SimpleMesh::Builder builder;
+		builder.reserve(512, 16);
+		(void)builder.addGeneratedVertices(1024, [](std::size_t index) {
+			return SimpleVertex{static_cast<float>(index), 0.0f};
+		});
+		builder.addSequentialIndices(1024);
+		auto mesh = std::move(builder).build();
+		vertexAddress = mesh.vertexBuffer().data().data();
+		indexAddress = mesh.indexBuffer().data().data();
+		retainedVertices = mesh.vertexBuffer();
+	}
+	spk::ByteStream::Writer indexWriter(1024 * sizeof(std::uint32_t));
+	indexWriter.resize(sizeof(std::uint32_t));
+	EXPECT_EQ(indexWriter.data().data(), indexAddress);
+	spk::ByteStream::Writer otherVertices(1024 * sizeof(SimpleVertex));
+	otherVertices.resize(sizeof(SimpleVertex));
+	EXPECT_NE(otherVertices.data().data(), vertexAddress);
+	retainedVertices = {};
+	spk::ByteStream::Writer recycledVertices(1024 * sizeof(SimpleVertex));
+	recycledVertices.resize(sizeof(SimpleVertex));
+	EXPECT_EQ(recycledVertices.data().data(), vertexAddress);
 }
