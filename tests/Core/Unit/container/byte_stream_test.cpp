@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include "container/byte_stream.hpp"
 #include "exception.hpp"
 #include "network/message.hpp"
@@ -171,16 +172,17 @@ TEST(ByteStream, SerializeTrivialStructAsRawBytes)
 	EXPECT_EQ(bytes.size(), sizeof(Value));
 }
 
-TEST(ByteStream, AppendPushAndEditMatchOriginalMessageAPI)
+TEST(ByteStream, AppendAndEditRawBytes)
 {
 	spk::ByteStream::Writer writer;
-	writer.append(std::uint32_t{7});
-	writer.push(std::uint32_t{8});
-	writer.edit(0, std::uint32_t{11});
+	const std::uint32_t first = 7, second = 8, replacement = 11;
+	writer.append(&first, sizeof(first));
+	writer.append(&second, sizeof(second));
+	writer.edit(0, &replacement, sizeof(replacement));
 	const auto bytes = std::move(writer).build();
 	auto reader = bytes.reader();
-	EXPECT_EQ(reader.get<std::uint32_t>(), 11u);
-	EXPECT_EQ(reader.get<std::uint32_t>(), 8u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 11u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 8u);
 }
 
 TEST(ByteStream, ReadAtAndPeekDoNotAdvanceCursor)
@@ -189,10 +191,10 @@ TEST(ByteStream, ReadAtAndPeekDoNotAdvanceCursor)
 	writer << std::uint32_t{10} << std::uint32_t{20};
 	const auto bytes = std::move(writer).build();
 	auto reader = bytes.reader();
-	EXPECT_EQ(reader.peek<std::uint32_t>(), 10u);
-	EXPECT_EQ(reader.readAt<std::uint32_t>(4), 20u);
+	EXPECT_EQ(sparkle_test::peekValue<std::uint32_t>(reader), 10u);
+	EXPECT_EQ(sparkle_test::readAtValue<std::uint32_t>(reader, 4), 20u);
 	EXPECT_EQ(reader.readOffset(), 0u);
-	EXPECT_EQ(reader.get<std::uint32_t>(), 10u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 10u);
 	EXPECT_EQ(reader.readOffset(), 4u);
 }
 
@@ -203,7 +205,7 @@ TEST(ByteStream, StringUsesOriginalMessageWireFormat)
 	writer << source;
 	const auto bytes = std::move(writer).build();
 	auto reader = bytes.reader();
-	EXPECT_EQ(reader.get<std::uint32_t>(), 7u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(reader), 7u);
 	reader.reset();
 	std::string result;
 	reader >> result;
@@ -228,7 +230,7 @@ TEST(ByteStream, RawAppendAndWritableData)
 	spk::ByteStream::Writer writer;
 	writer.append(bytes.data(), bytes.size());
 	writer.append(nullptr, 0);
-	writer.writableData()[0] = std::byte{42};
+	writer.data()[0] = std::byte{42};
 	const auto stored = std::move(writer).build();
 	EXPECT_EQ(stored.data()[0], std::byte{42});
 	EXPECT_EQ(stored.size(), bytes.size());
@@ -240,7 +242,7 @@ TEST(ByteStream, TruncatedReadDoesNotAdvanceReader)
 	writer << std::uint32_t{1};
 	const auto bytes = std::move(writer).build();
 	auto reader = bytes.reader();
-	EXPECT_THROW((void)reader.get<std::uint64_t>(), spk::Exception);
+	EXPECT_THROW((void)sparkle_test::readValue<std::uint64_t>(reader), spk::Exception);
 	EXPECT_EQ(reader.readOffset(), 0u);
 }
 
@@ -252,9 +254,10 @@ TEST(ByteStream, UniqueWriterReusesBufferAfterRebuild)
 	const auto *original = stream.data().data();
 	spk::ByteStream::Writer rebuild(std::move(stream));
 	EXPECT_EQ(rebuild.data().data(), original);
-	rebuild.edit(0, std::uint32_t{34});
+	const std::uint32_t replacement = 34;
+	rebuild.edit(0, &replacement, sizeof(replacement));
 	const auto result = std::move(rebuild).build();
-	EXPECT_EQ(result.reader().get<std::uint32_t>(), 34u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(result.reader()), 34u);
 }
 
 TEST(ByteStream, SharedBufferUsesCopyOnWrite)
@@ -264,9 +267,10 @@ TEST(ByteStream, SharedBufferUsesCopyOnWrite)
 	auto stream = std::move(writer).build();
 	const auto copy = stream;
 	spk::ByteStream::Writer rebuild(std::move(stream));
-	rebuild.edit(0, std::uint32_t{34});
-	EXPECT_EQ(copy.reader().get<std::uint32_t>(), 12u);
-	EXPECT_EQ(std::move(rebuild).build().reader().get<std::uint32_t>(), 34u);
+	const std::uint32_t replacement = 34;
+	rebuild.edit(0, &replacement, sizeof(replacement));
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(copy.reader()), 12u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(std::move(rebuild).build().reader()), 34u);
 }
 
 TEST(ByteStream, ExplicitCapacityAndGrowthUseCapacityPool)

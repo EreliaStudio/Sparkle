@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "exception.hpp"
@@ -32,10 +33,10 @@ TEST(MessageDispatcherTest, MatchesTypesAndPreservesQueueAndSubscriptionOrder)
 	spk::Client client;
 	std::vector<int> seen;
 	auto first = client.messageDispatcher().subscribeTo(7, [&](const auto &value) {
-		seen.push_back(value.reader().template get<std::uint32_t>() * 10 + 1);
+		seen.push_back(sparkle_test::readValue<std::uint32_t>(value.reader()) * 10 + 1);
 	});
 	auto second = client.messageDispatcher().subscribeTo(7, [&](const auto &value) {
-		seen.push_back(value.reader().template get<std::uint32_t>() * 10 + 2);
+		seen.push_back(sparkle_test::readValue<std::uint32_t>(value.reader()) * 10 + 2);
 	});
 	auto other = client.messageDispatcher().subscribeTo(8, [&](const auto &) {
 		seen.push_back(80);
@@ -131,7 +132,7 @@ TEST(MessageDispatcherTest, MessagesPublishedDuringCallbackWaitForNextTreatment)
 	spk::Client client;
 	std::vector<std::uint32_t> seen;
 	auto contract = client.messageDispatcher().subscribeTo(7, [&](const auto &value) {
-		const auto number = value.reader().template get<std::uint32_t>();
+		const auto number = sparkle_test::readValue<std::uint32_t>(value.reader());
 		seen.push_back(number);
 		if (number == 1)
 		{
@@ -150,7 +151,7 @@ TEST(MessageDispatcherTest, ThrowingCallbackDoesNotReplayOrLoseRemainingMessages
 	spk::Client client;
 	std::vector<std::uint32_t> seen;
 	auto contract = client.messageDispatcher().subscribeTo(7, [&](const auto &value) {
-		const auto number = value.reader().template get<std::uint32_t>();
+		const auto number = sparkle_test::readValue<std::uint32_t>(value.reader());
 		seen.push_back(number);
 		if (number == 1)
 		{
@@ -201,7 +202,7 @@ TEST(MessageDispatcherTest, ServerPreservesEmitterPayloadAndRequestID)
 	auto contract = server.messageDispatcher().subscribeTo(7, [&](const spk::ReceivedMessage &received) {
 		emitters.push_back(received.emitter);
 		EXPECT_EQ(received.message.requestID(), 142u);
-		EXPECT_EQ(received.message.reader().get<std::uint32_t>(), 42u);
+		EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(received.message.reader()), 42u);
 	});
 	server.messages().publish({11, message(7, 42)});
 	server.messages().publish({22, message(7, 42)});
@@ -224,7 +225,7 @@ TEST(MessageDispatcherTest, RemoteEndpointPreservesBothRoutes)
 	EXPECT_EQ(saved[1].proxyConnection, 11u);
 	EXPECT_EQ(saved[0].originConnection, 20u);
 	EXPECT_EQ(saved[1].originConnection, 20u);
-	EXPECT_EQ(saved[0].message.reader().get<std::uint32_t>(), 42u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(saved[0].message.reader()), 42u);
 	EXPECT_EQ(saved[1].message.requestID(), 143u);
 }
 

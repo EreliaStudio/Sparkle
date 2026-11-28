@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include "network/client.hpp"
 #include "network/internal/handshake.hpp"
 #include "network/internal/page.hpp"
@@ -85,7 +86,7 @@ TEST(NetworkBackendParity, FragmentedAndCoalescedFramesPreserveMessagesAndAcknow
 	ASSERT_EQ(second.size(), 1u);
 	EXPECT_EQ(second.front().message.type(), 402u);
 	EXPECT_EQ(second.front().message.connectionID(), acceptance.connectionID);
-	EXPECT_EQ(second.front().message.reader().get<std::uint32_t>(), 29u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(second.front().message.reader()), 29u);
 	const auto response = spk::NetworkInternal::TransferResponse::Codec::decode(receiveFrame(socket));
 	EXPECT_EQ(response.transferID, 1u);
 	EXPECT_EQ(response.status, spk::Transfer::Status::Success);
@@ -144,7 +145,7 @@ TEST(NetworkBackendParity, RuntimeSettingsReachExistingAndNewSessions)
 		const auto received = NetworkTestUtils::collect(client->messages(), 1, 5s);
 		ASSERT_EQ(received.size(), 1u);
 		EXPECT_EQ(received.front().data().size(), message.size());
-		EXPECT_EQ(received.front().reader().get<std::uint64_t>(), 0x1020304050607080u);
+		EXPECT_EQ(sparkle_test::readValue<std::uint64_t>(received.front().reader()), 0x1020304050607080u);
 		const auto incoming = client->send(message);
 		EXPECT_TRUE(NetworkTestUtils::waitUntil([&] {
 			return incoming.isComplete();

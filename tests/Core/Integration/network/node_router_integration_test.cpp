@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "network/client.hpp"
@@ -60,7 +61,7 @@ namespace
 				for (const auto &request : messages)
 				{
 					const RoutedPayload payload =
-						request.message.reader().get<RoutedPayload>();
+						sparkle_test::readValue<RoutedPayload>(request.message.reader());
 					node.reply(request, payloadMessage(101, payload));
 				}
 				std::this_thread::sleep_for(1ms);
@@ -134,7 +135,7 @@ TEST(NodeRouterIntegrationTest, TwoClientsRouteThroughIndependentRouterAndNodeTh
 		for (std::uint32_t sequence = 0; sequence < responses[client].size(); ++sequence)
 		{
 			const RoutedPayload payload =
-				responses[client][sequence].reader().get<RoutedPayload>();
+				sparkle_test::readValue<RoutedPayload>(responses[client][sequence].reader());
 			EXPECT_EQ(payload.client, client);
 			EXPECT_EQ(payload.sequence, sequence);
 		}
@@ -169,8 +170,8 @@ TEST(NodeRouterIntegrationTest, LocalNodeBroadcastReachesAllClients)
 	auto second = NetworkTestUtils::collect(secondClient.messages(), 1);
 	ASSERT_EQ(first.size(), 1u);
 	ASSERT_EQ(second.size(), 1u);
-	EXPECT_EQ(first.front().reader().get<std::uint32_t>(), 77u);
-	EXPECT_EQ(second.front().reader().get<std::uint32_t>(), 77u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(first.front().reader()), 77u);
+	EXPECT_EQ(sparkle_test::readValue<std::uint32_t>(second.front().reader()), 77u);
 
 	firstClient.disconnect();
 	secondClient.disconnect();

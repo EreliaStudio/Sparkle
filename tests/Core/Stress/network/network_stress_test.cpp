@@ -1,3 +1,4 @@
+#include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
 #include "exception.hpp"
@@ -97,7 +98,7 @@ TEST(NetworkStressTest, ConcurrentClientsDeliverEveryMessageExactlyOnce)
 	for (const spk::ReceivedMessage &entry : received)
 	{
 		const StressPayload payload =
-			entry.message.reader().get<StressPayload>();
+			sparkle_test::readValue<StressPayload>(entry.message.reader());
 		ASSERT_LT(payload.client, ClientCount);
 		ASSERT_LT(payload.sequence, MessagesPerClient);
 		EXPECT_FALSE(seen[payload.client][payload.sequence]);
@@ -158,7 +159,7 @@ TEST(NetworkStressTest, BroadcastBurstPreservesOrderForEveryClient)
 		for (std::uint32_t sequence = 0; sequence < MessageCount; ++sequence)
 		{
 			EXPECT_EQ(
-				messages[sequence].reader().get<std::uint32_t>(),
+				sparkle_test::readValue<std::uint32_t>(messages[sequence].reader()),
 				sequence);
 		}
 		client->disconnect();
@@ -182,7 +183,7 @@ TEST(NetworkStressTest, RepeatedConnectionCyclesRemainUsable)
 		auto received = NetworkTestUtils::collect(server.messages(), 1, 5s);
 		ASSERT_EQ(received.size(), 1u);
 		EXPECT_EQ(
-			received.front().message.reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(received.front().message.reader()),
 			cycle);
 		client.disconnect();
 	}
@@ -234,7 +235,7 @@ TEST(NetworkStressTest, DisconnectingOneClientDuringBroadcastDoesNotBreakOthers)
 	for (std::uint32_t sequence = 0; sequence < MessageCount; ++sequence)
 	{
 		EXPECT_EQ(
-			messages[sequence].reader().get<std::uint32_t>(),
+			sparkle_test::readValue<std::uint32_t>(messages[sequence].reader()),
 			sequence);
 	}
 
