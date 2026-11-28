@@ -24,9 +24,10 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/cube_map.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "light/channel.hpp"
@@ -277,7 +278,7 @@ namespace spk::ShadowMap
 			};
 			using SourceCollection = std::map<Key, const Mesh *>;
 			std::map<Key, Range> _ranges;
-			LayoutBuffer _layout;
+			MeshBuffer _layout;
 			std::vector<GLsizei> _counts;
 			std::vector<const void *> _offsets;
 			std::vector<GLint> _baseVertices;
@@ -341,7 +342,7 @@ namespace spk::ShadowMap
 				const auto mesh = std::move(builder).build();
 				if (_layout.vertexBuffer().stride() == 0)
 				{
-					_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+					_layout.vertexBuffer().setLayout(MeshVertexLayout::shadow());
 					_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 				}
 				_layout.vertexBuffer().bind(mesh.vertexBuffer());
@@ -413,7 +414,7 @@ namespace spk::ShadowMap
 			std::optional<TargetScope> _scope;
 			Vector2UInt _size{0, 0};
 			DepthBatch &_batch;
-			LayoutBuffer _fallbackLayout;
+			MeshBuffer _fallbackLayout;
 			const std::vector<Caster> &_staticCasters;
 			const std::vector<Caster> &_dynamicCasters;
 			bool _batchEnabled = true;
@@ -517,7 +518,7 @@ void main()
 					glUniformMatrix4fv(0, 1, GL_FALSE, &mvp[0][0]);
 					if (_fallbackLayout.vertexBuffer().stride() == 0)
 					{
-						_fallbackLayout.vertexBuffer().setLayout(caster.mesh.vertexLayout());
+						_fallbackLayout.vertexBuffer().setLayout(MeshVertexLayout::shadow());
 						_fallbackLayout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 					}
 					_fallbackLayout.vertexBuffer().bind(caster.mesh.vertexBuffer());

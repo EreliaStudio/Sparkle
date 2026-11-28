@@ -43,8 +43,8 @@ namespace spk::Voxel
 		struct Bucket
 		{
 			Geometry geometry;
-			const LayoutBuffer *opaqueLayout;
-			const LayoutBuffer *translucentLayout;
+			const MeshBuffer *opaqueLayout;
+			const MeshBuffer *translucentLayout;
 			spk::Palette palette;
 			std::vector<std::uint32_t> materialRemap;
 			std::vector<spk::Matrix4x4> models;

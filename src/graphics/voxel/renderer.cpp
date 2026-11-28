@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "exception.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 
 namespace spk::Voxel
 {
@@ -78,13 +79,13 @@ namespace spk::Voxel
 		{
 			remap = _resolveRemap(geometry, *_palette);
 		}
-		const auto createLayout = [](const Geometry::SurfaceMesh &mesh) -> std::optional<LayoutBuffer> {
+		const auto createLayout = [](const Geometry::SurfaceMesh &mesh) -> std::optional<MeshBuffer> {
 			if (mesh.empty())
 			{
 				return {};
 			}
-			LayoutBuffer layout;
-			layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			MeshBuffer layout;
+			layout.vertexBuffer().setLayout(MeshVertexLayout::voxel());
 			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 			layout.vertexBuffer().bind(mesh.vertexBuffer());
 			layout.indexBuffer().bind(mesh.indexBuffer());
@@ -128,12 +129,12 @@ namespace spk::Voxel
 		return _geometry ? &*_geometry : nullptr;
 	}
 
-	const LayoutBuffer *Renderer::opaqueLayout() const noexcept
+	const MeshBuffer *Renderer::opaqueLayout() const noexcept
 	{
 		return _opaqueLayout ? &*_opaqueLayout : nullptr;
 	}
 
-	const LayoutBuffer *Renderer::translucentLayout() const noexcept
+	const MeshBuffer *Renderer::translucentLayout() const noexcept
 	{
 		return _translucentLayout ? &*_translucentLayout : nullptr;
 	}

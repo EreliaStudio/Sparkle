@@ -8,6 +8,7 @@
 
 #include "core/context/render_context.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 
 namespace spk
@@ -57,7 +58,7 @@ namespace spk
 		const auto mesh = _quad(resolution);
 		if (!mesh.empty())
 		{
-			_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout.vertexBuffer().setLayout(MeshVertexLayout::texture2D());
 			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 			_layout.vertexBuffer().bind(mesh.vertexBuffer());
 			_layout.indexBuffer().bind(mesh.indexBuffer());

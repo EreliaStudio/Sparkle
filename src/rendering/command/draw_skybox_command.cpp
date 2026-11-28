@@ -7,6 +7,7 @@
 
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
 
 namespace spk
@@ -77,7 +78,7 @@ namespace spk
 		const auto mesh = _buildMesh(sections);
 		if (!mesh.empty())
 		{
-			_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout.vertexBuffer().setLayout(MeshVertexLayout::texture3D());
 			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 			_layout.vertexBuffer().bind(mesh.vertexBuffer());
 			_layout.indexBuffer().bind(mesh.indexBuffer());

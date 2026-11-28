@@ -10,6 +10,7 @@
 
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
 
 namespace spk
@@ -83,13 +84,13 @@ namespace spk
 		return result;
 	}
 
-	LayoutBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
+	MeshBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
 	{
-		LayoutBuffer layout;
+		MeshBuffer layout;
 		const auto &mesh = mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
 		if (!mesh.empty())
 		{
-			layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			layout.vertexBuffer().setLayout(MeshVertexLayout::voxel());
 			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 			layout.vertexBuffer().bind(mesh.vertexBuffer());
 			layout.indexBuffer().bind(mesh.indexBuffer());
@@ -118,7 +119,7 @@ namespace spk
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode,
-		const LayoutBuffer &layout) :
+		const MeshBuffer &layout) :
 		DrawVoxelCommand(
 			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode, layout)
 	{
@@ -145,7 +146,7 @@ namespace spk
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode,
-		const LayoutBuffer &layout) :
+		const MeshBuffer &layout) :
 		_mode(mode),
 		_layout(layout),
 		_program(_sharedProgram(mode)),
