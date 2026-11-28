@@ -78,16 +78,16 @@ namespace spk::Voxel
 		{
 			remap = _resolveRemap(geometry, *_palette);
 		}
-		const auto createLayout = [](const Geometry::SurfaceMesh &mesh) -> std::shared_ptr<const LayoutBuffer> {
+		const auto createLayout = [](const Geometry::SurfaceMesh &mesh) -> std::optional<LayoutBuffer> {
 			if (mesh.empty())
 			{
 				return {};
 			}
-			auto layout = std::make_shared<LayoutBuffer>();
-			layout->vertexBuffer().setLayout(mesh.vertexLayout());
-			layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			layout->vertexBuffer().bind(mesh.vertexBuffer());
-			layout->indexBuffer().bind(mesh.indexBuffer());
+			LayoutBuffer layout;
+			layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			layout.vertexBuffer().bind(mesh.vertexBuffer());
+			layout.indexBuffer().bind(mesh.indexBuffer());
 			return layout;
 		};
 		auto opaque = createLayout(geometry.opaqueMesh());
@@ -128,14 +128,14 @@ namespace spk::Voxel
 		return _geometry ? &*_geometry : nullptr;
 	}
 
-	const std::shared_ptr<const LayoutBuffer> &Renderer::opaqueLayout() const noexcept
+	const LayoutBuffer *Renderer::opaqueLayout() const noexcept
 	{
-		return _opaqueLayout;
+		return _opaqueLayout ? &*_opaqueLayout : nullptr;
 	}
 
-	const std::shared_ptr<const LayoutBuffer> &Renderer::translucentLayout() const noexcept
+	const LayoutBuffer *Renderer::translucentLayout() const noexcept
 	{
-		return _translucentLayout;
+		return _translucentLayout ? &*_translucentLayout : nullptr;
 	}
 
 	const spk::Palette *Renderer::palette() const noexcept

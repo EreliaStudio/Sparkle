@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,8 +18,8 @@ namespace spk::Voxel
 	{
 	private:
 		std::optional<Geometry> _geometry;
-		std::shared_ptr<const LayoutBuffer> _opaqueLayout;
-		std::shared_ptr<const LayoutBuffer> _translucentLayout;
+		std::optional<LayoutBuffer> _opaqueLayout;
+		std::optional<LayoutBuffer> _translucentLayout;
 		std::optional<spk::Palette> _palette;
 		std::vector<std::uint32_t> _materialRemap;
 
@@ -37,8 +36,8 @@ namespace spk::Voxel
 		void clearPalette() noexcept;
 
 		[[nodiscard]] const Geometry *geometry() const noexcept;
-		[[nodiscard]] const std::shared_ptr<const LayoutBuffer> &opaqueLayout() const noexcept;
-		[[nodiscard]] const std::shared_ptr<const LayoutBuffer> &translucentLayout() const noexcept;
+		[[nodiscard]] const LayoutBuffer *opaqueLayout() const noexcept;
+		[[nodiscard]] const LayoutBuffer *translucentLayout() const noexcept;
 		[[nodiscard]] const spk::Palette *palette() const noexcept;
 		[[nodiscard]] const std::vector<std::uint32_t> &materialRemap() const noexcept;
 	};

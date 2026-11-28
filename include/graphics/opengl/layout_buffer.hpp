@@ -17,12 +17,12 @@ namespace spk
 
 	public:
 		LayoutBuffer();
-		LayoutBuffer(const LayoutBuffer &) = delete;
-		LayoutBuffer(LayoutBuffer &&) = delete;
+		LayoutBuffer(const LayoutBuffer &) = default;
+		LayoutBuffer(LayoutBuffer &&) = default;
 		~LayoutBuffer() = default;
 
-		LayoutBuffer &operator=(const LayoutBuffer &) = delete;
-		LayoutBuffer &operator=(LayoutBuffer &&) = delete;
+		LayoutBuffer &operator=(const LayoutBuffer &) = default;
+		LayoutBuffer &operator=(LayoutBuffer &&) = default;
 
 		void activate(RenderContext &context) const;
 		void validate() noexcept;

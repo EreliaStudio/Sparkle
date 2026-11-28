@@ -90,9 +90,10 @@ namespace spk
 		Matrix4x4 model,
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
-		Mode mode) :
+		Mode mode,
+		const LayoutBuffer *layout) :
 		DrawVoxelCommand(
-			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode)
+			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode, layout)
 	{
 	}
 
@@ -104,9 +105,9 @@ namespace spk
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode,
-		std::shared_ptr<const LayoutBuffer> layout) :
+		const LayoutBuffer *layout) :
 		_mode(mode),
-		_layout(std::move(layout)),
+		_layout(layout != nullptr ? std::optional<LayoutBuffer>(*layout) : std::nullopt),
 		_program(_sharedProgram(mode)),
 		_instances(InstanceBinding, 0, sizeof(Matrix4x4)),
 		_materials(MaterialBinding, 0, sizeof(MaterialData)),
@@ -119,12 +120,11 @@ namespace spk
 		const auto &mesh = _mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
 		if (!_layout && !mesh.empty())
 		{
-			auto buffers = std::make_shared<LayoutBuffer>();
-			buffers->vertexBuffer().setLayout(mesh.vertexLayout());
-			buffers->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			buffers->vertexBuffer().bind(mesh.vertexBuffer());
-			buffers->indexBuffer().bind(mesh.indexBuffer());
-			_layout = std::move(buffers);
+			_layout.emplace();
+			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout->vertexBuffer().bind(mesh.vertexBuffer());
+			_layout->indexBuffer().bind(mesh.indexBuffer());
 		}
 		if (_layout && (mesh.empty() || _layout->vertexBuffer().buffer() == nullptr || _layout->indexBuffer().buffer() == nullptr ||
 						_layout->vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||

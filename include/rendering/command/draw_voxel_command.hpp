@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <type_traits>
 #include <vector>
 
@@ -48,7 +49,7 @@ namespace spk
 		static constexpr std::size_t SlotOpacityBinding = 5;
 
 		Mode _mode;
-		std::shared_ptr<const LayoutBuffer> _layout;
+		std::optional<LayoutBuffer> _layout;
 		Program _program;
 		ShaderStorageBuffer _instances;
 		ShaderStorageBuffer _materials;
@@ -71,7 +72,7 @@ namespace spk
 			std::shared_ptr<const Lighting::System> lighting,
 			std::shared_ptr<const CameraUniformRenderCommand> camera = {},
 			Mode mode = Mode::Opaque,
-			std::shared_ptr<const LayoutBuffer> layout = {});
+			const LayoutBuffer *layout = nullptr);
 		DrawVoxelCommand(
 			Voxel::Geometry geometry,
 			const Palette &palette,
@@ -79,7 +80,8 @@ namespace spk
 			Matrix4x4 model,
 			std::shared_ptr<const Lighting::System> lighting,
 			std::shared_ptr<const CameraUniformRenderCommand> camera = {},
-			Mode mode = Mode::Opaque);
+			Mode mode = Mode::Opaque,
+			const LayoutBuffer *layout = nullptr);
 
 		void execute(RenderContext &context) const override;
 	};
