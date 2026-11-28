@@ -486,7 +486,7 @@ TEST(VoxelRendererTest, InstancedDrawRendersBothModelPositions)
 		layout.indexBuffer().bind(mesh.indexBuffer());
 		return spk::DrawVoxelCommand(
 			geometry, makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding,
-			spk::DrawVoxelCommand::Mode::Opaque, &layout);
+			spk::DrawVoxelCommand::Mode::Opaque, layout);
 	}();
 	command.execute(gl.renderContext());
 

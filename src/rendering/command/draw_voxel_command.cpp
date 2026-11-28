@@ -83,6 +83,33 @@ namespace spk
 		return result;
 	}
 
+	LayoutBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
+	{
+		LayoutBuffer layout;
+		const auto &mesh = mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
+		if (!mesh.empty())
+		{
+			layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			layout.vertexBuffer().bind(mesh.vertexBuffer());
+			layout.indexBuffer().bind(mesh.indexBuffer());
+		}
+		return layout;
+	}
+
+	DrawVoxelCommand::DrawVoxelCommand(
+		Voxel::Geometry geometry,
+		const Palette &palette,
+		std::vector<std::uint32_t> materialRemap,
+		Matrix4x4 model,
+		std::shared_ptr<const Lighting::System> lighting,
+		std::shared_ptr<const CameraUniformRenderCommand> camera,
+		Mode mode) :
+		DrawVoxelCommand(
+			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode)
+	{
+	}
+
 	DrawVoxelCommand::DrawVoxelCommand(
 		Voxel::Geometry geometry,
 		const Palette &palette,
@@ -91,7 +118,7 @@ namespace spk
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode,
-		const LayoutBuffer *layout) :
+		const LayoutBuffer &layout) :
 		DrawVoxelCommand(
 			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode, layout)
 	{
@@ -104,10 +131,23 @@ namespace spk
 		std::vector<Matrix4x4> models,
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
+		Mode mode) :
+		DrawVoxelCommand(
+			geometry, palette, std::move(materialRemap), std::move(models), std::move(lighting), std::move(camera), mode, _buildLayout(geometry, mode))
+	{
+	}
+
+	DrawVoxelCommand::DrawVoxelCommand(
+		Voxel::Geometry geometry,
+		const Palette &palette,
+		std::vector<std::uint32_t> materialRemap,
+		std::vector<Matrix4x4> models,
+		std::shared_ptr<const Lighting::System> lighting,
+		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode,
-		const LayoutBuffer *layout) :
+		const LayoutBuffer &layout) :
 		_mode(mode),
-		_layout(layout != nullptr ? std::optional<LayoutBuffer>(*layout) : std::nullopt),
+		_layout(layout),
 		_program(_sharedProgram(mode)),
 		_instances(InstanceBinding, 0, sizeof(Matrix4x4)),
 		_materials(MaterialBinding, 0, sizeof(MaterialData)),
@@ -118,17 +158,16 @@ namespace spk
 		_camera(std::move(camera))
 	{
 		const auto &mesh = _mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
-		if (!_layout && !mesh.empty())
+		if (mesh.empty())
 		{
-			_layout.emplace();
-			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
-			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			_layout->vertexBuffer().bind(mesh.vertexBuffer());
-			_layout->indexBuffer().bind(mesh.indexBuffer());
+			if (_layout.vertexBuffer().size() != 0 || _layout.indexBuffer().size() != 0)
+			{
+				throw spk::Exception("Voxel draw: layout does not match the empty mesh");
+			}
 		}
-		if (_layout && (mesh.empty() || _layout->vertexBuffer().buffer() == nullptr || _layout->indexBuffer().buffer() == nullptr ||
-						_layout->vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||
-						_layout->indexBuffer().buffer()->data().data() != mesh.indexBuffer().data().data()))
+		else if (_layout.vertexBuffer().buffer() == nullptr || _layout.indexBuffer().buffer() == nullptr ||
+				 _layout.vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||
+				 _layout.indexBuffer().buffer()->data().data() != mesh.indexBuffer().data().data())
 		{
 			throw spk::Exception("Voxel draw: layout does not match the mesh publications");
 		}
@@ -181,7 +220,7 @@ namespace spk
 
 	void DrawVoxelCommand::execute(RenderContext &context) const
 	{
-		if (!_layout)
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -214,8 +253,8 @@ namespace spk
 		_lighting->activate(context);
 		const auto shadows = _lighting->activateShadows(context);
 		_albedo.activate(context);
-		_layout->activate(context);
+		_layout.activate(context);
 		_program.renderInstanced(
-			Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count(), _instances.dynamicElementCount());
+			Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count(), _instances.dynamicElementCount());
 	}
 }

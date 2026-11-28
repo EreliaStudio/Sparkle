@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <type_traits>
 #include <vector>
 
@@ -49,7 +48,7 @@ namespace spk
 		static constexpr std::size_t SlotOpacityBinding = 5;
 
 		Mode _mode;
-		std::optional<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		Program _program;
 		ShaderStorageBuffer _instances;
 		ShaderStorageBuffer _materials;
@@ -59,6 +58,7 @@ namespace spk
 		std::shared_ptr<const Lighting::System> _lighting;
 		std::shared_ptr<const CameraUniformRenderCommand> _camera;
 
+		[[nodiscard]] static LayoutBuffer _buildLayout(const Voxel::Geometry &geometry, Mode mode);
 		[[nodiscard]] static Program &_sharedProgram(Mode mode);
 		[[nodiscard]] static std::vector<MaterialData> _resolveMaterials(
 			const Palette &palette, Texture::Handle &atlas);
@@ -71,8 +71,16 @@ namespace spk
 			std::vector<Matrix4x4> models,
 			std::shared_ptr<const Lighting::System> lighting,
 			std::shared_ptr<const CameraUniformRenderCommand> camera = {},
-			Mode mode = Mode::Opaque,
-			const LayoutBuffer *layout = nullptr);
+			Mode mode = Mode::Opaque);
+		DrawVoxelCommand(
+			Voxel::Geometry geometry,
+			const Palette &palette,
+			std::vector<std::uint32_t> materialRemap,
+			std::vector<Matrix4x4> models,
+			std::shared_ptr<const Lighting::System> lighting,
+			std::shared_ptr<const CameraUniformRenderCommand> camera,
+			Mode mode,
+			const LayoutBuffer &layout);
 		DrawVoxelCommand(
 			Voxel::Geometry geometry,
 			const Palette &palette,
@@ -80,8 +88,16 @@ namespace spk
 			Matrix4x4 model,
 			std::shared_ptr<const Lighting::System> lighting,
 			std::shared_ptr<const CameraUniformRenderCommand> camera = {},
-			Mode mode = Mode::Opaque,
-			const LayoutBuffer *layout = nullptr);
+			Mode mode = Mode::Opaque);
+		DrawVoxelCommand(
+			Voxel::Geometry geometry,
+			const Palette &palette,
+			std::vector<std::uint32_t> materialRemap,
+			Matrix4x4 model,
+			std::shared_ptr<const Lighting::System> lighting,
+			std::shared_ptr<const CameraUniformRenderCommand> camera,
+			Mode mode,
+			const LayoutBuffer &layout);
 
 		void execute(RenderContext &context) const override;
 	};
