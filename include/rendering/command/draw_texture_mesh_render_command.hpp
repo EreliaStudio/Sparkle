@@ -1,8 +1,11 @@
 #pragma once
 
+#include <memory>
+
 #include <cstddef>
 
 #include "geometry/texture_mesh_2d.hpp"
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "rendering/render_command.hpp"
 
@@ -16,7 +19,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		TextureMesh2D _mesh;
+		std::shared_ptr<LayoutBuffer> _layout;
 		Sampler _sampler;
 		bool _presentSRGB = false;
 

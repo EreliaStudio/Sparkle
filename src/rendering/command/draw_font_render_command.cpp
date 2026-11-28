@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "graphics/internal/resource.hpp"
-#include "graphics/opengl/mesh_layout.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -27,10 +26,17 @@ namespace spk
 		return *program;
 	}
 	DrawFontRenderCommand::DrawFontRenderCommand(Texture::Handle atlas, TextureMesh2D mesh, Color glyphColor, Color outlineColor, float threshold) :
-		_mesh(std::move(mesh)),
+		_layout(std::make_shared<LayoutBuffer>()),
 		_data{glyphColor, outlineColor, threshold, {}},
 		_sampler(AtlasSamplerBindingPoint)
 	{
+		if (!mesh.empty())
+		{
+			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout->vertexBuffer().bind(mesh.vertexBuffer());
+			_layout->indexBuffer().bind(mesh.indexBuffer());
+		}
 		if (!atlas)
 		{
 			throw std::invalid_argument("DrawFontRenderCommand atlas cannot be null");
@@ -45,7 +51,7 @@ namespace spk
 	}
 	void DrawFontRenderCommand::execute(RenderContext &context) const
 	{
-		if (_mesh.empty())
+		if (_layout->indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -57,7 +63,7 @@ namespace spk
 		auto &p = _sharedProgram();
 		p.activate(context);
 		_sampler.activate(context);
-		MeshLayout::obtain(_mesh)->activate(context);
-		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
+		_layout->activate(context);
+		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
 	}
 }

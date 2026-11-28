@@ -8,7 +8,6 @@
 
 #include "core/context/render_context.hpp"
 #include "graphics/internal/resource.hpp"
-#include "graphics/opengl/mesh_layout.hpp"
 #include "graphics/opengl/program.hpp"
 
 namespace spk
@@ -48,13 +47,21 @@ namespace spk
 		Texture::Handle revealage,
 		Vector2UInt resolution,
 		float exposure) :
-		_mesh(_quad(resolution)),
+		_layout(std::make_shared<LayoutBuffer>()),
 		_opaque(0),
 		_accumulation(1),
 		_revealage(2),
 		_viewport({.anchor = {0, 0}, .size = resolution}),
 		_exposure(exposure)
 	{
+		const auto mesh = _quad(resolution);
+		if (!mesh.empty())
+		{
+			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout->vertexBuffer().bind(mesh.vertexBuffer());
+			_layout->indexBuffer().bind(mesh.indexBuffer());
+		}
 		_opaque.setTexture(std::move(opaque));
 		_accumulation.setTexture(std::move(accumulation));
 		_revealage.setTexture(std::move(revealage));
@@ -78,7 +85,7 @@ namespace spk
 		GLint programID = 0;
 		glGetIntegerv(GL_CURRENT_PROGRAM, &programID);
 		glUniform1f(glGetUniformLocation(static_cast<GLuint>(programID), "uExposure"), _exposure);
-		MeshLayout::obtain(_mesh)->activate(context);
-		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
+		_layout->activate(context);
+		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
 	}
 }

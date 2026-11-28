@@ -1,8 +1,11 @@
 #pragma once
 
+#include <memory>
+
 #include <cstddef>
 
 #include "geometry/texture_mesh_2d.hpp"
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/sprite_sheet.hpp"
 #include "math/rect2d.hpp"
@@ -32,7 +35,7 @@ namespace spk
 		static TextureMesh2D _mesh(Rect2D, Vector2UInt, float);
 		static Program &_sharedProgram();
 
-		TextureMesh2D _meshData;
+		std::shared_ptr<LayoutBuffer> _layout;
 		RenderData _data;
 		Sampler _sampler;
 

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <memory>
+
 #include <array>
 #include <cstddef>
 
 #include "geometry/texture_mesh_2d.hpp"
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/color.hpp"
 #include "graphics/font.hpp"
 #include "graphics/opengl/sampler.hpp"
@@ -31,7 +34,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		TextureMesh2D _mesh;
+		std::shared_ptr<LayoutBuffer> _layout;
 		FontRenderData _data;
 		Sampler _sampler;
 

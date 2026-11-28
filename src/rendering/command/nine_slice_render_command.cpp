@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "graphics/internal/resource.hpp"
-#include "graphics/opengl/mesh_layout.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -72,7 +71,7 @@ namespace spk
 		Rect2D rect,
 		Vector2UInt cornerSize,
 		float depth) :
-		_meshData(_mesh(rect, cornerSize, depth)),
+		_layout(std::make_shared<LayoutBuffer>()),
 		_data{
 			.geometry = {
 				rect.x,
@@ -82,6 +81,14 @@ namespace spk
 			.corner = {cornerSize.x, cornerSize.y, 0, 0}},
 		_sampler(TextureSamplerBindingPoint)
 	{
+		const auto mesh = _mesh(rect, cornerSize, depth);
+		if (!mesh.empty())
+		{
+			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout->vertexBuffer().bind(mesh.vertexBuffer());
+			_layout->indexBuffer().bind(mesh.indexBuffer());
+		}
 		const SpriteSheet &sheet = _sheet(spriteSheet);
 		_sampler.setTexture(sheet.handle());
 		_sampler.validate();
@@ -89,7 +96,7 @@ namespace spk
 
 	void NineSliceRenderCommand::execute(RenderContext &context) const
 	{
-		if (_meshData.empty())
+		if (_layout->indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -101,7 +108,7 @@ namespace spk
 		auto &program = _sharedProgram();
 		program.activate(context);
 		_sampler.activate(context);
-		MeshLayout::obtain(_meshData)->activate(context);
-		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _meshData.indexCount());
+		_layout->activate(context);
+		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
 	}
 }

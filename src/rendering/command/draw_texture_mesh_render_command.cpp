@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "graphics/internal/resource.hpp"
-#include "graphics/opengl/mesh_layout.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/texture.hpp"
@@ -29,10 +28,17 @@ namespace spk
 		return *program;
 	}
 	DrawTextureMeshRenderCommand::DrawTextureMeshRenderCommand(Texture::Handle texture, TextureMesh2D mesh, bool presentSRGB) :
-		_mesh(std::move(mesh)),
+		_layout(std::make_shared<LayoutBuffer>()),
 		_sampler(TextureSamplerBindingPoint),
 		_presentSRGB(presentSRGB)
 	{
+		if (!mesh.empty())
+		{
+			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout->vertexBuffer().bind(mesh.vertexBuffer());
+			_layout->indexBuffer().bind(mesh.indexBuffer());
+		}
 		if (!texture)
 		{
 			throw std::invalid_argument("DrawTextureMeshRenderCommand texture cannot be null");
@@ -47,7 +53,7 @@ namespace spk
 	}
 	void DrawTextureMeshRenderCommand::execute(RenderContext &context) const
 	{
-		if (_mesh.empty())
+		if (_layout->indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -61,7 +67,7 @@ namespace spk
 		p.activate(context);
 		Uniform<bool>("uEncodeSRGB", _presentSRGB && !srgbTarget).activate(context);
 		_sampler.activate(context);
-		MeshLayout::obtain(_mesh)->activate(context);
-		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
+		_layout->activate(context);
+		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
 	}
 }
