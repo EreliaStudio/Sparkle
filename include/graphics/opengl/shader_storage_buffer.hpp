@@ -133,7 +133,7 @@ namespace spk
 			}
 
 			const auto dynamicAddress =
-				reinterpret_cast<std::uintptr_t>(_data() + content._fixedPartSize);
+				reinterpret_cast<std::uintptr_t>((content._fixedPartSize == 0 ? _data() : _data() + content._fixedPartSize));
 
 			if (dynamicAddress % alignof(TDynamicElement) != 0)
 			{
@@ -181,14 +181,14 @@ namespace spk
 			{
 				return {
 					.nbElement = content.dynamicElementCount(),
-					.dynamicArray = reinterpret_cast<const TDynamicElement *>(_data() + content._fixedPartSize)};
+					.dynamicArray = reinterpret_cast<const TDynamicElement *>((content._fixedPartSize == 0 ? _data() : _data() + content._fixedPartSize))};
 			}
 			else
 			{
 				return {
 					.fixedPart = *reinterpret_cast<const TFixedPart *>(_data()),
 					.nbElement = content.dynamicElementCount(),
-					.dynamicArray = reinterpret_cast<const TDynamicElement *>(_data() + content._fixedPartSize)};
+					.dynamicArray = reinterpret_cast<const TDynamicElement *>((content._fixedPartSize == 0 ? _data() : _data() + content._fixedPartSize))};
 			}
 		}
 

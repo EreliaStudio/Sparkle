@@ -290,7 +290,7 @@ namespace spk::Voxel
 			throw spk::Exception("Voxel Volume stream append overflows");
 		}
 		const auto start = writer.size();
-		writer.resize(start + length);
+		writer.resize(start + length, spk::ByteStream::Writer::Initialization::Uninitialized);
 		const auto data = writer.data().subspan(start, length);
 		writeWord(data, 0, VolumeStreamMagic);
 		writeWord(data, 4, VolumeStreamVersion);

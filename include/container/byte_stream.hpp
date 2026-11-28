@@ -3,7 +3,6 @@
 #include "container/capacity_pool.hpp"
 #include "exception.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -123,6 +122,10 @@ namespace spk
 				}
 				if (count != 0)
 				{
+					if (destination == nullptr)
+					{
+						throw spk::Exception("ByteStream read requires a destination.");
+					}
 					std::memcpy(destination, _buffer->memory + _begin + _cursor, count);
 				}
 				_cursor += count;
@@ -144,6 +147,10 @@ namespace spk
 				}
 				if (count != 0)
 				{
+					if (destination == nullptr)
+					{
+						throw spk::Exception("ByteStream read requires a destination.");
+					}
 					std::memcpy(destination, _buffer->memory + _begin + offset, count);
 				}
 			}

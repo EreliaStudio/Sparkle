@@ -9,6 +9,7 @@
 #include <numeric>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 #include "container/byte_stream.hpp"
@@ -23,6 +24,8 @@ namespace spk
 	public:
 		using Vertex = TVertexType;
 		using Index = std::uint32_t;
+
+		static_assert(std::is_trivially_copyable_v<Vertex>);
 
 	private:
 		std::shared_ptr<const MeshData> _content;
