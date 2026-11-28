@@ -24,14 +24,7 @@ namespace
 	class SimpleMesh final : public spk::Mesh<SimpleVertex>
 	{
 	public:
-		class Builder final : public spk::Mesh<SimpleVertex>::Builder<SimpleMesh>
-		{
-		private:
-			void _setupAttributes(spk::VertexLayout &buffer) override
-			{
-				buffer.addAttribute(0, spk::VertexLayout::Attribute::Type::Float, 2);
-			}
-		};
+		using Builder = spk::Mesh<SimpleVertex>::Builder<SimpleMesh>;
 	};
 
 	class BoundaryMesh final : public spk::Mesh<SimpleVertex>
@@ -40,33 +33,12 @@ namespace
 		class Builder final : public spk::Mesh<SimpleVertex>::Builder<BoundaryMesh>
 		{
 		private:
-			void _setupAttributes(spk::VertexLayout &buffer) override
-			{
-				buffer.addAttribute(0, spk::VertexLayout::Attribute::Type::Float, 2);
-			}
-
 			[[nodiscard]] std::size_t _vertexCount() const override
 			{
 				return static_cast<std::size_t>(std::numeric_limits<Index>::max()) + 1;
 			}
 		};
 	};
-
-	template <typename MeshType>
-	void expectStandardAttribute(
-		const MeshType &mesh,
-		std::size_t index,
-		std::uint32_t location,
-		std::uint32_t components,
-		std::size_t offset)
-	{
-		const auto attributes = mesh.vertexLayout().attributes();
-		ASSERT_GT(attributes.size(), index);
-		EXPECT_EQ(attributes[index].attribute.location, location);
-		EXPECT_EQ(attributes[index].attribute.type, spk::VertexLayout::Attribute::Type::Float);
-		EXPECT_EQ(attributes[index].attribute.componentCount, components);
-		EXPECT_EQ(attributes[index].offset, offset);
-	}
 }
 
 TEST(MeshTest, DefaultMeshIsEmptyAndHasNoReadableContent)
@@ -92,7 +64,7 @@ TEST(MeshTest, BuilderReservesBuildsQuadAndPreservesManualIndexOrder)
 	EXPECT_EQ(mesh.vertexCount(), 3u);
 	EXPECT_EQ(mesh.indexCount(), 3u);
 	EXPECT_FALSE(mesh.empty());
-	EXPECT_EQ(mesh.vertexLayout().stride(), sizeof(SimpleVertex));
+	EXPECT_EQ(mesh.vertexBuffer().size(), mesh.vertexCount() * sizeof(SimpleVertex));
 	EXPECT_EQ(mesh.vertices()[1].x, 1.0f);
 	const auto indices = mesh.indices();
 	EXPECT_EQ(indices[0], third);
@@ -100,12 +72,12 @@ TEST(MeshTest, BuilderReservesBuildsQuadAndPreservesManualIndexOrder)
 	EXPECT_EQ(indices[2], first);
 }
 
-TEST(MeshTest, EmptyBuiltMeshHasLayoutAndSharedCopiesRetainContent)
+TEST(MeshTest, EmptyBuiltMeshAndSharedCopiesRetainContent)
 {
 	SimpleMesh mesh = std::move(SimpleMesh::Builder{}).build();
 	EXPECT_TRUE(mesh.empty());
 	EXPECT_NO_THROW((void)mesh.content());
-	EXPECT_EQ(mesh.vertexLayout().stride(), sizeof(SimpleVertex));
+	EXPECT_EQ(mesh.vertexBuffer().size(), mesh.vertexCount() * sizeof(SimpleVertex));
 
 	SimpleMesh copy = mesh;
 	EXPECT_EQ(copy.vertexCount(), 0u);
@@ -123,7 +95,7 @@ TEST(MeshTest, MissingVertexIndicesAndConsumedBuilderAreRejected)
 	EXPECT_THROW(builder.reserve(1, 1), std::logic_error);
 }
 
-TEST(ColorMesh2DTest, QuadRetainsPayloadIndicesAndExpectedAttributeLayout)
+TEST(ColorMesh2DTest, QuadRetainsPayloadAndIndices)
 {
 	spk::ColorMesh2D::Builder builder;
 	const spk::Color red{1.0f, 0.0f, 0.0f, 0.5f};
@@ -140,10 +112,7 @@ TEST(ColorMesh2DTest, QuadRetainsPayloadIndicesAndExpectedAttributeLayout)
 	EXPECT_EQ(vertices[2].position, spk::Vector2(3.0f, 2.0f));
 	EXPECT_FLOAT_EQ(vertices[2].depth, -1.0f);
 	EXPECT_EQ(vertices[2].color, red);
-	expectStandardAttribute(mesh, 0, 0, 2, 0);
-	expectStandardAttribute(mesh, 1, 1, 1, sizeof(float) * 2);
-	expectStandardAttribute(mesh, 2, 2, 4, sizeof(float) * 3);
-	EXPECT_EQ(mesh.vertexLayout().stride(), sizeof(spk::ColorVertex2D));
+	EXPECT_EQ(mesh.vertexBuffer().size(), mesh.vertexCount() * sizeof(spk::ColorVertex2D));
 }
 
 TEST(ColorMesh2DTest, OneVertexAndMultipleShapesRetainCountsAcrossCopiesAndMoves)
@@ -158,7 +127,7 @@ TEST(ColorMesh2DTest, OneVertexAndMultipleShapesRetainCountsAcrossCopiesAndMoves
 	EXPECT_EQ(moved.vertexCount(), 1u);
 }
 
-TEST(TextureMesh2DTest, PayloadAllowsBoundaryAndOutsideUVsWithExpectedLayout)
+TEST(TextureMesh2DTest, PayloadAllowsBoundaryAndOutsideUVs)
 {
 	spk::TextureMesh2D::Builder builder;
 	const auto a = builder.addVertex({{0.0f, 0.0f}, 0.25f, {-1.0f, 0.0f}});
@@ -169,13 +138,10 @@ TEST(TextureMesh2DTest, PayloadAllowsBoundaryAndOutsideUVsWithExpectedLayout)
 	const auto vertices = mesh.vertices();
 	EXPECT_EQ(vertices[0].uv, spk::Vector2(-1.0f, 0.0f));
 	EXPECT_EQ(vertices[2].uv, spk::Vector2(0.0f, 2.0f));
-	expectStandardAttribute(mesh, 0, 0, 2, 0);
-	expectStandardAttribute(mesh, 1, 1, 1, sizeof(float) * 2);
-	expectStandardAttribute(mesh, 2, 2, 2, sizeof(float) * 3);
-	EXPECT_EQ(mesh.vertexLayout().stride(), sizeof(spk::Texture2DVertex));
+	EXPECT_EQ(mesh.vertexBuffer().size(), mesh.vertexCount() * sizeof(spk::Texture2DVertex));
 }
 
-TEST(TextureMesh3DTest, PayloadNormalsWindingUVsAndLayoutArePreserved)
+TEST(TextureMesh3DTest, PayloadNormalsWindingAndUVsArePreserved)
 {
 	spk::TextureMesh3D::Builder builder;
 	const auto a = builder.addVertex({{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f}});
@@ -191,10 +157,7 @@ TEST(TextureMesh3DTest, PayloadNormalsWindingUVsAndLayoutArePreserved)
 	EXPECT_EQ(indices[0], a);
 	EXPECT_EQ(indices[1], c);
 	EXPECT_EQ(indices[2], b);
-	expectStandardAttribute(mesh, 0, 0, 3, 0);
-	expectStandardAttribute(mesh, 1, 1, 3, sizeof(float) * 3);
-	expectStandardAttribute(mesh, 2, 2, 2, sizeof(float) * 6);
-	EXPECT_EQ(mesh.vertexLayout().stride(), sizeof(spk::Texture3DVertex));
+	EXPECT_EQ(mesh.vertexBuffer().size(), mesh.vertexCount() * sizeof(spk::Texture3DVertex));
 }
 
 TEST(MeshTest, VertexIndexOverflowIsRejectedBeforeMutation)

@@ -72,7 +72,7 @@ TEST(ShadowMapMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVerti
 
 	EXPECT_EQ(shadow.vertexCount(), 4u);
 	EXPECT_EQ(shadow.indexCount(), 6u);
-	EXPECT_EQ(shadow.vertexLayout().stride(), sizeof(spk::Vector3));
+	EXPECT_EQ(shadow.vertexBuffer().size(), shadow.vertexCount() * sizeof(spk::Vector3));
 	const auto positions = shadow.vertices();
 	EXPECT_EQ(positions[2], (spk::Vector3{1.0f, 1.0f, 0.0f}));
 	const auto indices = shadow.indices();
@@ -111,7 +111,7 @@ TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoor
 			indices.append(source.indices().data(), source.indices().size_bytes());
 			const std::uint32_t invalid = 100u;
 			indices.edit(2 * sizeof(invalid), &invalid, sizeof(invalid));
-			_attachContent(std::make_shared<const spk::MeshData>(source.vertexBuffer(), std::move(indices).build(), source.vertexLayout()));
+			_attachContent(std::make_shared<const spk::MeshData>(source.vertexBuffer(), std::move(indices).build()));
 		}
 	};
 	const MalformedMesh invalidIndex(makeSourceMesh());

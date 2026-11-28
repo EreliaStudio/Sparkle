@@ -41,11 +41,9 @@ namespace spk
 		class Builder
 		{
 		private:
-			VertexLayout _layout;
 			bool _consumed = false;
 			ByteStream::Writer _vertices;
 			ByteStream::Writer _indices;
-			bool _attributesInitialized = false;
 
 			void _check() const
 			{
@@ -55,23 +53,7 @@ namespace spk
 				}
 			}
 
-			void _initializeAttributes()
-			{
-				if (_attributesInitialized)
-				{
-					return;
-				}
-
-				_setupAttributes(_layout);
-				if (_layout.stride() != sizeof(Vertex))
-				{
-					throw std::logic_error("Mesh vertex type does not match the layout stride");
-				}
-				_attributesInitialized = true;
-			}
-
 		protected:
-			virtual void _setupAttributes(VertexLayout &) = 0;
 			[[nodiscard]] virtual std::size_t _vertexCount() const
 			{
 				return _vertices.size() / sizeof(Vertex);
@@ -88,7 +70,6 @@ namespace spk
 			[[nodiscard]] Index addVertex(const Vertex &vertex)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t vertexCount = _vertexCount();
 
@@ -106,7 +87,6 @@ namespace spk
 			[[nodiscard]] Index addVertices(std::span<const Vertex> vertices)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t first = _vertexCount();
 				if (first > std::numeric_limits<Index>::max() ||
@@ -123,7 +103,6 @@ namespace spk
 			[[nodiscard]] Index addGeneratedVertices(std::size_t count, TGenerator &&generator)
 			{
 				_check();
-				_initializeAttributes();
 
 				const std::size_t first = _vertexCount();
 				if (first > std::numeric_limits<Index>::max() ||
@@ -217,7 +196,6 @@ namespace spk
 			void reserve(std::size_t vertexCount, std::size_t indexCount)
 			{
 				_check();
-				_initializeAttributes();
 
 				if (vertexCount > std::numeric_limits<std::size_t>::max() / sizeof(Vertex) || indexCount > std::numeric_limits<std::size_t>::max() / sizeof(Index))
 				{
@@ -232,14 +210,13 @@ namespace spk
 			[[nodiscard]] TMeshType build(TArgs &&...args) &&
 			{
 				_check();
-				_initializeAttributes();
 
 				auto vertices = std::move(_vertices).build();
 				auto indices = std::move(_indices).build();
 				_consumed = true;
 
 				TMeshType result(std::forward<TArgs>(args)...);
-				result._attachContent(std::make_shared<const MeshData>(std::move(vertices), std::move(indices), std::move(_layout)));
+				result._attachContent(std::make_shared<const MeshData>(std::move(vertices), std::move(indices)));
 
 				_setupMesh(result);
 
@@ -271,11 +248,6 @@ namespace spk
 		[[nodiscard]] const ByteStream &indexBuffer() const
 		{
 			return content().indexBuffer();
-		}
-
-		[[nodiscard]] const VertexLayout &vertexLayout() const
-		{
-			return content().vertexLayout();
 		}
 
 		[[nodiscard]] std::span<const Vertex> vertices() const

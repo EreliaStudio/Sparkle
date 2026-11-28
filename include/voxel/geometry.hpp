@@ -30,11 +30,7 @@ namespace spk::Voxel
 		class SurfaceMesh final : public spk::Mesh<Vertex>
 		{
 		public:
-			class Builder final : public spk::Mesh<Vertex>::Builder<SurfaceMesh>
-			{
-			private:
-				void _setupAttributes(spk::VertexLayout &buffer) override;
-			};
+			using Builder = spk::Mesh<Vertex>::Builder<SurfaceMesh>;
 		};
 
 	private:

@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "container/byte_stream.hpp"
-#include "geometry/vertex_layout.hpp"
 
 namespace spk
 {
@@ -18,13 +17,11 @@ namespace spk
 		const std::uint64_t _identifier = _nextIdentifier.fetch_add(1, std::memory_order_relaxed);
 		ByteStream _vertices;
 		ByteStream _indices;
-		VertexLayout _layout;
 
 	public:
-		MeshData(ByteStream vertices, ByteStream indices, VertexLayout layout) :
+		MeshData(ByteStream vertices, ByteStream indices) :
 			_vertices(std::move(vertices)),
-			_indices(std::move(indices)),
-			_layout(std::move(layout))
+			_indices(std::move(indices))
 		{
 		}
 
@@ -44,11 +41,6 @@ namespace spk
 		[[nodiscard]] const ByteStream &indexBuffer() const noexcept
 		{
 			return _indices;
-		}
-
-		[[nodiscard]] const VertexLayout &vertexLayout() const noexcept
-		{
-			return _layout;
 		}
 	};
 }

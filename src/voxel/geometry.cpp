@@ -7,15 +7,6 @@
 
 namespace spk::Voxel
 {
-	void Geometry::SurfaceMesh::Builder::_setupAttributes(spk::VertexLayout &buffer)
-	{
-		using Type = spk::VertexLayout::Attribute::Type;
-		buffer.addAttribute(0, Type::Float, 3);
-		buffer.addAttribute(1, Type::Float, 3);
-		buffer.addAttribute(2, Type::Float, 2);
-		buffer.addAttribute(3, Type::UnsignedInt, 1, spk::VertexLayout::Interpretation::Integer);
-	}
-
 	Geometry::Geometry() :
 		_data(std::make_shared<const Data>())
 	{

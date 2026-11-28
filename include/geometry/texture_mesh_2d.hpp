@@ -18,10 +18,6 @@ namespace spk
 	class TextureMesh2D : public Mesh<Texture2DVertex>
 	{
 	public:
-		class Builder : public Mesh<Texture2DVertex>::Builder<TextureMesh2D>
-		{
-		private:
-			void _setupAttributes(VertexLayout &vertexBuffer) override;
-		};
+		using Builder = Mesh<Texture2DVertex>::Builder<TextureMesh2D>;
 	};
 }

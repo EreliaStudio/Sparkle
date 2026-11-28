@@ -62,7 +62,6 @@ namespace spk::ShadowMap
 		class Builder final : public spk::Mesh<spk::Vector3>::Builder<Mesh>
 		{
 		private:
-			void _setupAttributes(spk::VertexLayout &buffer) override;
 			void _setupMesh(Mesh &mesh) override
 			{
 				mesh._bounds = std::make_shared<BoundsCache>();
