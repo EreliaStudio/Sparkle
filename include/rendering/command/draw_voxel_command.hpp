@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/opengl/shader_storage_buffer.hpp"
@@ -47,7 +48,7 @@ namespace spk
 		static constexpr std::size_t SlotOpacityBinding = 5;
 
 		Mode _mode;
-		Voxel::Geometry _geometry;
+		std::shared_ptr<const LayoutBuffer> _layout;
 		Program _program;
 		ShaderStorageBuffer _instances;
 		ShaderStorageBuffer _materials;
@@ -69,7 +70,8 @@ namespace spk
 			std::vector<Matrix4x4> models,
 			std::shared_ptr<const Lighting::System> lighting,
 			std::shared_ptr<const CameraUniformRenderCommand> camera = {},
-			Mode mode = Mode::Opaque);
+			Mode mode = Mode::Opaque,
+			std::shared_ptr<const LayoutBuffer> layout = {});
 		DrawVoxelCommand(
 			Voxel::Geometry geometry,
 			const Palette &palette,

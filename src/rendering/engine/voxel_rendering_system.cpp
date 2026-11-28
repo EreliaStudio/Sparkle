@@ -43,6 +43,8 @@ namespace spk::Voxel
 		struct Bucket
 		{
 			Geometry geometry;
+			std::shared_ptr<const LayoutBuffer> opaqueLayout;
+			std::shared_ptr<const LayoutBuffer> translucentLayout;
 			spk::Palette palette;
 			std::vector<std::uint32_t> materialRemap;
 			std::vector<spk::Matrix4x4> models;
@@ -70,7 +72,7 @@ namespace spk::Voxel
 			const auto [position, inserted] = indices.try_emplace(key, buckets.size());
 			if (inserted)
 			{
-				buckets.push_back({*renderer.geometry(), *renderer.palette(), renderer.materialRemap(), {model}});
+				buckets.push_back({*renderer.geometry(), renderer.opaqueLayout(), renderer.translucentLayout(), *renderer.palette(), renderer.materialRemap(), {model}});
 			}
 			else
 			{
@@ -114,11 +116,11 @@ namespace spk::Voxel
 		{
 			if (!bucket.geometry.opaqueMesh().empty())
 			{
-				builder.renderPass(spk::EngineView::OpaquePassKey).emplace<spk::DrawVoxelCommand>(bucket.geometry, bucket.palette, bucket.materialRemap, bucket.models, lighting, camera, spk::DrawVoxelCommand::Mode::Opaque);
+				builder.renderPass(spk::EngineView::OpaquePassKey).emplace<spk::DrawVoxelCommand>(bucket.geometry, bucket.palette, bucket.materialRemap, bucket.models, lighting, camera, spk::DrawVoxelCommand::Mode::Opaque, bucket.opaqueLayout);
 			}
 			if (!bucket.geometry.transparentMesh().empty())
 			{
-				builder.renderPass(spk::EngineView::WBOITPassKey).emplace<spk::DrawVoxelCommand>(std::move(bucket.geometry), bucket.palette, std::move(bucket.materialRemap), std::move(bucket.models), lighting, camera, spk::DrawVoxelCommand::Mode::Translucent);
+				builder.renderPass(spk::EngineView::WBOITPassKey).emplace<spk::DrawVoxelCommand>(std::move(bucket.geometry), bucket.palette, std::move(bucket.materialRemap), std::move(bucket.models), lighting, camera, spk::DrawVoxelCommand::Mode::Translucent, bucket.translucentLayout);
 			}
 		}
 	}
