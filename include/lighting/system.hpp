@@ -85,15 +85,12 @@ namespace spk::Lighting
 
 		struct ShadowBindings
 		{
-
-
 			ShaderStorageBuffer buffer{ShadowBindingPoint, 0, sizeof(ShadowData)};
 			std::vector<Sampler> samplers;
 			std::unique_ptr<ShaderStorageBuffer> historicalLights;
 		};
 
 	private:
-
 		ShaderStorageBuffer _lights;
 		Header _header;
 		std::vector<LightData> _lightData;

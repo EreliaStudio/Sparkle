@@ -49,10 +49,6 @@ namespace spk
 		Mode _mode;
 		Voxel::Geometry _geometry;
 		Program _program;
-
-
-
-
 		ShaderStorageBuffer _instances;
 		ShaderStorageBuffer _materials;
 		ShaderStorageBuffer _materialRemap;

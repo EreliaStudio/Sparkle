@@ -14,7 +14,7 @@ namespace spk
 		private:
 			struct Entry
 			{
-				std::unique_ptr<LayoutBuffer> layout;
+				std::shared_ptr<const LayoutBuffer> layout;
 				MeshData::DestructionContract contract;
 			};
 
@@ -28,17 +28,17 @@ namespace spk
 				_entries.erase(identifier);
 			}
 
-			const LayoutBuffer &obtain(const MeshData &mesh, const std::weak_ptr<MeshLayoutCollection> &owner)
+			std::shared_ptr<const LayoutBuffer> obtain(const MeshData &mesh, const std::weak_ptr<MeshLayoutCollection> &owner)
 			{
 				const std::scoped_lock lock(_mutex);
 				const auto identifier = mesh.identifier();
 				const auto found = _entries.find(identifier);
 				if (found != _entries.end())
 				{
-					return *found->second.layout;
+					return found->second.layout;
 				}
 
-				auto layout = std::make_unique<LayoutBuffer>();
+				auto layout = std::make_shared<LayoutBuffer>();
 				layout->vertexBuffer().setLayout(mesh.vertexLayout());
 				layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 				layout->vertexBuffer().bind(mesh.vertexBuffer());
@@ -50,12 +50,12 @@ namespace spk
 						collection->remove(identifier);
 					}
 				});
-				return *_entries.emplace(identifier, Entry{std::move(layout), std::move(contract)}).first->second.layout;
+				return _entries.emplace(identifier, Entry{std::move(layout), std::move(contract)}).first->second.layout;
 			}
 		};
 	}
 
-	const LayoutBuffer &MeshLayout::obtain(const MeshData &mesh)
+	std::shared_ptr<const LayoutBuffer> MeshLayout::obtain(const MeshData &mesh)
 	{
 		static const auto collection = std::make_shared<MeshLayoutCollection>();
 		return collection->obtain(mesh, collection);
