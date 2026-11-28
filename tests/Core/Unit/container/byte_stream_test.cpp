@@ -268,3 +268,86 @@ TEST(ByteStream, SharedBufferUsesCopyOnWrite)
 	EXPECT_EQ(copy.reader().get<std::uint32_t>(), 12u);
 	EXPECT_EQ(std::move(rebuild).build().reader().get<std::uint32_t>(), 34u);
 }
+
+TEST(ByteStream, ExplicitCapacityAndGrowthUseCapacityPool)
+{
+	spk::ByteStream::Writer writer;
+	EXPECT_EQ(writer.capacity(), 0u);
+	writer.reserve(65);
+	EXPECT_EQ(writer.capacity(), 128u);
+	EXPECT_TRUE(writer.empty());
+	writer << std::uint32_t{42};
+	const auto *first = writer.data().data();
+	writer.reserve(129);
+	EXPECT_EQ(writer.capacity(), 256u);
+	EXPECT_NE(writer.data().data(), first);
+	std::uint32_t value = 0;
+	std::memcpy(&value, writer.data().data(), sizeof(value));
+	EXPECT_EQ(value, 42u);
+	spk::ByteStream::Writer recycled(65);
+	recycled.resize(1);
+	EXPECT_EQ(recycled.data().data(), first);
+}
+
+TEST(ByteStream, ResizePreservesPrefixAndZerosNewBytesByDefault)
+{
+	spk::ByteStream::Writer writer(64);
+	writer.resize(4);
+	writer.data()[0] = std::byte{7};
+	writer.resize(2);
+	writer.resize(8);
+	EXPECT_EQ(writer.data()[0], std::byte{7});
+	for (std::size_t i = 1; i < writer.size(); ++i)
+	{
+		EXPECT_EQ(writer.data()[i], std::byte{0});
+	}
+	writer.resize(16, spk::ByteStream::Writer::Initialization::Uninitialized);
+	std::memset(writer.data().data() + 8, 3, 8);
+	EXPECT_EQ(std::move(writer).build().data()[15], std::byte{3});
+}
+
+TEST(ByteStream, WriterCopyLoadAndPublicationDoNotAliasWritableStorage)
+{
+	spk::ByteStream::Writer writer;
+	writer << std::uint32_t{12};
+	const auto *original = writer.data().data();
+	const auto stream = std::move(writer).build();
+	EXPECT_EQ(stream.data().data(), original);
+	EXPECT_THROW(writer.resize(4), spk::Exception);
+	EXPECT_THROW((void)writer.data(), spk::Exception);
+	EXPECT_THROW((void)std::move(writer).build(), spk::Exception);
+	spk::ByteStream::Writer copy(stream);
+	EXPECT_NE(copy.data().data(), original);
+	copy.data()[0] = std::byte{99};
+	copy.load(stream);
+	EXPECT_EQ(copy.data()[0], stream.data()[0]);
+	EXPECT_EQ(stream.data().data(), original);
+}
+
+TEST(ByteStream, SelfAppendSurvivesCapacityGrowth)
+{
+	spk::ByteStream::Writer writer(4);
+	writer << std::uint32_t{123};
+	writer.append(writer.data().data(), writer.size());
+	auto reader = std::move(writer).build().reader();
+	std::uint32_t first = 0;
+	std::uint32_t second = 0;
+	reader >> first >> second;
+	EXPECT_EQ(first, 123u);
+	EXPECT_EQ(second, first);
+}
+
+TEST(ByteStream, MovingSharedPublicationPreservesLiveReader)
+{
+	spk::ByteStream::Writer writer;
+	writer << std::uint32_t{73};
+	auto stream = std::move(writer).build();
+	auto reader = stream.reader();
+	spk::ByteStream::Writer next(std::move(stream));
+	EXPECT_TRUE(stream.empty());
+	const std::uint32_t replacement = 99;
+	next.edit(0, &replacement, sizeof(replacement));
+	std::uint32_t original = 0;
+	reader >> original;
+	EXPECT_EQ(original, 73u);
+}
