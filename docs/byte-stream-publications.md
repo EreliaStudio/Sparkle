@@ -19,6 +19,20 @@ A span is non-owning. Writers must not use a previously obtained writable span a
 
 Mesh builders construct vertex and index streams independently. Mesh copies share the same published data. GPU resource states own copies of the relevant streams, not pointers to external CPU handles. Binding a new publication increments the existing GPU resource generation; native OpenGL instances synchronize independently.
 
+All mesh builders and vertex layout descriptions are compiled into `sparkle::core`; they require neither Graphics nor an OpenGL context. A server may build and publish a mesh on a worker thread and transfer the resulting value to another thread. Only Graphics converts the layout description into an actual vertex array and GPU buffers.
+
+```cpp
+// Core: no graphics context required.
+spk::TextureMesh3D::Builder builder;
+// Add vertices and indices.
+auto mesh = std::move(builder).build();
+
+// Graphics: acquire the layout on demand, then activate it on a render context.
+spk::MeshLayout::obtain(mesh)->activate(context);
+```
+
+Graphics owns the layout cache. Copies of the same mesh obtain the same shared layout. The cache drops its ownership when the last mesh copy dies, but an independently retained layout handle keeps its resources and immutable streams alive. Native OpenGL allocations are managed by the existing GPU resource lifecycle on each context; no CPU builder creates or deletes a native resource. The pool recovers CPU allocations only after all mesh, reader and graphics owners have released their streams.
+
 The stream does not track GPU upload state, application-level versions, shader types or layout. Producers handle native layouts and padding. Native typed views must satisfy the alignment, object representation and lifetime requirements of their type.
 
 ## Pooling and growth

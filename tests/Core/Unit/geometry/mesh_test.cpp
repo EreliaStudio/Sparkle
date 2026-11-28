@@ -2,12 +2,14 @@
 
 #include <array>
 #include <cstdint>
+#include <future>
 #include <limits>
 #include <type_traits>
 #include <utility>
 
 #include "geometry/color_mesh_2d.hpp"
 #include "geometry/mesh.hpp"
+#include "geometry/shadow_mesh.hpp"
 #include "geometry/texture_mesh_2d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
@@ -309,4 +311,31 @@ TEST(MeshTest, PublishedMeshAllocationsReturnToTheirCapacityPools)
 	spk::ByteStream::Writer recycledVertices(1024 * sizeof(SimpleVertex));
 	recycledVertices.resize(sizeof(SimpleVertex));
 	EXPECT_EQ(recycledVertices.data().data(), vertexAddress);
+}
+
+TEST(MeshTest, HeadlessWorkerCanPublishSurfaceAndShadowMeshes)
+{
+	auto result = std::async(std::launch::async, [] {
+		spk::TextureMesh3D::Builder builder;
+		const auto a = builder.addVertex({{0, 0, 0}, {0, 0, 1}, {0, 0}});
+		const auto b = builder.addVertex({{1, 0, 0}, {0, 0, 1}, {1, 0}});
+		const auto c = builder.addVertex({{0, 1, 0}, {0, 0, 1}, {0, 1}});
+		builder.addTriangle(a, b, c);
+		auto surface = std::move(builder).build();
+		auto shadow = spk::ShadowMap::Mesh::from(surface, [](const spk::Texture3DVertex &vertex) {
+			return vertex.position;
+		});
+		return std::pair{std::move(surface), std::move(shadow)};
+	});
+	auto [surface, shadow] = result.get();
+	ASSERT_EQ(surface.vertexCount(), 3u);
+	ASSERT_EQ(shadow.vertexCount(), 3u);
+	EXPECT_EQ(surface.indexCount(), 3u);
+	EXPECT_EQ(shadow.indexCount(), 3u);
+	EXPECT_EQ(surface.vertices()[1].position, shadow.vertices()[1]);
+	auto publication = surface.vertexBuffer();
+	const auto *address = publication.data().data();
+	surface = {};
+	EXPECT_EQ(publication.data().data(), address);
+	EXPECT_EQ(publication.size(), 3 * sizeof(spk::Texture3DVertex));
 }
