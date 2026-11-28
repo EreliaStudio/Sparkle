@@ -527,10 +527,10 @@ Public data-only records and enums are tested with the class that consumes them.
 - **[throws `std::logic_error`]** Activate a vertex array without both buffers.
 - **[throws `std::overflow_error`]** Configured vertex stride exceeds `GLsizei`; **[throws `std::runtime_error`]** VAO creation failure.
 
-### `spk::LayoutBuffer`
+### `spk::MeshBuffer`
 
 - **Standard usage:** populate its vertex/index buffers, validate the linked vertex array, activate it, and verify const access plus synchronized generations.
-- Cover empty/default layout, repeated validation, clear-and-reconfigure, and non-copyable/non-movable compile-time guarantees.
+- Cover empty/default layout, repeated validation, clear-and-reconfigure, and shallow copy and move semantics.
 
 ### `spk::Sampler`
 

@@ -24,8 +24,9 @@
 #include "core/context/update_context.hpp"
 #include "engine/entity3d.hpp"
 #include "engine/transform3d.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
@@ -1165,7 +1166,7 @@ namespace
 				cameraBuffer.bind(cameraData);
 				cameraBuffer.activate(context);
 				program.activate(context);
-				spk::LayoutBuffer layout;
+				spk::MeshBuffer layout;
 				for (auto &[coordinate, entry] : scene.chunks)
 				{
 					(void)coordinate;
@@ -1185,7 +1186,7 @@ namespace
 						modelBuffer.activate(context);
 						if (layout.vertexBuffer().stride() == 0)
 						{
-							layout.vertexBuffer().setLayout(instance.mesh.vertexLayout());
+							layout.vertexBuffer().setLayout(spk::MeshVertexLayout::shadow());
 							layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 						}
 						layout.vertexBuffer().bind(instance.mesh.vertexBuffer());

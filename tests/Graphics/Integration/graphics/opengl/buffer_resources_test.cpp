@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "graphics/opengl/index_buffer.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/shader_storage_buffer.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
 #include "graphics/opengl/vertex_buffer.hpp"
@@ -383,11 +383,11 @@ TEST(ShaderStorageBufferTest, InvalidSizesTypesCountsAlignmentAndOverflowAreReje
 	EXPECT_THROW(writer.resize(std::numeric_limits<std::size_t>::max()), spk::Exception);
 }
 
-TEST(LayoutBufferTest, OwnsLinkedBuffersAndSupportsConstAccessAndRepeatedValidation)
+TEST(MeshBufferTest, OwnsLinkedBuffersAndSupportsConstAccessAndRepeatedValidation)
 {
-	static_assert(!std::is_copy_constructible_v<spk::LayoutBuffer>);
-	static_assert(!std::is_move_constructible_v<spk::LayoutBuffer>);
-	spk::LayoutBuffer layout;
+	static_assert(std::is_copy_constructible_v<spk::MeshBuffer>);
+	static_assert(std::is_move_constructible_v<spk::MeshBuffer>);
+	spk::MeshBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	auto vertices = makeWriter(sizeof(Vertex)).build();
@@ -401,11 +401,11 @@ TEST(LayoutBufferTest, OwnsLinkedBuffersAndSupportsConstAccessAndRepeatedValidat
 	EXPECT_EQ(constant.indexBuffer().count(), 1u);
 }
 
-TEST(LayoutBufferTest, ConfiguredLayoutActivatesVertexArrayAndBothGpuBuffers)
+TEST(MeshBufferTest, ConfiguredLayoutActivatesVertexArrayAndBothGpuBuffers)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
-	spk::LayoutBuffer layout;
+	spk::MeshBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	auto vertices = makeWriter(sizeof(Vertex)).build();
@@ -492,7 +492,7 @@ TEST(BufferGPUResourceTest, ReplacementPublicationUploadsThroughExistingHandle)
 	EXPECT_EQ(result, 77u);
 }
 
-TEST(LayoutBufferTest, ReplacementPublicationUploadsWithoutReconfiguringVertexArray)
+TEST(MeshBufferTest, ReplacementPublicationUploadsWithoutReconfiguringVertexArray)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
@@ -502,7 +502,7 @@ TEST(LayoutBufferTest, ReplacementPublicationUploadsWithoutReconfiguringVertexAr
 	spk::ByteStream::Writer indexBuilder;
 	indexBuilder << std::uint32_t{0};
 	auto indices = std::move(indexBuilder).build();
-	spk::LayoutBuffer layout;
+	spk::MeshBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(vertices);

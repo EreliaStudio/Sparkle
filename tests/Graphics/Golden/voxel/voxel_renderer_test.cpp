@@ -14,6 +14,7 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/image.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/opengl/shader_storage_buffer.hpp"
 #include "light/directional.hpp"
@@ -479,8 +480,8 @@ TEST(VoxelRendererTest, InstancedDrawRendersBothModelPositions)
 	const auto command = [&] {
 		const auto geometry = cubeGeometry();
 		const auto &mesh = geometry.opaqueMesh();
-		spk::LayoutBuffer layout;
-		layout.vertexBuffer().setLayout(mesh.vertexLayout());
+		spk::MeshBuffer layout;
+		layout.vertexBuffer().setLayout(spk::MeshVertexLayout::voxel());
 		layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 		layout.vertexBuffer().bind(mesh.vertexBuffer());
 		layout.indexBuffer().bind(mesh.indexBuffer());

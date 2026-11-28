@@ -4,7 +4,8 @@
 #include <cstring>
 
 #include "geometry/texture_mesh_3d.hpp"
-#include "graphics/opengl/layout_buffer.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace
@@ -23,8 +24,8 @@ namespace
 TEST(MeshBufferBindingTest, BindsEachPublicationWithoutCopying)
 {
 	auto mesh = makeMesh();
-	spk::LayoutBuffer layout;
-	layout.vertexBuffer().setLayout(mesh.vertexLayout());
+	spk::MeshBuffer layout;
+	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(mesh.vertexBuffer());
 	EXPECT_EQ(layout.vertexBuffer().buffer()->data().data(), mesh.vertexBuffer().data().data());
@@ -43,8 +44,8 @@ TEST(MeshBufferBindingTest, IndependentBuffersCanUploadAfterSourceMeshDestructio
 	auto mesh = makeMesh();
 	const auto *vertexAddress = mesh.vertexBuffer().data().data();
 	const auto *indexAddress = mesh.indexBuffer().data().data();
-	spk::LayoutBuffer layout;
-	layout.vertexBuffer().setLayout(mesh.vertexLayout());
+	spk::MeshBuffer layout;
+	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(mesh.vertexBuffer());
 	layout.indexBuffer().bind(mesh.indexBuffer());
@@ -67,8 +68,8 @@ TEST(MeshBufferBindingTest, RebindingVerticesDoesNotReplaceIndices)
 	openGL.reset();
 	const auto first = makeMesh();
 	const auto second = makeMesh(2.0f);
-	spk::LayoutBuffer layout;
-	layout.vertexBuffer().setLayout(first.vertexLayout());
+	spk::MeshBuffer layout;
+	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(first.vertexBuffer());
 	layout.indexBuffer().bind(first.indexBuffer());
@@ -96,8 +97,8 @@ TEST(MeshBufferBindingTest, UnbindingOneBufferRecyclesOnlyItsOwnPublication)
 	const auto indexSize = mesh.indexBuffer().size();
 	const auto *vertexAddress = mesh.vertexBuffer().data().data();
 	const auto *indexAddress = mesh.indexBuffer().data().data();
-	spk::LayoutBuffer layout;
-	layout.vertexBuffer().setLayout(mesh.vertexLayout());
+	spk::MeshBuffer layout;
+	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(mesh.vertexBuffer());
 	layout.indexBuffer().bind(mesh.indexBuffer());
@@ -127,17 +128,17 @@ TEST(MeshBufferBindingTest, ShallowLayoutCopyKeepsResourceIdentityAndPublication
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
 	const auto mesh = makeMesh();
-	spk::LayoutBuffer copy;
+	spk::MeshBuffer copy;
 	{
-		spk::LayoutBuffer original;
-		original.vertexBuffer().setLayout(mesh.vertexLayout());
+		spk::MeshBuffer original;
+		original.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 		original.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 		original.vertexBuffer().bind(mesh.vertexBuffer());
 		original.indexBuffer().bind(mesh.indexBuffer());
 		copy = original;
 		EXPECT_EQ(copy.vertexBuffer().identifier(), original.vertexBuffer().identifier());
 		EXPECT_EQ(copy.indexBuffer().identifier(), original.indexBuffer().identifier());
-		const spk::LayoutBuffer constructed(original);
+		const spk::MeshBuffer constructed(original);
 		EXPECT_EQ(constructed.vertexBuffer().identifier(), original.vertexBuffer().identifier());
 		EXPECT_EQ(constructed.indexBuffer().identifier(), original.indexBuffer().identifier());
 	}
@@ -152,8 +153,8 @@ TEST(MeshBufferBindingTest, ShallowCopiesObserveExplicitRebinding)
 {
 	const auto first = makeMesh();
 	const auto second = makeMesh(2.0f);
-	spk::LayoutBuffer layout;
-	layout.vertexBuffer().setLayout(first.vertexLayout());
+	spk::MeshBuffer layout;
+	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
 	layout.vertexBuffer().bind(first.vertexBuffer());
 	layout.indexBuffer().bind(first.indexBuffer());

@@ -19,7 +19,7 @@ A span is non-owning. Writers must not use a previously obtained writable span a
 
 Mesh builders construct vertex and index streams independently. Mesh copies share the same published data. GPU resource states own copies of the relevant streams, not pointers to external CPU handles. Binding a new publication increments the existing GPU resource generation; native OpenGL instances synchronize independently.
 
-All mesh builders and vertex layout descriptions are compiled into `sparkle::core`; they require neither Graphics nor an OpenGL context. A server may build and publish a mesh on a worker thread and transfer the resulting value to another thread. Only Graphics converts the layout description into an actual vertex array and GPU buffers.
+Mesh builders are compiled into `sparkle::core` and know only the C++ vertex type and indices. They require neither Graphics nor an OpenGL context. A server may build and publish a mesh on a worker thread and transfer the resulting value to another thread. Shader attribute descriptions belong exclusively to Graphics: `VertexLayout` defines the attribute locations, types and stride, while `MeshBuffer` groups the vertex buffer, index buffer and vertex array.
 
 ```cpp
 // Core: no graphics context required.
@@ -28,15 +28,13 @@ spk::TextureMesh3D::Builder builder;
 auto mesh = std::move(builder).build();
 
 // Graphics: configure and bind each resource individually.
-spk::LayoutBuffer layout;
-layout.vertexBuffer().setLayout(mesh.vertexLayout());
-layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+spk::MeshBuffer layout(spk::MeshVertexLayout::texture3D());
 layout.vertexBuffer().bind(mesh.vertexBuffer());
 layout.indexBuffer().bind(mesh.indexBuffer());
 layout.activate(context);
 ```
 
-Each GPU buffer retains its own ByteStream until it is rebound, unbound, or its last GPU resource state owner is destroyed. No global mesh layout cache or mesh destruction subscription is required. `LayoutBuffer` is shallow-copyable: its vertex buffer, index buffer and vertex array share their respective GPU resource states. Voxel renderers store their opaque and translucent layouts by value (optionally absent). DrawVoxelCommand accepts an explicit layout by const reference and shallow-copies it internally. An overload without a layout builds its own. No pointer or allocation policy is required from the caller. Replacing geometry creates new resource states so earlier commands still draw their original publications. A shallow copy is not an independent mutable snapshot: rebinding one alias changes the resource state seen by the others. Do not mutate a shared resource concurrently with rendering. The shadow batch retains its own layout and rebinds the two streams only when repacked. The mesh identifier remains a CPU identity used for shadow batching.
+Each GPU buffer retains its own ByteStream until it is rebound, unbound, or its last GPU resource state owner is destroyed. No global mesh layout cache or mesh destruction subscription is required. `MeshBuffer` is shallow-copyable: its vertex buffer, index buffer and vertex array share their respective GPU resource states. Voxel renderers store their opaque and translucent layouts by value (optionally absent). DrawVoxelCommand accepts an explicit layout by const reference and shallow-copies it internally. An overload without a layout builds its own. No pointer or allocation policy is required from the caller. Replacing geometry creates new resource states so earlier commands still draw their original publications. A shallow copy is not an independent mutable snapshot: rebinding one alias changes the resource state seen by the others. Do not mutate a shared resource concurrently with rendering. The shadow batch retains its own layout and rebinds the two streams only when repacked. The mesh identifier remains a CPU identity used for shadow batching.
 
 Native OpenGL allocations are managed by the existing GPU resource lifecycle on each context; no CPU builder creates or deletes a native resource. The pool recovers CPU allocations only after all mesh, reader and graphics owners have released their streams.
 
