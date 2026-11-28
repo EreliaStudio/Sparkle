@@ -20,11 +20,11 @@
 
 namespace
 {
-	spk::Buffer::Mutable makeMutable(std::size_t size = 0)
+	spk::ByteStream::Writer makeWriter(std::size_t size = 0)
 	{
-		spk::Buffer::Builder builder;
-		builder.resize(size);
-		return std::move(builder).buildMutable();
+		spk::ByteStream::Writer writer;
+		writer.resize(size);
+		return writer;
 	}
 
 	struct Vertex
@@ -63,28 +63,23 @@ namespace
 		{
 			std::uint32_t value;
 		};
-		using DataView = spk::ShaderStorageBuffer::View<void, Data>;
 
-	private:
-		std::shared_ptr<spk::Buffer::Mutable> _cpu;
-		DataView _view{};
-
-	public:
 		explicit DerivedShaderStorageBuffer(std::size_t nbElement) :
-			ShaderStorageBuffer(0, 0, sizeof(Data)),
-			_cpu(std::make_shared<spk::Buffer::Mutable>(makeMutable(nbElement * sizeof(Data))))
+			ShaderStorageBuffer(0, 0, sizeof(Data))
 		{
-			bind(_cpu.get());
-			_view = {nbElement, _cpu->cast<Data>().data()};
+			bind(std::move(makeWriter(nbElement * sizeof(Data))).build());
 		}
 
-		[[nodiscard]] DataView &view() noexcept
+		[[nodiscard]] auto view() const
 		{
-			return _view;
+			return cast<void, Data>();
 		}
-		[[nodiscard]] const DataView &view() const noexcept
+
+		void set(std::size_t index, Data value)
 		{
-			return _view;
+			spk::ByteStream::Writer writer(*buffer());
+			writer.edit(index * sizeof(Data), &value, sizeof(value));
+			bind(std::move(writer).build());
 		}
 	};
 
@@ -96,26 +91,22 @@ namespace
 			float value;
 		};
 
-	private:
-		std::shared_ptr<spk::Buffer::Mutable> _cpu;
-		Data *_view = nullptr;
-
-	public:
 		DerivedUniformBuffer() :
-			UniformBuffer(0, sizeof(Data)),
-			_cpu(std::make_shared<spk::Buffer::Mutable>(makeMutable(sizeof(Data)))),
-			_view(_cpu->cast<Data>().data())
+			UniformBuffer(0, sizeof(Data))
 		{
-			bind(_cpu.get());
+			bind(std::move(makeWriter(sizeof(Data))).build());
 		}
 
-		[[nodiscard]] Data &view() noexcept
+		[[nodiscard]] const Data &view() const
 		{
-			return *_view;
+			return cast<Data>();
 		}
-		[[nodiscard]] const Data &view() const noexcept
+
+		void set(Data value)
 		{
-			return *_view;
+			spk::ByteStream::Writer writer(sizeof(value));
+			writer << value;
+			bind(std::move(writer).build());
 		}
 	};
 }
@@ -135,25 +126,28 @@ TEST(VertexBufferTest, MixedLayoutResolvesOffsetsStrideAndConfigurationGeneratio
 	EXPECT_EQ(spk::VertexBuffer::openGLType(spk::VertexBuffer::Attribute::Type::UnsignedByte), GL_UNSIGNED_BYTE);
 }
 
-TEST(VertexBufferTest, PushInsertResizeReserveCastAndClearPreserveTypedVertices)
+TEST(VertexBufferTest, ReplacementPublicationsPreserveTypedVertices)
 {
 	spk::VertexBuffer buffer;
 	configureVertexBuffer(buffer);
-	auto cpu = makeMutable();
-	buffer.bind(&cpu);
-	cpu.reserve<Vertex>(8);
-	cpu.pushBack(Vertex{1.0f, 2.0f, 0x01020304u});
+	spk::ByteStream::Writer writer(8 * sizeof(Vertex));
+	writer << Vertex{1.0f, 2.0f, 0x01020304u};
 	const std::array<Vertex, 2> extra{{{3.0f, 4.0f, 5u}, {6.0f, 7.0f, 8u}}};
-	cpu.insert(std::span<const Vertex>(extra));
+	writer.append(extra.data(), sizeof(extra));
+	const auto first = std::move(writer).build();
+	buffer.bind(first);
 	ASSERT_EQ(buffer.count(), 3u);
 	EXPECT_FLOAT_EQ(buffer.cast<Vertex>()[1].x, 3.0f);
-	cpu.cast<Vertex>()[2].y = 9.0f;
-	EXPECT_FLOAT_EQ(std::as_const(buffer).cast<Vertex>()[2].y, 9.0f);
 
-	cpu.resize<Vertex>(5);
+	spk::ByteStream::Writer next(first);
+	spk::byteView<Vertex>(next.data())[2].y = 9.0f;
+	next.resize(5 * sizeof(Vertex));
+	buffer.bind(std::move(next).build());
+	EXPECT_FLOAT_EQ(buffer.cast<Vertex>()[2].y, 9.0f);
+	EXPECT_FLOAT_EQ(spk::byteView<const Vertex>(first.data())[2].y, 7.0f);
 	EXPECT_EQ(buffer.count(), 5u);
 	EXPECT_EQ(buffer.cast<Vertex>()[4].color, 0u);
-	cpu.clear();
+	buffer.bind({});
 	EXPECT_EQ(buffer.count(), 0u);
 	EXPECT_EQ(buffer.size(), 0u);
 	buffer.clearConfiguration();
@@ -178,8 +172,8 @@ TEST(VertexBufferTest, InvalidAttributesDuplicateLocationsAndLiveLayoutEditsAreR
 
 	configureVertexBuffer(buffer);
 	EXPECT_THROW(buffer.addAttribute(0, spk::VertexBuffer::Attribute::Type::Float, 1), std::invalid_argument);
-	auto cpu = makeMutable(sizeof(Vertex));
-	buffer.bind(&cpu);
+	const auto cpu = makeWriter(sizeof(Vertex)).build();
+	buffer.bind(cpu);
 	EXPECT_THROW(buffer.addPadding(1), std::logic_error);
 	EXPECT_THROW(buffer.clearConfiguration(), std::logic_error);
 }
@@ -187,12 +181,13 @@ TEST(VertexBufferTest, InvalidAttributesDuplicateLocationsAndLiveLayoutEditsAreR
 TEST(VertexBufferTest, MissingOrWrongTypedLayoutAndSizeOverflowAreRejected)
 {
 	spk::VertexBuffer buffer;
-	auto cpu = makeMutable(sizeof(Vertex));
-	EXPECT_THROW(buffer.bind(&cpu), std::logic_error);
+	const auto cpu = makeWriter(sizeof(Vertex)).build();
+	EXPECT_THROW(buffer.bind(cpu), std::logic_error);
 	buffer.addAttribute(0, spk::VertexBuffer::Attribute::Type::Float, 1);
-	buffer.bind(&cpu);
+	buffer.bind(cpu);
 	EXPECT_THROW((void)buffer.cast<Vertex>(), std::logic_error);
-	EXPECT_THROW(cpu.resize<float>(std::numeric_limits<std::size_t>::max()), spk::Exception);
+	spk::ByteStream::Writer writer;
+	EXPECT_THROW(writer.resize(std::numeric_limits<std::size_t>::max()), spk::Exception);
 	EXPECT_THROW((void)spk::VertexBuffer::openGLType(static_cast<spk::VertexBuffer::Attribute::Type>(255)), std::invalid_argument);
 }
 
@@ -212,23 +207,25 @@ TEST(VertexBufferTest, EveryAttributeTypeAndValidInterpretationCanBeConfigured)
 	EXPECT_EQ(buffer.attributes().size(), 9u);
 }
 
-TEST(IndexBufferTest, ConfiguresEveryTypeAndSupportsTypedStorageOperations)
+TEST(IndexBufferTest, ConfiguresEveryTypeAndSupportsReplacementPublications)
 {
 	spk::IndexBuffer buffer;
 	EXPECT_FALSE(buffer.isConfigured());
 	EXPECT_EQ(buffer.count(), 0u);
 	buffer.setType(spk::IndexBuffer::Type::UnsignedShort);
-	auto cpu = makeMutable();
-	buffer.bind(&cpu);
-	cpu.reserve<std::uint16_t>(8);
-	cpu.pushBack<std::uint16_t>(0);
+	spk::ByteStream::Writer writer(8 * sizeof(std::uint16_t));
+	writer << std::uint16_t{0};
 	const std::array<std::uint16_t, 2> extra{1, std::numeric_limits<std::uint16_t>::max()};
-	cpu.insert(std::span<const std::uint16_t>(extra));
+	writer.append(extra.data(), sizeof(extra));
+	const auto first = std::move(writer).build();
+	buffer.bind(first);
 	ASSERT_EQ(buffer.count(), 3u);
 	EXPECT_EQ(buffer.cast<std::uint16_t>()[2], std::numeric_limits<std::uint16_t>::max());
-	cpu.resize<std::uint16_t>(4);
+	spk::ByteStream::Writer next(first);
+	next.resize(4 * sizeof(std::uint16_t));
+	buffer.bind(std::move(next).build());
 	EXPECT_EQ(buffer.cast<std::uint16_t>()[3], 0u);
-	cpu.clear();
+	buffer.bind({});
 	buffer.setType(spk::IndexBuffer::Type::UnsignedByte);
 	EXPECT_EQ(buffer.stride(), sizeof(std::uint8_t));
 	buffer.setType(spk::IndexBuffer::Type::UnsignedInt);
@@ -238,17 +235,15 @@ TEST(IndexBufferTest, ConfiguresEveryTypeAndSupportsTypedStorageOperations)
 TEST(IndexBufferTest, MissingWrongTypeLiveReconfigurationAndOverflowAreRejected)
 {
 	spk::IndexBuffer buffer;
-	auto cpu = makeMutable(sizeof(std::uint32_t));
-	EXPECT_THROW(buffer.bind(&cpu), std::logic_error);
+	const auto cpu = makeWriter(sizeof(std::uint32_t)).build();
+	EXPECT_THROW(buffer.bind(cpu), std::logic_error);
 	buffer.setType(spk::IndexBuffer::Type::UnsignedInt);
-	cpu.resize<std::uint16_t>(1);
-	EXPECT_THROW(buffer.bind(&cpu), std::logic_error);
-	cpu.resize<std::uint32_t>(1);
-	buffer.bind(&cpu);
+	EXPECT_THROW(buffer.bind(makeWriter(sizeof(std::uint16_t)).build()), std::logic_error);
+	buffer.bind(cpu);
 	EXPECT_THROW(buffer.setType(spk::IndexBuffer::Type::UnsignedShort), std::logic_error);
 	EXPECT_THROW(buffer.clearConfiguration(), std::logic_error);
-	cpu.clear();
-	EXPECT_THROW(cpu.resize<std::uint32_t>(std::numeric_limits<std::size_t>::max()), spk::Exception);
+	spk::ByteStream::Writer writer;
+	EXPECT_THROW(writer.resize(std::numeric_limits<std::size_t>::max()), spk::Exception);
 }
 
 TEST(IndexBufferTest, EmptyConfigurationCanBeResetAndReused)
@@ -262,17 +257,16 @@ TEST(IndexBufferTest, EmptyConfigurationCanBeResetAndReused)
 	EXPECT_TRUE(buffer.isConfigured());
 }
 
-TEST(UniformBufferTest, CpuDataMutableCastGpuRetrievalAndBindingRoundTrip)
+TEST(UniformBufferTest, CpuPublicationGpuRetrievalAndBindingRoundTrip)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
 	spk::UniformBuffer buffer(3, sizeof(UniformData));
 	const UniformData initial{{1.0f, 2.0f, 3.0f, 4.0f}};
-	auto cpu = makeMutable(sizeof(UniformData));
-	cpu.cast<UniformData>()[0] = initial;
-	cpu.cast<UniformData>()[0].values[2] = 9.0f;
-	buffer.bind(&cpu);
-	cpu.validate();
+	spk::ByteStream::Writer writer(sizeof(UniformData));
+	writer << initial;
+	spk::byteView<UniformData>(writer.data())[0].values[2] = 9.0f;
+	buffer.bind(std::move(writer).build());
 	buffer.activate(openGL.renderContext());
 	const auto retrieved = buffer.retrieve<UniformData>(openGL.renderContext());
 	EXPECT_FLOAT_EQ(retrieved.values[2], 9.0f);
@@ -286,24 +280,19 @@ TEST(UniformBufferTest, DefaultZeroSizeAndWrongSizesHaveDefinedBehavior)
 	spk::UniformBuffer empty;
 	EXPECT_EQ(empty.bindingPoint(), 0u);
 	EXPECT_EQ(empty.size(), 0u);
-	auto emptyCpu = makeMutable();
-	EXPECT_NO_THROW(empty.bind(&emptyCpu));
+	EXPECT_NO_THROW(empty.bind({}));
 	spk::UniformBuffer buffer(2, 4);
-	auto cpu = makeMutable(3);
-	EXPECT_THROW(buffer.bind(&cpu), std::invalid_argument);
-	cpu.resize(5);
-	EXPECT_THROW(buffer.bind(&cpu), std::invalid_argument);
-	cpu.resize<std::uint64_t>(1);
-	EXPECT_THROW(buffer.bind(&cpu), std::invalid_argument);
-	cpu.resize(4);
-	buffer.bind(&cpu);
+	EXPECT_THROW(buffer.bind(makeWriter(3).build()), std::invalid_argument);
+	EXPECT_THROW(buffer.bind(makeWriter(5).build()), std::invalid_argument);
+	EXPECT_THROW(buffer.bind(makeWriter(sizeof(std::uint64_t)).build()), std::invalid_argument);
+	buffer.bind(makeWriter(4).build());
 	EXPECT_THROW((void)buffer.cast<std::uint64_t>(), std::logic_error);
 }
 
 TEST(UniformBufferTest, DerivedResourceRetainsTypedViewAndSharesStateWhenCopied)
 {
 	DerivedUniformBuffer source;
-	source.view().value = 12.0f;
+	source.set({12.0f});
 
 	auto copy = source;
 	DerivedUniformBuffer assigned;
@@ -313,7 +302,9 @@ TEST(UniformBufferTest, DerivedResourceRetainsTypedViewAndSharesStateWhenCopied)
 	EXPECT_EQ(&copy.view(), &source.view());
 	EXPECT_EQ(&assigned.view(), &source.view());
 
-	copy.view().value = 42.0f;
+	const auto previous = *source.buffer();
+	copy.set({42.0f});
+	EXPECT_FLOAT_EQ(spk::byteView<const DerivedUniformBuffer::Data>(previous.data())[0].value, 12.0f);
 	EXPECT_FLOAT_EQ(source.view().value, 42.0f);
 	EXPECT_FLOAT_EQ(assigned.view().value, 42.0f);
 }
@@ -323,15 +314,13 @@ TEST(ShaderStorageBufferTest, FixedAndDynamicCpuViewsGpuRetrievalAndBindingRound
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
 	spk::ShaderStorageBuffer buffer(4, sizeof(FixedData), sizeof(std::uint32_t));
-	spk::Buffer::Builder builder;
-	builder.pushBack(FixedData{3, 2.5f});
+	spk::ByteStream::Writer builder;
+	builder << FixedData{3, 2.5f};
 	const std::array<std::uint32_t, 3> values{10, 20, 30};
-	builder.insert(std::span<const std::uint32_t>(values));
-	auto cpu = std::move(builder).buildMutable();
-	buffer.bind(&cpu);
-	reinterpret_cast<FixedData *>(cpu.data())->scale = 4.0f;
-	reinterpret_cast<std::uint32_t *>(cpu.data() + sizeof(FixedData))[1] = 99;
-	cpu.validate();
+	builder.append(values.data(), sizeof(values));
+	reinterpret_cast<FixedData *>(builder.data().data())->scale = 4.0f;
+	reinterpret_cast<std::uint32_t *>(builder.data().data() + sizeof(FixedData))[1] = 99;
+	buffer.bind(std::move(builder).build());
 	buffer.activate(openGL.renderContext());
 	const auto gpu = buffer.retrieve<FixedData, std::uint32_t>(openGL.renderContext());
 	EXPECT_EQ(gpu.fixedPart.count, 3u);
@@ -346,12 +335,13 @@ TEST(ShaderStorageBufferTest, DynamicOnlyZeroAndMultipleElementCountsAreSupporte
 {
 	spk::ShaderStorageBuffer buffer(1, 0, sizeof(float));
 	EXPECT_EQ(buffer.dynamicElementCount(), 0u);
-	auto cpu = makeMutable();
-	buffer.bind(&cpu);
+	buffer.bind({});
 	auto empty = buffer.cast<void, float>();
 	EXPECT_EQ(empty.nbElement, 0u);
 	const std::array<float, 2> values{1.5f, 2.5f};
-	cpu.insert(std::span<const float>(values));
+	spk::ByteStream::Writer writer;
+	writer.append(values.data(), sizeof(values));
+	buffer.bind(std::move(writer).build());
 	const auto view = std::as_const(buffer).cast<void, float>();
 	EXPECT_EQ(view.nbElement, 2u);
 	EXPECT_FLOAT_EQ(view.dynamicArray[1], 2.5f);
@@ -361,8 +351,8 @@ TEST(ShaderStorageBufferTest, DerivedResourceRetainsTypedViewAndSharesStateWhenC
 {
 	DerivedShaderStorageBuffer source(2);
 	ASSERT_EQ(source.view().nbElement, 2u);
-	source.view().dynamicArray[0].value = 10;
-	source.view().dynamicArray[1].value = 20;
+	source.set(0, {10});
+	source.set(1, {20});
 
 	auto copy = source;
 	DerivedShaderStorageBuffer assigned(1);
@@ -372,7 +362,9 @@ TEST(ShaderStorageBufferTest, DerivedResourceRetainsTypedViewAndSharesStateWhenC
 	EXPECT_EQ(copy.view().dynamicArray, source.view().dynamicArray);
 	EXPECT_EQ(assigned.view().dynamicArray, source.view().dynamicArray);
 
-	copy.view().dynamicArray[1].value = 99;
+	const auto previous = *source.buffer();
+	copy.set(1, {99});
+	EXPECT_EQ(spk::byteView<const DerivedShaderStorageBuffer::Data>(previous.data())[1].value, 20u);
 	EXPECT_EQ(source.view().dynamicArray[1].value, 99u);
 	EXPECT_EQ(assigned.view().dynamicArray[1].value, 99u);
 }
@@ -381,16 +373,14 @@ TEST(ShaderStorageBufferTest, InvalidSizesTypesCountsAlignmentAndOverflowAreReje
 {
 	EXPECT_THROW(spk::ShaderStorageBuffer(0, 0, 0), std::invalid_argument);
 	spk::ShaderStorageBuffer buffer(0, 1, sizeof(std::uint32_t));
-	auto cpu = makeMutable(2);
-	EXPECT_THROW(buffer.bind(&cpu), std::invalid_argument);
-	cpu.resize(4);
-	EXPECT_THROW(buffer.bind(&cpu), std::invalid_argument);
-	cpu.resize(9);
-	buffer.bind(&cpu);
+	EXPECT_THROW(buffer.bind(makeWriter(2).build()), std::invalid_argument);
+	EXPECT_THROW(buffer.bind(makeWriter(4).build()), std::invalid_argument);
+	buffer.bind(makeWriter(9).build());
 	EXPECT_THROW(((void)buffer.cast<std::uint32_t, std::uint32_t>()), std::logic_error);
 	EXPECT_THROW(((void)buffer.cast<void, std::uint32_t>()), std::logic_error);
 	EXPECT_THROW(((void)buffer.cast<std::uint8_t, std::uint32_t>()), std::logic_error);
-	EXPECT_THROW(cpu.resize<std::uint32_t>(std::numeric_limits<std::size_t>::max()), spk::Exception);
+	spk::ByteStream::Writer writer;
+	EXPECT_THROW(writer.resize(std::numeric_limits<std::size_t>::max()), spk::Exception);
 }
 
 TEST(LayoutBufferTest, OwnsLinkedBuffersAndSupportsConstAccessAndRepeatedValidation)
@@ -400,10 +390,10 @@ TEST(LayoutBufferTest, OwnsLinkedBuffersAndSupportsConstAccessAndRepeatedValidat
 	spk::LayoutBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
-	auto vertices = makeMutable(sizeof(Vertex));
-	auto indices = makeMutable(sizeof(std::uint32_t));
-	layout.vertexBuffer().bind(&vertices);
-	layout.indexBuffer().bind(&indices);
+	auto vertices = makeWriter(sizeof(Vertex)).build();
+	auto indices = makeWriter(sizeof(std::uint32_t)).build();
+	layout.vertexBuffer().bind(vertices);
+	layout.indexBuffer().bind(indices);
 	EXPECT_NO_THROW(layout.validate());
 	EXPECT_NO_THROW(layout.validate());
 	const auto &constant = std::as_const(layout);
@@ -418,10 +408,10 @@ TEST(LayoutBufferTest, ConfiguredLayoutActivatesVertexArrayAndBothGpuBuffers)
 	spk::LayoutBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
-	auto vertices = makeMutable(sizeof(Vertex));
-	auto indices = makeMutable(sizeof(std::uint32_t));
-	layout.vertexBuffer().bind(&vertices);
-	layout.indexBuffer().bind(&indices);
+	auto vertices = makeWriter(sizeof(Vertex)).build();
+	auto indices = makeWriter(sizeof(std::uint32_t)).build();
+	layout.vertexBuffer().bind(vertices);
+	layout.indexBuffer().bind(indices);
 	layout.validate();
 	layout.activate(openGL.renderContext());
 
@@ -443,11 +433,11 @@ TEST(BufferGPUResourceTest, UsageAndGpuRetrievalTrackCpuEditsAcrossGenerations)
 	spk::IndexBuffer buffer;
 	buffer.setType(spk::IndexBuffer::Type::UnsignedInt);
 	buffer.setUsage(spk::BufferGPUResource::Usage::DynamicDraw);
-	spk::Buffer::Builder builder;
+	spk::ByteStream::Writer builder;
 	const std::array<std::uint32_t, 3> values{1, 2, 3};
-	builder.insert(std::span<const std::uint32_t>(values));
-	auto cpu = std::move(builder).buildMutable();
-	buffer.bind(&cpu);
+	builder.append(values.data(), sizeof(values));
+	auto cpu = std::move(builder).build();
+	buffer.bind(cpu);
 	const auto first = buffer.retrieve(openGL.renderContext());
 	EXPECT_EQ(first.size(), sizeof(std::uint32_t) * 3);
 	buffer.setUsage(spk::BufferGPUResource::Usage::StreamDraw);
@@ -455,8 +445,9 @@ TEST(BufferGPUResourceTest, UsageAndGpuRetrievalTrackCpuEditsAcrossGenerations)
 	GLint usage = 0;
 	glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_USAGE, &usage);
 	EXPECT_EQ(usage, GL_STREAM_DRAW);
-	cpu.cast<std::uint32_t>()[1] = 42;
-	cpu.validate();
+	spk::ByteStream::Writer next(cpu);
+	spk::byteView<std::uint32_t>(next.data())[1] = 42;
+	buffer.bind(std::move(next).build());
 	const auto second = buffer.retrieve(openGL.renderContext());
 	std::uint32_t middle = 0;
 	std::memcpy(&middle, second.data() + sizeof(std::uint32_t), sizeof(middle));
@@ -464,61 +455,63 @@ TEST(BufferGPUResourceTest, UsageAndGpuRetrievalTrackCpuEditsAcrossGenerations)
 	EXPECT_EQ(buffer.usage(), spk::BufferGPUResource::Usage::StreamDraw);
 }
 
-TEST(BufferGPUResourceTest, ImmutableRebindingUploadsNewDataWithSameVersion)
+TEST(BufferGPUResourceTest, RebindingUploadsNewPublication)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
-	spk::Buffer::Builder firstBuilder;
-	firstBuilder.pushBack(std::uint32_t{11});
+	spk::ByteStream::Writer firstBuilder;
+	firstBuilder << std::uint32_t{11};
 	auto first = std::move(firstBuilder).build();
-	spk::Buffer::Builder secondBuilder;
-	secondBuilder.pushBack(std::uint32_t{22});
+	spk::ByteStream::Writer secondBuilder;
+	secondBuilder << std::uint32_t{22};
 	auto second = std::move(secondBuilder).build();
 	spk::UniformBuffer gpu;
-	gpu.bind(&first);
+	gpu.bind(first);
 	EXPECT_EQ(gpu.retrieve<std::uint32_t>(openGL.renderContext()), 11u);
-	gpu.bind(&second);
+	gpu.bind(second);
 	EXPECT_EQ(gpu.retrieve<std::uint32_t>(openGL.renderContext()), 22u);
 }
 
-TEST(BufferGPUResourceTest, MutableCpuBufferUpdatesUploadThroughExistingHandle)
+TEST(BufferGPUResourceTest, ReplacementPublicationUploadsThroughExistingHandle)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
-	spk::Buffer::Builder builder;
-	builder.pushBack(std::uint32_t{11});
-	auto cpu = std::move(builder).buildMutable();
+	spk::ByteStream::Writer builder;
+	builder << std::uint32_t{11};
+	auto cpu = std::move(builder).build();
 	spk::UniformBuffer gpu;
-	gpu.bind(&cpu);
+	gpu.bind(cpu);
 	auto handle = gpu.handle();
 	EXPECT_EQ(gpu.retrieve<std::uint32_t>(openGL.renderContext()), 11u);
-	cpu.cast<std::uint32_t>()[0] = 77;
-	cpu.validate();
+	spk::ByteStream::Writer next(cpu);
+	spk::byteView<std::uint32_t>(next.data())[0] = 77;
+	gpu.bind(std::move(next).build());
 	handle.activate(openGL.renderContext());
 	std::uint32_t result = 0;
 	glGetBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(result), &result);
 	EXPECT_EQ(result, 77u);
 }
 
-TEST(LayoutBufferTest, MutableCpuEditsUploadWithoutReconfiguringVertexArray)
+TEST(LayoutBufferTest, ReplacementPublicationUploadsWithoutReconfiguringVertexArray)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();
 	openGL.reset();
-	spk::Buffer::Builder vertexBuilder;
-	vertexBuilder.pushBack(Vertex{1.0f, 2.0f, 3u});
-	auto vertices = std::move(vertexBuilder).buildMutable();
-	spk::Buffer::Builder indexBuilder;
-	indexBuilder.pushBack(std::uint32_t{0});
+	spk::ByteStream::Writer vertexBuilder;
+	vertexBuilder << Vertex{1.0f, 2.0f, 3u};
+	auto vertices = std::move(vertexBuilder).build();
+	spk::ByteStream::Writer indexBuilder;
+	indexBuilder << std::uint32_t{0};
 	auto indices = std::move(indexBuilder).build();
 	spk::LayoutBuffer layout;
 	configureVertexBuffer(layout.vertexBuffer());
 	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
-	layout.vertexBuffer().bind(&vertices);
-	layout.indexBuffer().bind(&indices);
+	layout.vertexBuffer().bind(vertices);
+	layout.indexBuffer().bind(indices);
 	layout.validate();
 	layout.activate(openGL.renderContext());
-	vertices.cast<Vertex>()[0].color = 42u;
-	vertices.validate();
+	spk::ByteStream::Writer next(vertices);
+	spk::byteView<Vertex>(next.data())[0].color = 42u;
+	layout.vertexBuffer().bind(std::move(next).build());
 	layout.activate(openGL.renderContext());
 	Vertex actual{};
 	glGetBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(actual), &actual);
