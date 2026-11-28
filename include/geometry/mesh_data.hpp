@@ -28,6 +28,9 @@ namespace spk
 		{
 		}
 
+		MeshData(const MeshData &) = delete;
+		MeshData &operator=(const MeshData &) = delete;
+
 		[[nodiscard]] std::uint64_t identifier() const noexcept
 		{
 			return _identifier;
