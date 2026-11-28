@@ -260,19 +260,19 @@ TEST(VoxelRendererTest, ReplacingGeometryPreservesPreviouslyCapturedBuffers)
 	const auto first = cubeGeometry();
 	const auto second = namedGeometry("slab", "stone");
 	renderer.bind(first);
-	const auto previous = renderer.opaqueLayout();
-	ASSERT_NE(previous, nullptr);
-	EXPECT_EQ(previous->vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
+	ASSERT_NE(renderer.opaqueLayout(), nullptr);
+	const auto previous = *renderer.opaqueLayout();
+	EXPECT_EQ(previous.vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
 	renderer.bind(second);
-	const auto current = renderer.opaqueLayout();
-	ASSERT_NE(current, nullptr);
-	EXPECT_NE(previous, current);
-	EXPECT_EQ(previous->vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
-	EXPECT_EQ(current->vertexBuffer().buffer()->data().data(), second.opaqueMesh().vertexBuffer().data().data());
+	ASSERT_NE(renderer.opaqueLayout(), nullptr);
+	const auto current = *renderer.opaqueLayout();
+	EXPECT_NE(previous.vertexBuffer().identifier(), current.vertexBuffer().identifier());
+	EXPECT_EQ(previous.vertexBuffer().buffer()->data().data(), first.opaqueMesh().vertexBuffer().data().data());
+	EXPECT_EQ(current.vertexBuffer().buffer()->data().data(), second.opaqueMesh().vertexBuffer().data().data());
 	renderer.clearGeometry();
 	EXPECT_EQ(renderer.opaqueLayout(), nullptr);
-	EXPECT_EQ(previous->indexBuffer().count(), first.opaqueMesh().indexCount());
-	EXPECT_EQ(current->indexBuffer().count(), second.opaqueMesh().indexCount());
+	EXPECT_EQ(previous.indexBuffer().count(), first.opaqueMesh().indexCount());
+	EXPECT_EQ(current.indexBuffer().count(), second.opaqueMesh().indexCount());
 }
 
 TEST(VoxelRendererTest, MissingMaterialNamesAreReportedWithoutPublishingInvalidBinding)

@@ -121,3 +121,44 @@ TEST(MeshBufferBindingTest, UnbindingOneBufferRecyclesOnlyItsOwnPublication)
 	recycledIndices.resize(1);
 	EXPECT_EQ(recycledIndices.data().data(), indexAddress);
 }
+
+TEST(MeshBufferBindingTest, ShallowLayoutCopyKeepsResourceIdentityAndPublications)
+{
+	auto &openGL = sparkle_test::OpenGLTestContext::instance();
+	openGL.reset();
+	const auto mesh = makeMesh();
+	spk::LayoutBuffer copy;
+	{
+		spk::LayoutBuffer original;
+		original.vertexBuffer().setLayout(mesh.vertexLayout());
+		original.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+		original.vertexBuffer().bind(mesh.vertexBuffer());
+		original.indexBuffer().bind(mesh.indexBuffer());
+		copy = original;
+		EXPECT_EQ(copy.vertexBuffer().identifier(), original.vertexBuffer().identifier());
+		EXPECT_EQ(copy.indexBuffer().identifier(), original.indexBuffer().identifier());
+		const spk::LayoutBuffer constructed(original);
+		EXPECT_EQ(constructed.vertexBuffer().identifier(), original.vertexBuffer().identifier());
+		EXPECT_EQ(constructed.indexBuffer().identifier(), original.indexBuffer().identifier());
+	}
+	EXPECT_EQ(copy.vertexBuffer().buffer()->data().data(), mesh.vertexBuffer().data().data());
+	EXPECT_NO_THROW(copy.activate(openGL.renderContext()));
+	const auto vertices = copy.vertexBuffer().retrieve(openGL.renderContext());
+	ASSERT_EQ(vertices.size(), mesh.vertexBuffer().size());
+	EXPECT_EQ(std::memcmp(vertices.data(), mesh.vertexBuffer().data().data(), vertices.size()), 0);
+}
+
+TEST(MeshBufferBindingTest, ShallowCopiesObserveExplicitRebinding)
+{
+	const auto first = makeMesh();
+	const auto second = makeMesh(2.0f);
+	spk::LayoutBuffer layout;
+	layout.vertexBuffer().setLayout(first.vertexLayout());
+	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+	layout.vertexBuffer().bind(first.vertexBuffer());
+	layout.indexBuffer().bind(first.indexBuffer());
+	const auto copy = layout;
+	layout.vertexBuffer().bind(second.vertexBuffer());
+	EXPECT_EQ(copy.vertexBuffer().buffer()->data().data(), second.vertexBuffer().data().data());
+	EXPECT_EQ(copy.indexBuffer().buffer()->data().data(), first.indexBuffer().data().data());
+}
