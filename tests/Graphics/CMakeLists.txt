@@ -86,8 +86,6 @@ endif()
 # New or unaudited Graphics tests remain in the conservative serial partition.
 string(JOIN ":" cpuSuites
     "ShadowProjectionTest.*"
-    "GraphicsColorTest.*"
-    "BufferCPUStorageTest.*"
     "EventTest.*"
     "MouseMovedEventTest.*"
     "EventDispatcherTest.*"

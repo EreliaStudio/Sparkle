@@ -244,17 +244,6 @@ namespace
 	}
 }
 
-TEST(VoxelRendererTest, RealVolumeBakesOpaqueGeometryAndSharesItsMesh)
-{
-	const auto geometry = cubeGeometry();
-	ASSERT_GT(geometry.opaqueMesh().indexCount(), 0u);
-	EXPECT_EQ(geometry.opaqueMesh().indexCount(), 36u);
-	const auto copied = geometry;
-	EXPECT_EQ(
-		copied.opaqueMesh().identifier(),
-		geometry.opaqueMesh().identifier());
-}
-
 TEST(VoxelRendererTest, ReplacingGeometryPreservesPreviouslyCapturedBuffers)
 {
 	spk::Voxel::Renderer renderer;

@@ -1,5 +1,6 @@
 #include "byte_stream_test_utils.hpp"
 #include "container/byte_stream.hpp"
+#include "container/byte_view.hpp"
 #include "exception.hpp"
 #include "network/message.hpp"
 
@@ -12,6 +13,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -416,4 +418,41 @@ TEST(ByteStream, RejectsCapacityOverflow)
 {
 	spk::ByteStream::Writer writer;
 	EXPECT_THROW(writer.reserve(std::numeric_limits<std::size_t>::max()), spk::Exception);
+}
+
+TEST(ByteStream, AppendsAcrossStorageUnitsPreserveBytesAndResizeZeroesNewBytes)
+{
+	spk::ByteStream stream;
+	std::vector<std::uint8_t> expected;
+	for (std::uint8_t size = 1; size <= 65; ++size)
+	{
+		const std::vector<std::uint8_t> bytes(size, size);
+		spk::ByteStream::Writer writer(stream);
+		writer.append(bytes.data(), bytes.size());
+		stream = std::move(writer).build();
+		expected.insert(expected.end(), bytes.begin(), bytes.end());
+		const auto actual = spk::byteView<const std::uint8_t>(stream.data());
+		EXPECT_EQ(std::vector<std::uint8_t>(actual.begin(), actual.end()), expected);
+	}
+
+	spk::ByteStream::Writer writer(stream);
+	writer.resize(3);
+	const std::array<std::uint8_t, 3> tail{91, 92, 93};
+	writer.append(tail.data(), tail.size());
+	expected.resize(3);
+	expected.insert(expected.end(), tail.begin(), tail.end());
+	writer.resize(67);
+	expected.resize(67, 0);
+	stream = std::move(writer).build();
+	const auto actual = spk::byteView<const std::uint8_t>(stream.data());
+	EXPECT_EQ(std::vector<std::uint8_t>(actual.begin(), actual.end()), expected);
+
+	spk::ByteStream::Writer cleared(stream);
+	cleared.clear();
+	cleared.resize(67);
+	stream = std::move(cleared).build();
+	for (const auto byte : spk::byteView<const std::uint8_t>(stream.data()))
+	{
+		EXPECT_EQ(byte, 0);
+	}
 }

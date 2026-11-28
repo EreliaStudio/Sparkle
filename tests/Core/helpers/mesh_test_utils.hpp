@@ -26,5 +26,4 @@ namespace sparkle_test
 			return vertex.position;
 		});
 	}
-
 }
