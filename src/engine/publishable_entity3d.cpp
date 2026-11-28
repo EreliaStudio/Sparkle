@@ -19,7 +19,7 @@ namespace spk
 		writer << rotation.x << rotation.y << rotation.z << rotation.w;
 	}
 
-	void PublishableEntity3D::TransformPart::_decode(const ByteStream::Reader &reader)
+	void PublishableEntity3D::TransformPart::_decode(ByteStream::Reader &reader)
 	{
 		float px, py, pz, sx, sy, sz, rx, ry, rz, rw;
 		reader >> px >> py >> pz >> sx >> sy >> sz >> rx >> ry >> rz >> rw;
