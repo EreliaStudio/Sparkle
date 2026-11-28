@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "container/byte_view.hpp"
-#include "geometry/vertex_layout.hpp"
+#include "graphics/opengl/vertex_layout.hpp"
 #include "graphics/opengl/buffer_gpu_resource.hpp"
 
 namespace spk

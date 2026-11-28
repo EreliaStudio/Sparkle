@@ -8,7 +8,7 @@ namespace spk
 {
 	class RenderContext;
 
-	class LayoutBuffer
+	class MeshBuffer
 	{
 	private:
 		VertexBuffer _vertexBuffer;
@@ -16,13 +16,14 @@ namespace spk
 		VertexArray _vertexArray;
 
 	public:
-		LayoutBuffer();
-		LayoutBuffer(const LayoutBuffer &) = default;
-		LayoutBuffer(LayoutBuffer &&) = default;
-		~LayoutBuffer() = default;
+		MeshBuffer();
+		explicit MeshBuffer(const VertexLayout &layout, IndexBuffer::Type indexType = IndexBuffer::Type::UnsignedInt);
+		MeshBuffer(const MeshBuffer &) = default;
+		MeshBuffer(MeshBuffer &&) = default;
+		~MeshBuffer() = default;
 
-		LayoutBuffer &operator=(const LayoutBuffer &) = default;
-		LayoutBuffer &operator=(LayoutBuffer &&) = default;
+		MeshBuffer &operator=(const MeshBuffer &) = default;
+		MeshBuffer &operator=(MeshBuffer &&) = default;
 
 		void activate(RenderContext &context) const;
 		void validate() noexcept;

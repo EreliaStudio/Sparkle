@@ -1,4 +1,4 @@
-#include "geometry/vertex_layout.hpp"
+#include "graphics/opengl/vertex_layout.hpp"
 
 #include <limits>
 #include <stdexcept>
