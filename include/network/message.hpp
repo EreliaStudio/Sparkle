@@ -63,7 +63,7 @@ namespace spk
 			void setConnectionID(Connection::ID id) noexcept;
 			[[nodiscard]] Connection::ID connectionID() const noexcept;
 
-			void clear() noexcept;
+			void clear();
 			void resize(std::size_t size);
 			void edit(std::size_t offset, const void *data, std::size_t size);
 			void append(const void *data, std::size_t size);
@@ -90,11 +90,11 @@ namespace spk
 				append(value);
 			}
 
-			[[nodiscard]] std::span<std::byte> data() noexcept;
-			[[nodiscard]] std::span<const std::byte> data() const noexcept;
-			[[nodiscard]] std::size_t size() const noexcept;
-			[[nodiscard]] std::size_t capacity() const noexcept;
-			[[nodiscard]] bool empty() const noexcept;
+			[[nodiscard]] std::span<std::byte> data();
+			[[nodiscard]] std::span<const std::byte> data() const;
+			[[nodiscard]] std::size_t size() const;
+			[[nodiscard]] std::size_t capacity() const;
+			[[nodiscard]] bool empty() const;
 
 			template <typename TValue>
 				requires std::is_trivially_copyable_v<TValue>
@@ -140,7 +140,7 @@ namespace spk
 	};
 
 	template <typename T>
-	concept MessageSerializable = requires(Message::Writer &writer, const Message::Reader &reader, const T &input, T &output) {
+	concept MessageSerializable = requires(Message::Writer &writer, Message::Reader &reader, const T &input, T &output) {
 		writer << input;
 		reader >> output;
 	};

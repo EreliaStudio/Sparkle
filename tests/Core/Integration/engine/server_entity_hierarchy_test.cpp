@@ -45,7 +45,7 @@ namespace
 			writer << value;
 		}
 
-		void _decode(const spk::ByteStream::Reader &reader) override
+		void _decode(spk::ByteStream::Reader &reader) override
 		{
 			reader >> value;
 		}
@@ -135,7 +135,7 @@ TEST(ServerEntityHierarchyTest, InitializationAuthorizationDoesNotRevealUnknownE
 		{
 			ASSERT_EQ(messages.size(), 1u);
 			EXPECT_EQ(messages[0].requestID(), 88u);
-			const auto reader = messages[0].reader();
+			auto reader = messages[0].reader();
 			spk::UUID::Storage bytes;
 			std::uint8_t outcome;
 			reader >> bytes >> outcome;
@@ -198,7 +198,7 @@ TEST(ServerEntityHierarchyTest, InitializationAuthorizesCurrentDirectAndAncestor
 			for (const auto &response : responses)
 			{
 				EXPECT_EQ(response.requestID(), requestID);
-				const auto reader = response.reader();
+				auto reader = response.reader();
 				spk::UUID::Storage bytes;
 				std::uint8_t rawOutcome;
 				reader >> bytes >> rawOutcome;

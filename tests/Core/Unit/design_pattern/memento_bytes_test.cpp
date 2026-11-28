@@ -26,7 +26,7 @@ namespace
 			writer << _health << _shield;
 		}
 
-		void loadMemento(const spk::ByteStream::Reader &reader) override
+		void loadMemento(spk::ByteStream::Reader &reader) override
 		{
 			reader >> _health;
 			if (_rejectRestore)
@@ -76,7 +76,7 @@ namespace
 		void saveMemento(spk::ByteStream::Writer &)
 		{
 		}
-		void loadMemento(const spk::ByteStream::Reader &) override
+		void loadMemento(spk::ByteStream::Reader &) override
 		{
 		}
 	};

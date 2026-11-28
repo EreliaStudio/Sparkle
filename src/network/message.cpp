@@ -69,7 +69,7 @@ namespace spk
 		return _header.connectionID;
 	}
 
-	void Message::Writer::clear() noexcept
+	void Message::Writer::clear()
 	{
 		_payload.clear();
 	}
@@ -94,27 +94,27 @@ namespace spk
 		_payload.append(data, size);
 	}
 
-	std::span<std::byte> Message::Writer::data() noexcept
-	{
-		return _payload.writableData();
-	}
-
-	std::span<const std::byte> Message::Writer::data() const noexcept
+	std::span<std::byte> Message::Writer::data()
 	{
 		return _payload.data();
 	}
 
-	std::size_t Message::Writer::size() const noexcept
+	std::span<const std::byte> Message::Writer::data() const
+	{
+		return _payload.data();
+	}
+
+	std::size_t Message::Writer::size() const
 	{
 		return _payload.size();
 	}
 
-	std::size_t Message::Writer::capacity() const noexcept
+	std::size_t Message::Writer::capacity() const
 	{
 		return _payload.capacity();
 	}
 
-	bool Message::Writer::empty() const noexcept
+	bool Message::Writer::empty() const
 	{
 		return _payload.size() == 0;
 	}
