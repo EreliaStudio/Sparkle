@@ -480,14 +480,11 @@ TEST(VoxelRendererTest, InstancedDrawRendersBothModelPositions)
 	const auto command = [&] {
 		const auto geometry = cubeGeometry();
 		const auto &mesh = geometry.opaqueMesh();
-		spk::MeshBuffer layout;
-		layout.vertexBuffer().setLayout(spk::MeshVertexLayout::voxel());
-		layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+		spk::MeshBuffer layout(spk::MeshVertexLayout::voxel());
 		layout.vertexBuffer().bind(mesh.vertexBuffer());
 		layout.indexBuffer().bind(mesh.indexBuffer());
 		return spk::DrawVoxelCommand(
-			geometry, makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding,
-			spk::DrawVoxelCommand::Mode::Opaque, layout);
+			geometry, makePalette(atlas, spk::Texture::Section::whole), {0u}, models, lighting, cameraBinding, spk::DrawVoxelCommand::Mode::Opaque, layout);
 	}();
 	command.execute(gl.renderContext());
 

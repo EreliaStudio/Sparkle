@@ -84,9 +84,7 @@ namespace spk::Voxel
 			{
 				return {};
 			}
-			MeshBuffer layout;
-			layout.vertexBuffer().setLayout(MeshVertexLayout::voxel());
-			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			MeshBuffer layout(MeshVertexLayout::voxel());
 			layout.vertexBuffer().bind(mesh.vertexBuffer());
 			layout.indexBuffer().bind(mesh.indexBuffer());
 			return layout;

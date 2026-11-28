@@ -3,10 +3,13 @@
 #include <cstddef>
 #include <cstring>
 
+#include "geometry/color_mesh_2d.hpp"
+#include "geometry/texture_mesh_2d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
+#include "voxel/geometry.hpp"
 
 namespace
 {
@@ -24,9 +27,7 @@ namespace
 TEST(MeshBufferBindingTest, BindsEachPublicationWithoutCopying)
 {
 	auto mesh = makeMesh();
-	spk::MeshBuffer layout;
-	layout.vertexBuffer().setLayout(spk::MeshVertexLayout::texture3D());
-	layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+	spk::MeshBuffer layout(spk::MeshVertexLayout::texture3D());
 	layout.vertexBuffer().bind(mesh.vertexBuffer());
 	EXPECT_EQ(layout.vertexBuffer().buffer()->data().data(), mesh.vertexBuffer().data().data());
 	EXPECT_EQ(layout.indexBuffer().buffer(), nullptr);
@@ -162,4 +163,57 @@ TEST(MeshBufferBindingTest, ShallowCopiesObserveExplicitRebinding)
 	layout.vertexBuffer().bind(second.vertexBuffer());
 	EXPECT_EQ(copy.vertexBuffer().buffer()->data().data(), second.vertexBuffer().data().data());
 	EXPECT_EQ(copy.indexBuffer().buffer()->data().data(), first.indexBuffer().data().data());
+}
+
+TEST(MeshBufferBindingTest, BuiltinLayoutsDescribeNativeVertexFields)
+{
+	const auto &color = spk::MeshVertexLayout::color2D();
+	ASSERT_EQ(color.attributes().size(), 3u);
+	EXPECT_EQ(color.stride(), sizeof(spk::ColorVertex2D));
+	EXPECT_EQ(color.attributes()[0].offset, offsetof(spk::ColorVertex2D, position));
+	EXPECT_EQ(color.attributes()[1].offset, offsetof(spk::ColorVertex2D, depth));
+	EXPECT_EQ(color.attributes()[2].offset, offsetof(spk::ColorVertex2D, color));
+
+	const auto &texture2D = spk::MeshVertexLayout::texture2D();
+	ASSERT_EQ(texture2D.attributes().size(), 3u);
+	EXPECT_EQ(texture2D.stride(), sizeof(spk::Texture2DVertex));
+	EXPECT_EQ(texture2D.attributes()[2].offset, offsetof(spk::Texture2DVertex, uv));
+
+	const auto &texture3D = spk::MeshVertexLayout::texture3D();
+	ASSERT_EQ(texture3D.attributes().size(), 3u);
+	EXPECT_EQ(texture3D.stride(), sizeof(spk::Texture3DVertex));
+	EXPECT_EQ(texture3D.attributes()[1].offset, offsetof(spk::Texture3DVertex, normal));
+	EXPECT_EQ(texture3D.attributes()[2].offset, offsetof(spk::Texture3DVertex, uv));
+
+	const auto &shadow = spk::MeshVertexLayout::shadow();
+	ASSERT_EQ(shadow.attributes().size(), 1u);
+	EXPECT_EQ(shadow.stride(), sizeof(spk::Vector3));
+
+	const auto &voxel = spk::MeshVertexLayout::voxel();
+	ASSERT_EQ(voxel.attributes().size(), 4u);
+	EXPECT_EQ(voxel.stride(), sizeof(spk::Voxel::Geometry::Vertex));
+	EXPECT_EQ(voxel.attributes()[3].offset, offsetof(spk::Voxel::Geometry::Vertex, materialIndex));
+	EXPECT_EQ(voxel.attributes()[3].attribute.type, spk::VertexLayout::Attribute::Type::UnsignedInt);
+	EXPECT_EQ(voxel.attributes()[3].attribute.interpretation, spk::VertexLayout::Interpretation::Integer);
+}
+
+TEST(MeshBufferBindingTest, SameCpuMeshCanHaveDifferentGraphicsLayouts)
+{
+	const auto mesh = makeMesh();
+	spk::VertexLayout positionOnly;
+	positionOnly.addAttribute(5, spk::VertexLayout::Attribute::Type::Float, 3);
+	positionOnly.addPadding(sizeof(spk::Texture3DVertex) - sizeof(spk::Vector3));
+	spk::MeshBuffer first(spk::MeshVertexLayout::texture3D());
+	spk::MeshBuffer second(positionOnly);
+	first.vertexBuffer().bind(mesh.vertexBuffer());
+	second.vertexBuffer().bind(mesh.vertexBuffer());
+	first.indexBuffer().bind(mesh.indexBuffer());
+	second.indexBuffer().bind(mesh.indexBuffer());
+
+	EXPECT_EQ(first.vertexBuffer().buffer()->data().data(), second.vertexBuffer().buffer()->data().data());
+	ASSERT_EQ(second.vertexBuffer().attributes().size(), 1u);
+	EXPECT_EQ(second.vertexBuffer().attributes()[0].attribute.location, 5u);
+	EXPECT_EQ(first.vertexBuffer().attributes().size(), 3u);
+	EXPECT_EQ(second.vertexBuffer().count(), mesh.vertexCount());
+	EXPECT_EQ(second.indexBuffer().count(), mesh.indexCount());
 }

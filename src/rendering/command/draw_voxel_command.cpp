@@ -86,12 +86,10 @@ namespace spk
 
 	MeshBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
 	{
-		MeshBuffer layout;
+		MeshBuffer layout(MeshVertexLayout::voxel());
 		const auto &mesh = mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
 		if (!mesh.empty())
 		{
-			layout.vertexBuffer().setLayout(MeshVertexLayout::voxel());
-			layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
 			layout.vertexBuffer().bind(mesh.vertexBuffer());
 			layout.indexBuffer().bind(mesh.indexBuffer());
 		}
@@ -166,9 +164,10 @@ namespace spk
 				throw spk::Exception("Voxel draw: layout does not match the empty mesh");
 			}
 		}
-		else if (_layout.vertexBuffer().buffer() == nullptr || _layout.indexBuffer().buffer() == nullptr ||
-				 _layout.vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||
-				 _layout.indexBuffer().buffer()->data().data() != mesh.indexBuffer().data().data())
+		else if (
+			_layout.vertexBuffer().buffer() == nullptr || _layout.indexBuffer().buffer() == nullptr ||
+			_layout.vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||
+			_layout.indexBuffer().buffer()->data().data() != mesh.indexBuffer().data().data())
 		{
 			throw spk::Exception("Voxel draw: layout does not match the mesh publications");
 		}
