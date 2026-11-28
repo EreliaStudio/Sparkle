@@ -26,16 +26,16 @@ namespace spk
 		return *program;
 	}
 	DrawFontRenderCommand::DrawFontRenderCommand(Texture::Handle atlas, TextureMesh2D mesh, Color glyphColor, Color outlineColor, float threshold) :
-		_layout(std::make_shared<LayoutBuffer>()),
+		_layout(),
 		_data{glyphColor, outlineColor, threshold, {}},
 		_sampler(AtlasSamplerBindingPoint)
 	{
 		if (!mesh.empty())
 		{
-			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
-			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			_layout->vertexBuffer().bind(mesh.vertexBuffer());
-			_layout->indexBuffer().bind(mesh.indexBuffer());
+			_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
 		}
 		if (!atlas)
 		{
@@ -51,7 +51,7 @@ namespace spk
 	}
 	void DrawFontRenderCommand::execute(RenderContext &context) const
 	{
-		if (_layout->indexBuffer().count() == 0)
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -63,7 +63,7 @@ namespace spk
 		auto &p = _sharedProgram();
 		p.activate(context);
 		_sampler.activate(context);
-		_layout->activate(context);
-		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
+		_layout.activate(context);
+		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

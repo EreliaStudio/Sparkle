@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <memory>
 
 #include "geometry/texture_mesh_3d.hpp"
 #include "graphics/opengl/layout_buffer.hpp"
@@ -18,7 +17,7 @@ namespace spk
 		using Sections = std::array<Texture::Section, FaceCount>;
 
 	private:
-		std::shared_ptr<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		Program _program;
 		Sampler _albedo;
 

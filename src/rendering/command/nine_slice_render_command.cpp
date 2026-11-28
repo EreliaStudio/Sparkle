@@ -71,7 +71,7 @@ namespace spk
 		Rect2D rect,
 		Vector2UInt cornerSize,
 		float depth) :
-		_layout(std::make_shared<LayoutBuffer>()),
+		_layout(),
 		_data{
 			.geometry = {
 				rect.x,
@@ -84,10 +84,10 @@ namespace spk
 		const auto mesh = _mesh(rect, cornerSize, depth);
 		if (!mesh.empty())
 		{
-			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
-			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			_layout->vertexBuffer().bind(mesh.vertexBuffer());
-			_layout->indexBuffer().bind(mesh.indexBuffer());
+			_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
 		}
 		const SpriteSheet &sheet = _sheet(spriteSheet);
 		_sampler.setTexture(sheet.handle());
@@ -96,7 +96,7 @@ namespace spk
 
 	void NineSliceRenderCommand::execute(RenderContext &context) const
 	{
-		if (_layout->indexBuffer().count() == 0)
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -108,7 +108,7 @@ namespace spk
 		auto &program = _sharedProgram();
 		program.activate(context);
 		_sampler.activate(context);
-		_layout->activate(context);
-		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
+		_layout.activate(context);
+		program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

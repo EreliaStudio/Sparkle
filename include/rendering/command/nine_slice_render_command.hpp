@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 
 #include "geometry/texture_mesh_2d.hpp"
 #include "graphics/opengl/layout_buffer.hpp"
@@ -34,7 +33,7 @@ namespace spk
 		static TextureMesh2D _mesh(Rect2D, Vector2UInt, float);
 		static Program &_sharedProgram();
 
-		std::shared_ptr<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		RenderData _data;
 		Sampler _sampler;
 

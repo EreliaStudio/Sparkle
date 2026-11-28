@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <memory>
 
 #include "geometry/texture_mesh_2d.hpp"
 #include "graphics/color.hpp"
@@ -33,7 +32,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		std::shared_ptr<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		FontRenderData _data;
 		Sampler _sampler;
 

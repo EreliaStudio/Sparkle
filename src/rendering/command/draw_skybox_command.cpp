@@ -70,17 +70,17 @@ namespace spk
 	}
 
 	DrawSkyboxCommand::DrawSkyboxCommand(Texture::Handle albedo, const Sections &sections) :
-		_layout(std::make_shared<LayoutBuffer>()),
+		_layout(),
 		_program(_sharedProgram()),
 		_albedo(0, Sampler::Filtering::Nearest, Sampler::Wrap::ClampToEdge, Sampler::MipmapFiltering::Disabled)
 	{
 		const auto mesh = _buildMesh(sections);
 		if (!mesh.empty())
 		{
-			_layout->vertexBuffer().setLayout(mesh.vertexLayout());
-			_layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-			_layout->vertexBuffer().bind(mesh.vertexBuffer());
-			_layout->indexBuffer().bind(mesh.indexBuffer());
+			_layout.vertexBuffer().setLayout(mesh.vertexLayout());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
 		}
 		if (!albedo)
 		{
@@ -98,7 +98,7 @@ namespace spk
 		OpenGL::State::Blend::disabled(context).apply(context);
 		_program.activate(context);
 		_albedo.activate(context);
-		_layout->activate(context);
-		_program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout->indexBuffer().count());
+		_layout.activate(context);
+		_program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-
 #include "geometry/texture_mesh_2d.hpp"
 #include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
@@ -19,7 +17,7 @@ namespace spk
 		static Program &_sharedProgram();
 		static TextureMesh2D _quad(Vector2UInt resolution);
 
-		std::shared_ptr<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		Sampler _opaque;
 		Sampler _accumulation;
 		Sampler _revealage;

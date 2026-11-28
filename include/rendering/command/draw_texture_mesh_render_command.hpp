@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 
 #include "geometry/texture_mesh_2d.hpp"
 #include "graphics/opengl/layout_buffer.hpp"
@@ -18,7 +17,7 @@ namespace spk
 	private:
 		static Program &_sharedProgram();
 
-		std::shared_ptr<LayoutBuffer> _layout;
+		LayoutBuffer _layout;
 		Sampler _sampler;
 		bool _presentSRGB = false;
 
