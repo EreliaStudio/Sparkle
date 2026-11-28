@@ -11,7 +11,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "container/buffer.hpp"
+#include "container/byte_stream.hpp"
+#include "container/byte_view.hpp"
 #include "geometry/mesh_data.hpp"
 
 namespace spk
@@ -39,8 +40,8 @@ namespace spk
 		private:
 			VertexLayout _layout;
 			bool _consumed = false;
-			Buffer::Builder _vertices;
-			Buffer::Builder _indices;
+			ByteStream::Writer _vertices;
+			ByteStream::Writer _indices;
 			bool _attributesInitialized = false;
 
 			void _check() const
@@ -93,7 +94,7 @@ namespace spk
 					throw std::overflow_error("Mesh vertex index overflow");
 				}
 
-				_vertices.pushBack(vertex);
+				_vertices.append(&vertex, sizeof(vertex));
 
 				return static_cast<Index>(vertexCount);
 			}
@@ -110,7 +111,7 @@ namespace spk
 				{
 					throw std::overflow_error("Mesh vertex index overflow");
 				}
-				_vertices.insert(vertices);
+				_vertices.append(vertices.data(), vertices.size_bytes());
 				return static_cast<Index>(first);
 			}
 
@@ -129,8 +130,12 @@ namespace spk
 				}
 
 				auto &buffer = _vertices;
-				buffer.template resize<Vertex>(first + count);
-				auto output = buffer.template cast<Vertex>().subspan(first, count);
+				if (first + count > std::numeric_limits<std::size_t>::max() / sizeof(Vertex))
+				{
+					throw std::overflow_error("Mesh vertex byte size overflow");
+				}
+				buffer.resize((first + count) * sizeof(Vertex), ByteStream::Writer::Initialization::Uninitialized);
+				auto output = byteView<Vertex>(buffer.data()).subspan(first, count);
 				for (std::size_t index = 0; index < count; ++index)
 				{
 					output[index] = std::invoke(generator, index);
@@ -148,7 +153,7 @@ namespace spk
 				{
 					throw std::out_of_range("Mesh index references a missing vertex");
 				}
-				_indices.insert(indices);
+				_indices.append(indices.data(), indices.size_bytes());
 			}
 
 			// Avoid an intermediate allocation when each vertex is already one triangle-list index.
@@ -162,12 +167,12 @@ namespace spk
 
 				auto &buffer = _indices;
 				const std::size_t previousCount = buffer.size() / sizeof(Index);
-				if (count > std::numeric_limits<std::size_t>::max() - previousCount)
+				if (previousCount > std::numeric_limits<std::size_t>::max() / sizeof(Index) || count > std::numeric_limits<std::size_t>::max() / sizeof(Index) - previousCount)
 				{
 					throw std::overflow_error("Mesh index count overflow");
 				}
-				buffer.template resize<Index>(previousCount + count);
-				auto output = buffer.template cast<Index>().subspan(previousCount, count);
+				buffer.resize((previousCount + count) * sizeof(Index), ByteStream::Writer::Initialization::Uninitialized);
+				auto output = byteView<Index>(buffer.data()).subspan(previousCount, count);
 				std::iota(output.begin(), output.end(), Index{0});
 			}
 
@@ -180,7 +185,7 @@ namespace spk
 					throw std::out_of_range("Mesh index references a missing vertex");
 				}
 
-				_indices.pushBack(index);
+				_indices.append(&index, sizeof(index));
 			}
 
 			void addTriangle(Index a, Index b, Index c)
@@ -211,8 +216,12 @@ namespace spk
 				_check();
 				_initializeAttributes();
 
-				_vertices.template reserve<Vertex>(vertexCount);
-				_indices.template reserve<Index>(indexCount);
+				if (vertexCount > std::numeric_limits<std::size_t>::max() / sizeof(Vertex) || indexCount > std::numeric_limits<std::size_t>::max() / sizeof(Index))
+				{
+					throw std::overflow_error("Mesh buffer size overflow");
+				}
+				_vertices.reserve(vertexCount * sizeof(Vertex));
+				_indices.reserve(indexCount * sizeof(Index));
 			}
 
 			template <typename... TArgs>
@@ -251,12 +260,12 @@ namespace spk
 			return _content ? _content->identifier() : 0;
 		}
 
-		[[nodiscard]] const Buffer::Immutable &vertexBuffer() const
+		[[nodiscard]] const ByteStream &vertexBuffer() const
 		{
 			return content().vertexBuffer();
 		}
 
-		[[nodiscard]] const Buffer::Immutable &indexBuffer() const
+		[[nodiscard]] const ByteStream &indexBuffer() const
 		{
 			return content().indexBuffer();
 		}
@@ -268,12 +277,12 @@ namespace spk
 
 		[[nodiscard]] std::span<const Vertex> vertices() const
 		{
-			return _content ? vertexBuffer().template cast<Vertex>() : std::span<const Vertex>{};
+			return _content ? byteView<const Vertex>(vertexBuffer().data()) : std::span<const Vertex>{};
 		}
 
 		[[nodiscard]] std::span<const Index> indices() const
 		{
-			return _content ? indexBuffer().template cast<Index>() : std::span<const Index>{};
+			return _content ? byteView<const Index>(indexBuffer().data()) : std::span<const Index>{};
 		}
 
 		[[nodiscard]] std::size_t vertexCount() const noexcept

@@ -4,7 +4,7 @@
 
 namespace spk
 {
-	void UniformBuffer::State::_validateBuffer(const Buffer &buffer) const
+	void UniformBuffer::State::_validateBuffer(const ByteStream &buffer) const
 	{
 		if (_expectedSize && buffer.size() != *_expectedSize)
 		{

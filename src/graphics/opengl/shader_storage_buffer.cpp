@@ -7,7 +7,7 @@
 
 namespace spk
 {
-	void ShaderStorageBuffer::State::_validateBuffer(const Buffer &buffer) const
+	void ShaderStorageBuffer::State::_validateBuffer(const ByteStream &buffer) const
 	{
 		if (_dynamicElementSize == 0 || buffer.size() < _fixedPartSize ||
 			(buffer.size() - _fixedPartSize) % _dynamicElementSize != 0)

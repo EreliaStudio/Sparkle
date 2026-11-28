@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "container/byte_view.hpp"
 #include "graphics/opengl/buffer_gpu_resource.hpp"
 
 namespace spk
@@ -42,7 +43,7 @@ namespace spk
 				return std::make_unique<State>(*this);
 			}
 			[[nodiscard]] GLenum _target() const noexcept override;
-			void _validateBuffer(const Buffer &buffer) const override;
+			void _validateBuffer(const ByteStream &buffer) const override;
 
 		public:
 			[[nodiscard]] std::optional<Type> type() const noexcept
@@ -95,7 +96,7 @@ namespace spk
 		[[nodiscard]] std::span<const TIndex> cast() const
 		{
 			_validateType<TIndex>();
-			return buffer() != nullptr ? buffer()->cast<TIndex>() : std::span<const TIndex>{};
+			return buffer() != nullptr ? byteView<const TIndex>(buffer()->data()) : std::span<const TIndex>{};
 		}
 
 		[[nodiscard]] bool isConfigured() const noexcept;

@@ -24,7 +24,7 @@ namespace spk
 		return 0;
 	}
 
-	void IndexBuffer::State::_validateBuffer(const Buffer &buffer) const
+	void IndexBuffer::State::_validateBuffer(const ByteStream &buffer) const
 	{
 		if (!buffer.empty() && (_stride == 0 || buffer.size() % _stride != 0))
 		{

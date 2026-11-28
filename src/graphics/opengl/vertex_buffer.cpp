@@ -28,7 +28,7 @@ namespace spk
 		}
 	}
 
-	void VertexBuffer::State::_validateBuffer(const Buffer &buffer) const
+	void VertexBuffer::State::_validateBuffer(const ByteStream &buffer) const
 	{
 		if (!buffer.empty() && (_layout.stride() == 0 || buffer.size() % _layout.stride() != 0))
 		{

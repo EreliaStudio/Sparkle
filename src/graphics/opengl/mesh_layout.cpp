@@ -41,8 +41,8 @@ namespace spk
 				auto layout = std::make_unique<LayoutBuffer>();
 				layout->vertexBuffer().setLayout(mesh.vertexLayout());
 				layout->indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
-				layout->vertexBuffer().bind(&mesh.vertexBuffer());
-				layout->indexBuffer().bind(&mesh.indexBuffer());
+				layout->vertexBuffer().bind(mesh.vertexBuffer());
+				layout->indexBuffer().bind(mesh.indexBuffer());
 				layout->validate();
 				auto contract = mesh.subscribeToDestruction([owner, identifier] {
 					if (auto collection = owner.lock())

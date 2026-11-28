@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "container/buffer.hpp"
+#include "container/byte_stream.hpp"
 #include "graphics/opengl/gpu_resource.hpp"
 
 namespace spk
@@ -31,7 +31,7 @@ namespace spk
 		class State : public GPUResource::State
 		{
 		private:
-			const Buffer *_buffer = nullptr;
+			std::optional<ByteStream> _buffer;
 			Usage _usage = Usage::StaticDraw;
 
 			[[nodiscard]] Kind _kind() const noexcept override;
@@ -40,11 +40,10 @@ namespace spk
 		protected:
 			[[nodiscard]] std::unique_ptr<GPUResource::State> _clone() const override = 0;
 			[[nodiscard]] virtual GLenum _target() const noexcept = 0;
-			virtual void _validateBuffer(const Buffer &) const
+			virtual void _validateBuffer(const ByteStream &) const
 			{
 			}
 			[[nodiscard]] std::unique_ptr<GPUResource::Instance> _create(RenderContext &context) const override;
-			[[nodiscard]] bool _needsSynchronization(const GPUResource::Instance &instance) const override;
 			void _synchronize(GPUResource::Instance &instance, RenderContext &context) const override;
 			void _bind(GPUResource::Instance &instance, RenderContext &context) const override;
 
@@ -55,16 +54,12 @@ namespace spk
 			}
 			[[nodiscard]] std::size_t size() const noexcept
 			{
-				return _buffer != nullptr ? _buffer->size() : 0;
+				return _buffer ? _buffer->size() : 0;
 			}
 
-			[[nodiscard]] const Buffer *buffer() const noexcept
+			[[nodiscard]] const ByteStream *buffer() const noexcept
 			{
-				return _buffer;
-			}
-			[[nodiscard]] std::uint64_t dataVersion() const
-			{
-				return _buffer != nullptr ? _buffer->version() : 0;
+				return _buffer ? &*_buffer : nullptr;
 			}
 
 			friend class BufferGPUResource;
@@ -83,9 +78,8 @@ namespace spk
 		[[nodiscard]] const std::byte *_data() const;
 
 	public:
-		// Non-owning: the CPU buffer must outlive this resource and every retained handle.
-		// Rebind after replacing the contents of the buffer object by assignment.
-		void bind(const Buffer *buffer);
+		void bind(ByteStream buffer);
+		void unbind();
 		[[nodiscard]] const Buffer *buffer() const noexcept;
 		void setUsage(Usage usage);
 		[[nodiscard]] Usage usage() const noexcept;

@@ -63,7 +63,7 @@ namespace spk
 				return std::make_unique<State>(*this);
 			}
 			[[nodiscard]] GLenum _target() const noexcept override;
-			void _validateBuffer(const Buffer &buffer) const override;
+			void _validateBuffer(const ByteStream &buffer) const override;
 			void _bind(GPUResource::Instance &instance, RenderContext &context) const override;
 
 		public:

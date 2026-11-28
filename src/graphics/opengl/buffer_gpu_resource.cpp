@@ -4,6 +4,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace spk
 {
@@ -13,9 +14,6 @@ namespace spk
 		GLuint identifier = 0;
 		std::size_t allocatedSize = 0;
 		std::optional<Usage> allocationUsage;
-		const Buffer *uploadedBuffer = nullptr;
-		std::uint64_t uploadedVersion = 0;
-		std::size_t uploadedSize = 0;
 
 		Instance()
 		{
@@ -80,7 +78,7 @@ namespace spk
 	const std::byte *BufferGPUResource::_data() const
 	{
 		const auto *source = buffer();
-		return source != nullptr ? source->data() : nullptr;
+		return source != nullptr ? source->data().data() : nullptr;
 	}
 
 	std::unique_ptr<GPUResource::Instance> BufferGPUResource::State::_create(RenderContext &) const
@@ -88,20 +86,10 @@ namespace spk
 		return std::make_unique<Instance>();
 	}
 
-	bool BufferGPUResource::State::_needsSynchronization(const GPUResource::Instance &base) const
-	{
-		const auto &instance = static_cast<const BufferGPUResource::Instance &>(base);
-		if (_buffer == nullptr)
-		{
-			return false;
-		}
-		return instance.uploadedBuffer != _buffer || instance.uploadedVersion != _buffer->version() || instance.uploadedSize != _buffer->size();
-	}
-
 	void BufferGPUResource::State::_synchronize(GPUResource::Instance &base, RenderContext &) const
 	{
 		auto &instance = static_cast<Instance &>(base);
-		if (_buffer != nullptr)
+		if (_buffer)
 		{
 			_validateBuffer(*_buffer);
 		}
@@ -113,11 +101,8 @@ namespace spk
 		}
 		if (size() != 0)
 		{
-			glBufferSubData(_target(), 0, static_cast<GLsizeiptr>(size()), _buffer->data());
+			glBufferSubData(_target(), 0, static_cast<GLsizeiptr>(size()), _buffer->data().data());
 		}
-		instance.uploadedBuffer = _buffer;
-		instance.uploadedVersion = dataVersion();
-		instance.uploadedSize = size();
 	}
 
 	void BufferGPUResource::State::_bind(GPUResource::Instance &base, RenderContext &) const
@@ -125,20 +110,23 @@ namespace spk
 		glBindBuffer(_target(), static_cast<Instance &>(base).identifier);
 	}
 
-	void BufferGPUResource::bind(const Buffer *buffer)
+	void BufferGPUResource::bind(ByteStream buffer)
 	{
 		auto &content = state<State>();
-		if (buffer != nullptr)
-		{
-			content._validateBuffer(*buffer);
-		}
-		content._buffer = buffer;
+		content._validateBuffer(buffer);
+		content._buffer = std::move(buffer);
 		validate();
 	}
 
-	const Buffer *BufferGPUResource::buffer() const noexcept
+	void BufferGPUResource::unbind()
 	{
-		return state<State>()._buffer;
+		state<State>()._buffer.reset();
+		validate();
+	}
+
+	const ByteStream *BufferGPUResource::buffer() const noexcept
+	{
+		return state<State>().buffer();
 	}
 
 	void BufferGPUResource::setUsage(Usage usage)
