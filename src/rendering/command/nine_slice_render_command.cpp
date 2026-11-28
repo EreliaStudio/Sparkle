@@ -93,18 +93,10 @@ namespace spk
 		{
 			return;
 		}
-		static thread_local auto cpu = [] {
-			Buffer::Builder builder;
-			builder.resize<RenderData>(1);
-			return std::move(builder).buildMutable();
-		}();
 		static thread_local UniformBuffer buffer(RenderDataUBOBindingPoint, sizeof(RenderData));
-		if (buffer.buffer() == nullptr)
-		{
-			buffer.bind(&cpu);
-		}
-		cpu.cast<RenderData>()[0] = _data;
-		cpu.validate();
+		ByteStream::Writer writer(sizeof(RenderData));
+		writer << _data;
+		buffer.bind(std::move(writer).build());
 		buffer.activate(context);
 		auto &program = _sharedProgram();
 		program.activate(context);

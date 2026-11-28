@@ -137,13 +137,12 @@ namespace spk
 				throw spk::Exception("Voxel draw: material remap index out of range");
 			}
 		}
-		const auto bind = [](auto &cpu, ShaderStorageBuffer &gpu, auto values) {
-			Buffer::Builder builder;
-			builder.insert(values);
-			cpu = std::make_shared<Buffer::Immutable>(std::move(builder).build());
-			gpu.bind(cpu.get());
+		const auto bind = [](ShaderStorageBuffer &gpu, auto values) {
+			ByteStream::Writer writer(values.size_bytes());
+			writer.append(values.data(), values.size_bytes());
+			gpu.bind(std::move(writer).build());
 		};
-		bind(_remapData, _materialRemap, std::span<const std::uint32_t>(materialRemap));
+		bind(_materialRemap, std::span<const std::uint32_t>(materialRemap));
 		if (_mode == Mode::Translucent)
 		{
 			std::vector<float> opacities;
@@ -152,10 +151,10 @@ namespace spk
 			{
 				opacities.push_back(slot.opacity);
 			}
-			bind(_opacityData, _slotOpacities, std::span<const float>(opacities));
+			bind(_slotOpacities, std::span<const float>(opacities));
 		}
-		bind(_materialData, _materials, std::span<const MaterialData>(materials));
-		bind(_instanceData, _instances, std::span<const Matrix4x4>(models));
+		bind(_materials, std::span<const MaterialData>(materials));
+		bind(_instances, std::span<const Matrix4x4>(models));
 		if (!atlas)
 		{
 			throw spk::Exception("Voxel draw: no albedo atlas");

@@ -68,12 +68,11 @@ namespace spk::Lighting
 
 		_header = header;
 		_lightData = data;
-		Buffer::Builder builder;
-		builder.reserve(sizeof(Header) + data.size() * sizeof(LightData));
-		builder.pushBack(header);
-		builder.insert(std::span<const LightData>(data));
-		_lightBuffer = std::make_shared<Buffer::Immutable>(std::move(builder).build());
-		_lights.bind(_lightBuffer.get());
+		ByteStream::Writer writer;
+		writer.reserve(sizeof(Header) + data.size() * sizeof(LightData));
+		writer << header;
+		writer.append(data.data(), data.size() * sizeof(LightData));
+		_lights.bind(std::move(writer).build());
 	}
 
 	const ShaderStorageBuffer &System::buffer() const noexcept
@@ -211,18 +210,16 @@ namespace spk::Lighting
 		{
 			bindings->historicalLights = std::make_unique<ShaderStorageBuffer>(
 				BindingPoint, sizeof(Header), sizeof(LightData));
-			Buffer::Builder builder;
-			builder.reserve(sizeof(Header) + historicalLights.size() * sizeof(LightData));
-			builder.pushBack(_header);
-			builder.insert(std::span<const LightData>(historicalLights));
-			bindings->historicalData = std::make_shared<Buffer::Immutable>(std::move(builder).build());
-			bindings->historicalLights->bind(bindings->historicalData.get());
+			ByteStream::Writer writer;
+			writer.reserve(sizeof(Header) + historicalLights.size() * sizeof(LightData));
+			writer << _header;
+			writer.append(historicalLights.data(), historicalLights.size() * sizeof(LightData));
+			bindings->historicalLights->bind(std::move(writer).build());
 			bindings->historicalLights->activate(context);
 		}
-		Buffer::Builder builder;
-		builder.insert(std::span<const ShadowData>(data));
-		bindings->shadowData = std::make_shared<Buffer::Immutable>(std::move(builder).build());
-		bindings->buffer.bind(bindings->shadowData.get());
+		ByteStream::Writer writer;
+		writer.append(data.data(), data.size() * sizeof(ShadowData));
+		bindings->buffer.bind(std::move(writer).build());
 		bindings->buffer.activate(context);
 		for (auto &sampler : bindings->samplers)
 		{

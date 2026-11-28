@@ -19,18 +19,10 @@ namespace spk
 
 	void ViewportUniformRenderCommand::execute(RenderContext &context) const
 	{
-		static thread_local auto cpu = [] {
-			Buffer::Builder builder;
-			builder.resize<Matrix4x4>(1);
-			return std::move(builder).buildMutable();
-		}();
 		static thread_local UniformBuffer buffer(MatrixUBOBindingPoint, sizeof(Matrix4x4));
-		if (buffer.buffer() == nullptr)
-		{
-			buffer.bind(&cpu);
-		}
-		cpu.cast<Matrix4x4>()[0] = _matrix;
-		cpu.validate();
+		ByteStream::Writer writer(sizeof(Matrix4x4));
+		writer << _matrix;
+		buffer.bind(std::move(writer).build());
 		buffer.activate(context);
 	}
 }

@@ -49,18 +49,10 @@ namespace spk
 		{
 			return;
 		}
-		static thread_local auto cpu = [] {
-			Buffer::Builder builder;
-			builder.resize<FontRenderData>(1);
-			return std::move(builder).buildMutable();
-		}();
 		static thread_local UniformBuffer b(FontDataUBOBindingPoint, sizeof(FontRenderData));
-		if (b.buffer() == nullptr)
-		{
-			b.bind(&cpu);
-		}
-		cpu.cast<FontRenderData>()[0] = _data;
-		cpu.validate();
+		ByteStream::Writer writer(sizeof(FontRenderData));
+		writer << _data;
+		b.bind(std::move(writer).build());
 		b.activate(context);
 		auto &p = _sharedProgram();
 		p.activate(context);
