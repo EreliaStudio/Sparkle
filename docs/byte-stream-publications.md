@@ -27,11 +27,18 @@ spk::TextureMesh3D::Builder builder;
 // Add vertices and indices.
 auto mesh = std::move(builder).build();
 
-// Graphics: acquire the layout on demand, then activate it on a render context.
-spk::MeshLayout::obtain(mesh)->activate(context);
+// Graphics: configure and bind each resource individually.
+spk::LayoutBuffer layout;
+layout.vertexBuffer().setLayout(mesh.vertexLayout());
+layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+layout.vertexBuffer().bind(mesh.vertexBuffer());
+layout.indexBuffer().bind(mesh.indexBuffer());
+layout.activate(context);
 ```
 
-Graphics owns the layout cache. Copies of the same mesh obtain the same shared layout. The cache drops its ownership when the last mesh copy dies, but an independently retained layout handle keeps its resources and immutable streams alive. Native OpenGL allocations are managed by the existing GPU resource lifecycle on each context; no CPU builder creates or deletes a native resource. The pool recovers CPU allocations only after all mesh, reader and graphics owners have released their streams.
+Each GPU buffer retains its own ByteStream until it is rebound, unbound, or its last GPU resource state owner is destroyed. No global mesh layout cache or mesh destruction subscription is required. Voxel renderers retain their opaque and translucent layouts, and render commands retain shared ownership of the captured layout; replacing geometry creates new layouts so earlier commands still draw their original publications. The shadow batch retains its own layout and rebinds the two streams only when repacked. The mesh identifier remains a CPU identity used for shadow batching.
+
+Native OpenGL allocations are managed by the existing GPU resource lifecycle on each context; no CPU builder creates or deletes a native resource. The pool recovers CPU allocations only after all mesh, reader and graphics owners have released their streams.
 
 The stream does not track GPU upload state, application-level versions, shader types or layout. Producers handle native layouts and padding. Native typed views must satisfy the alignment, object representation and lifetime requirements of their type.
 

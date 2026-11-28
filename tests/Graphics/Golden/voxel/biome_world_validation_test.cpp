@@ -25,7 +25,7 @@
 #include "engine/entity3d.hpp"
 #include "engine/transform3d.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/mesh_layout.hpp"
+#include "graphics/opengl/layout_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
@@ -1165,6 +1165,7 @@ namespace
 				cameraBuffer.bind(cameraData);
 				cameraBuffer.activate(context);
 				program.activate(context);
+				spk::LayoutBuffer layout;
 				for (auto &[coordinate, entry] : scene.chunks)
 				{
 					(void)coordinate;
@@ -1182,7 +1183,14 @@ namespace
 						spk::UniformBuffer modelBuffer(5, sizeof(spk::Matrix4x4));
 						modelBuffer.bind(modelData);
 						modelBuffer.activate(context);
-						spk::MeshLayout::obtain(instance.mesh)->activate(context);
+						if (layout.vertexBuffer().stride() == 0)
+						{
+							layout.vertexBuffer().setLayout(instance.mesh.vertexLayout());
+							layout.indexBuffer().setType(spk::IndexBuffer::Type::UnsignedInt);
+						}
+						layout.vertexBuffer().bind(instance.mesh.vertexBuffer());
+						layout.indexBuffer().bind(instance.mesh.indexBuffer());
+						layout.activate(context);
 						program.render(spk::Program::Primitive::Triangles, spk::IndexBuffer::Type::UnsignedInt, 0, instance.mesh.indexCount());
 					}
 				}

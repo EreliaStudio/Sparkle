@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "container/byte_stream.hpp"
-#include "design_pattern/contract_provider.hpp"
 #include "geometry/vertex_layout.hpp"
 
 namespace spk
@@ -13,9 +12,6 @@ namespace spk
 	// A published CPU mesh. Its address and buffer addresses remain stable.
 	class MeshData
 	{
-	public:
-		using DestructionContract = ContractProvider<>::Contract;
-
 	private:
 		inline static std::atomic_uint64_t _nextIdentifier{1};
 
@@ -23,7 +19,6 @@ namespace spk
 		ByteStream _vertices;
 		ByteStream _indices;
 		VertexLayout _layout;
-		mutable ContractProvider<> _destructionProvider;
 
 	public:
 		MeshData(ByteStream vertices, ByteStream indices, VertexLayout layout) :
@@ -31,20 +26,6 @@ namespace spk
 			_indices(std::move(indices)),
 			_layout(std::move(layout))
 		{
-		}
-
-		~MeshData()
-		{
-			try
-			{
-				if (!_destructionProvider.empty())
-				{
-					_destructionProvider.trigger();
-				}
-			} catch (...)
-			{
-				// Destruction must not propagate subscriber exceptions.
-			}
 		}
 
 		[[nodiscard]] std::uint64_t identifier() const noexcept
@@ -65,11 +46,6 @@ namespace spk
 		[[nodiscard]] const VertexLayout &vertexLayout() const noexcept
 		{
 			return _layout;
-		}
-
-		[[nodiscard]] DestructionContract subscribeToDestruction(ContractProvider<>::callback_type callback) const
-		{
-			return _destructionProvider.subscribe(std::move(callback));
 		}
 	};
 }
