@@ -109,7 +109,6 @@ namespace spk::World::Voxel
 		{
 			TChunk chunk;
 			chunk.setVolume(data.chunk(coordinate).builder.build());
-			data.completeChunk(coordinate);
 			return chunk;
 		}
 
@@ -121,12 +120,23 @@ namespace spk::World::Voxel
 	public:
 		void bind(const spk::Voxel::Definition::Registry *registry)
 		{
-			this->_data().bind(registry);
+			this->_configure([&](Data &data) {
+				data.bind(registry);
+			});
+		}
+
+		void bind(const spk::Voxel::Prefab::Registry *registry)
+		{
+			this->_configure([&](Data &data) {
+				data.bind(registry);
+			});
 		}
 
 		void bind(const spk::World::Biome::Registry *registry)
 		{
-			this->_data().bind(registry);
+			this->_configure([&](Data &data) {
+				data.bind(registry);
+			});
 		}
 	};
 }

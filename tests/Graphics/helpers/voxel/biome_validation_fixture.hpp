@@ -320,8 +320,17 @@ namespace sparkle_test::biome_validation
 		class Terrace final : public spk::World::SurfacePass<voxel_world::Chunk, Data>
 		{
 		public:
-			void _applySurface(const spk::Vector2Int &coordinate, Data &data) override
+			std::uint64_t mask() const override
 			{
+				return 16;
+			}
+			std::uint64_t dependencyMask() const override
+			{
+				return 2;
+			}
+			void _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
+			{
+				auto &data = context.data();
 				auto &column = data.column(coordinate);
 				auto &grid = *column.heights;
 				const auto layout = grid.sampleSize();

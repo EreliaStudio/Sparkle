@@ -89,7 +89,22 @@ namespace spk::World::Voxel
 		virtual const World::HeightMap::Grid &_heightMap(const spk::Vector2Int &coordinate, const TGenerationData &data) = 0;
 		virtual void _storeStrataGrid(const spk::Vector2Int &coordinate, TGenerationData &data, Grid::Lease grid) = 0;
 
-		void _applySurface(const spk::Vector2Int &coordinate, TGenerationData &data) override
+		using Context = typename spk::World::Generator<TChunk, TGenerationData>::Context;
+		std::uint64_t mask() const override
+		{
+			return 4;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 3;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			compute(coordinate, context.data());
+		}
+
+	public:
+		void compute(const spk::Vector2Int &coordinate, TGenerationData &data)
 		{
 			const auto &influences = _influenceGrid(coordinate, data);
 			const auto &heights = _heightMap(coordinate, data);

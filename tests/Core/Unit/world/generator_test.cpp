@@ -168,8 +168,17 @@ namespace
 		{
 		}
 
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return (1ULL << _number);
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &chunk = data.chunk(coordinate);
 			_coordinates.push_back(coordinate);
 			if (_initialScratch != nullptr)
@@ -204,7 +213,15 @@ namespace
 		{
 		}
 
-		void apply(const Coordinate &, GenerationData &) override
+		std::uint64_t mask() const override
+		{
+			return 2;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &, Context &) override
 		{
 			++calls;
 			if (failure == Failure::Sparkle)
@@ -225,7 +242,15 @@ namespace
 		{
 		}
 
-		void apply(const Coordinate &, GenerationData &) override
+		std::uint64_t mask() const override
+		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &, Context &) override
 		{
 			++calls;
 		}
@@ -247,7 +272,15 @@ namespace
 			++_destructions;
 		}
 
-		void apply(const Coordinate &, GenerationData &) override
+		std::uint64_t mask() const override
+		{
+			return 8;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &, Context &) override
 		{
 		}
 	};

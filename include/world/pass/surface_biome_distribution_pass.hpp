@@ -35,7 +35,22 @@ namespace spk::World
 		virtual const Biome::Registry *_biomeRegistry(const TGenerationData &data) const = 0;
 		virtual void _storeInfluenceGrid(const spk::Vector2Int &coordinate, TGenerationData &data, typename Grid::Lease grid) = 0;
 
-		void _applySurface(const spk::Vector2Int &coordinate, TGenerationData &data) override
+		using Context = typename spk::World::Generator<TChunk, TGenerationData>::Context;
+		std::uint64_t mask() const override
+		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			compute(coordinate, context.data());
+		}
+
+	public:
+		void compute(const spk::Vector2Int &coordinate, TGenerationData &data)
 		{
 			const auto *registry = _biomeRegistry(data);
 			if (registry == nullptr)

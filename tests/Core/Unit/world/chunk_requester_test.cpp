@@ -122,8 +122,17 @@ namespace
 	class FillPass : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			if (coordinate.x == 98)
 			{
 				throw spk::Exception("Expected pass rejection");
@@ -149,8 +158,17 @@ namespace
 		{
 		}
 
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 64;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			_entered.set_value();
 			_release.wait();
 			data.value(coordinate) = data.seed;

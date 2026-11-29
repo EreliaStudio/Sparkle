@@ -81,8 +81,17 @@ namespace
 	class TerrainPass final : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
 			volume.bind(data.definitions);
 			const auto origin = Chunk::chunkCoordinateToWorld(coordinate);
@@ -107,8 +116,17 @@ namespace
 	class WallPass final : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 2;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
 			for (std::int64_t x = -2; x <= 10; ++x)
 			{

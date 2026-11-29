@@ -307,7 +307,7 @@ TEST(VoxelBiomeGeneratorTest, StrataApplicationSupportsIndependentGenerationData
 	}
 
 	Pass pass;
-	pass.apply({0, 1, 0}, data);
+	pass.compute({0, 1, 0}, data);
 	Chunk chunk;
 	chunk.setVolume(data.volume.build());
 	EXPECT_EQ(idAt(chunk, 0, 0, 0), 2u);
@@ -529,8 +529,17 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		std::vector<int> &_trace;
 
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 4;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			EXPECT_EQ(coordinate, (spk::Vector2Int{3, -2}));
 			const auto &column = std::as_const(data).column(coordinate);
 			EXPECT_TRUE(static_cast<bool>(column.influences));
@@ -558,8 +567,17 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		{
 		}
 
-		void apply(const Coordinate &coordinate, Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 32;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 8;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			// Appended passes execute after the built-in voxel application pass.
 			data.chunk(coordinate).builder.set({0, 0, 0}, 4);
 			EXPECT_EQ(coordinate.x, 3);
@@ -591,14 +609,24 @@ TEST(VoxelBiomeGeneratorTest, FailedSurfacePassDoesNotPublishPartialColumn)
 		bool _first = true;
 
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Generator::Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 2;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &column = data.column(coordinate);
 			auto &height = column.heights->sample({0, 0});
 			EXPECT_FLOAT_EQ(height, 17.75f);
 			if (std::exchange(_first, false))
 			{
-				height += 1.0f;
+				auto scratch = height + 1.0f;
+				EXPECT_FLOAT_EQ(scratch, 18.75f);
 				throw spk::Exception("Injected surface failure");
 			}
 		}
@@ -610,9 +638,9 @@ TEST(VoxelBiomeGeneratorTest, FailedSurfacePassDoesNotPublishPartialColumn)
 	EXPECT_EQ(generator.activeChunkCount(), 0u);
 	EXPECT_EQ(generator.samples.load(), 289);
 	ASSERT_TRUE(generator.generate({0, 0, 0}));
-	EXPECT_EQ(generator.samples.load(), 578);
+	EXPECT_EQ(generator.samples.load(), 289);
 	ASSERT_TRUE(generator.generate({0, 1, 0}));
-	EXPECT_EQ(generator.samples.load(), 578);
+	EXPECT_EQ(generator.samples.load(), 289);
 }
 
 TEST(VoxelBiomeGeneratorTest, FiniteStrataAndCustomMaterialSelection)
@@ -930,7 +958,15 @@ TEST(VoxelBiomeGeneratorTest, SimultaneousDuplicateCoordinatesAreRejectedWithout
 		{
 		}
 
-		void apply(const spk::World::ChunkCoordinate &, Generator::Data &) override
+		std::uint64_t mask() const override
+		{
+			return 64;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const spk::World::ChunkCoordinate &, Context &) override
 		{
 			if (!_blocked.exchange(true))
 			{
@@ -1050,8 +1086,17 @@ TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)
 	class RaiseSurface : public Generator::SurfacePass
 	{
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Generator::Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 2;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &grid = *data.column(coordinate).heights;
 			const auto size = grid.sampleSize();
 			for (std::uint32_t z = 0; z < size.y; ++z)

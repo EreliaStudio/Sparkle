@@ -450,8 +450,17 @@ namespace sparkle_test::biome_showcase
 			{
 			}
 
-			void apply(const terrain::Coordinate &coordinate, Data &data) override
+			std::uint64_t mask() const override
 			{
+				return 256;
+			}
+			std::uint64_t dependencyMask() const override
+			{
+				return 8;
+			}
+			void apply(const terrain::Coordinate &coordinate, Context &context) override
+			{
+				auto &data = context.data();
 				auto &builder = data.chunk(coordinate).builder;
 				const auto &column = std::as_const(data).column(coordinate);
 				const auto origin = terrain::Chunk::chunkCoordinateToWorld(coordinate);

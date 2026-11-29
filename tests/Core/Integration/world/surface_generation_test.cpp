@@ -276,10 +276,21 @@ TEST(SurfaceGenerationTest, ConcurrentRequestsShareOneWeightedColumnUntilFlush)
 	ColumnCombination combination(ColumnCombinationBase::Combination::Weighted);
 	const auto generate = [&](const Coordinate &coordinate) {
 		data.prepareChunk(coordinate, {16, 16, 16});
-		distribution.apply(coordinate, data);
-		combination.apply(coordinate, data);
-		data.completeChunk(coordinate);
-		const float height = std::as_const(data).column(coordinate).heights->at({0, 0});
+		auto &state = data.column(coordinate).generation;
+		const spk::Vector2Int source{coordinate.x, coordinate.z};
+		if (auto result = state.request(1, false, [&] {
+				distribution.compute(source, data);
+			}))
+		{
+			result->get();
+		}
+		if (auto result = state.request(2, false, [&] {
+				combination.compute(source, data);
+			}))
+		{
+			result->get();
+		}
+		const auto height = data.column(coordinate).heights->at({0, 0});
 		data.cleanChunk(coordinate);
 		return height;
 	};
@@ -314,17 +325,24 @@ TEST(SurfaceGenerationTest, FailedColumnBuildCanBeRetried)
 	ColumnCombination combination(ColumnCombinationBase::Combination::Weighted);
 	data.prepareChunk(coordinate, {16, 16, 16});
 	EXPECT_FALSE(std::as_const(data).column(coordinate).heights);
-	distribution.apply(coordinate, data);
-	EXPECT_FALSE(std::as_const(data).column(coordinate).ready());
-	// A failed job cleans its partially constructed column without publishing it.
+	auto &state = data.column(coordinate).generation;
+	auto failed = state.request(1, false, [] {
+		throw spk::Exception("injected");
+	});
+	ASSERT_TRUE(failed);
+	EXPECT_THROW(failed->get(), spk::Exception);
+	EXPECT_FALSE(state.hasMask(1));
 	data.cleanChunk(coordinate);
 	data.prepareChunk(coordinate, {16, 16, 16});
-	EXPECT_FALSE(std::as_const(data).column(coordinate).heights);
-	EXPECT_FALSE(static_cast<bool>(std::as_const(data).column(spk::Vector2Int{0, 0}).influences));
-	EXPECT_FALSE(std::as_const(data).column(coordinate).ready());
-	distribution.apply(coordinate, data);
-	combination.apply(coordinate, data);
-	data.completeChunk(coordinate);
+	state.request(1, false, [&] {
+			 distribution.compute({}, data);
+		 })
+		->get();
+	state.request(2, false, [&] {
+			 combination.compute({}, data);
+		 })
+		->get();
+	EXPECT_TRUE(state.hasMask(3));
 	EXPECT_FLOAT_EQ(std::as_const(data).column(coordinate).heights->at({0, 0}), 40);
 	data.cleanChunk(coordinate);
 	data.prepareChunk(coordinate, {16, 16, 16});
@@ -373,7 +391,7 @@ TEST(SurfaceGridTest, AdjacentGridsShareExactAbsoluteBoundarySamples)
 				data.influences->sample({x, z})[0] = {&biome, 1};
 			}
 		}
-		combination.apply({}, data);
+		combination.compute({}, data);
 		return std::move(data.heights);
 	};
 	for (float scale : {0.5f, 1.0f, 2.0f, 4.0f})
@@ -443,7 +461,7 @@ TEST(SurfaceGenerationTest, HeightCombinationRejectsMissingAndInvalidContributio
 	data.heights->at({0, 0}) = 99;
 	const auto *old = data.heights.get();
 	Combination pass(CombinationBase::Combination::Weighted);
-	EXPECT_THROW(pass.apply({}, data), spk::Exception);
+	EXPECT_THROW(pass.compute({}, data), spk::Exception);
 	EXPECT_EQ(data.heights.get(), old);
 	ConstantBiome valid(20);
 	ConstantBiome invalid(std::numeric_limits<float>::quiet_NaN());
@@ -455,15 +473,15 @@ TEST(SurfaceGenerationTest, HeightCombinationRejectsMissingAndInvalidContributio
 			data.influences->sample({x, z}) = {{{{&valid, 1}, {&invalid, 0}}}};
 		}
 	}
-	EXPECT_NO_THROW(pass.apply({}, data));
+	EXPECT_NO_THROW(pass.compute({}, data));
 	EXPECT_FLOAT_EQ(data.heights->at({0, 0}), 20);
 	data.influences->sample({2, 2})[1].weight = 1;
 	const auto *previous = data.heights.get();
-	EXPECT_THROW(pass.apply({}, data), spk::Exception);
+	EXPECT_THROW(pass.compute({}, data), spk::Exception);
 	EXPECT_EQ(data.heights.get(), previous);
 }
 
-TEST(SurfaceGenerationTest, FlushReclaimsOnlyIdleColumns)
+TEST(SurfaceGenerationTest, FlushRejectsActiveGenerationAndReclaimsAllIdleColumns)
 {
 	const spk::Voxel::Definition::Registry registry;
 	spk::World::Biome::Registry biomes;
@@ -475,8 +493,6 @@ TEST(SurfaceGenerationTest, FlushReclaimsOnlyIdleColumns)
 	const Coordinate active{-1, 0, 0};
 	const Coordinate idle{0, 0, 0};
 	data.prepareChunk(idle, {16, 16, 16});
-	EXPECT_FALSE(std::as_const(data).column(idle).ready());
-	data.completeChunk(idle);
 	data.cleanChunk(idle);
 
 	std::promise<void> entered;
@@ -487,19 +503,15 @@ TEST(SurfaceGenerationTest, FlushReclaimsOnlyIdleColumns)
 		data.prepareChunk(active, {16, 16, 16});
 		entered.set_value();
 		gate.wait();
-		EXPECT_FALSE(std::as_const(data).column(active).ready());
-		data.completeChunk(active);
 		data.cleanChunk(active);
 	});
 	ready.wait();
-	data.flush();
-	EXPECT_EQ(data.columnCount(), 1u);
+	EXPECT_THROW(data.flush(), spk::Exception);
+	EXPECT_EQ(data.columnCount(), 2u);
 	resume.set_value();
 	building.get();
 	data.prepareChunk(active, {16, 16, 16});
-	EXPECT_TRUE(std::as_const(data).column(active).ready());
-	data.flush();
-	EXPECT_EQ(data.columnCount(), 1u);
+	EXPECT_THROW(data.flush(), spk::Exception);
 	data.cleanChunk(active);
 	data.flush();
 	EXPECT_EQ(data.columnCount(), 0u);
@@ -742,23 +754,23 @@ TEST(SurfaceGenerationTest, DominantHeightCombinationUsesWeightRatherThanHeight)
 	}
 	Combination weighted(Mode::Weighted);
 	Combination dominant(Mode::Dominant);
-	weighted.apply({}, data);
+	weighted.compute({}, data);
 	EXPECT_FLOAT_EQ(data.heights->sample({0, 0}), 40);
-	dominant.apply({}, data);
+	dominant.compute({}, data);
 	EXPECT_FLOAT_EQ(data.heights->sample({0, 0}), 20);
 	data.influences->sample({0, 0}) = {{{{&low, 0.5f}, {&invalid, 0.5f}}}};
-	EXPECT_NO_THROW(dominant.apply({}, data));
+	EXPECT_NO_THROW(dominant.compute({}, data));
 	EXPECT_FLOAT_EQ(data.heights->sample({0, 0}), 20);
 	const auto *previous = data.heights.get();
 	data.influences->sample({0, 0})[1].weight = 0.75f;
-	EXPECT_THROW(dominant.apply({}, data), spk::Exception);
+	EXPECT_THROW(dominant.compute({}, data), spk::Exception);
 	EXPECT_EQ(data.heights.get(), previous);
 	data.influences->sample({0, 0}) = {};
-	EXPECT_THROW(dominant.apply({}, data), spk::Exception);
+	EXPECT_THROW(dominant.compute({}, data), spk::Exception);
 	EXPECT_EQ(data.heights.get(), previous);
 }
 
-TEST(SurfaceGenerationTest, MutableColumnAccessRequiresUnpublishedActiveGeneration)
+TEST(SurfaceGenerationTest, ColumnCacheUsesXZWhileXYZAccessRequiresActiveScratch)
 {
 	const spk::Voxel::Definition::Registry registry;
 	spk::World::Biome::Registry biomes;
@@ -774,16 +786,11 @@ TEST(SurfaceGenerationTest, MutableColumnAccessRequiresUnpublishedActiveGenerati
 
 	data.prepareChunk(first, {16, 16, 16});
 	EXPECT_EQ(&data.column(first), &data.column(surface));
-	EXPECT_FALSE(std::as_const(data).column(first).ready());
-	data.completeChunk(first);
-	EXPECT_THROW((void)data.column(first), spk::Exception);
-	EXPECT_THROW((void)data.column(surface), spk::Exception);
-	EXPECT_TRUE(std::as_const(data).column(first).ready());
+	EXPECT_EQ(&data.column(first), &data.column(surface));
 	data.cleanChunk(first);
 
 	data.prepareChunk(second, {16, 16, 16});
-	EXPECT_THROW((void)data.column(second), spk::Exception);
-	EXPECT_TRUE(std::as_const(data).column(second).ready());
+	EXPECT_EQ(&data.column(second), &data.column(surface));
 	EXPECT_EQ(&std::as_const(data).column(second), &std::as_const(data).column(surface));
 	data.cleanChunk(second);
 	EXPECT_THROW((void)data.column(second), spk::Exception);
