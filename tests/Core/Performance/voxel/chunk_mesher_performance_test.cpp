@@ -324,7 +324,7 @@ namespace
 		const auto &volume = collection.at({-1, 0, 1}).volume();
 
 		measure(name, 1, model.voxelCount(), expected.occupied, expected.vertices(), expected.triangles(), [&]() {
-			return countMesh(mesher.bake(volume));
+			return countMesh(mesher.bake(volume, registry));
 		});
 	}
 
@@ -370,7 +370,7 @@ namespace
 			{
 				typename Chunk::Mesher mesher(collection, coordinate);
 				mesher.attachCache(cache);
-				const auto current = countMesh(mesher.bake(entry.chunk().volume()));
+				const auto current = countMesh(mesher.bake(entry.chunk().volume(), registry));
 				result.vertices += current.vertices;
 				result.opaqueVertices += current.opaqueVertices;
 				result.transparentVertices += current.transparentVertices;
@@ -431,7 +431,7 @@ namespace
 		spk::Voxel::Occlusion::Cache cache;
 		mesher.attachCache(cache);
 		measure("Isolated cube/slab/slope/stair mix", 1, Side * Side * Side, occupied, expectedVertices, expectedVertices / 3, [&]() {
-			return countMesh(mesher.bake(collection.at({0, 0, 0}).volume()));
+			return countMesh(mesher.bake(collection.at({0, 0, 0}).volume(), registry));
 		});
 	}
 
@@ -550,7 +550,7 @@ namespace
 			for (std::size_t sample = 0; sample < samples.size(); ++sample)
 			{
 				const auto start = Clock::now();
-				const auto result = countMesh(mesher.bake(volume));
+				const auto result = countMesh(mesher.bake(volume, registry));
 				samples[sample] = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start);
 				if (sample == 0)
 				{

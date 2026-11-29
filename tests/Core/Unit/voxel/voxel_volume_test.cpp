@@ -1,3 +1,4 @@
+#include "voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include <array>
@@ -73,20 +74,21 @@ namespace
 	{
 		const Definition solid = definition();
 		Volume::Builder originalBuilder({2, 1, 1});
-		originalBuilder.bind(registry({{8, solid}}));
+		const auto resolver = registry({{8, solid}});
+		originalBuilder.bind(resolver);
 		originalBuilder.set({1, 0, 0}, 8);
 		const Volume source = originalBuilder.build();
 
 		Volume::Builder mismatched({1, 1, 1});
 		EXPECT_THROW(mismatched.load(source), spk::Exception);
-		EXPECT_TRUE(mismatched.build().at({0, 0, 0}).isAir());
+		EXPECT_TRUE(resolver.cellFromPacked(mismatched.build().atRaw({0, 0, 0})).isAir());
 
 		Volume::Builder builder({2, 1, 1});
 		builder.load(source);
 		const Volume restored = builder.build();
 		EXPECT_EQ(restored.dimensions(), Position(2, 1, 1));
 		EXPECT_EQ(restored.atRaw({1, 0, 0}), source.atRaw({1, 0, 0}));
-		EXPECT_TRUE(restored.at({1, 0, 0}).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(restored.atRaw({1, 0, 0})).definition() == solid);
 	}
 
 	TEST(VoxelVolumeTest, AllPositionsStartAsCanonicalAir)
@@ -100,7 +102,7 @@ namespace
 			{
 				for (std::uint32_t x = 0; x < 3; ++x)
 				{
-					const Cell cell = volume.at({x, y, z});
+					const Cell cell = Registry{}.cellFromPacked(volume.atRaw({x, y, z}));
 					EXPECT_TRUE(cell.isAir());
 					EXPECT_TRUE(cell.definition() == Definition::air());
 					EXPECT_EQ(cell.horizontalOrientation(), Horizontals[0]);
@@ -114,12 +116,13 @@ namespace
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(registry({{42, solid}}));
+		const auto resolver = registry({{42, solid}});
+		builder.bind(resolver);
 		builder.set({1, 0, 0}, 42, Horizontals[2], Verticals[1]);
 		const Volume volume = builder.build();
 		const Position position{1, 0, 0};
-		const Cell fromAt = volume.at(position);
-		const Cell fromIndex = volume[position];
+		const Cell fromAt = resolver.cellFromPacked(volume.atRaw(position));
+		const Cell fromIndex = resolver.cell(volume.idAt(position), Horizontals[2], Verticals[1]);
 		EXPECT_TRUE(fromAt.definition() == fromIndex.definition());
 		EXPECT_TRUE(fromAt.definition() == solid);
 		EXPECT_EQ(fromAt.horizontalOrientation(), fromIndex.horizontalOrientation());
@@ -133,8 +136,8 @@ namespace
 		Volume::Builder builder({1, 1, 1});
 		const Volume volume = builder.build();
 		const Position outside{1, 0, 0};
-		EXPECT_THROW((void)volume.at(outside), spk::Exception);
-		EXPECT_THROW((void)volume[outside], spk::Exception);
+		EXPECT_THROW((void)Registry{}.cellFromPacked(volume.atRaw(outside)), spk::Exception);
+		EXPECT_THROW((void)volume.idAt(outside), spk::Exception);
 		EXPECT_THROW((void)volume.atRaw(outside), spk::Exception);
 	}
 
@@ -143,22 +146,24 @@ namespace
 		const Definition first = definition();
 		const Definition second = definition();
 		Volume::Builder builder({2, 3, 4});
-		builder.bind(registry({{12, first}, {47, second}}));
+		const auto resolver = registry({{12, first}, {47, second}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 12);
 		builder.set({1, 2, 3}, 47, Horizontals[3], Verticals[1]);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == first);
-		EXPECT_TRUE(volume.at({1, 2, 3}).definition() == second);
-		EXPECT_EQ(volume.at({1, 2, 3}).horizontalOrientation(), Horizontals[3]);
-		EXPECT_TRUE(volume.at({1, 0, 0}).isAir());
-		EXPECT_TRUE(volume.at({0, 2, 3}).isAir());
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({1, 2, 3})).definition() == second);
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({1, 2, 3})).horizontalOrientation(), Horizontals[3]);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).isAir());
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 2, 3})).isAir());
 	}
 
 	TEST(VoxelVolumeTest, EightOrientationsRoundTripWithoutIDRemapping)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({4, 2, 1});
-		builder.bind(registry({{400, solid}}));
+		const auto resolver = registry({{400, solid}});
+		builder.bind(resolver);
 		for (std::uint32_t i = 0; i < 8; ++i)
 		{
 			builder.set({i % 4, i / 4, 0}, 400, Horizontals[i % 4], Verticals[i / 4]);
@@ -173,7 +178,7 @@ namespace
 		}
 		for (std::uint32_t i = 0; i < 8; ++i)
 		{
-			const Cell cell = volume.at({i % 4, i / 4, 0});
+			const Cell cell = resolver.cellFromPacked(volume.atRaw({i % 4, i / 4, 0}));
 			EXPECT_TRUE(cell.definition() == solid);
 			EXPECT_EQ(cell.horizontalOrientation(), Horizontals[i % 4]);
 			EXPECT_EQ(cell.verticalOrientation(), Verticals[i / 4]);
@@ -184,46 +189,49 @@ namespace
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(registry({{7, solid}, {200, solid}}));
+		const auto resolver = registry({{7, solid}, {200, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 7);
 		builder.set({1, 0, 0}, 200);
 		const Volume volume = builder.build();
 		EXPECT_EQ(PackedCell::definitionId(volume.atRaw({0, 0, 0})), 7u);
 		EXPECT_EQ(PackedCell::definitionId(volume.atRaw({1, 0, 0})), 200u);
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == solid);
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).definition() == solid);
 	}
 
 	TEST(VoxelVolumeTest, AirAlwaysUsesIDZeroAndEraseResetsOrientation)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(registry({{27, solid}}));
+		const auto resolver = registry({{27, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 27, Horizontals[2], Verticals[1]);
 		builder.set({1, 0, 0}, 0, Horizontals[3], Verticals[1]);
 		builder.erase({0, 0, 0});
 		const Volume volume = builder.build();
 		EXPECT_EQ(PackedCell::definitionId(volume.atRaw({1, 0, 0})), 0u);
 		EXPECT_EQ(volume.atRaw({0, 0, 0}), PackedCell::Air);
-		EXPECT_TRUE(volume.at({0, 0, 0}).isAir());
-		EXPECT_EQ(volume.at({0, 0, 0}).horizontalOrientation(), Horizontals[0]);
-		EXPECT_EQ(volume.at({0, 0, 0}).verticalOrientation(), Verticals[0]);
-		EXPECT_TRUE(volume.at({1, 0, 0}).isAir());
-		EXPECT_EQ(volume.at({1, 0, 0}).horizontalOrientation(), Horizontals[3]);
-		EXPECT_EQ(volume.at({1, 0, 0}).verticalOrientation(), Verticals[1]);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).isAir());
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).horizontalOrientation(), Horizontals[0]);
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).verticalOrientation(), Verticals[0]);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).isAir());
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).horizontalOrientation(), Horizontals[3]);
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).verticalOrientation(), Verticals[1]);
 	}
 
 	TEST(VoxelVolumeTest, PublicCellIsRebuiltByValueWithPersistentDefinition)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({1, 1, 1});
-		builder.bind(registry({{101, solid}}));
+		const auto resolver = registry({{101, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 101, Horizontals[1], Verticals[1]);
 		const Volume volume = builder.build();
-		Cell detached = volume.at({0, 0, 0});
+		Cell detached = resolver.cellFromPacked(volume.atRaw({0, 0, 0}));
 		detached = Cell();
 		EXPECT_TRUE(detached.isAir());
-		const Cell again = volume.at({0, 0, 0});
+		const Cell again = resolver.cellFromPacked(volume.atRaw({0, 0, 0}));
 		EXPECT_TRUE(again.definition() == solid);
 		EXPECT_EQ(again.horizontalOrientation(), Horizontals[1]);
 		EXPECT_EQ(again.verticalOrientation(), Verticals[1]);
@@ -233,7 +241,8 @@ namespace
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 2, 2});
-		builder.bind(registry({{17, solid}}));
+		const auto resolver = registry({{17, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 17);
 		const auto before = Volume::Builder(builder).build().atRaw({0, 0, 0});
 		EXPECT_THROW(builder.set({2, 0, 0}, 17), spk::Exception);
@@ -241,10 +250,10 @@ namespace
 		EXPECT_THROW(builder.erase({0, 0, 2}), spk::Exception);
 		EXPECT_EQ(Volume::Builder(builder).build().atRaw({0, 0, 0}), before);
 		const Volume volume = builder.build();
-		EXPECT_THROW((void)volume.at({2, 0, 0}), spk::Exception);
-		EXPECT_THROW((void)volume.at({0, 2, 0}), spk::Exception);
-		EXPECT_THROW((void)volume.at({0, 0, 2}), spk::Exception);
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == solid);
+		EXPECT_THROW((void)resolver.cellFromPacked(volume.atRaw({2, 0, 0})), spk::Exception);
+		EXPECT_THROW((void)resolver.cellFromPacked(volume.atRaw({0, 2, 0})), spk::Exception);
+		EXPECT_THROW((void)resolver.cellFromPacked(volume.atRaw({0, 0, 2})), spk::Exception);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == solid);
 	}
 
 	TEST(VoxelVolumeTest, PackedEncodingChecksCapacityAndInvalidOrientations)
@@ -259,14 +268,15 @@ namespace
 		EXPECT_THROW((void)PackedCell::encode(0, Horizontals[0], static_cast<Cell::VerticalOrientation>(2)), spk::Exception);
 		Volume::Builder builder({1, 1, 1});
 		EXPECT_THROW(builder.set({0, 0, 0}, 0, static_cast<Cell::HorizontalOrientation>(45)), spk::Exception);
-		EXPECT_TRUE(builder.build().at({0, 0, 0}).isAir());
+		EXPECT_TRUE(Registry{}.cellFromPacked(builder.build().atRaw({0, 0, 0})).isAir());
 	}
 
 	TEST(VoxelVolumeTest, CopiesShareSnapshotAndBuildersNeverModifyPriorVolumes)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(registry({{72, solid}}));
+		const auto resolver = registry({{72, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 72);
 		const Volume original = builder.build();
 		const Volume copy = original;
@@ -277,12 +287,12 @@ namespace
 		changed.set({1, 0, 0}, 72, Horizontals[2]);
 		const Volume updated = changed.build();
 		EXPECT_NE(original.atRaw({0, 0, 0}), updated.atRaw({0, 0, 0}));
-		EXPECT_TRUE(original.at({0, 0, 0}).definition() == solid);
-		EXPECT_TRUE(copy.at({0, 0, 0}).definition() == solid);
-		EXPECT_TRUE(original.at({1, 0, 0}).isAir());
-		EXPECT_TRUE(updated.at({0, 0, 0}).isAir());
-		EXPECT_TRUE(updated.at({1, 0, 0}).definition() == solid);
-		EXPECT_EQ(updated.at({1, 0, 0}).horizontalOrientation(), Horizontals[2]);
+		EXPECT_TRUE(resolver.cellFromPacked(original.atRaw({0, 0, 0})).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(copy.atRaw({0, 0, 0})).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(original.atRaw({1, 0, 0})).isAir());
+		EXPECT_TRUE(resolver.cellFromPacked(updated.atRaw({0, 0, 0})).isAir());
+		EXPECT_TRUE(resolver.cellFromPacked(updated.atRaw({1, 0, 0})).definition() == solid);
+		EXPECT_EQ(resolver.cellFromPacked(updated.atRaw({1, 0, 0})).horizontalOrientation(), Horizontals[2]);
 	}
 
 	TEST(VoxelVolumeTest, SuccessfulBuildConsumesBuilder)
@@ -293,14 +303,15 @@ namespace
 		EXPECT_THROW(builder.load(volume), spk::Exception);
 		EXPECT_THROW(builder.erase({0, 0, 0}), spk::Exception);
 		EXPECT_THROW(builder.set({0, 0, 0}, 0), spk::Exception);
-		EXPECT_TRUE(volume.at({0, 0, 0}).isAir());
+		EXPECT_TRUE(Registry{}.cellFromPacked(volume.atRaw({0, 0, 0})).isAir());
 	}
 
 	TEST(VoxelVolumeTest, FailedSetPreservesAllEntriesAndBuilderRemainsReusable)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(registry({{54, solid}}));
+		const auto resolver = registry({{54, solid}});
+		builder.bind(resolver);
 		builder.set({1, 0, 0}, 54, Horizontals[2]);
 		const auto before = Volume::Builder(builder).build().atRaw({1, 0, 0});
 		EXPECT_THROW(builder.set({0, 0, 0}, 99), spk::Exception);
@@ -309,8 +320,8 @@ namespace
 		EXPECT_EQ(Volume::Builder(builder).build().atRaw({1, 0, 0}), before);
 		builder.set({0, 0, 0}, 54);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == solid);
-		EXPECT_EQ(volume.at({1, 0, 0}).horizontalOrientation(), Horizontals[2]);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == solid);
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({1, 0, 0})).horizontalOrientation(), Horizontals[2]);
 	}
 
 	TEST(VoxelVolumeTest, SeparateVolumesPreserveExternalRegistryIDs)
@@ -330,10 +341,10 @@ namespace
 		const Volume right = second.build();
 		EXPECT_EQ(PackedCell::definitionId(left.atRaw({0, 0, 0})), 50u);
 		EXPECT_EQ(PackedCell::definitionId(right.atRaw({0, 0, 0})), 8u);
-		EXPECT_TRUE(left.at({0, 0, 0}).definition() == a);
-		EXPECT_TRUE(right.at({0, 0, 0}).definition() == b);
-		EXPECT_TRUE(left.at({1, 0, 0}).definition() == b);
-		EXPECT_TRUE(right.at({1, 0, 0}).definition() == a);
+		EXPECT_TRUE(definitions.cellFromPacked(left.atRaw({0, 0, 0})).definition() == a);
+		EXPECT_TRUE(definitions.cellFromPacked(right.atRaw({0, 0, 0})).definition() == b);
+		EXPECT_TRUE(definitions.cellFromPacked(left.atRaw({1, 0, 0})).definition() == b);
+		EXPECT_TRUE(definitions.cellFromPacked(right.atRaw({1, 0, 0})).definition() == a);
 	}
 
 	TEST(VoxelVolumeTest, ReplacementsPreserveTheExactID)
@@ -341,23 +352,25 @@ namespace
 		const Definition a = definition();
 		const Definition b = definition();
 		Volume::Builder builder({1, 1, 1});
-		builder.bind(registry({{100, a}, {200, b}}));
+		const auto resolver = registry({{100, a}, {200, b}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 100);
 		builder.set({0, 0, 0}, 200);
 		builder.set({0, 0, 0}, 100, Horizontals[3]);
 		const Volume volume = builder.build();
 		EXPECT_EQ(PackedCell::definitionId(volume.atRaw({0, 0, 0})), 100u);
-		EXPECT_EQ(volume.at({0, 0, 0}).horizontalOrientation(), Horizontals[3]);
+		EXPECT_EQ(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).horizontalOrientation(), Horizontals[3]);
 	}
 
-	TEST(VoxelVolumeTest, SnapshotKeepsRegistryAliveAfterOriginalIsDestroyed)
+	TEST(VoxelVolumeTest, SnapshotCanBeResolvedByAnExternalRegistry)
 	{
 		const Definition solid = definition();
 		Volume::Builder builder({1, 1, 1});
-		builder.bind(registry({{730, solid}}));
+		const auto resolver = registry({{730, solid}});
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 730);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == solid);
+		EXPECT_TRUE(resolver.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == solid);
 	}
 
 	TEST(VoxelVolumeTest, RebindingRejectsChangedOrMissingUsedIDs)
@@ -366,14 +379,29 @@ namespace
 		const Definition other = definition();
 		const Registry first = registry({{17, solid}});
 		Volume::Builder builder({2, 1, 1});
-		builder.bind(first);
+		const auto resolver = first;
+		builder.bind(resolver);
 		builder.set({0, 0, 0}, 17);
 		EXPECT_THROW(builder.bind(registry({{17, other}})), spk::Exception);
 		EXPECT_THROW(builder.bind(Registry()), spk::Exception);
 		builder.bind(registry({{17, solid}, {80, other}}));
 		builder.set({1, 0, 0}, 80);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == solid);
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == other);
+		EXPECT_TRUE(registry({{17, solid}, {80, other}}).cellFromPacked(volume.atRaw({0, 0, 0})).definition() == solid);
+		EXPECT_TRUE(registry({{17, solid}, {80, other}}).cellFromPacked(volume.atRaw({1, 0, 0})).definition() == other);
 	}
+}
+
+TEST(VoxelVolumeTest, UnboundBuilderAndSnapshotExposeNumericCellsWithoutDefinitions)
+{
+	using namespace spk::Voxel;
+	Volume::Builder builder({2, 1, 1});
+	builder.set({1, 0, 0}, PackedCell::MaxDefinitionId, Shape::HorizontalOrientation::ZNegative, Shape::VerticalOrientation::YNegative);
+	const auto word = builder.atRaw({1, 0, 0});
+	EXPECT_EQ(builder.idAt({1, 0, 0}), PackedCell::MaxDefinitionId);
+	const auto snapshot = builder.build();
+	EXPECT_EQ(snapshot.atRaw({1, 0, 0}), word);
+	EXPECT_EQ(snapshot.idAt({1, 0, 0}), PackedCell::MaxDefinitionId);
+	EXPECT_THROW((void)Definition::Registry{}.cellFromPacked(word), spk::Exception);
+	EXPECT_THROW((void)builder.atRaw({1, 0, 0}), spk::Exception);
 }

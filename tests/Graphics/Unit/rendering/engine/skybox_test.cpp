@@ -106,7 +106,7 @@ namespace
 			spk::Voxel::Volume::Builder volume({1, 1, 1});
 			volume.bind(definitions.build());
 			volume.set({0, 0, 0}, 1);
-			const auto geometry = spk::Voxel::Mesher().bake(volume.build());
+			const auto geometry = spk::Voxel::Mesher().bake(volume.build(), definitions.build());
 			spk::Voxel::Palette::Builder appearance;
 			appearance.setMaterial("stone", material(atlas, atlas.sprite(3)));
 			const auto palette = appearance.build();

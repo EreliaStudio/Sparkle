@@ -215,7 +215,7 @@ namespace
 				}
 			}
 		}
-		return spk::Voxel::Mesher().bake(builder.build());
+		return spk::Voxel::Mesher().bake(builder.build(), registry);
 	}
 }
 
@@ -233,16 +233,16 @@ TEST(VoxelChunkMesherTest, AllSixAdjacentChunksHideInternalOpaqueFaces)
 		Collection collection;
 		collection.addChunk({0, 0, 0}, chunkWithCell(registry, sourcePositions[index]));
 		Chunk::Mesher mesher(collection, {0, 0, 0});
-		const auto isolated = mesher.bake(collection.at({0, 0, 0}).volume());
+		const auto isolated = mesher.bake(collection.at({0, 0, 0}).volume(), registry);
 		EXPECT_EQ(isolated.opaqueMesh().vertexCount(), 36u);
 
 		collection.addChunk(directions[index], chunkWithCell(registry, adjacentPositions[index]));
-		const auto joined = mesher.bake(collection.at({0, 0, 0}).volume());
+		const auto joined = mesher.bake(collection.at({0, 0, 0}).volume(), registry);
 		EXPECT_EQ(joined.opaqueMesh().vertexCount(), 30u) << index;
 		EXPECT_EQ(joined.opaqueMesh().indexCount(), 30u) << index;
 
 		(void)collection.removeChunk(directions[index]);
-		const auto restored = mesher.bake(collection.at({0, 0, 0}).volume());
+		const auto restored = mesher.bake(collection.at({0, 0, 0}).volume(), registry);
 		EXPECT_EQ(restored.opaqueMesh().vertexCount(), 36u) << index;
 	}
 }
@@ -254,16 +254,16 @@ TEST(VoxelChunkMesherTest, GlassSeamsAndPartialShapesReuseExistingOcclusion)
 	collection.addChunk({-1, 0, 0}, chunkWithCell(registry, {3, 1, 1}, 2));
 	collection.addChunk({0, 0, 0}, chunkWithCell(registry, {0, 1, 1}, 2));
 	Chunk::Mesher mesher(collection, {-1, 0, 0});
-	const auto joinedGlass = mesher.bake(collection.at({-1, 0, 0}).volume());
+	const auto joinedGlass = mesher.bake(collection.at({-1, 0, 0}).volume(), registry);
 	EXPECT_EQ(joinedGlass.transparentMesh().vertexCount(), 30u);
 	EXPECT_EQ(joinedGlass.opaqueMesh().vertexCount(), 0u);
 
 	collection.addChunk({0, 0, 0}, chunkWithCell(registry, {0, 1, 1}, 3));
-	const auto slab = mesher.bake(collection.at({-1, 0, 0}).volume());
+	const auto slab = mesher.bake(collection.at({-1, 0, 0}).volume(), registry);
 	EXPECT_GT(slab.transparentMesh().vertexCount(), 0u);
 
 	collection.addChunk({0, 0, 0}, chunkWithCell(registry, {0, 1, 1}, 4));
-	const auto slope = mesher.bake(collection.at({-1, 0, 0}).volume());
+	const auto slope = mesher.bake(collection.at({-1, 0, 0}).volume(), registry);
 	EXPECT_GT(slope.transparentMesh().vertexCount(), 0u);
 }
 
@@ -277,7 +277,7 @@ TEST(VoxelChunkRenderingTest, RebuildsEditedChunkAndNeighborsOnce)
 	Collection collection;
 	collection.attach(scene.engine);
 	auto &system = scene.engine.addSystem<Chunk::RenderingSystem>();
-	system.bind(collection, palette(atlas));
+	system.bind(collection, palette(atlas), registry);
 
 	collection.addChunk({-1, 0, 0}, chunkWithCell(registry, {3, 1, 1}));
 	collection.addChunk({0, 0, 0}, chunkWithCell(registry, {0, 1, 1}));
@@ -335,7 +335,7 @@ TEST(VoxelChunkGoldenTest, ThreeAdjacentChunksMatchSingleVolumeAtObliqueCamera)
 		Collection chunks;
 		chunks.attach(chunked.engine);
 		auto &system = chunked.engine.addSystem<Chunk::RenderingSystem>();
-		system.bind(chunks, materials);
+		system.bind(chunks, materials, registry);
 		for (std::int32_t x = -1; x <= 1; ++x)
 		{
 			chunks.addChunk({x, 0, 0}, sceneChunk(registry, x));

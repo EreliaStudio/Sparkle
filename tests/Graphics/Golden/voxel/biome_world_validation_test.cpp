@@ -136,7 +136,7 @@ namespace
 			graphics(engine.addSystem<ChunkGraphics>())
 		{
 			chunks.attach(engine);
-			graphics.bind(chunks, terrain::palette(atlas));
+			graphics.bind(chunks, terrain::palette(atlas), definitions);
 			view.ambientLight().setColor({1.0f, 1.0f, 1.0f});
 			view.ambientLight().setIntensity(0.18f);
 			sunEntity.transform().place({-36.0f, 75.0f, 20.0f});
@@ -476,7 +476,7 @@ TEST(BiomeWorldPerformance, NeighborAwareMeshing25Chunks)
 		{
 			Chunk::Mesher mesher(collection, coordinate);
 			mesher.attachCache(cache);
-			const auto geometry = mesher.bake(entry.chunk().volume());
+			const auto geometry = mesher.bake(entry.chunk().volume(), definitions);
 			vertices += geometry.opaqueMesh().vertexCount();
 		}
 	});

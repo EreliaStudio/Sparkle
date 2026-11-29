@@ -105,12 +105,12 @@ namespace
 		}
 
 	public:
-		Scene(const showcase::Atlas &atlas, const showcase::DaylightSky &sky) :
+		Scene(const spk::Voxel::Definition::Registry &definitions, const showcase::Atlas &atlas, const showcase::DaylightSky &sky) :
 			_view(_createView()),
 			_graphics(_createGraphics())
 		{
 			_chunks.attach(_engine);
-			_graphics.bind(_chunks, showcase::palette(atlas));
+			_graphics.bind(_chunks, showcase::palette(atlas), definitions);
 			sky.bind(_skyEntity.addComponent<spk::Skybox>());
 			_engine.addEntity(&_skyEntity);
 			_configureLighting();
@@ -167,7 +167,7 @@ namespace
 		showcase::Atlas atlas;
 		showcase::DaylightSky sky;
 		showcase::Generator generator(definitions, landscape);
-		Scene scene(atlas, sky);
+		Scene scene(definitions, atlas, sky);
 		scene.generate(generator, maximumY);
 		std::filesystem::create_directories(directory);
 		for (const auto &view : views)

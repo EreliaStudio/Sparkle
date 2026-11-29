@@ -69,22 +69,22 @@ namespace
 		return Definition(shape, std::move(mapping));
 	}
 
-	[[nodiscard]] const spk::Voxel::Volume &singleCubeVolume()
+	[[nodiscard]] const Geometry &bakedSingleCube()
 	{
-		static const spk::Voxel::Volume result = [] {
+		static const Geometry result = [] {
 			Definition::Registry::Builder definitions;
 			definitions.add(1, definition(cube(), "stone"));
 			spk::Voxel::Volume::Builder volume({1, 1, 1});
 			volume.bind(definitions.build());
 			volume.set({0, 0, 0}, 1);
-			return volume.build();
+			return spk::Voxel::Mesher().bake(volume.build(), definitions.build());
 		}();
 		return result;
 	}
 
-	[[nodiscard]] const spk::Voxel::Volume &occludedCubeVolume()
+	[[nodiscard]] const Geometry &bakedOccludedCube()
 	{
-		static const spk::Voxel::Volume result = [] {
+		static const Geometry result = [] {
 			const auto shape = cube();
 			Definition::Registry::Builder definitions;
 			definitions.add(1, definition(shape, "hidden"));
@@ -101,19 +101,9 @@ namespace
 					}
 				}
 			}
-			return volume.build();
+			return spk::Voxel::Mesher().bake(volume.build(), definitions.build());
 		}();
 		return result;
-	}
-
-	[[nodiscard]] Geometry bakedSingleCube()
-	{
-		return spk::Voxel::Mesher().bake(singleCubeVolume());
-	}
-
-	[[nodiscard]] Geometry bakedOccludedCube()
-	{
-		return spk::Voxel::Mesher().bake(occludedCubeVolume());
 	}
 
 	[[nodiscard]] std::vector<GeometryVertex> vertices(const spk::Voxel::Geometry::SurfaceMesh &mesh)
