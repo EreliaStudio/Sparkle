@@ -51,7 +51,7 @@ find_package(sparkle CONFIG REQUIRED)
 target_link_libraries(my_target PRIVATE sparkle::sparkle)
 ```
 
-See [docs/vcpkg-publication.md](docs/vcpkg-publication.md) for the publication and validation process.
+The staged overlay is located at `ports/erelia-sparkle`; CI validates the package using independent consumers.
 
 ## Optional TestLibrary
 
@@ -85,6 +85,11 @@ cmake --build build
 ```
 
 To build the unit-test suite, enable `SPARKLE_BUILD_TESTS` and the root manifest's `tests` feature.
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md) for repository development instructions and [tests/README.md](tests/README.md) for test organization.
+Internal design records and historical plans are maintained separately by Erelia Studio.
 
 ## License
 
