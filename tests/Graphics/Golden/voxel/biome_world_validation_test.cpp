@@ -1,3 +1,4 @@
+#include "prefab_showcase_fixture.hpp"
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
@@ -111,7 +112,7 @@ namespace
 	{
 	public:
 		spk::Engine engine;
-		terrain::Registry definitions = terrain::registry();
+		terrain::Registry definitions;
 		terrain::OutlinedAtlas atlas;
 		terrain::Generator generator{definitions};
 		spk::WorkerPool workers{4};
@@ -129,7 +130,8 @@ namespace
 		Streamer *streamer = nullptr;
 		std::int64_t tickTime = 0;
 
-		explicit Scene(bool stream = false, terrain::Generator::Settings settings = {}) :
+		explicit Scene(bool stream = false, terrain::Generator::Settings settings = {}, terrain::Registry registry = terrain::registry()) :
+			definitions(std::move(registry)),
 			generator(definitions, settings),
 			view(createView()),
 			shadowSystem(engine.addSystem<spk::ShadowMap::RenderingSystem>()),
@@ -1532,4 +1534,125 @@ TEST(BiomeWorldShadowDiagnostics, CoarseFourVoxelSurfaceGrid)
 TEST(BiomeWorldShadowDiagnostics, CustomTerracedHeightPass)
 {
 	captureBiomeValidation("shadow_diagnostic_height_custom_terraces", {.height = validation::Height::Multilayer, .placement = validation::Placement::Blend, .terrace = true}, {}, true);
+}
+
+namespace
+{
+	using PrefabSceneType = sparkle_test::prefab_showcase::SceneType;
+	void capturePrefabWorld(PrefabSceneType type, const std::string &name)
+	{
+		namespace showcase = sparkle_test::prefab_showcase;
+		namespace validation = sparkle_test::biome_validation;
+		auto shot = showcase::shot(type);
+		const auto assets = showcase::assets();
+		Scene scene(false, {}, showcase::definitions());
+		scene.useShowcaseQuality();
+		auto fill = [&]<validation::Placement Placement>() {
+			validation::Settings settings;
+			if (shot.rough)
+			{
+				settings.height = validation::Height::Multilayer;
+			}
+			validation::Generator<Placement> gen(scene.definitions, settings);
+			using Recipe = decltype(gen);
+			gen.bind(&assets);
+			gen.setPrefabDistribution(showcase::Distribution(913, shot.rules));
+			gen.template addPass<typename Recipe::PrefabDistributionPass>();
+			gen.template addPass<typename Recipe::PrefabNeighborhoodPass>();
+			gen.template addPass<typename Recipe::PrefabApplicationPass>();
+			for (int x = shot.minX; x <= shot.maxX; ++x)
+			{
+				for (int z = shot.minZ; z <= shot.maxZ; ++z)
+				{
+					for (int y = 0; y <= 3; ++y)
+					{
+						auto chunk = gen.generate({x, y, z});
+						ASSERT_TRUE(chunk);
+						scene.chunks.addChunk({x, y, z}, std::move(*chunk));
+					}
+				}
+			}
+		};
+		if (shot.blend)
+		{
+			fill.template operator()<validation::Placement::Blend>();
+		}
+		else
+		{
+			fill.template operator()<validation::Placement::Single>();
+		}
+		scene.synchronizeChunks();
+		scene.setCamera(shot.camera, shot.target);
+		const auto pixels = scene.capture();
+		ASSERT_EQ(pixels.size, ShowcaseImageSize);
+		const auto actual = sparkle_test::resultImagePath("rendering/prefab-world", name);
+		sparkle_test::OpenGLTestContext::instance().save(actual);
+		const auto expected = sparkle_test::expectedImagePath("rendering/prefab-world", name);
+		ASSERT_TRUE(std::filesystem::exists(expected)) << "Review prefab world capture: " << actual;
+		sparkle_test::ImageComparisonOptions tolerance;
+		tolerance.rgbTolerance = 8;
+		tolerance.alphaTolerance = 8;
+		const auto result = sparkle_test::compareImages(actual, expected, sparkle_test::resultImagePath("rendering/prefab-world", name + "_difference"), tolerance);
+		EXPECT_TRUE(result.matches) << result.differentPixelCount;
+	}
+}
+
+TEST(BiomeWorldGolden, PrefabForest)
+{
+	capturePrefabWorld(PrefabSceneType::Forest, "forest");
+}
+
+TEST(BiomeWorldGolden, PrefabTransition)
+{
+	capturePrefabWorld(PrefabSceneType::Transition, "transition");
+}
+
+TEST(BiomeWorldGolden, PrefabHall)
+{
+	capturePrefabWorld(PrefabSceneType::Hall, "hall");
+}
+
+TEST(BiomeWorldGolden, PrefabViaduct)
+{
+	capturePrefabWorld(PrefabSceneType::Viaduct, "viaduct");
+}
+
+TEST(BiomeWorldGolden, PrefabNegative)
+{
+	capturePrefabWorld(PrefabSceneType::Negative, "negative");
+}
+
+TEST(BiomeWorldGolden, PrefabVertical)
+{
+	capturePrefabWorld(PrefabSceneType::Vertical, "vertical");
+}
+
+TEST(BiomeWorldGolden, PrefabBuried)
+{
+	capturePrefabWorld(PrefabSceneType::Buried, "buried");
+}
+
+TEST(BiomeWorldGolden, PrefabRotations)
+{
+	capturePrefabWorld(PrefabSceneType::Rotations, "rotations");
+}
+
+TEST(BiomeWorldGolden, PrefabPriority)
+{
+	capturePrefabWorld(PrefabSceneType::Priority, "priority");
+}
+
+TEST(BiomeWorldGolden, PrefabLandscape)
+{
+	capturePrefabWorld(PrefabSceneType::Landscape, "landscape");
+}
+
+TEST(BiomeWorldGolden, PrefabOutside)
+{
+	capturePrefabWorld(PrefabSceneType::Outside, "outside");
+}
+
+TEST(BiomeWorldGolden, PrefabShadows)
+{
+	capturePrefabWorld(PrefabSceneType::Shadows, "shadows");
 }
