@@ -155,3 +155,20 @@ sparkle_discover_category(SparkleGraphicsTestSuite Graphics
     "*-${cpuSuites}:${cpuGolden}:${goldenSuites}:${benchmarkSuites}"
     "Graphics;Functional" RESOURCE_LOCK SparkleGraphics)
 
+
+# Presentation-only executable: never discovered by CTest or included in coverage.
+add_executable(SparkleBiomeShowcase EXCLUDE_FROM_ALL
+    Showcase/voxel/biome_showcase.cpp
+)
+target_compile_features(SparkleBiomeShowcase PRIVATE cxx_std_23)
+set_target_properties(SparkleBiomeShowcase PROPERTIES CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(SparkleBiomeShowcase PRIVATE /bigobj)
+endif()
+target_compile_definitions(SparkleBiomeShowcase PRIVATE
+    SPARKLE_VOXEL_SHAPES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Core/resources/voxel/shapes"
+)
+target_include_directories(SparkleBiomeShowcase PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
+)
+target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::sparkle Sparkle::TestLibrary)
