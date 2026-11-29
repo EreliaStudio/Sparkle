@@ -27,8 +27,8 @@ namespace
 	static_assert(std::is_constructible_v<Volume::Builder, Position>);
 	static_assert(std::is_nothrow_copy_constructible_v<Volume>);
 	static_assert(std::is_nothrow_copy_constructible_v<Registry>);
-	static_assert(std::is_same_v<decltype(std::declval<const Volume &>().at(Position{})), Cell>);
-	static_assert(std::is_same_v<decltype(std::declval<const Volume &>()[Position{}]), Cell>);
+	static_assert(std::is_same_v<decltype(std::declval<const Volume &>().idAt(Position{})), std::uint32_t>);
+	static_assert(std::is_same_v<decltype(std::declval<const Volume::Builder &>().atRaw(Position{})), PackedCell::Storage>);
 	static_assert(std::is_same_v<decltype(std::declval<const Volume &>().atRaw(Position{})), PackedCell::Storage>);
 
 	Definition definition()
