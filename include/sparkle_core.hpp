@@ -98,6 +98,7 @@
 #include "type/uuid.hpp"
 #include "voxel/cell.hpp"
 #include "voxel/definition.hpp"
+#include "voxel/prefab.hpp"
 #include "voxel/shape.hpp"
 #include "world/chunk.hpp"
 #include "world/chunk_collection.hpp"
