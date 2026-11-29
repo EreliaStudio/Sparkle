@@ -69,6 +69,19 @@ namespace spk::World::Voxel
 				return instance;
 			}
 
+			[[nodiscard]] std::optional<std::int64_t> firstEmptyAbove() const
+			{
+				if (_layers.empty())
+				{
+					return {};
+				}
+				if (_surface < -0x1p63 || _surface >= 0x1p63)
+				{
+					throw spk::Exception("Terrain surface exceeds integer world coordinates");
+				}
+				return static_cast<std::int64_t>(_surface) + 1;
+			}
+
 			// Height is absolute. Each layer owns its upper endpoint, but not its lower endpoint.
 			// ID zero represents air, including below a finite profile.
 			[[nodiscard]] std::uint32_t voxelIDAt(double height) const

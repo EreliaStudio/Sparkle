@@ -3,6 +3,7 @@
 #include "world/pass/surface_biome_distribution_pass.hpp"
 #include "world/pass/surface_height_combination_pass.hpp"
 #include "world/voxel/biome_generation_data.hpp"
+#include "world/voxel/pass/prefab_pass.hpp"
 #include "world/voxel/pass/strata_application_pass.hpp"
 #include "world/voxel/pass/strata_generation_pass.hpp"
 
@@ -15,6 +16,9 @@ namespace spk::World::Voxel
 	{
 	public:
 		using Data = Biome::GenerationData<TCapacity>;
+		using PrefabDistributionPass = PrefabDistribution::DistributionPass<TChunk, Data>;
+		using PrefabNeighborhoodPass = PrefabDistribution::NeighborhoodPass<TChunk, Data>;
+		using PrefabApplicationPass = PrefabDistribution::ApplicationPass<TChunk, Data>;
 		using SurfacePass = spk::World::SurfacePass<TChunk, Data>;
 		using ColumnData = typename Data::Column;
 		using InfluenceGrid = typename ColumnData::InfluenceGrid;
@@ -122,6 +126,13 @@ namespace spk::World::Voxel
 		{
 			this->_configure([&](Data &data) {
 				data.bind(registry);
+			});
+		}
+
+		void setPrefabDistribution(PrefabDistribution distribution)
+		{
+			this->_configure([&](Data &data) {
+				data.setPrefabDistribution(std::move(distribution));
 			});
 		}
 

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <random>
 
 #include <algorithm>
 #include <array>
@@ -1126,4 +1127,150 @@ TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)
 	EXPECT_EQ(idAt(*upper, 0, 0, 0), 2u);
 	EXPECT_EQ(idAt(*upper, 0, 1, 0), 1u);
 	EXPECT_EQ(idAt(*upper, 0, 2, 0), 0u);
+}
+
+namespace
+{
+	using Scenery = spk::World::Voxel::PrefabDistribution;
+	using Asset = spk::Voxel::Prefab;
+	using Orientation = spk::Voxel::Shape::HorizontalOrientation;
+	using Coordinate = spk::World::ChunkCoordinate;
+
+	Asset::Registry sceneryAssets()
+	{
+		Asset::Registry::Builder assets;
+		for (unsigned id : {3u, 4u})
+		{
+			spk::Voxel::Volume::Builder volume({23, 19, 3});
+			for (unsigned x = 0; x < 23; ++x)
+			{
+				volume.set({x, 0, 1}, id, Orientation::ZNegative);
+			}
+			for (unsigned y = 0; y < 19; ++y)
+			{
+				volume.set({1, y, 1}, id, Orientation::ZPositive, spk::Voxel::Shape::VerticalOrientation::YNegative);
+			}
+			Asset::Builder prefab(volume.build());
+			prefab.setAnchor({2, 1, -1});
+			assets.add(std::to_string(id), prefab.build());
+		}
+		return assets.build();
+	}
+	void configureScenery(Generator &generator, const Asset::Registry &assets, Scenery distribution)
+	{
+		generator.bind(&assets);
+		generator.setPrefabDistribution(std::move(distribution));
+		generator.addPass<Generator::PrefabDistributionPass>();
+		generator.addPass<Generator::PrefabNeighborhoodPass>();
+		generator.addPass<Generator::PrefabApplicationPass>();
+	}
+	std::vector<std::uint32_t> words(const Chunk &chunk)
+	{
+		std::vector<std::uint32_t> result;
+		for (unsigned z = 0; z < 16; ++z)
+		{
+			for (unsigned y = 0; y < 16; ++y)
+			{
+				for (unsigned x = 0; x < 16; ++x)
+				{
+					result.push_back(chunk.volume().atRaw({x, y, z}));
+				}
+			}
+		}
+		return result;
+	}
+
+	TEST(PrefabWorldTest, CompletePackedWorldSurvivesSchedulingRegenerationAndFlush)
+	{
+		const auto assets = sceneryAssets();
+		Scenery::Rule rule{.id = 74, .biome = "terrain", .choices = {{"3", 1}, {"4", 2}}, .spacing = {9, 12}, .jitter = {4, 3}, .offset = {-2, 1}, .probability = 0.8};
+		rule.consultation = {1, 0};
+		rule.suitability = [](auto position, const auto &sample) {
+			return sample({-1, 0}) == position.y ? 1.0 : 0.0;
+		};
+		std::vector<Coordinate> order{{-1, 1, -1}, {0, 1, 0}, {-1, 2, -1}, {0, 2, 0}, {1, 1, 0}, {1, 2, 0}};
+		Generator reference;
+		configureScenery(reference, assets, Scenery(51, {rule}));
+		std::map<Coordinate, std::vector<std::uint32_t>> expected;
+		for (auto c : order)
+		{
+			expected[c] = words(*reference.generate(c));
+		}
+		ASSERT_TRUE(std::ranges::any_of(expected.at({0, 2, 0}), [](auto word) {
+			return word != 0;
+		}));
+		for (int mode = 0; mode < 3; ++mode)
+		{
+			Generator world;
+			configureScenery(world, assets, Scenery(51, {rule}));
+			if (mode == 0)
+			{
+				std::ranges::reverse(order);
+			}
+			if (mode == 1)
+			{
+				std::shuffle(order.begin(), order.end(), std::mt19937(9));
+			}
+			if (mode == 2)
+			{
+				std::vector<std::future<void>> jobs;
+				for (auto c : order)
+				{
+					jobs.push_back(std::async(std::launch::async, [&, c] {
+						EXPECT_EQ(words(*world.generate(c)), expected.at(c));
+					}));
+				}
+				for (auto &job : jobs)
+				{
+					job.get();
+				}
+			}
+			else
+			{
+				for (auto c : order)
+				{
+					EXPECT_EQ(words(*world.generate(c)), expected.at(c));
+				}
+			}
+			const auto samples = world.samples.load();
+			EXPECT_EQ(words(*world.generate(order.front())), expected.at(order.front()));
+			EXPECT_EQ(world.samples.load(), samples);
+			world.flush();
+			EXPECT_EQ(words(*world.generate(order.back())), expected.at(order.back()));
+		}
+	}
+
+	TEST(PrefabWorldTest, SingleObservedChunkReceivesOffRegionStructureAndRetriesFailedDistribution)
+	{
+		const auto assets = sceneryAssets();
+		Scenery::Rule rule{.id = 1, .biome = "terrain", .choices = {{"4", 1}}, .spacing = {128, 128}, .rotations = {Orientation::XPositive}};
+		std::atomic_bool fail = true;
+		rule.suitability = [&](auto, const auto &) {
+			if (fail.exchange(false))
+			{
+				throw spk::Exception("once");
+			}
+			return 1.0;
+		};
+		Generator world;
+		configureScenery(world, assets, Scenery(5, {rule}));
+		const Coordinate only{1, 1, 0};
+		EXPECT_THROW((void)world.generate(only), spk::Exception);
+		EXPECT_EQ(world.activeChunkCount(), 0u);
+		const auto chunk = world.generate(only);
+		ASSERT_TRUE(chunk);
+		EXPECT_EQ(chunk->volume().idAt({0, 1, 2}), 4u);
+		const auto again = world.generate(only);
+		EXPECT_EQ(words(*chunk), words(*again));
+	}
+
+	TEST(PrefabWorldTest, AbsenceOfSolidStrataSuppressesSurfacePlacement)
+	{
+		const auto assets = sceneryAssets();
+		Generator world(1.0f, {});
+		configureScenery(world, assets, Scenery(0, {{.id = 1, .biome = "terrain", .choices = {{"4", 1}}, .spacing = {7, 7}}}));
+		EXPECT_TRUE(std::ranges::all_of(words(*world.generate({0, 1, 0})), [](auto word) {
+			return word == 0;
+		}));
+	}
 }

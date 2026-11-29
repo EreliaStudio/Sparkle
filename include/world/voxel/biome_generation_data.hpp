@@ -6,10 +6,10 @@
 #include <set>
 #include <utility>
 
-#include "voxel/prefab.hpp"
 #include "world/chunk_coordinate.hpp"
 #include "world/generation_state.hpp"
 #include "world/height_map.hpp"
+#include "world/voxel/prefab_distribution.hpp"
 #include "world/voxel/strata.hpp"
 
 namespace spk::World::Voxel
@@ -20,6 +20,7 @@ namespace spk::World::Voxel
 	public:
 		struct World
 		{
+			PrefabDistribution distribution;
 			const spk::Voxel::Definition::Registry *voxelRegistry = nullptr;
 			const spk::Voxel::Prefab::Registry *prefabRegistry = nullptr;
 			const spk::World::Biome::Registry *biomeRegistry = nullptr;
@@ -54,6 +55,17 @@ namespace spk::World::Voxel
 
 	public:
 		GenerationData() = default;
+
+		void setPrefabDistribution(PrefabDistribution distribution)
+		{
+			const std::scoped_lock lock(_mutex);
+			if (!_chunks.empty())
+			{
+				throw spk::Exception("Cannot configure prefabs during generation");
+			}
+			_world.distribution = std::move(distribution);
+			_columns.clear();
+		}
 
 		template <typename Registry>
 		void bind(const Registry *registry)
