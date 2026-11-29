@@ -131,6 +131,19 @@ jobs:
         with:
           name: standard-build-diagnostics-${{ matrix.os }}-${{ matrix.configuration }}
           path: build/standard-test/CMakeFiles/CMakeConfigureLog.yaml
+      - name: Build biome showcase executable (Windows Release)
+        id: showcase-build
+        if: runner.os == 'Windows' && matrix.configuration == 'Release'
+        continue-on-error: true
+        run: cmake --build build/standard-test --target SparkleBiomeShowcase --parallel 4
+      - name: Upload compiled showcase executable
+        if: runner.os == 'Windows' && matrix.configuration == 'Release' && steps.showcase-build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: biome-showcase-executable
+          path: build/standard-test/tests/Graphics/SparkleBiomeShowcase.exe
+          if-no-files-found: error
+          retention-days: 7
       - name: Run functional Core tests
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success')
         run: ctest --test-dir build/standard-test/tests/Core -L '^Fast$' --output-on-failure --no-tests=error --timeout 120 --parallel 2 --output-junit results.xml
@@ -349,6 +362,44 @@ jobs:
             build/standard-test/performance.log
             build/standard-test/tests/Graphics/results
             build/standard-test/build-origin.json
+
+  showcase:
+    name: Showcase / Biomes / Windows / Release
+    needs: standard-build
+    if: always() && !cancelled()
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download compiled showcase executable
+        uses: actions/download-artifact@v4
+        with:
+          name: biome-showcase-executable
+          path: build/standard-test/tests/Graphics
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Capture biome landscapes
+        run: ./build/standard-test/tests/Graphics/SparkleBiomeShowcase.exe build/showcase/biomes
+      - name: Create screenshot gallery
+        if: always()
+        run: python tools/ci/showcase-gallery.py build/showcase
+      - name: Upload showcase screenshots
+        id: screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: biome-showcase
+          path: build/showcase
+          if-no-files-found: error
+          retention-days: 30
+      - name: Link showcase in run summary
+        if: always() && steps.screenshots.outputs.artifact-url != ''
+        env:
+          ARTIFACT_URL: ${{ steps.screenshots.outputs.artifact-url }}
+        run: |
+          "### Biome showcase" >> $env:GITHUB_STEP_SUMMARY
+          "[Download screenshots and gallery]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
+          'Extract the ZIP and open index.html. These images are presentation captures, not golden-image references.' >> $env:GITHUB_STEP_SUMMARY
 
   package:
     name: Test / Package / Install+Relocation / Windows / ${{ matrix.configuration }}
