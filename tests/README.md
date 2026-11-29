@@ -20,7 +20,7 @@ no dependency on those files.
 
 Both source trees are discovered recursively within their validation categories. Place new tests in the appropriate category and subsystem, put shared fixtures in `helpers`, and update the case-level CTest labels when special routing is required. Mixed-category fixtures may remain together to avoid duplicating setup and helpers. External consumer fixtures live in `Packaging/CoreConsumer`, `Packaging/GraphicsConsumer` and `Packaging/TestLibraryConsumer`.
 
-See [the CI strategy](../docs/ci-test-strategy.md) for test selection and shared build artifacts.
+The [CI workflow](../.github/workflows/ci.yml) defines test selection and shared build artifacts.
 
 The regular test presets build and execute both suites on Windows:
 
