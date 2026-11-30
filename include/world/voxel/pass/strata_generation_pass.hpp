@@ -129,7 +129,7 @@ namespace spk::World::Voxel
 				{
 					throw spk::Exception("Voxel strata require a selected voxel biome");
 				}
-				instance = Strata::Instance::obtain(*biome, worldOrigin + localPosition, heights.interpolate(localPosition));
+				grid->resolve(instance, *biome, worldOrigin + localPosition, heights.interpolate(localPosition));
 			}
 			_storeStrataGrid(coordinate, data, std::move(grid));
 		}
