@@ -106,17 +106,24 @@ namespace spk
 			{
 				auto handle = _routine._handle;
 				_control.wake = std::move(wake);
-				_control.active.resume();
+				// Return to an ordinary stack frame between nested coroutine resumes.
+				// This avoids recursive resume chains and ABI-specific symmetric transfer.
+				do
+				{
+					_control.continueImmediately = false;
+					_control.active.resume();
+				} while (_control.continueImmediately);
 				if (!handle.done())
 				{
 					return false;
 				}
+				if (handle.promise().failure)
+				{
+					_cancel(handle.promise().failure);
+					return true;
+				}
 				try
 				{
-					if (handle.promise().failure)
-					{
-						std::rethrow_exception(handle.promise().failure);
-					}
 					if constexpr (std::is_void_v<T>)
 					{
 						_routine._reset();

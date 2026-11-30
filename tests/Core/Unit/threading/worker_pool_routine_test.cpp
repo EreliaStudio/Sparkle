@@ -291,3 +291,56 @@ TEST(WorkerPoolRoutine, NestedRoutineWithDifferentResultTypes)
 	static_assert(std::same_as<decltype(answer), spk::Task<void>::Answer>);
 	EXPECT_NO_THROW(answer.get());
 }
+
+namespace
+{
+	spk::Task<void>::Routine failAfterGate(spk::Task<void>::Answer gate)
+	{
+		co_await gate;
+		throw std::runtime_error("nested failure after suspension");
+	}
+
+	spk::Task<void>::Routine forwardFailure(spk::Task<void>::Answer gate)
+	{
+		co_await failAfterGate(gate);
+	}
+}
+
+TEST(WorkerPoolRoutine, NestedFailureSurvivesAnotherSuspension)
+{
+	spk::Task<void> first;
+	spk::Task<void> second;
+	std::atomic_bool caught = false;
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&]() -> spk::Task<int>::Routine {
+		std::exception_ptr failure;
+		try
+		{
+			co_await forwardFailure(first.answer());
+		} catch (...)
+		{
+			failure = std::current_exception();
+			caught = true;
+		}
+		co_await second.answer();
+		std::rethrow_exception(failure);
+		co_return 0;
+	});
+	pool.submit([] {
+		})
+		.get();
+	first.validate();
+	pool.submit([] {
+		})
+		.get();
+	EXPECT_TRUE(caught.load());
+	second.validate();
+	try
+	{
+		(void)answer.get();
+		FAIL() << "Expected nested failure";
+	} catch (const std::runtime_error &error)
+	{
+		EXPECT_STREQ(error.what(), "nested failure after suspension");
+	}
+}

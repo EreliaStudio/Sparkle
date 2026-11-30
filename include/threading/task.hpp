@@ -428,6 +428,7 @@ namespace spk
 		{
 			std::coroutine_handle<> active;
 			std::function<void()> wake;
+			bool continueImmediately = false;
 		};
 
 		template <typename T, bool = std::is_void_v<T>>
@@ -518,7 +519,7 @@ namespace spk
 					return false;
 				}
 
-				std::coroutine_handle<> await_suspend(std::coroutine_handle<> parent)
+				void await_suspend(std::coroutine_handle<> parent)
 				{
 					if (!_child._handle)
 					{
@@ -528,7 +529,7 @@ namespace spk
 					promise.control = &_control;
 					promise.continuation = parent;
 					_control.active = _child._handle;
-					return _child._handle;
+					_control.continueImmediately = true;
 				}
 
 				typename R::Result await_resume()
@@ -561,15 +562,14 @@ namespace spk
 						return false;
 					}
 
-					std::coroutine_handle<> await_suspend(std::coroutine_handle<promise_type> handle) const noexcept
+					void await_suspend(std::coroutine_handle<promise_type> handle) const noexcept
 					{
 						auto &promise = handle.promise();
 						if (promise.continuation)
 						{
 							promise.control->active = promise.continuation;
-							return promise.continuation;
+							promise.control->continueImmediately = true;
 						}
-						return std::noop_coroutine();
 					}
 
 					void await_resume() const noexcept
