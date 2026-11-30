@@ -198,7 +198,8 @@ namespace
 		return lookup(after, name).nbSample - lookup(before, name).nbSample;
 	}
 
-	void capture(Series &series, Generator &generator, const Coordinate &coordinate, bool cold, bool prefabs, VolumeSample &output)
+	template <typename TGenerator>
+	void capture(Series &series, TGenerator &generator, const Coordinate &coordinate, bool cold, bool prefabs, VolumeSample &output)
 	{
 		const auto before = generator.profiler().timeMeasurementSummaries();
 		const auto start = Clock::now();
@@ -986,4 +987,157 @@ TEST(VoxelGenerationBenchmark, VolumePreparationFillAndPublication)
 	report("volume_prepare", std::move(prepare));
 	report("volume_fill_4096", std::move(fill));
 	report("volume_publish", std::move(publish));
+}
+
+namespace
+{
+	class SyntheticBiome final : public Biome
+	{
+	private:
+		float _height;
+		bool _noise;
+		spk::Perlin _perlin{showcase::terrain::Seed};
+
+	public:
+		SyntheticBiome(float height, bool noise, bool complexLayers) :
+			_height(height),
+			_noise(noise)
+		{
+			_perlin.setOctaves(2);
+			_perlin.setFrequency(0.045f);
+			configureLayers(*this, complexLayers, complexLayers, complexLayers);
+		}
+
+		float groundHeight(const spk::Vector2 &p) const override
+		{
+			return _height + (_noise ? _perlin.sample2D(p.x, p.y, -3.0f, 3.0f) : 0.0f);
+		}
+	};
+
+	class SyntheticGenerator final : public spk::World::Voxel::Biome::Generator<Chunk, 4>
+	{
+	private:
+		using DistributionData = std::array<const spk::World::SurfaceBiome *, 4>;
+
+		class Distribution final : public DistributionPass<DistributionData>
+		{
+		private:
+			std::size_t _influences;
+
+		public:
+			Distribution(float scale, std::size_t influences) :
+				_influences(influences)
+			{
+				setScale(scale);
+			}
+
+		protected:
+			DistributionData _prepareDistribution(const spk::World::Biome::Registry &registry) const override
+			{
+				DistributionData result{};
+				for (std::size_t i = 0; i < _influences; ++i)
+				{
+					result[i] = dynamic_cast<const spk::World::SurfaceBiome *>(registry.get("biome_" + std::to_string(i)));
+				}
+				return result;
+			}
+
+			void _distribute(const spk::Vector2 &, const DistributionData &biomes, Cell &cell) const override
+			{
+				for (std::size_t i = 0; i < _influences; ++i)
+				{
+					cell[i] = {biomes[i], static_cast<float>(i + 1)};
+				}
+			}
+		};
+
+		spk::World::Biome::Registry _biomes;
+
+	public:
+		SyntheticGenerator(const showcase::terrain::Registry &definitions, float scale, std::size_t influences, bool noise, bool complexLayers, bool weighted)
+		{
+			for (std::size_t i = 0; i < influences; ++i)
+			{
+				_biomes.add<SyntheticBiome>("biome_" + std::to_string(i), 17.75f + static_cast<float>(i), noise, complexLayers);
+			}
+			bind(&_biomes);
+			bind(&definitions);
+			addPass<Distribution>(scale, influences);
+			addPass<CombinationPass>(weighted ? HeightCombination::Weighted : HeightCombination::Dominant);
+			addPass<StrataGeneration>(weighted ? BiomeSelection::Weighted : BiomeSelection::Dominant, showcase::terrain::Seed);
+			addPass<Application>();
+		}
+	};
+
+	void measureSynthetic(float scale, std::size_t influences, bool noise, bool complexLayers, bool weighted)
+	{
+		const auto definitions = showcase::registry();
+		SyntheticGenerator generator(definitions, scale, influences, noise, complexLayers, weighted);
+		Series cold, warmColumn, regenerated;
+		for (std::size_t i = 0; i < CacheSamples; ++i)
+		{
+			const Coordinate coordinate{static_cast<int>(i % 10) - 5, 1, static_cast<int>(i / 10) - 2};
+			SCOPED_TRACE(i);
+			generator.flush();
+			VolumeSample expected, actual;
+			capture(cold, generator, coordinate, true, false, expected);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			generator.flush();
+			ASSERT_TRUE(generator.generate({coordinate.x, 0, coordinate.z}));
+			capture(warmColumn, generator, coordinate, false, false, actual);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			EXPECT_TRUE(actual == expected);
+			capture(regenerated, generator, coordinate, false, false, actual);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			EXPECT_TRUE(actual == expected);
+			if (!noise && !complexLayers && influences == 1)
+			{
+				EXPECT_EQ(spk::Voxel::Volume::PackedCell::definitionId(expected.cells[0]), showcase::Grass);
+				EXPECT_EQ(spk::Voxel::Volume::PackedCell::definitionId(expected.cells[2 * 16]), 0u);
+			}
+		}
+		reportSeries("cold", cold);
+		reportSeries("warm_column", warmColumn);
+		reportSeries("regenerated", regenerated);
+	}
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticFlatSingleBiome)
+{
+	measureSynthetic(1.0f, 1, false, false, false);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticFlatFourInfluencesDominant)
+{
+	measureSynthetic(1.0f, 4, false, false, false);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticFlatFourInfluencesWeighted)
+{
+	measureSynthetic(1.0f, 4, false, false, true);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticPerlinHeightOnly)
+{
+	measureSynthetic(1.0f, 1, true, false, false);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticPerlinStrataOnly)
+{
+	measureSynthetic(1.0f, 1, false, true, false);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticFullPerlinWeighted)
+{
+	measureSynthetic(1.0f, 4, true, true, true);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticCoarseGrid)
+{
+	measureSynthetic(2.0f, 4, true, true, true);
+}
+
+TEST(VoxelGenerationBenchmark, SyntheticFineGrid)
+{
+	measureSynthetic(0.5f, 4, true, true, true);
 }
