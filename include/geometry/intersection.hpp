@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 #include "geometry/ray.hpp"
 
@@ -18,6 +19,19 @@ namespace spk::Geometry
 	{
 		Vector minimum;
 		Vector maximum;
+	};
+
+	struct Triangle
+	{
+		Vector a;
+		Vector b;
+		Vector c;
+	};
+
+	struct Plane
+	{
+		Vector point;
+		Vector normal;
 	};
 
 	struct RayIntersection
@@ -178,6 +192,128 @@ namespace spk::Geometry
 				return {Status::Indeterminate};
 			}
 			return {Status::Hit, entry, point, {normal[0], normal[1], normal[2]}, normal[0] != 0.0 || normal[1] != 0.0 || normal[2] != 0.0};
+		}
+
+		[[nodiscard]] inline RayIntersection intersect(const Ray &ray, const Plane &plane)
+		{
+			using Status = RayIntersection::Status;
+			const double length = std::hypot(plane.normal.x, plane.normal.y, plane.normal.z);
+			if (!std::isfinite(length) || std::abs(length - 1.0) > 1e-12 || !std::isfinite(plane.point.x) || !std::isfinite(plane.point.y) || !std::isfinite(plane.point.z))
+			{
+				return {Status::InvalidInput};
+			}
+			const double numerator = (plane.point - ray.origin()).dot(plane.normal);
+			const double denominator = ray.direction().dot(plane.normal);
+			if (!std::isfinite(numerator))
+			{
+				return {Status::Indeterminate};
+			}
+			const Vector normal = denominator > 0.0 ? -plane.normal : plane.normal;
+			if (numerator == 0.0)
+			{
+				return {Status::Hit, 0.0, ray.origin(), normal, true};
+			}
+			if (denominator == 0.0)
+			{
+				return {Status::Miss};
+			}
+			const double distance = numerator / denominator;
+			if (!std::isfinite(distance))
+			{
+				return {Status::Indeterminate};
+			}
+			if (distance < 0.0 || distance > ray.distance())
+			{
+				return {Status::Miss};
+			}
+			const Vector point = ray.pointAt(distance);
+			if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
+			{
+				return {Status::Indeterminate};
+			}
+			return {Status::Hit, distance, point, normal, true};
+		}
+
+		[[nodiscard]] inline RayIntersection intersect(const Ray &ray, const Triangle &triangle)
+		{
+			using Status = RayIntersection::Status;
+			const auto finite = [](const Vector &v) {
+				return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+			};
+			if (!finite(triangle.a) || !finite(triangle.b) || !finite(triangle.c))
+			{
+				return {Status::InvalidInput};
+			}
+			const Vector ab = triangle.b - triangle.a;
+			const Vector ac = triangle.c - triangle.a;
+			const double scale = std::max({std::abs(ab.x), std::abs(ab.y), std::abs(ab.z), std::abs(ac.x), std::abs(ac.y), std::abs(ac.z)});
+			if (scale == 0.0 || !std::isfinite(scale))
+			{
+				return {Status::Indeterminate};
+			}
+			const Vector e1 = ab / Vector{scale, scale, scale};
+			const Vector e2 = ac / Vector{scale, scale, scale};
+			const Vector cross = e1.cross(e2);
+			const double length = std::hypot(cross.x, cross.y, cross.z);
+			if (length <= 32.0 * std::numeric_limits<double>::epsilon())
+			{
+				return {Status::Indeterminate};
+			}
+			const Vector normal = cross / Vector{length, length, length};
+			const Vector localOrigin = (ray.origin() - triangle.a) / Vector{scale, scale, scale};
+			if (!finite(localOrigin))
+			{
+				return {Status::Indeterminate};
+			}
+			const double numerator = -localOrigin.dot(normal);
+			const double denominator = ray.direction().dot(normal);
+			if (!std::isfinite(numerator))
+			{
+				return {Status::Indeterminate};
+			}
+			if (denominator == 0.0 && numerator != 0.0)
+			{
+				return {Status::Miss};
+			}
+			// A coplanar ray can enter through an edge. Do not report a miss until
+			// a coplanar segment/triangle algorithm is implemented.
+			if (denominator == 0.0)
+			{
+				return {Status::Indeterminate};
+			}
+			const double localDistance = numerator / denominator;
+			const double distance = localDistance * scale;
+			if (!std::isfinite(distance))
+			{
+				return {Status::Indeterminate};
+			}
+			if (distance < 0.0 || distance > ray.distance())
+			{
+				return {Status::Miss};
+			}
+			const Vector localPoint = localOrigin + ray.direction() * Vector{localDistance, localDistance, localDistance};
+			const double edgeAB = e1.cross(localPoint).dot(normal);
+			const double edgeBC = (e2 - e1).cross(localPoint - e1).dot(normal);
+			const double edgeCA = (-e2).cross(localPoint - e2).dot(normal);
+			if (!std::isfinite(edgeAB) || !std::isfinite(edgeBC) || !std::isfinite(edgeCA))
+			{
+				return {Status::Indeterminate};
+			}
+			const double edgeMinimum = std::min({edgeAB, edgeBC, edgeCA});
+			if (edgeMinimum < -32.0 * std::numeric_limits<double>::epsilon())
+			{
+				return {Status::Miss};
+			}
+			if (edgeMinimum < 0.0)
+			{
+				return {Status::Indeterminate};
+			}
+			const Vector point = ray.pointAt(distance);
+			if (!finite(point))
+			{
+				return {Status::Indeterminate};
+			}
+			return {Status::Hit, distance, point, denominator > 0.0 ? -normal : normal, true};
 		}
 	}
 }
