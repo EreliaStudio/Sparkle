@@ -76,6 +76,7 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "file_utils.hpp"
+#include "geometry/contact.hpp"
 #include "geometry/intersection.hpp"
 #include "geometry/ray.hpp"
 #include "geometry/triangle_mesh.hpp"
