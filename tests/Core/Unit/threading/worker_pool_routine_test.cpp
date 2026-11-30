@@ -388,3 +388,36 @@ TEST(WorkerPoolRoutine, PublishesCapturedFailureWithoutRethrow)
 	EXPECT_EQ(named.failure(), failure);
 	EXPECT_THROW((void)named.get(), std::runtime_error);
 }
+
+TEST(WorkerPoolRoutine, CallableAdapterPropagatesVoidFailure)
+{
+	spk::WorkerPool pool(1);
+	spk::Task<void> gate;
+	std::exception_ptr failure;
+	auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+		co_await gate.answer();
+		try
+		{
+			throw std::runtime_error("void adapter failure");
+		} catch (...)
+		{
+			failure = std::current_exception();
+			throw;
+		}
+	});
+	pool.submit([] {
+		})
+		.get();
+	gate.validate();
+	answer.wait();
+	ASSERT_EQ(answer.status(), spk::Task<void>::Status::Failed);
+	ASSERT_NE(failure, nullptr);
+	try
+	{
+		answer.get();
+		FAIL() << "Expected void adapter failure";
+	} catch (const std::runtime_error &error)
+	{
+		EXPECT_STREQ(error.what(), "void adapter failure");
+	}
+}

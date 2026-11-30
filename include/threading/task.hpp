@@ -431,6 +431,17 @@ namespace spk
 			bool continueImmediately = false;
 		};
 
+		template <typename R>
+		struct Forward
+		{
+			R routine;
+		};
+
+		struct SetFailure
+		{
+			std::exception_ptr cause;
+		};
+
 		struct Failure
 		{
 			std::exception_ptr cause;
@@ -524,7 +535,7 @@ namespace spk
 				}
 			};
 
-			template <typename R>
+			template <typename R, bool TForward = false>
 			class ChildAwaiter
 			{
 				R _child;
@@ -555,16 +566,23 @@ namespace spk
 					_control.continueImmediately = true;
 				}
 
-				typename R::Result await_resume()
+				auto await_resume()
 				{
 					auto &promise = _child._handle.promise();
-					if (promise.failure)
+					if constexpr (TForward)
 					{
-						std::rethrow_exception(promise.failure);
+						return std::move(static_cast<RoutineResult<typename R::Result> &>(promise));
 					}
-					if constexpr (!std::is_void_v<typename R::Result>)
+					else
 					{
-						return std::move(*promise.result);
+						if (promise.failure)
+						{
+							std::rethrow_exception(promise.failure);
+						}
+						if constexpr (!std::is_void_v<typename R::Result>)
+						{
+							return std::move(*promise.result);
+						}
 					}
 				}
 			};
@@ -619,6 +637,19 @@ namespace spk
 				void unhandled_exception() noexcept
 				{
 					failure = std::current_exception();
+				}
+
+				// The callable adapter forwards the child outcome without rethrowing.
+				template <typename R>
+				auto await_transform(Forward<R> child)
+				{
+					return ChildAwaiter<R, true>(std::move(child.routine), *control);
+				}
+
+				std::suspend_never await_transform(SetFailure error) noexcept
+				{
+					failure = std::move(error.cause);
+					return {};
 				}
 
 				template <typename R>

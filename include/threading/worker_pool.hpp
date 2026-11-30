@@ -74,14 +74,23 @@ namespace spk
 		{
 			if constexpr (Operation<F>::routine)
 			{
+				auto outcome = co_await TaskRoutineSupport::Forward{std::invoke(operation)};
 				if constexpr (std::is_void_v<T>)
 				{
-					co_await std::invoke(operation);
+					if (outcome.failure)
+					{
+						co_await TaskRoutineSupport::SetFailure{outcome.failure};
+					}
 					co_return;
 				}
 				else
 				{
-					co_return co_await std::invoke(operation);
+					if (outcome.failure)
+					{
+						const typename Task<T>::Routine::Failure failure(outcome.failure);
+						co_return failure;
+					}
+					co_return std::move(*outcome.result);
 				}
 			}
 			else if constexpr (std::is_void_v<T>)
