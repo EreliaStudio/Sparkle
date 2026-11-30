@@ -199,8 +199,8 @@ namespace
 			scope.resume();
 		});
 		pool.submit([&] {
-			EXPECT_FALSE(measurement.isRunning());
-			EXPECT_EQ(measurement.summary().nbSample, 0u);
+				EXPECT_FALSE(measurement.isRunning());
+				EXPECT_EQ(measurement.summary().nbSample, 0u);
 			})
 			.get();
 		gate.validate();
