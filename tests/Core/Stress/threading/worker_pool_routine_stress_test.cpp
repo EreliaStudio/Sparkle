@@ -53,12 +53,13 @@ namespace
 		co_return 1 + (co_await depth(pool, remaining - 1, leaves));
 	}
 
-	Routine repeated(const std::vector<Answer> &gates, std::atomic_uint &resumptions)
+	Routine repeated(const std::vector<Answer> &gates, std::vector<std::atomic_uint> &arrivals, std::atomic_uint &resumptions)
 	{
 		int sum = 0;
-		for (const auto &gate : gates)
+		for (std::size_t i = 0; i < gates.size(); ++i)
 		{
-			sum += co_await gate;
+			++arrivals[i];
+			sum += co_await gates[i];
 			++resumptions;
 		}
 		co_return sum;
@@ -196,6 +197,7 @@ TEST(WorkerPoolRoutineStressTest, CompletionAcrossPoolsAndRepeatedSuspensions)
 	constexpr unsigned GateCount = 32;
 	constexpr unsigned WaiterCount = 256;
 	std::vector<spk::Task<int>> tasks(GateCount);
+	std::vector<std::atomic_uint> arrivals(GateCount);
 	std::vector<Answer> gates;
 	std::atomic_uint resumptions = 0;
 	for (const auto &task : tasks)
@@ -208,22 +210,22 @@ TEST(WorkerPoolRoutineStressTest, CompletionAcrossPoolsAndRepeatedSuspensions)
 	for (unsigned i = 0; i < WaiterCount; ++i)
 	{
 		auto &pool = i % 2 == 0 ? first : second;
-		waiters.push_back(pool.submit(repeated(gates, resumptions)));
+		waiters.push_back(pool.submit(repeated(gates, arrivals, resumptions)));
 	}
-	std::jthread producerA([&] {
-		for (unsigned i = 0; i < GateCount; i += 2)
+	const auto release = [&](unsigned firstGate) {
+		for (unsigned i = firstGate; i < GateCount; i += 2)
 		{
-			tasks[i].validate(static_cast<int>(i + 1));
-			std::this_thread::yield();
-		}
-	});
-	std::jthread producerB([&] {
-		for (unsigned i = 1; i < GateCount; i += 2)
-		{
-			std::this_thread::yield();
+			const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+			while (arrivals[i].load() != WaiterCount && std::chrono::steady_clock::now() < deadline)
+			{
+				std::this_thread::yield();
+			}
+			EXPECT_EQ(arrivals[i].load(), WaiterCount);
 			tasks[i].validate(static_cast<int>(i + 1));
 		}
-	});
+	};
+	std::jthread producerA(release, 0u);
+	std::jthread producerB(release, 1u);
 	for (const auto &answer : waiters)
 	{
 		EXPECT_EQ(answer.get(), GateCount * (GateCount + 1) / 2);
