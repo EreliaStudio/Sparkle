@@ -207,7 +207,9 @@ TEST(GenerationDependencyTest, CancellationReleasesPendingStageAndExecution)
 		spk::WorkerPool pool(1);
 		auto answer = recipe.generateAsync(pool, {0, 0, 0});
 		EXPECT_EQ(ready.wait_for(std::chrono::seconds(5)), std::future_status::ready);
-		pool.submit([] {}).get();
+		pool.submit([] {
+			})
+			.get();
 		return answer;
 	}();
 	EXPECT_THROW((void)abandoned.get(), spk::Exception);
@@ -241,7 +243,9 @@ TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
 	spk::WorkerPool pool(1);
 	auto answer = recipe.generateAsync(pool, {0, 0, 0});
 	EXPECT_EQ(ready.wait_for(std::chrono::seconds(5)), std::future_status::ready);
-	pool.submit([] {}).get();
+	pool.submit([] {
+		})
+		.get();
 	EXPECT_EQ(answer.status(), spk::Task<std::optional<int>>::Status::Pending);
 	EXPECT_THROW(recipe.flush(), spk::Exception);
 	gate.validate();

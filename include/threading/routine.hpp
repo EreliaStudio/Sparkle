@@ -1,12 +1,12 @@
 #pragma once
 
 #include <coroutine>
-#include <span>
-#include <vector>
-#include <type_traits>
 #include <functional>
 #include <optional>
+#include <span>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "threading/task.hpp"
 
@@ -90,7 +90,7 @@ namespace spk
 			}
 		};
 
-			template <typename U>
+		template <typename U>
 		class ChildAwaiter
 		{
 			Routine<U> _child;

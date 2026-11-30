@@ -2,10 +2,10 @@
 
 #include <functional>
 #include <map>
-#include <type_traits>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <type_traits>
 
 #include "threading/worker_pool.hpp"
 

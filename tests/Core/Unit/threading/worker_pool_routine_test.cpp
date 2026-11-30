@@ -93,7 +93,9 @@ TEST(WorkerPoolRoutine, ExternalCompletionAndExactlyOnceResume)
 	spk::Task<int> task;
 	std::atomic_int resumptions = 0;
 	auto result = pool.submit(external(task.answer(), resumptions));
-	pool.submit([] {}).get();
+	pool.submit([] {
+		})
+		.get();
 	EXPECT_EQ(result.status(), spk::Task<int>::Status::Pending);
 	task.validate(11);
 	EXPECT_EQ(result.get(), 11);
@@ -104,7 +106,11 @@ TEST(WorkerPoolRoutine, PropagatesFailure)
 {
 	spk::WorkerPool pool(1);
 	EXPECT_THROW((void)pool.submit(failed(pool)).get(), std::runtime_error);
-	EXPECT_EQ(pool.submit([] { return 5; }).get(), 5);
+	EXPECT_EQ(pool.submit([] {
+					  return 5;
+				  })
+				  .get(),
+			  5);
 }
 
 TEST(WorkerPoolRoutine, DestructionSettlesSuspendedAnswer)
@@ -114,7 +120,9 @@ TEST(WorkerPoolRoutine, DestructionSettlesSuspendedAnswer)
 	auto result = [&] {
 		spk::WorkerPool pool(1);
 		auto answer = pool.submit(external(task.answer(), resumptions));
-		pool.submit([] {}).get();
+		pool.submit([] {
+			})
+			.get();
 		return answer;
 	}();
 	EXPECT_EQ(result.status(), spk::Task<int>::Status::Failed);
@@ -153,7 +161,7 @@ TEST(WorkerPoolRoutine, PreparedTaskSupportsSuspension)
 	EXPECT_EQ(answer.get(), 42);
 	EXPECT_EQ(submitted.get(), 42);
 }
- 
+
 TEST(WorkerPoolRoutine, BlockingWaitOnPendingAnswerFailsInsteadOfDeadlocking)
 {
 	spk::WorkerPool pool(1);
@@ -164,14 +172,20 @@ TEST(WorkerPoolRoutine, BlockingWaitOnPendingAnswerFailsInsteadOfDeadlocking)
 	});
 	EXPECT_THROW((void)blocked.get(), spk::Exception);
 	task.validate(9);
-	EXPECT_EQ(pool.submit([answer] { return answer.get(); }).get(), 9);
+	EXPECT_EQ(pool.submit([answer] {
+					  return answer.get();
+				  })
+				  .get(),
+			  9);
 }
 
 TEST(WorkerPoolRoutine, TemporaryAnswersReturnOwnedValues)
 {
 	spk::WorkerPool pool(1);
 	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
-		const auto &value = co_await pool.submit([] { return 42; });
+		const auto &value = co_await pool.submit([] {
+			return 42;
+		});
 		co_return value;
 	});
 	EXPECT_EQ(answer.get(), 42);
@@ -182,8 +196,12 @@ TEST(WorkerPoolRoutine, TemporaryGroupAnswerReturnsOwnedCollection)
 	spk::WorkerPool pool(1);
 	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
 		spk::TaskGroup<int> group;
-		group.add(pool.submit([] { return 19; }));
-		group.add(pool.submit([] { return 23; }));
+		group.add(pool.submit([] {
+			return 19;
+		}));
+		group.add(pool.submit([] {
+			return 23;
+		}));
 		const auto results = co_await std::move(group).answer();
 		co_return results[0].get() + results[1].get();
 	});
@@ -194,7 +212,9 @@ TEST(WorkerPoolRoutine, MoveOnlyResultCanBeAwaitedThroughNamedAnswer)
 {
 	spk::WorkerPool pool(1);
 	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
-		auto child = pool.submit([] { return std::make_unique<int>(42); });
+		auto child = pool.submit([] {
+			return std::make_unique<int>(42);
+		});
 		const auto &value = co_await child;
 		co_return *value;
 	});
