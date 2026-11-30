@@ -2,6 +2,11 @@
 
 #include "asset/factory.hpp"
 #include "asset/manager.hpp"
+#include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
+#include "collision/collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/sphere_collider.hpp"
 #include "concept.hpp"
 #include "container/byte_stream.hpp"
 #include "container/cached_data.hpp"
