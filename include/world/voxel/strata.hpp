@@ -4,8 +4,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <iterator>
+#include <limits>
 #include <vector>
 
 #include "container/capacity_pool.hpp"
@@ -17,8 +17,17 @@ namespace spk::World::Voxel
 	class Strata
 	{
 	public:
+		// Common read-only interface for standalone and column-owned profiles.
+		class ProfileView
+		{
+		public:
+			virtual ~ProfileView() = default;
+			[[nodiscard]] virtual std::optional<std::int64_t> firstEmptyAbove() const = 0;
+			[[nodiscard]] virtual std::uint32_t voxelIDAt(double height) const = 0;
+		};
+
 		// Complete, resolved vertical profile for one horizontal world position.
-		class Instance : public spk::LifeCycle
+		class Instance : public spk::LifeCycle, public ProfileView
 		{
 		private:
 			struct ResolvedLayer
@@ -70,7 +79,7 @@ namespace spk::World::Voxel
 				return instance;
 			}
 
-			[[nodiscard]] std::optional<std::int64_t> firstEmptyAbove() const
+			[[nodiscard]] std::optional<std::int64_t> firstEmptyAbove() const override
 			{
 				if (_layers.empty())
 				{
@@ -85,7 +94,7 @@ namespace spk::World::Voxel
 
 			// Height is absolute. Each layer owns its upper endpoint, but not its lower endpoint.
 			// ID zero represents air, including below a finite profile.
-			[[nodiscard]] std::uint32_t voxelIDAt(double height) const
+			[[nodiscard]] std::uint32_t voxelIDAt(double height) const override
 			{
 				if (!std::isfinite(height))
 				{
@@ -112,7 +121,7 @@ namespace spk::World::Voxel
 			using LayerContainer = std::vector<Biome::Layer>;
 
 		public:
-			class Profile
+			class Profile final : public ProfileView
 			{
 				friend class Grid;
 				const LayerContainer *_layers = nullptr;
@@ -134,12 +143,21 @@ namespace spk::World::Voxel
 					return _layers != nullptr || static_cast<bool>(_instance);
 				}
 
+				[[nodiscard]] const ProfileView *get() const noexcept
+				{
+					if (_instance)
+					{
+						return _instance.get();
+					}
+					return _layers != nullptr ? this : nullptr;
+				}
+
 				[[nodiscard]] const Profile *operator->() const noexcept
 				{
 					return this;
 				}
 
-				[[nodiscard]] std::optional<std::int64_t> firstEmptyAbove() const
+				[[nodiscard]] std::optional<std::int64_t> firstEmptyAbove() const override
 				{
 					if (_instance)
 					{
@@ -156,7 +174,7 @@ namespace spk::World::Voxel
 					return static_cast<std::int64_t>(_surface) + 1;
 				}
 
-				[[nodiscard]] std::uint32_t voxelIDAt(double height) const
+				[[nodiscard]] std::uint32_t voxelIDAt(double height) const override
 				{
 					if (_instance)
 					{
