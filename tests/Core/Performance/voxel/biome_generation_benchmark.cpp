@@ -123,7 +123,7 @@ namespace
 				const auto first = generator.generate(coordinate);
 				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 				const auto afterCold = generator.profiler().timeMeasurementSummaries();
-					ASSERT_TRUE(afterCold.contains("Height combination"));
+				ASSERT_TRUE(afterCold.contains("Height combination"));
 				ASSERT_EQ(afterCold.at(Generator::GenerationMeasurement).nbSample, beforeCold.at(Generator::GenerationMeasurement).nbSample + 1);
 				collectPassTimings(coldPasses, beforeCold, afterCold, cold.size() - 1);
 				ASSERT_TRUE(first);
