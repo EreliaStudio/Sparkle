@@ -36,13 +36,7 @@ namespace spk
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 
 	protected:
-		// Capsule is aligned with local Y. Height includes both hemispheres.
-		struct Capsule
-		{
-			double radius;
-			double height;
-		};
-		using Shape = std::variant<Geometry::Sphere, Geometry::AxisAlignedBox, Capsule, TriangleMesh>;
+		using Shape = std::variant<Geometry::Sphere, Geometry::AxisAlignedBox, Geometry::Capsule, TriangleMesh>;
 
 	private:
 		friend class CollisionSystem;

@@ -28,6 +28,12 @@ namespace spk::Geometry
 		Vector c;
 	};
 
+	struct Capsule
+	{
+		Segment spine;
+		double radius;
+	};
+
 	struct Plane
 	{
 		Vector point;
@@ -314,6 +320,106 @@ namespace spk::Geometry
 				return {Status::Indeterminate};
 			}
 			return {Status::Hit, distance, point, denominator > 0.0 ? -normal : normal, true};
+		}
+
+		[[nodiscard]] inline RayIntersection intersect(const Ray &ray, const Capsule &capsule)
+		{
+			using Status = RayIntersection::Status;
+			const auto finite = [](const Vector &v) {
+				return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+			};
+			if (!finite(capsule.spine.start) || !finite(capsule.spine.end) || !std::isfinite(capsule.radius) || capsule.radius <= 0.0)
+			{
+				return {Status::InvalidInput};
+			}
+			const Vector spine = capsule.spine.end - capsule.spine.start;
+			const double length = std::hypot(spine.x, spine.y, spine.z);
+			if (!std::isfinite(length))
+			{
+				return {Status::Indeterminate};
+			}
+			if (length == 0.0)
+			{
+				return intersect(ray, Sphere{capsule.spine.start, capsule.radius});
+			}
+			const Vector axis = spine / Vector{length, length, length};
+			const Vector offset = ray.origin() - capsule.spine.start;
+			const double axial = offset.dot(axis);
+			if (!std::isfinite(axial))
+			{
+				return {Status::Indeterminate};
+			}
+			const double closest = std::clamp(axial, 0.0, length);
+			const Vector radial = offset - axis * Vector{closest, closest, closest};
+			const double radialLength = std::hypot(radial.x, radial.y, radial.z);
+			if (!std::isfinite(radialLength))
+			{
+				return {Status::Indeterminate};
+			}
+			if (radialLength < capsule.radius)
+			{
+				return {Status::InitialOverlap, 0.0, ray.origin()};
+			}
+			if (radialLength == capsule.radius)
+			{
+				return {Status::Hit, 0.0, ray.origin(), radial / Vector{radialLength, radialLength, radialLength}, true};
+			}
+
+			// A capsule is the union of a finite cylinder and its end spheres.
+			// From outside that union the earliest entry is the earliest valid
+			// sphere entry or cylinder side entry; flat cap entries are covered
+			// by the spheres. Work in a local radial plane for the side test.
+			RayIntersection best{Status::Miss};
+			bool unresolved = false;
+			const auto consider = [&](const RayIntersection &candidate) {
+				if (candidate.status == Status::Hit && (best.status != Status::Hit || candidate.distance < best.distance))
+				{
+					best = candidate;
+				}
+				else if (candidate.status != Status::Hit && candidate.status != Status::Miss)
+				{
+					unresolved = true;
+				}
+			};
+			consider(intersect(ray, Sphere{capsule.spine.start, capsule.radius}));
+			consider(intersect(ray, Sphere{capsule.spine.end, capsule.radius}));
+
+			const double axialVelocity = ray.direction().dot(axis);
+			const Vector radialDirection = ray.direction() - axis * Vector{axialVelocity, axialVelocity, axialVelocity};
+			const Vector radialOrigin = offset - axis * Vector{axial, axial, axial};
+			const double speed = std::hypot(radialDirection.x, radialDirection.y, radialDirection.z);
+			const double radialDistance = ray.distance() * speed;
+			if (!std::isfinite(speed) || !std::isfinite(radialDistance) || !finite(radialOrigin))
+			{
+				return {Status::Indeterminate};
+			}
+			if (speed > 0.0 && radialDistance > 0.0)
+			{
+				const Ray radialRay(radialOrigin, radialDirection, radialDistance);
+				const auto candidate = intersect(radialRay, Sphere{{}, capsule.radius});
+				if (candidate.status == Status::Hit)
+				{
+					const double distance = candidate.distance / speed;
+					const double height = axial + distance * axialVelocity;
+					if (!std::isfinite(distance) || !std::isfinite(height))
+					{
+						unresolved = true;
+					}
+					else if (distance <= ray.distance() && height >= 0.0 && height <= length)
+					{
+						consider({Status::Hit, distance, ray.pointAt(distance), candidate.normal, true});
+					}
+				}
+				else if (candidate.status == Status::InvalidInput || candidate.status == Status::Indeterminate)
+				{
+					unresolved = true;
+				}
+			}
+			if (unresolved || (best.status == Status::Hit && !finite(best.point)))
+			{
+				return {Status::Indeterminate};
+			}
+			return best;
 		}
 	}
 }

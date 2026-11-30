@@ -99,7 +99,7 @@ TEST(CollisionSystemTest, ParentTransformAndActivationAreCaptured)
 	EXPECT_EQ(system.capture().raycast(ray).status, Status::Indeterminate);
 }
 
-TEST(CollisionSystemTest, FiltersAndUnsupportedQueriesAreExplicit)
+TEST(CollisionSystemTest, FiltersSelectColliderCategoriesAndModes)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D actor("Actor");
@@ -112,7 +112,7 @@ TEST(CollisionSystemTest, FiltersAndUnsupportedQueriesAreExplicit)
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const Ray ray({-3, 0, 0}, {1, 0, 0}, 6);
 	const auto view = system.capture();
-	EXPECT_EQ(view.raycast(ray).status, Status::Unsupported);
+	EXPECT_EQ(view.raycast(ray).status, Status::Complete);
 	spk::CollisionSystem::Filter filter;
 	filter.categories = 2;
 	const auto hit = view.raycast(ray, filter);

@@ -12,7 +12,8 @@ namespace spk
 
 		[[nodiscard]] Shape _captureShape() const override
 		{
-			return Capsule{_radius, _height};
+			const double halfSpine = _height * 0.5 - _radius;
+			return Geometry::Capsule{{{0.0, -halfSpine, 0.0}, {0.0, halfSpine, 0.0}}, _radius};
 		}
 
 	public:

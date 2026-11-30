@@ -269,7 +269,7 @@ namespace spk
 
 		std::visit([&](const auto &shape) {
 			using Shape = std::decay_t<decltype(shape)>;
-			if constexpr (std::is_same_v<Shape, Geometry::Sphere> || std::is_same_v<Shape, Geometry::AxisAlignedBox>)
+			if constexpr (std::is_same_v<Shape, Geometry::Sphere> || std::is_same_v<Shape, Geometry::AxisAlignedBox> || std::is_same_v<Shape, Geometry::Capsule>)
 			{
 				result = Geometry::RayIntersectionAlgorithm::intersect(localRay, shape);
 			}
