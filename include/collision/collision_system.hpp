@@ -12,6 +12,7 @@
 #include "collision/collider.hpp"
 #include "engine/system.hpp"
 #include "geometry/contact.hpp"
+#include "geometry/shape_cast.hpp"
 #include "geometry/triangle_mesh_index.hpp"
 
 namespace spk
@@ -33,6 +34,7 @@ namespace spk
 			bool triggers = true;
 			bool queryOnly = true;
 			std::optional<Key> ignoredCollider;
+			std::optional<Key> sourceCollider; // Applies both pair masks and excludes its owner.
 		};
 
 		struct Hit
@@ -82,6 +84,19 @@ namespace spk
 		public:
 			~CoverageSource() override = default;
 			[[nodiscard]] virtual std::shared_ptr<const Coverage> captureCoverage() const = 0;
+		};
+
+		struct CastHit
+		{
+			Key collider;
+			Geometry::ShapeCast cast;
+		};
+
+		struct CastResult
+		{
+			Status status = Status::Indeterminate;
+			double safeFraction = 0.0;
+			std::vector<CastHit> hitContainer;
 		};
 
 		struct OverlapHit
@@ -138,7 +153,7 @@ namespace spk
 			std::uint64_t _stamp = 0;
 			std::size_t _meshCookCount = 0;
 
-			[[nodiscard]] static bool _accept(const Proxy &proxy, const Filter &filter);
+			[[nodiscard]] bool _accept(const Proxy &proxy, const Filter &filter) const;
 			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
 			[[nodiscard]] static std::optional<Region> _worldRegion(const Proxy &proxy);
 			[[nodiscard]] static Geometry::Contact _overlapMesh(const Region &region, const Proxy &mesh);
@@ -161,6 +176,10 @@ namespace spk
 			[[nodiscard]] Geometry::Contact overlap(Key first, Key second) const;
 			[[nodiscard]] OverlapHits overlap(const Region &region, const Filter &filter) const;
 			[[nodiscard]] OverlapHits overlap(const Region &region) const;
+			[[nodiscard]] CastResult cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement, const Filter &filter) const;
+			[[nodiscard]] CastResult cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement) const;
+			[[nodiscard]] std::optional<Region> region(Key key) const;
+			[[nodiscard]] bool hasCoverageSources() const noexcept;
 		};
 
 	private:

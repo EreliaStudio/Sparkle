@@ -124,7 +124,7 @@ namespace spk::Geometry
 				}
 				safe = fraction;
 				const double margin = tolerance + 32.0 * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(minimum), std::abs(maximum), std::abs(closing)});
-				if (gap <= margin)
+				if (gap <= 2.0 * margin)
 				{
 					return {Status::Hit, fraction, safe, last};
 				}

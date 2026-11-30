@@ -300,11 +300,19 @@ namespace spk
 		});
 	}
 
-	bool CollisionSystem::View::_accept(const Proxy &proxy, const Filter &filter)
+	bool CollisionSystem::View::_accept(const Proxy &proxy, const Filter &filter) const
 	{
 		if ((proxy.category & filter.categories) == 0 || (filter.ignoredCollider && *filter.ignoredCollider == proxy.key))
 		{
 			return false;
+		}
+		if (filter.sourceCollider)
+		{
+			const auto *source = _find(*filter.sourceCollider);
+			if (source == nullptr || source->ownerGroup == proxy.ownerGroup || (source->category & proxy.mask) == 0 || (proxy.category & source->mask) == 0)
+			{
+				return false;
+			}
 		}
 		switch (proxy.mode)
 		{
@@ -711,5 +719,172 @@ namespace spk
 	CollisionSystem::OverlapHits CollisionSystem::View::overlap(const Region &region) const
 	{
 		return overlap(region, Filter{});
+	}
+	std::optional<CollisionSystem::Region> CollisionSystem::View::region(Key key) const
+	{
+		const auto *proxy = _find(key);
+		return proxy == nullptr ? std::nullopt : _worldRegion(*proxy);
+	}
+
+	bool CollisionSystem::View::hasCoverageSources() const noexcept
+	{
+		return !_coverageContainer.empty();
+	}
+
+	CollisionSystem::CastResult CollisionSystem::View::cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement, const Filter &filter) const
+	{
+		using CastStatus = Geometry::ShapeCast::Status;
+		using Geometry::BoundsAlgorithm::bounds;
+		if (!_proxyContainer || !finite(displacement) || (filter.sourceCollider && !_find(*filter.sourceCollider)))
+		{
+			return {};
+		}
+		const auto sweptBounds = [&](const Geometry::MovingShape &shape, const Vector &delta) -> std::optional<Geometry::AxisAlignedBox> {
+			const auto boundsOf = [](const auto &value) {
+				return bounds(value);
+			};
+			const auto start = std::visit(boundsOf, shape);
+			const auto end = std::visit(boundsOf, Geometry::ShapeCastAlgorithm::translate(shape, delta));
+			if (!start || !end)
+			{
+				return std::nullopt;
+			}
+			const auto &a = start->minimum;
+			const auto &b = end->minimum;
+			const auto &c = start->maximum;
+			const auto &d = end->maximum;
+			return Geometry::AxisAlignedBox{{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)}, {std::max(c.x, d.x), std::max(c.y, d.y), std::max(c.z, d.z)}};
+		};
+		const auto swept = sweptBounds(moving, displacement);
+		if (!swept)
+		{
+			return {};
+		}
+		const auto half = multiply(swept->maximum - swept->minimum, 0.5);
+		const auto center = swept->minimum + half;
+		if (!finite(half) || !finite(center))
+		{
+			return {};
+		}
+		if (!_covers(Region{Geometry::OrientedBox{center, half}}))
+		{
+			return {Status::IncompleteCoverage};
+		}
+		CastResult result{Status::Complete, 1.0, {}};
+		const auto consider = [&](Key key, Geometry::ShapeCast candidate) {
+			if (candidate.status == CastStatus::Miss)
+			{
+				return;
+			}
+			if (candidate.status == CastStatus::InvalidInput || candidate.status == CastStatus::Indeterminate)
+			{
+				result.status = Status::Indeterminate;
+			}
+			result.safeFraction = std::min(result.safeFraction, candidate.safeFraction);
+			result.hitContainer.push_back({key, std::move(candidate)});
+		};
+		for (const auto &proxy : *_proxyContainer)
+		{
+			if (!_accept(proxy, filter))
+			{
+				continue;
+			}
+			if (!proxy.pose)
+			{
+				consider(proxy.key, {});
+				continue;
+			}
+			if (const auto target = _worldRegion(proxy))
+			{
+				const auto targetBounds = std::visit([](const auto &shape) {
+					return bounds(shape);
+				}, *target);
+				if (!targetBounds)
+				{
+					consider(proxy.key, {});
+					continue;
+				}
+				if (targetBounds->maximum.x < swept->minimum.x || targetBounds->minimum.x > swept->maximum.x || targetBounds->maximum.y < swept->minimum.y || targetBounds->minimum.y > swept->maximum.y || targetBounds->maximum.z < swept->minimum.z || targetBounds->minimum.z > swept->maximum.z)
+				{
+					continue;
+				}
+				const auto castTarget = std::visit([](const auto &shape) -> Geometry::CastTarget {
+					return shape;
+				}, *target);
+				consider(proxy.key, Geometry::ShapeCastAlgorithm::cast(moving, displacement, castTarget));
+				continue;
+			}
+			if (!proxy.meshIndex)
+			{
+				consider(proxy.key, {});
+				continue;
+			}
+			const auto &pose = *proxy.pose;
+			const auto localDirection = [&](const Vector &direction) {
+				return Vector{direction.dot(pose.axis[0]), direction.dot(pose.axis[1]), direction.dot(pose.axis[2])};
+			};
+			const auto localPoint = [&](const Vector &point) {
+				return multiply(localDirection(point - pose.center), 1.0 / pose.scale);
+			};
+			const auto local = std::visit([&](const auto &shape) -> Geometry::MovingShape {
+				using Shape = std::decay_t<decltype(shape)>;
+				if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
+				{
+					return Geometry::Sphere{localPoint(shape.center), shape.radius / pose.scale};
+				}
+				else
+				{
+					return Geometry::Capsule{{localPoint(shape.spine.start), localPoint(shape.spine.end)}, shape.radius / pose.scale};
+				}
+			}, moving);
+			const auto delta = multiply(localDirection(displacement), 1.0 / pose.scale);
+			const auto localBounds = sweptBounds(local, delta);
+			if (!localBounds)
+			{
+				consider(proxy.key, {});
+				continue;
+			}
+			std::vector<std::size_t> triangles;
+			proxy.meshIndex->candidateTriangles(*localBounds, triangles);
+			for (const auto triangle : triangles)
+			{
+				auto hit = Geometry::ShapeCastAlgorithm::cast(local, delta, proxy.meshIndex->triangle(triangle));
+				if (hit.status == CastStatus::Miss)
+				{
+					continue;
+				}
+				const auto worldDirection = [&](const Vector &direction) {
+					return multiply(pose.axis[0], direction.x) + multiply(pose.axis[1], direction.y) + multiply(pose.axis[2], direction.z);
+				};
+				auto &contact = hit.contact;
+				contact.secondFeature = triangle;
+				contact.normal = worldDirection(contact.normal);
+				contact.firstPoint = pose.center + multiply(worldDirection(contact.firstPoint), pose.scale);
+				contact.secondPoint = pose.center + multiply(worldDirection(contact.secondPoint), pose.scale);
+				contact.penetration *= pose.scale;
+				contact.separation *= pose.scale;
+				consider(proxy.key, std::move(hit));
+			}
+		}
+		std::sort(result.hitContainer.begin(), result.hitContainer.end(), [](const CastHit &a, const CastHit &b) {
+			if (a.cast.safeFraction != b.cast.safeFraction)
+			{
+				return a.cast.safeFraction < b.cast.safeFraction;
+			}
+			if (a.collider != b.collider)
+			{
+				return a.collider < b.collider;
+			}
+			return a.cast.contact.secondFeature < b.cast.contact.secondFeature;
+		});
+		return result;
+	}
+
+	CollisionSystem::CastResult CollisionSystem::View::cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement) const
+	{
+		Filter filter;
+		filter.triggers = false;
+		filter.queryOnly = false;
+		return cast(moving, displacement, filter);
 	}
 }
