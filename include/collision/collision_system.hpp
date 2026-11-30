@@ -112,6 +112,7 @@ namespace spk
 			[[nodiscard]] static bool _accept(const Proxy &proxy, const Filter &filter);
 			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
 			[[nodiscard]] static std::optional<Region> _worldRegion(const Proxy &proxy);
+			[[nodiscard]] static Geometry::Contact _overlapMesh(const Region &region, const Proxy &mesh);
 			[[nodiscard]] const Proxy *_find(Key key) const;
 
 		public:

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <optional>
 
 #include "geometry/intersection.hpp"
 
@@ -34,6 +36,9 @@ namespace spk::Geometry
 		bool penetrationValid = false;
 		bool normalValid = false;
 		bool witnessValid = false;
+		bool complete = true;
+		std::optional<std::size_t> firstFeature;
+		std::optional<std::size_t> secondFeature;
 
 		[[nodiscard]] bool overlaps() const noexcept
 		{
@@ -54,5 +59,11 @@ namespace spk::Geometry
 		[[nodiscard]] Contact overlap(const Capsule &first, const OrientedBox &second);
 		[[nodiscard]] Contact overlap(const OrientedBox &first, const Capsule &second);
 		[[nodiscard]] Contact overlap(const OrientedBox &first, const OrientedBox &second);
+		[[nodiscard]] Contact overlap(const Sphere &first, const Triangle &second);
+		[[nodiscard]] Contact overlap(const Capsule &first, const Triangle &second);
+		[[nodiscard]] Contact overlap(const OrientedBox &first, const Triangle &second);
+		[[nodiscard]] Contact overlap(const Triangle &first, const Sphere &second);
+		[[nodiscard]] Contact overlap(const Triangle &first, const Capsule &second);
+		[[nodiscard]] Contact overlap(const Triangle &first, const OrientedBox &second);
 	}
 }

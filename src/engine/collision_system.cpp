@@ -490,6 +490,145 @@ namespace spk
 		return std::visit(convert, proxy.shape);
 	}
 
+
+	Geometry::Contact CollisionSystem::View::_overlapMesh(const Region &region, const Proxy &mesh)
+	{
+		using ContactStatus = Geometry::Contact::Status;
+		if (!mesh.pose || !mesh.meshIndex)
+		{
+			return {ContactStatus::Indeterminate};
+		}
+		const auto &pose = *mesh.pose;
+		const auto localDirection = [&](const Vector &direction) {
+			return Vector{direction.dot(pose.axis[0]), direction.dot(pose.axis[1]), direction.dot(pose.axis[2])};
+		};
+		const auto localPoint = [&](const Vector &point) {
+			return multiply(localDirection(point - pose.center), 1.0 / pose.scale);
+		};
+		const auto toLocal = [&](const auto &shape) -> Region {
+			using Shape = std::decay_t<decltype(shape)>;
+			if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
+			{
+				return Geometry::Sphere{localPoint(shape.center), shape.radius / pose.scale};
+			}
+			else if constexpr (std::is_same_v<Shape, Geometry::Capsule>)
+			{
+				return Geometry::Capsule{{localPoint(shape.spine.start), localPoint(shape.spine.end)}, shape.radius / pose.scale};
+			}
+			else
+			{
+				return Geometry::OrientedBox{localPoint(shape.center), multiply(shape.halfExtents, 1.0 / pose.scale), {localDirection(shape.axis[0]), localDirection(shape.axis[1]), localDirection(shape.axis[2])}};
+			}
+		};
+		const auto local = std::visit(toLocal, region);
+		const auto boundsOf = [](const auto &shape) -> std::optional<Geometry::AxisAlignedBox> {
+			using Shape = std::decay_t<decltype(shape)>;
+			Vector minimum;
+			Vector maximum;
+			if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
+			{
+				if (!std::isfinite(shape.radius) || shape.radius <= 0.0)
+				{
+					return std::nullopt;
+				}
+				const Vector extent{shape.radius, shape.radius, shape.radius};
+				minimum = shape.center - extent;
+				maximum = shape.center + extent;
+			}
+			else if constexpr (std::is_same_v<Shape, Geometry::Capsule>)
+			{
+				if (!std::isfinite(shape.radius) || shape.radius <= 0.0)
+				{
+					return std::nullopt;
+				}
+				const Vector extent{shape.radius, shape.radius, shape.radius};
+				minimum = Vector{std::min(shape.spine.start.x, shape.spine.end.x), std::min(shape.spine.start.y, shape.spine.end.y), std::min(shape.spine.start.z, shape.spine.end.z)} - extent;
+				maximum = Vector{std::max(shape.spine.start.x, shape.spine.end.x), std::max(shape.spine.start.y, shape.spine.end.y), std::max(shape.spine.start.z, shape.spine.end.z)} + extent;
+			}
+			else
+			{
+				if (!finite(shape.halfExtents) || shape.halfExtents.x <= 0.0 || shape.halfExtents.y <= 0.0 || shape.halfExtents.z <= 0.0)
+				{
+					return std::nullopt;
+				}
+				for (const auto &axis : shape.axis)
+				{
+					if (!finite(axis) || std::abs(std::hypot(axis.x, axis.y, axis.z) - 1.0) > 1e-8)
+					{
+						return std::nullopt;
+					}
+				}
+				if (std::abs(shape.axis[0].dot(shape.axis[1])) > 1e-8 || std::abs(shape.axis[0].dot(shape.axis[2])) > 1e-8 || std::abs(shape.axis[1].dot(shape.axis[2])) > 1e-8)
+				{
+					return std::nullopt;
+				}
+				const Vector extent{
+					std::abs(shape.axis[0].x) * shape.halfExtents.x + std::abs(shape.axis[1].x) * shape.halfExtents.y + std::abs(shape.axis[2].x) * shape.halfExtents.z,
+					std::abs(shape.axis[0].y) * shape.halfExtents.x + std::abs(shape.axis[1].y) * shape.halfExtents.y + std::abs(shape.axis[2].y) * shape.halfExtents.z,
+					std::abs(shape.axis[0].z) * shape.halfExtents.x + std::abs(shape.axis[1].z) * shape.halfExtents.y + std::abs(shape.axis[2].z) * shape.halfExtents.z};
+				minimum = shape.center - extent;
+				maximum = shape.center + extent;
+			}
+			if (!finite(minimum) || !finite(maximum))
+			{
+				return std::nullopt;
+			}
+			return Geometry::AxisAlignedBox{minimum, maximum};
+		};
+		const auto bounds = std::visit(boundsOf, local);
+		if (!bounds)
+		{
+			return {ContactStatus::Indeterminate};
+		}
+		std::vector<std::size_t> triangleContainer;
+		mesh.meshIndex->candidateTriangles(*bounds, triangleContainer);
+		Geometry::Contact result{ContactStatus::Separated};
+		bool complete = true;
+		for (const auto index : triangleContainer)
+		{
+			const auto triangle = mesh.meshIndex->triangle(index);
+			const auto query = [&](const auto &shape) {
+				return Geometry::ContactAlgorithm::overlap(shape, triangle);
+			};
+			auto contact = std::visit(query, local);
+			if (contact.status == ContactStatus::Indeterminate || contact.status == ContactStatus::InvalidInput)
+			{
+				complete = false;
+				continue;
+			}
+			if (contact.overlaps() && (!result.overlaps() || (contact.status == ContactStatus::Penetrating && result.status == ContactStatus::Touching) || (contact.penetrationValid && (!result.penetrationValid || contact.penetration > result.penetration))))
+			{
+				result = contact;
+				result.secondFeature = index;
+			}
+		}
+		if (!result.overlaps())
+		{
+			return complete ? result : Geometry::Contact{ContactStatus::Indeterminate};
+		}
+		const auto worldDirection = [&](const Vector &direction) {
+			return multiply(pose.axis[0], direction.x) + multiply(pose.axis[1], direction.y) + multiply(pose.axis[2], direction.z);
+		};
+		if (result.normalValid)
+		{
+			result.normal = worldDirection(result.normal);
+		}
+		if (result.witnessValid)
+		{
+			result.firstPoint = pose.center + multiply(worldDirection(result.firstPoint), pose.scale);
+			result.secondPoint = pose.center + multiply(worldDirection(result.secondPoint), pose.scale);
+			result.witnessValid = finite(result.firstPoint) && finite(result.secondPoint);
+		}
+		result.penetration *= pose.scale;
+		if (!std::isfinite(result.penetration))
+		{
+			result.penetrationValid = false;
+			complete = false;
+		}
+		result.complete = complete;
+		return result;
+	}
+
 	Geometry::Contact CollisionSystem::View::overlap(Key first, Key second) const
 	{
 		using ContactStatus = Geometry::Contact::Status;
@@ -509,6 +648,14 @@ namespace spk
 		}
 		const auto firstRegion = _worldRegion(*a);
 		const auto secondRegion = _worldRegion(*b);
+		if (firstRegion && b->meshIndex)
+		{
+			return _overlapMesh(*firstRegion, *b);
+		}
+		if (secondRegion && a->meshIndex)
+		{
+			return _overlapMesh(*secondRegion, *a).reversed();
+		}
 		if (!firstRegion || !secondRegion)
 		{
 			return {ContactStatus::Unsupported};
@@ -539,15 +686,14 @@ namespace spk
 				continue;
 			}
 			const auto target = _worldRegion(proxy);
-			if (!target)
-			{
-				result.status = combine(result.status, Status::Unsupported);
-				continue;
-			}
 			const auto query = [](const auto &firstShape, const auto &secondShape) {
 				return Geometry::ContactAlgorithm::overlap(firstShape, secondShape);
 			};
-			const auto contact = std::visit(query, region, *target);
+			const auto contact = target ? std::visit(query, region, *target) : _overlapMesh(region, proxy);
+			if (!contact.complete)
+			{
+				result.status = combine(result.status, Status::Indeterminate);
+			}
 			if (contact.overlaps())
 			{
 				result.hitContainer.push_back({proxy.key, contact});

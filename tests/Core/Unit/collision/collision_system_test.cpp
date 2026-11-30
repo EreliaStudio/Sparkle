@@ -227,3 +227,41 @@ TEST(CollisionSystemTest, SharedMeshIndexIsCookedOnceAndRetainedAcrossCaptures)
 	EXPECT_EQ(collision.capture().size(), 0u);
 	EXPECT_TRUE(old.raycast(Ray({0.25, 0.25, 1}, {0, 0, -1}, 2)).hit);
 }
+
+TEST(CollisionSystemTest, MeshOverlapReportsSurfaceFeatureAndSymmetricContact)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D wall("Wall");
+	spk::Entity3D actor("Actor");
+	engine.addEntity(&wall);
+	engine.addEntity(&actor);
+	wall.transform().rescale({2, 2, 2});
+	actor.transform().place({0.5f, 0.5f, 0.25f});
+	spk::TriangleMesh::Builder builder;
+	(void)builder.addVertex({0, 0, 0});
+	(void)builder.addVertex({2, 0, 0});
+	(void)builder.addVertex({0, 2, 0});
+	builder.addTriangle(0, 1, 2);
+	auto &mesh = wall.addComponent<spk::MeshCollider>();
+	mesh.bind(std::move(builder).build());
+	auto &sphere = actor.addComponent<spk::SphereCollider>();
+	sphere.setRadius(0.5);
+	auto &system = engine.addSystem<spk::CollisionSystem>();
+	const auto view = system.capture();
+	const auto meshKey = system.key(mesh);
+	const auto sphereKey = system.key(sphere);
+	ASSERT_TRUE(meshKey);
+	ASSERT_TRUE(sphereKey);
+	const auto contact = view.overlap(*sphereKey, *meshKey);
+	ASSERT_EQ(contact.status, spk::Geometry::Contact::Status::Penetrating);
+	EXPECT_TRUE(contact.complete);
+	EXPECT_EQ(contact.secondFeature, std::optional<std::size_t>{0});
+	EXPECT_NEAR(contact.penetration, 0.25, 1e-12);
+	EXPECT_EQ(contact.normal, (spk::Geometry::Vector{0, 0, 1}));
+	const auto reverse = view.overlap(*meshKey, *sphereKey);
+	EXPECT_EQ(reverse.normal, -contact.normal);
+	EXPECT_EQ(reverse.firstFeature, contact.secondFeature);
+	const auto region = view.overlap(spk::Geometry::Sphere{{0.5, 0.5, 0.25}, 0.5});
+	EXPECT_EQ(region.status, Status::Complete);
+	EXPECT_EQ(region.hitContainer.size(), 2u);
+}

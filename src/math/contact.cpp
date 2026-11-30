@@ -273,6 +273,71 @@ namespace spk::Geometry
 			return std::isfinite(best.distance) ? std::optional<PointPair>{best} : std::nullopt;
 		}
 
+
+		[[nodiscard]] bool valid(const Triangle &triangle)
+		{
+			return finite(triangle.a) && finite(triangle.b) && finite(triangle.c);
+		}
+
+		[[nodiscard]] std::optional<Vector> triangleNormal(const Triangle &triangle)
+		{
+			const auto ab = triangle.b - triangle.a;
+			const auto ac = triangle.c - triangle.a;
+			const double scale = std::max(magnitude(ab), magnitude(ac));
+			if (!std::isfinite(scale) || scale == 0.0)
+			{
+				return std::nullopt;
+			}
+			const auto normal = (ab / Vector{scale, scale, scale}).cross(ac / Vector{scale, scale, scale});
+			const double length = magnitude(normal);
+			if (!std::isfinite(length) || length <= 32.0 * std::numeric_limits<double>::epsilon())
+			{
+				return std::nullopt;
+			}
+			return normal / Vector{length, length, length};
+		}
+
+		[[nodiscard]] std::optional<Vector> closestPoint(const Triangle &triangle, const Vector &point, const Vector &normal)
+		{
+			const auto relative = point - triangle.a;
+			const double signedDistance = relative.dot(normal);
+			if (!std::isfinite(signedDistance))
+			{
+				return std::nullopt;
+			}
+			const auto projected = point - multiply(normal, signedDistance);
+			const std::array<Segment, 3> edges{Segment{triangle.a, triangle.b}, Segment{triangle.b, triangle.c}, Segment{triangle.c, triangle.a}};
+			bool inside = true;
+			PointPair best;
+			for (const auto &edge : edges)
+			{
+				const auto direction = edge.end - edge.start;
+				const double length = magnitude(direction);
+				if (!std::isfinite(length) || length == 0.0)
+				{
+					return std::nullopt;
+				}
+				const auto unit = direction / Vector{length, length, length};
+				const double side = unit.cross(projected - edge.start).dot(normal);
+				if (!std::isfinite(side))
+				{
+					return std::nullopt;
+				}
+				inside = inside && side >= 0.0;
+				const auto edgePoint = closestPoint(edge, point);
+				if (!edgePoint)
+				{
+					return std::nullopt;
+				}
+				best.consider(point, *edgePoint);
+			}
+			if (inside && finite(projected))
+			{
+				return projected;
+			}
+			return std::isfinite(best.distance) ? std::optional<Vector>{best.second} : std::nullopt;
+		}
+
 		[[nodiscard]] double projectedRadius(const OrientedBox &box, const Vector &axis)
 		{
 			return box.halfExtents.x * std::abs(axis.dot(box.axis[0])) + box.halfExtents.y * std::abs(axis.dot(box.axis[1])) + box.halfExtents.z * std::abs(axis.dot(box.axis[2]));
@@ -284,6 +349,7 @@ namespace spk::Geometry
 		auto result = *this;
 		result.normal = -normal;
 		std::swap(result.firstPoint, result.secondPoint);
+		std::swap(result.firstFeature, result.secondFeature);
 		return result;
 	}
 
@@ -456,6 +522,180 @@ namespace spk::Geometry
 			}
 			// SAT gives a separating translation axis but not a contact manifold.
 			return {minimum == 0.0 ? Status::Touching : Status::Penetrating, minimum, normal, {}, {}, true, true, false};
+		}
+
+		Contact overlap(const Sphere &first, const Triangle &second)
+		{
+			if (!valid(first) || !valid(second))
+			{
+				return {Status::InvalidInput};
+			}
+			const auto normal = triangleNormal(second);
+			if (!normal)
+			{
+				return {Status::Indeterminate};
+			}
+			const auto closest = closestPoint(second, first.center, *normal);
+			if (!closest)
+			{
+				return {Status::Indeterminate};
+			}
+			auto result = radialContact(first.center, first.radius, *closest, 0.0);
+			if (result.overlaps() && !result.normalValid)
+			{
+				// A sphere centered on the triangle has two valid face
+				// escape directions. Choose winding deterministically.
+				result.normal = *normal;
+				result.normalValid = true;
+				result.penetration = first.radius;
+				result.penetrationValid = true;
+				result.firstPoint = first.center - multiply(*normal, first.radius);
+				result.secondPoint = *closest;
+				result.witnessValid = finite(result.firstPoint);
+			}
+			return result;
+		}
+
+		Contact overlap(const Capsule &first, const Triangle &second)
+		{
+			if (!valid(first) || !valid(second))
+			{
+				return {Status::InvalidInput};
+			}
+			if (first.spine.start == first.spine.end)
+			{
+				return overlap(Sphere{first.spine.start, first.radius}, second);
+			}
+			const auto normal = triangleNormal(second);
+			if (!normal)
+			{
+				return {Status::Indeterminate};
+			}
+			const auto delta = first.spine.end - first.spine.start;
+			const double length = magnitude(delta);
+			if (!std::isfinite(length) || length == 0.0)
+			{
+				return {Status::Indeterminate};
+			}
+			const Ray ray(first.spine.start, delta, length);
+			const auto crossing = RayIntersectionAlgorithm::intersect(ray, second);
+			if (crossing.status == RayIntersection::Status::Hit)
+			{
+				// The capsule penetrates the surface. Recovering a capsule
+				// whose spine crosses a face needs a signed recovery solver.
+				return {Status::Penetrating};
+			}
+			if (crossing.status != RayIntersection::Status::Miss)
+			{
+				return {Status::Indeterminate};
+			}
+			PointPair best;
+			for (const auto &point : {first.spine.start, first.spine.end})
+			{
+				const auto closest = closestPoint(second, point, *normal);
+				if (!closest)
+				{
+					return {Status::Indeterminate};
+				}
+				best.consider(point, *closest);
+			}
+			const std::array<Segment, 3> edges{Segment{second.a, second.b}, Segment{second.b, second.c}, Segment{second.c, second.a}};
+			for (const auto &edge : edges)
+			{
+				const auto pair = closestPair(first.spine, edge);
+				if (!pair)
+				{
+					return {Status::Indeterminate};
+				}
+				best.consider(pair->first, pair->second);
+			}
+			if (!std::isfinite(best.distance))
+			{
+				return {Status::Indeterminate};
+			}
+			return radialContact(best.first, first.radius, best.second, 0.0);
+		}
+
+		Contact overlap(const OrientedBox &first, const Triangle &second)
+		{
+			if (!valid(first) || !valid(second))
+			{
+				return {Status::InvalidInput};
+			}
+			const auto faceNormal = triangleNormal(second);
+			if (!faceNormal)
+			{
+				return {Status::Indeterminate};
+			}
+			const std::array<Vector, 3> points{second.a - first.center, second.b - first.center, second.c - first.center};
+			const std::array<Vector, 3> edges{points[1] - points[0], points[2] - points[1], points[0] - points[2]};
+			std::array<Vector, 13> axes;
+			std::copy(first.axis.begin(), first.axis.end(), axes.begin());
+			axes[3] = *faceNormal;
+			std::size_t next = 4;
+			for (const auto &axis : first.axis)
+			{
+				for (const auto &edge : edges)
+				{
+					const double length = magnitude(edge);
+					if (length == 0.0 || !std::isfinite(length))
+					{
+						return {Status::Indeterminate};
+					}
+					axes[next++] = axis.cross(edge / Vector{length, length, length});
+				}
+			}
+			double minimum = std::numeric_limits<double>::infinity();
+			Vector normal;
+			for (auto axis : axes)
+			{
+				const double length = magnitude(axis);
+				if (length == 0.0)
+				{
+					continue;
+				}
+				axis = axis / Vector{length, length, length};
+				const double a = points[0].dot(axis);
+				const double b = points[1].dot(axis);
+				const double c = points[2].dot(axis);
+				const double radius = projectedRadius(first, axis);
+				if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c) || !std::isfinite(radius))
+				{
+					return {Status::Indeterminate};
+				}
+				const double positive = radius + std::max({a, b, c});
+				const double negative = radius - std::min({a, b, c});
+				if (!std::isfinite(positive) || !std::isfinite(negative))
+				{
+					return {Status::Indeterminate};
+				}
+				if (positive < 0.0 || negative < 0.0)
+				{
+					return {Status::Separated};
+				}
+				const double depth = std::min(positive, negative);
+				if (depth < minimum)
+				{
+					minimum = depth;
+					normal = positive <= negative ? axis : -axis;
+				}
+			}
+			return {minimum == 0.0 ? Status::Touching : Status::Penetrating, minimum, normal, {}, {}, true, true, false};
+		}
+
+		Contact overlap(const Triangle &first, const Sphere &second)
+		{
+			return overlap(second, first).reversed();
+		}
+
+		Contact overlap(const Triangle &first, const Capsule &second)
+		{
+			return overlap(second, first).reversed();
+		}
+
+		Contact overlap(const Triangle &first, const OrientedBox &second)
+		{
+			return overlap(second, first).reversed();
 		}
 	}
 }
