@@ -68,6 +68,10 @@ namespace spk
 			virtual ~Coverage() = default;
 			[[nodiscard]] virtual bool coversRay(const Geometry::Ray &ray) const = 0;
 			[[nodiscard]] virtual bool coversRegion(const Region &region) const = 0;
+			[[nodiscard]] virtual bool certifiesExterior(const Geometry::Vector &) const
+			{
+				return false;
+			}
 		};
 
 		// Owner-thread source; nullptr means not bound. Snapshots must not
@@ -180,6 +184,7 @@ namespace spk
 			[[nodiscard]] CastResult cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement) const;
 			[[nodiscard]] std::optional<Region> region(Key key) const;
 			[[nodiscard]] bool hasCoverageSources() const noexcept;
+			[[nodiscard]] bool certifiesExterior(const Geometry::Vector &point) const;
 		};
 
 	private:

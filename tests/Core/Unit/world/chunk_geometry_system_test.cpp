@@ -117,3 +117,24 @@ TEST(ChunkGeometrySystemTest, UnknownBoundaryAndExplicitUnbind)
 	EXPECT_EQ(entry.entity().getComponent<spk::MeshCollider>(), nullptr);
 	EXPECT_EQ(collision.capture().raycast(spk::Geometry::Ray({0.25, 1.5, 0.5}, {0, 1, 0}, 2)).status, Status::Complete);
 }
+
+TEST(ChunkGeometrySystemTest, ExteriorCertificateRetainsPackedVolumeAndRejectsSolidInterior)
+{
+	spk::EngineHeadless engine;
+	Collection collection;
+	collection.attach(engine);
+	collection.addChunk({0, 0, 0}, occupied());
+	auto &geometry = engine.addSystem<Chunk::GeometrySystem>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	geometry.bind(collection, definitions());
+	geometry.synchronize();
+	const auto old = collision.capture();
+	EXPECT_FALSE(old.certifiesExterior({0.5, 0.5, 0.5}));
+	EXPECT_TRUE(old.certifiesExterior({0.5, 1.5, 0.5}));
+	EXPECT_FALSE(old.certifiesExterior({5, 5, 5}));
+	collection.at({0, 0, 0}).setVolume(spk::Voxel::Volume::Builder({2, 2, 2}).build());
+	EXPECT_FALSE(collision.capture().certifiesExterior({0.5, 0.5, 0.5}));
+	geometry.synchronize();
+	EXPECT_TRUE(collision.capture().certifiesExterior({0.5, 0.5, 0.5}));
+	EXPECT_FALSE(old.certifiesExterior({0.5, 0.5, 0.5}));
+}

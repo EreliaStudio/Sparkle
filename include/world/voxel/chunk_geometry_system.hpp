@@ -57,7 +57,8 @@ namespace spk::World::Voxel
 		class Snapshot final : public spk::CollisionSystem::Coverage
 		{
 		private:
-			std::set<Coordinate> _ready;
+			std::map<Coordinate, spk::Voxel::Volume> _ready;
+			spk::Voxel::Definition::Registry _definitions;
 
 			[[nodiscard]] bool _covers(const Bounds &bounds) const
 			{
@@ -120,9 +121,85 @@ namespace spk::World::Voxel
 			}
 
 		public:
-			explicit Snapshot(std::set<Coordinate> ready) :
-				_ready(std::move(ready))
+			explicit Snapshot(std::map<Coordinate, spk::Voxel::Volume> ready, const spk::Voxel::Definition::Registry &definitions) :
+				_ready(std::move(ready)),
+				_definitions(definitions)
 			{
+			}
+
+			// A point outside a voxel's convex hull cannot be inside its
+			// authored surface. Concave hull interiors remain uncertified.
+			bool certifiesExterior(const Vector &point) const override
+			{
+				try
+				{
+					const auto coordinate = ChunkType::worldToChunkCoordinate(point);
+					const auto found = _ready.find(coordinate);
+					if (found == _ready.end())
+					{
+						return false;
+					}
+					const auto local = ChunkType::worldToLocalCoordinate(point);
+					const spk::Vector3UInt position{static_cast<std::uint32_t>(local.x), static_cast<std::uint32_t>(local.y), static_cast<std::uint32_t>(local.z)};
+					const auto cell = _definitions.cellFromPacked(found->second.atRaw(position));
+					if (!cell.definition().isBlocking())
+					{
+						return true;
+					}
+					const Vector p{local.x - position.x, local.y - position.y, local.z - position.z};
+					const auto &triangles = cell.definition().shape().instance({cell.horizontalOrientation(), cell.verticalOrientation()}).triangles();
+					for (const auto &face : triangles)
+					{
+						if (face.vertices.size() < 3)
+						{
+							continue;
+						}
+						const Vector a = face.vertices[0].position;
+						const Vector b = face.vertices[1].position;
+						const Vector c = face.vertices[2].position;
+						auto normal = (b - a).cross(c - a);
+						const double length = std::hypot(normal.x, normal.y, normal.z);
+						if (!std::isfinite(length) || length == 0.0)
+						{
+							continue;
+						}
+						normal = normal / Vector{length, length, length};
+						const double side = (p - a).dot(normal);
+						if (std::abs(side) <= 1e-8)
+						{
+							continue;
+						}
+						if (side < 0.0)
+						{
+							normal = -normal;
+						}
+						bool supporting = true;
+						for (const auto &other : triangles)
+						{
+							for (const auto &vertex : other.vertices)
+							{
+								const Vector v = vertex.position;
+								if ((v - a).dot(normal) > 0.0)
+								{
+									supporting = false;
+									break;
+								}
+							}
+							if (!supporting)
+							{
+								break;
+							}
+						}
+						if (supporting)
+						{
+							return true;
+						}
+					}
+					return false;
+				} catch (const spk::Exception &)
+				{
+					return false;
+				}
 			}
 
 			bool coversRay(const spk::Geometry::Ray &ray) const override
@@ -458,15 +535,19 @@ namespace spk::World::Voxel
 			{
 				return nullptr;
 			}
-			std::set<Coordinate> ready;
+			std::map<Coordinate, spk::Voxel::Volume> ready;
 			for (const auto &[coordinate, tracked] : _trackedCollection)
 			{
 				if (_current(coordinate, tracked))
 				{
-					ready.insert(coordinate);
+					const ChunkType *chunk = nullptr;
+					if (_collection->tryGet(coordinate, chunk))
+					{
+						ready.emplace(coordinate, chunk->volume());
+					}
 				}
 			}
-			return std::make_shared<const Snapshot>(std::move(ready));
+			return std::make_shared<const Snapshot>(std::move(ready), _policy->definitions());
 		}
 	};
 }

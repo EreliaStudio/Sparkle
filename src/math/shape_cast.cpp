@@ -51,7 +51,7 @@ namespace spk::Geometry
 	{
 		MovingShape translate(const MovingShape &shape, const Vector &displacement)
 		{
-			return std::visit([&](auto value) -> MovingShape {
+			const auto visit = [&](auto value) -> MovingShape {
 				using Type = std::decay_t<decltype(value)>;
 				if constexpr (std::is_same_v<Type, Sphere>)
 				{
@@ -63,7 +63,8 @@ namespace spk::Geometry
 					value.spine.end += displacement;
 				}
 				return value;
-			}, shape);
+			};
+			return std::visit(visit, shape);
 		}
 
 		ShapeCast cast(const MovingShape &moving, const Vector &displacement, const CastTarget &target, double tolerance)
@@ -80,9 +81,10 @@ namespace spk::Geometry
 			for (unsigned iteration = 0; iteration < 64; ++iteration)
 			{
 				const auto current = translate(moving, multiply(displacement, fraction));
-				last = std::visit([](const auto &first, const auto &second) {
+				const auto contact = [](const auto &first, const auto &second) {
 					return ContactAlgorithm::overlap(first, second);
-				}, current, target);
+				};
+				last = std::visit(contact, current, target);
 				if (last.status == ContactStatus::InvalidInput)
 				{
 					return {fraction == 0.0 ? Status::InvalidInput : Status::Indeterminate, fraction, safe, last};
@@ -101,15 +103,18 @@ namespace spk::Geometry
 				{
 					return {Status::Indeterminate, fraction, safe, last};
 				}
-				const auto origin = std::visit([](const auto &shape) {
+				const auto getAnchor = [](const auto &shape) {
 					return anchor(shape);
-				}, current);
-				const double minimum = -std::visit([&](const auto &shape) {
+				};
+				const auto origin = std::visit(getAnchor, current);
+				const auto minimumSupport = [&](const auto &shape) {
 					return support(shape, -normal, origin);
-				}, current);
-				const double maximum = std::visit([&](const auto &shape) {
+				};
+				const double minimum = -std::visit(minimumSupport, current);
+				const auto maximumSupport = [&](const auto &shape) {
 					return support(shape, normal, origin);
-				}, target);
+				};
+				const double maximum = std::visit(maximumSupport, target);
 				const double gap = minimum - maximum;
 				const double closing = -displacement.dot(normal);
 				if (!std::isfinite(gap) || !std::isfinite(closing) || gap < 0.0)

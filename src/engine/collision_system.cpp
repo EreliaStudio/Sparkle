@@ -216,6 +216,9 @@ namespace spk
 			const auto ownerGroup = ownerCollection.try_emplace(collider->owner(), it->second.serial).first->second;
 			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mask(), ownerGroup, collider->mode(), _capturePose(*collider), std::move(shape), std::move(meshIndex)});
 		}
+		std::sort(proxies->begin(), proxies->end(), [](const Proxy &a, const Proxy &b) {
+			return a.key < b.key;
+		});
 		View view;
 		view._proxyContainer = std::move(proxies);
 		const auto &sources = Registry<CoverageSource, EngineHeadless *>::instance().elements(engine());
@@ -399,7 +402,7 @@ namespace spk
 	CollisionSystem::RaycastResult CollisionSystem::View::raycast(const Geometry::Ray &ray, const Filter &filter) const
 	{
 		RaycastResult result;
-		if (!_proxyContainer)
+		if (!_proxyContainer || (filter.sourceCollider && !_find(*filter.sourceCollider)))
 		{
 			return {Status::Indeterminate};
 		}
@@ -432,7 +435,7 @@ namespace spk
 	CollisionSystem::AllHits CollisionSystem::View::raycastAll(const Geometry::Ray &ray, const Filter &filter) const
 	{
 		AllHits result;
-		if (!_proxyContainer)
+		if (!_proxyContainer || (filter.sourceCollider && !_find(*filter.sourceCollider)))
 		{
 			return {Status::Indeterminate};
 		}
@@ -465,7 +468,7 @@ namespace spk
 	CollisionSystem::RaycastResult CollisionSystem::View::raycastAny(const Geometry::Ray &ray, const Filter &filter) const
 	{
 		RaycastResult result;
-		if (!_proxyContainer)
+		if (!_proxyContainer || (filter.sourceCollider && !_find(*filter.sourceCollider)))
 		{
 			return {Status::Indeterminate};
 		}
@@ -502,10 +505,11 @@ namespace spk
 		{
 			return nullptr;
 		}
-		const auto found = std::find_if(_proxyContainer->begin(), _proxyContainer->end(), [key](const Proxy &proxy) {
-			return proxy.key == key;
-		});
-		return found == _proxyContainer->end() ? nullptr : &*found;
+		const auto compare = [](const Proxy &proxy, Key target) {
+			return proxy.key < target;
+		};
+		const auto found = std::lower_bound(_proxyContainer->begin(), _proxyContainer->end(), key, compare);
+		return found == _proxyContainer->end() || found->key != key ? nullptr : &*found;
 	}
 
 	std::optional<CollisionSystem::Region> CollisionSystem::View::_worldRegion(const Proxy &proxy)
@@ -668,7 +672,7 @@ namespace spk
 	{
 		using ContactStatus = Geometry::Contact::Status;
 		OverlapHits result;
-		if (!_proxyContainer)
+		if (!_proxyContainer || (filter.sourceCollider && !_find(*filter.sourceCollider)))
 		{
 			return {Status::Indeterminate};
 		}
@@ -729,6 +733,17 @@ namespace spk
 	bool CollisionSystem::View::hasCoverageSources() const noexcept
 	{
 		return !_coverageContainer.empty();
+	}
+
+	bool CollisionSystem::View::certifiesExterior(const Geometry::Vector &point) const
+	{
+		if (!_proxyContainer || !finite(point))
+		{
+			return false;
+		}
+		return std::all_of(_coverageContainer.begin(), _coverageContainer.end(), [&](const auto &coverage) {
+			return coverage->certifiesExterior(point);
+		});
 	}
 
 	CollisionSystem::CastResult CollisionSystem::View::cast(const Geometry::MovingShape &moving, const Geometry::Vector &displacement, const Filter &filter) const
