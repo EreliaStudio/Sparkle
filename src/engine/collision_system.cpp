@@ -811,9 +811,10 @@ namespace spk
 			}
 			if (const auto target = _worldRegion(proxy))
 			{
-				const auto targetBounds = std::visit([](const auto &shape) {
+				const auto targetBoundsOf = [](const auto &shape) {
 					return bounds(shape);
-				}, *target);
+				};
+				const auto targetBounds = std::visit(targetBoundsOf, *target);
 				if (!targetBounds)
 				{
 					consider(proxy.key, {});
@@ -823,9 +824,10 @@ namespace spk
 				{
 					continue;
 				}
-				const auto castTarget = std::visit([](const auto &shape) -> Geometry::CastTarget {
+				const auto toCastTarget = [](const auto &shape) -> Geometry::CastTarget {
 					return shape;
-				}, *target);
+				};
+				const auto castTarget = std::visit(toCastTarget, *target);
 				consider(proxy.key, Geometry::ShapeCastAlgorithm::cast(moving, displacement, castTarget));
 				continue;
 			}
@@ -841,7 +843,7 @@ namespace spk
 			const auto localPoint = [&](const Vector &point) {
 				return multiply(localDirection(point - pose.center), 1.0 / pose.scale);
 			};
-			const auto local = std::visit([&](const auto &shape) -> Geometry::MovingShape {
+			const auto toLocal = [&](const auto &shape) -> Geometry::MovingShape {
 				using Shape = std::decay_t<decltype(shape)>;
 				if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
 				{
@@ -851,7 +853,8 @@ namespace spk
 				{
 					return Geometry::Capsule{{localPoint(shape.spine.start), localPoint(shape.spine.end)}, shape.radius / pose.scale};
 				}
-			}, moving);
+			};
+			const auto local = std::visit(toLocal, moving);
 			const auto delta = multiply(localDirection(displacement), 1.0 / pose.scale);
 			const auto localBounds = sweptBounds(local, delta);
 			if (!localBounds)

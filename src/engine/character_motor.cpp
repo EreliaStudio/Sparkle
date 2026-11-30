@@ -41,7 +41,7 @@ namespace spk
 
 		[[nodiscard]] bool valid(const Motor::Config &config)
 		{
-			return std::isfinite(config.gravity) && config.gravity >= 0.0 && std::isfinite(config.jumpSpeed) && config.jumpSpeed >= 0.0 && std::isfinite(config.stepHeight) && config.stepHeight >= 0.0 && std::isfinite(config.groundSnap) && config.groundSnap >= 0.0 && std::isfinite(config.minimumGroundNormalY) && config.minimumGroundNormalY > 0.0 && config.minimumGroundNormalY <= 1.0 && std::isfinite(config.skin) && config.skin > 0.0 && config.slideIterations > 0 && config.slideIterations <= 32;
+			return std::isfinite(config.gravity) && config.gravity >= 0.0 && std::isfinite(config.jumpSpeed) && config.jumpSpeed >= 0.0 && std::isfinite(config.stepHeight) && config.stepHeight >= 0.0 && std::isfinite(config.groundSnap) && config.groundSnap >= 0.0 && std::isfinite(config.minimumGroundNormalY) && config.minimumGroundNormalY > 0.0 && config.minimumGroundNormalY <= 1.0 && std::isfinite(config.skin) && config.skin > 0.0 && std::isfinite(config.maximumRecovery) && config.maximumRecovery >= 0.0 && config.slideIterations > 0 && config.slideIterations <= 32;
 		}
 
 		struct Sweep
@@ -204,6 +204,44 @@ namespace spk
 		filter.triggers = false;
 		filter.queryOnly = false;
 		const auto initial = validatePose(scene, capsule, filter);
+
+		if (initial == Status::InitialOverlap && config.maximumRecovery > 0.0 && scene.certifiesExterior(capsule.spine.start) && scene.certifiesExterior(capsule.spine.end))
+		{
+			// Only recover from one convex target with a reliable separating
+			// translation. Never guess a direction for an embedded mesh or
+			// for several competing penetrations.
+			const auto overlaps = scene.overlap(capsule, filter);
+			const CollisionSystem::OverlapHit *penetration = nullptr;
+			for (const auto &hit : overlaps.hitContainer)
+			{
+				if (hit.contact.status != Geometry::Contact::Status::Penetrating)
+				{
+					continue;
+				}
+				if (penetration != nullptr)
+				{
+					return {initial, {}, state};
+				}
+				penetration = &hit;
+			}
+			if (penetration != nullptr && scene.region(penetration->collider) && penetration->contact.normalValid && penetration->contact.penetrationValid)
+			{
+				const double distance = penetration->contact.penetration + config.skin;
+				if (distance <= std::min(config.maximumRecovery, capsule.radius * 0.5))
+				{
+					const auto correction = multiply(penetration->contact.normal, distance);
+					auto recoveryFilter = filter;
+					recoveryFilter.ignoredCollider = penetration->collider;
+					const auto cast = scene.cast(capsule, correction, recoveryFilter);
+					if (cast.status == CollisionSystem::Status::Complete && cast.hitContainer.empty() && validatePose(scene, translate(capsule, correction), filter) == Status::Complete)
+					{
+						Result recovered{Status::Complete, correction, {}};
+						recovered.recovered = true;
+						return recovered;
+					}
+				}
+			}
+		}
 		if (initial != Status::Complete)
 		{
 			return {initial, {}, state};

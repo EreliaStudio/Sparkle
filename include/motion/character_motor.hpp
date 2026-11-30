@@ -19,6 +19,7 @@ namespace spk
 			double groundSnap = 0.15;
 			double minimumGroundNormalY = 0.7071067811865476;
 			double skin = 1e-4;
+			double maximumRecovery = 0.1;
 			std::size_t slideIterations = 5;
 		};
 
@@ -50,6 +51,7 @@ namespace spk
 			State state{};
 			bool blocked = false;
 			bool stepped = false;
+			bool recovered = false;
 		};
 
 		[[nodiscard]] static Result step(
