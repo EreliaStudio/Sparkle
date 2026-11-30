@@ -216,6 +216,20 @@ namespace spk::World
 			{
 				return _generator;
 			}
+			// The pass collection is immutable while a generation is active.
+			template <typename TPass>
+			[[nodiscard]] TPass *findPass(Mask mask) const noexcept
+			{
+				for (const auto &producer : _generator._passes)
+				{
+					if (producer.output == mask)
+					{
+						return dynamic_cast<TPass *>(producer.pass.get());
+					}
+				}
+				return nullptr;
+			}
+
 			auto request(std::span<const Vector2Int> coordinates, Mask mask)
 			{
 				return _request(coordinates, mask);
