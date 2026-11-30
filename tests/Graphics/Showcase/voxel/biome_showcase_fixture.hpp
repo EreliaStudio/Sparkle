@@ -414,7 +414,6 @@ namespace sparkle_test::biome_showcase
 			switch (type)
 			{
 			case Landscape::Canyon:
-				_layer(Terracotta, 2);
 				_base(Rock);
 				break;
 			case Landscape::Peaks:
@@ -620,8 +619,15 @@ namespace sparkle_test::biome_showcase
 						}
 						else if (_type == Landscape::Canyon && id == Rock)
 						{
+							// The canyon profile reaches its plateau at distance 18. Leave a
+							// two-voxel setback so the cap never follows the descending wall.
+							const float worldX = static_cast<float>(origin.x + position.x);
+							const float worldZ = static_cast<float>(origin.z + position.y);
+							const auto surface = instance->firstEmptyAbove();
+							const bool cap = std::abs(worldX - canyonCenter(worldZ)) >= 20.0f &&
+											 surface && altitude == *surface - 1;
 							const int band = static_cast<int>((altitude % 12 + 12) % 12);
-							builder.set({position.x, y, position.y}, band < 4 ? RedRock : (band < 8 ? Terracotta : Ochre));
+							builder.set({position.x, y, position.y}, cap ? Terracotta : (band < 4 ? RedRock : (band < 8 ? Terracotta : Ochre)));
 						}
 					}
 				}
