@@ -45,7 +45,14 @@ namespace sparkle_test::biome_showcase
 		Concrete,
 		Glass,
 		Basalt,
-		Snow
+		Snow,
+		Bark,
+		Needles,
+		Leaves,
+		Pebble,
+		Deadwood,
+		Coral,
+		Marker
 	};
 
 	struct Tile
@@ -55,7 +62,7 @@ namespace sparkle_test::biome_showcase
 		float opacity = 1.0f;
 	};
 
-	inline constexpr std::array<Tile, 13> Tiles{{{"grass", {104, 165, 71}}, {"soil", {126, 90, 61}}, {"rock", {132, 139, 143}}, {"sand", {222, 190, 130}}, {"terracotta", {191, 106, 66}}, {"red_rock", {145, 65, 49}}, {"ochre", {226, 158, 84}}, {"chalk", {231, 226, 206}}, {"water", {19, 89, 163}, 0.72f}, {"concrete", {147, 153, 164}}, {"glass", {83, 132, 160}}, {"basalt", {67, 64, 67}}, {"snow", {240, 244, 248}}}};
+	inline constexpr std::array<Tile, 20> Tiles{{{"grass", {104, 165, 71}}, {"soil", {126, 90, 61}}, {"rock", {132, 139, 143}}, {"sand", {222, 190, 130}}, {"terracotta", {191, 106, 66}}, {"red_rock", {145, 65, 49}}, {"ochre", {226, 158, 84}}, {"chalk", {231, 226, 206}}, {"water", {19, 89, 163}, 0.72f}, {"concrete", {147, 153, 164}}, {"glass", {83, 132, 160}}, {"basalt", {67, 64, 67}}, {"snow", {240, 244, 248}}, {"bark", {92, 60, 38}}, {"needles", {40, 96, 53}}, {"leaves", {75, 130, 48}}, {"pebble", {143, 121, 101}}, {"deadwood", {130, 91, 64}}, {"coral", {194, 116, 76}}, {"marker", {235, 188, 74}}}};
 
 	inline terrain::Registry registry()
 	{
@@ -187,6 +194,93 @@ namespace sparkle_test::biome_showcase
 		return 8.0f * std::sin(z * 0.07f);
 	}
 
+
+	using Prefab = spk::Voxel::Prefab;
+	using Distribution = spk::World::Voxel::PrefabDistribution;
+
+	inline Prefab tree(std::uint32_t height, bool conifer)
+	{
+		spk::Voxel::Volume::Builder volume({7, height, 7});
+		for (std::uint32_t y = 0; y < height - 1; ++y)
+		{
+			volume.set({3, y, 3}, Bark);
+		}
+		for (std::uint32_t y = height / 3; y < height; ++y)
+		{
+			const int radius = conifer ? std::min(3, static_cast<int>((height - 1 - y) / 3)) : (y + 2 >= height ? 1 : 3);
+			for (int z = -radius; z <= radius; ++z)
+			{
+				for (int x = -radius; x <= radius; ++x)
+				{
+					if (std::abs(x) + std::abs(z) <= radius + 1 && (x != 0 || z != 0 || y == height - 1))
+					{
+						volume.set({static_cast<unsigned>(x + 3), y, static_cast<unsigned>(z + 3)}, conifer ? Needles : Leaves);
+					}
+				}
+			}
+		}
+		Prefab::Builder prefab(volume.build());
+		prefab.setAnchor({3, 1, 3});
+		return prefab.build();
+	}
+
+	inline Prefab deadTree()
+	{
+		spk::Voxel::Volume::Builder volume({5, 7, 5});
+		for (std::uint32_t y = 0; y < 7; ++y)
+		{
+			volume.set({2, y, 2}, Deadwood);
+		}
+		volume.set({1, 3, 2}, Deadwood);
+		volume.set({0, 4, 2}, Deadwood);
+		volume.set({1, 4, 2}, Deadwood);
+		volume.set({3, 5, 2}, Deadwood);
+		volume.set({4, 6, 2}, Deadwood);
+		volume.set({3, 6, 2}, Deadwood);
+		Prefab::Builder prefab(volume.build());
+		prefab.setAnchor({2, 1, 2});
+		return prefab.build();
+	}
+
+	inline Prefab stone(std::uint32_t size, std::uint32_t material)
+	{
+		spk::Voxel::Volume::Builder volume({size, 3, size});
+		const int center = static_cast<int>(size / 2);
+		for (std::uint32_t y = 0; y < 3; ++y)
+		{
+			for (std::uint32_t z = 0; z < size; ++z)
+			{
+				for (std::uint32_t x = 0; x < size; ++x)
+				{
+					if (std::abs(static_cast<int>(x) - center) + std::abs(static_cast<int>(z) - center) + static_cast<int>(y) <= center + 1)
+					{
+						volume.set({x, y, z}, material);
+					}
+				}
+			}
+		}
+		Prefab::Builder prefab(volume.build());
+		prefab.setAnchor({center, 1, center});
+		return prefab.build();
+	}
+
+	inline Prefab seaMarker()
+	{
+		spk::Voxel::Volume::Builder volume({3, 9, 3});
+		for (std::uint32_t y = 0; y < 9; ++y)
+		{
+			volume.set({1, y, 1}, y < 6 ? Deadwood : Marker);
+		}
+		for (std::uint32_t x = 0; x < 3; ++x)
+		{
+			volume.set({x, 7, 1}, Marker);
+			volume.set({1, 7, x}, Marker);
+		}
+		Prefab::Builder prefab(volume.build());
+		prefab.setAnchor({1, 0, 1});
+		return prefab.build();
+	}
+
 	class LandscapeBiome final : public spk::World::Voxel::Biome
 	{
 	private:
@@ -260,6 +354,55 @@ namespace sparkle_test::biome_showcase
 			strata().push_back(std::move(stratum));
 		}
 
+
+		void _configureScenery(Landscape type)
+		{
+			const auto add = [&](std::uint64_t index, std::vector<Distribution::Choice> choices, spk::Vector2UInt spacing, spk::Vector2UInt jitter, double probability) {
+				prefabRules().push_back({
+					.id = 100 * (static_cast<std::uint64_t>(type) + 1) + index,
+					.choices = std::move(choices),
+					.spacing = spacing,
+					.jitter = jitter,
+					.probability = probability});
+			};
+			switch (type)
+			{
+			case Landscape::Peaks:
+				add(1, {{tree(16, true), 2}, {tree(21, true), 1}}, {9, 9}, {3, 3}, 0.82);
+				add(2, {{stone(5, Pebble), 1}}, {14, 14}, {4, 4}, 0.55);
+				break;
+			case Landscape::Canyon:
+				add(1, {{stone(3, Pebble), 3}, {stone(5, Pebble), 1}}, {5, 5}, {2, 2}, 0.85);
+				add(2, {{deadTree(), 1}}, {13, 13}, {4, 4}, 0.60);
+				break;
+			case Landscape::Plains:
+				add(1, {{tree(9, false), 2}, {tree(12, false), 1}}, {15, 15}, {5, 5}, 0.65);
+				add(2, {{stone(3, Pebble), 1}}, {11, 11}, {3, 3}, 0.45);
+				break;
+			case Landscape::Sea:
+				add(1, {{stone(3, Coral), 2}, {stone(5, Coral), 1}}, {7, 7}, {2, 2}, 0.65);
+				add(2, {{seaMarker(), 1}}, {30, 30}, {5, 5}, 0.70);
+				break;
+			case Landscape::Cliffs:
+				add(1, {{tree(9, true), 1}}, {13, 13}, {3, 3}, 0.65);
+				add(2, {{stone(5, Pebble), 1}}, {8, 8}, {2, 2}, 0.70);
+				break;
+			case Landscape::Terraces:
+				add(1, {{tree(10, false), 1}}, {11, 11}, {3, 3}, 0.65);
+				add(2, {{stone(3, Pebble), 1}}, {9, 9}, {3, 3}, 0.55);
+				break;
+			case Landscape::Dunes:
+				add(1, {{stone(3, Pebble), 3}, {stone(5, Pebble), 1}}, {9, 9}, {3, 3}, 0.65);
+				add(2, {{deadTree(), 1}}, {24, 24}, {5, 5}, 0.30);
+				break;
+			case Landscape::Volcano:
+				add(1, {{stone(5, Pebble), 1}, {stone(3, Deadwood), 1}}, {7, 7}, {2, 2}, 0.75);
+				break;
+			default:
+				break;
+			}
+		}
+
 	public:
 		explicit LandscapeBiome(Landscape type) :
 			_type(type)
@@ -305,6 +448,7 @@ namespace sparkle_test::biome_showcase
 				_base(Rock);
 				break;
 			}
+			_configureScenery(type);
 		}
 
 		float groundHeight(const spk::Vector2 &p) const override
@@ -524,6 +668,10 @@ namespace sparkle_test::biome_showcase
 			{
 				addPass<DetailPass>(type);
 			}
+			configurePrefabs(terrain::Seed);
+			addPass<PrefabDistributionPass>();
+			addPass<PrefabNeighborhoodPass>();
+			addPass<PrefabApplicationPass>();
 		}
 	};
 }
