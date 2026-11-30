@@ -605,7 +605,7 @@ namespace spk
 				}
 
 				template <typename TAnswer>
-					requires (!std::derived_from<std::remove_cvref_t<TAnswer>, Marker>) && requires(const std::remove_reference_t<TAnswer> &answer) { answer.status(); answer.get(); }
+					requires(!std::derived_from<std::remove_cvref_t<TAnswer>, Marker>) && requires(const std::remove_reference_t<TAnswer> &answer) { answer.status(); answer.get(); }
 				auto await_transform(TAnswer &&answer)
 				{
 					return Awaiter<std::remove_cvref_t<TAnswer>, !std::is_lvalue_reference_v<TAnswer>>(std::forward<TAnswer>(answer), *control);

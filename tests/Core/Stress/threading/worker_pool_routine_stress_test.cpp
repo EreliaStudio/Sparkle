@@ -341,7 +341,9 @@ TEST(WorkerPoolRoutineStressTest, ThousandsOfChildrenSettleDespiteFailures)
 		}
 		EXPECT_EQ(children.load(), Parents * 15);
 		EXPECT_EQ(pool.submit([] {
-			return 42;
-		}).get(), 42);
+						  return 42;
+					  })
+					  .get(),
+				  42);
 	}
 }

@@ -1,9 +1,9 @@
 #include "world/generator.hpp"
 #include <array>
 #include <future>
-#include <vector>
 #include <gtest/gtest.h>
 #include <latch>
+#include <vector>
 
 namespace
 {
