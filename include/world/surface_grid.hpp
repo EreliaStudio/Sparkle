@@ -93,9 +93,32 @@ namespace spk::World
 			return std::min(static_cast<double>(position) / _configuration.scale, static_cast<double>(count - 1));
 		}
 
+		// Exact unit-scale samples need neither division nor rounding.
+		[[nodiscard]] const TElement *_unitSample(const spk::Vector2 &position) const
+		{
+			if (_configuration.scale != 1.0f || !_elements ||
+				!(position.x >= 0.0f && position.y >= 0.0f) ||
+				static_cast<double>(position.x) > _configuration.size.x ||
+				static_cast<double>(position.y) > _configuration.size.y)
+			{
+				return nullptr;
+			}
+			const spk::Vector2UInt index{static_cast<std::uint32_t>(position.x), static_cast<std::uint32_t>(position.y)};
+			if (static_cast<float>(index.x) != position.x || static_cast<float>(index.y) != position.y)
+			{
+				return nullptr;
+			}
+			return &sample(index);
+		}
+
 		template <typename TVisitor>
 		void _forEachInterpolationSample(const spk::Vector2 &position, TVisitor &&visitor) const
 		{
+			if (const auto *element = _unitSample(position))
+			{
+				visitor(*element, 1.0);
+				return;
+			}
 			const auto dimensions = sampleSize();
 			double x = _sampleAxis(position.x, _configuration.size.x, dimensions.x);
 			double z = _sampleAxis(position.y, _configuration.size.y, dimensions.y);

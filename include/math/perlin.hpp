@@ -26,6 +26,16 @@ namespace spk
 		float _persistence = 0.5f;
 		float _lacunarity = 2.0f;
 		float _frequency = 1.0f;
+		struct Octave
+		{
+			double frequency;
+			double amplitude;
+		};
+		std::array<Octave, 32> _octaveContainer{};
+		double _amplitudeSum = 0.0;
+		int _validOctaves = 0;
+
+		void _updateOctaves() noexcept;
 
 		static float _fade(float value, Interpolation interpolation) noexcept;
 		static float _lerp(float from, float to, float alpha) noexcept;
@@ -39,7 +49,8 @@ namespace spk
 		[[nodiscard]] float _noise1D(float x) const noexcept;
 		[[nodiscard]] float _noise2D(float x, float y) const noexcept;
 		[[nodiscard]] float _noise3D(float x, float y, float z) const noexcept;
-		[[nodiscard]] float _fractal(float x, float y, float z, int dimensions) const;
+		template <int TDimensions>
+		[[nodiscard]] float _fractal(float x, float y, float z) const;
 		[[nodiscard]] static float _mapToRange(float value, float minimum, float maximum) noexcept;
 
 	public:

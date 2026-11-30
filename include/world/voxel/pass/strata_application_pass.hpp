@@ -47,14 +47,12 @@ namespace spk::World::Voxel
 				{
 					throw spk::Exception("Missing voxel stratum instance");
 				}
-				for (std::uint32_t y = 0; y < static_cast<std::uint32_t>(TChunk::Size.y); ++y)
-				{
-					const auto id = instance->voxelIDAt(static_cast<double>(origin.y + y));
-					if (id != 0)
+				instance->visitRanges(origin.y, static_cast<std::uint32_t>(TChunk::Size.y), [&](std::uint32_t begin, std::uint32_t end, std::uint32_t id) {
+					for (auto y = begin; y < end; ++y)
 					{
 						builder.set({position.x, y, position.y}, id);
 					}
-				}
+				});
 			}
 		}
 	};

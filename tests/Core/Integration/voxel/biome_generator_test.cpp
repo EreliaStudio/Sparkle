@@ -305,7 +305,7 @@ TEST(VoxelBiomeGeneratorTest, StrataApplicationSupportsIndependentGenerationData
 	Biome biome;
 	for (auto &&[position, instance] : *data.profiles)
 	{
-		instance = Strata::Instance::obtain(biome, {static_cast<float>(position.x), static_cast<float>(position.y)}, 17.75);
+		data.profiles->resolve(instance, biome, {static_cast<float>(position.x), static_cast<float>(position.y)}, 17.75);
 	}
 
 	Pass pass;
@@ -1009,9 +1009,11 @@ TEST(VoxelBiomeGeneratorTest, SimultaneousDuplicateCoordinatesAreRejectedWithout
 
 TEST(VoxelStratumInstanceTest, ResolvesAbsoluteHeightsAndVoxelIDs)
 {
-	using Instance = spk::World::Voxel::Strata::Instance;
+	using Grid = spk::World::Voxel::Strata::Grid;
 	Biome biome;
-	auto instance = Instance::obtain(biome, {0, 0}, 17.75);
+	auto instanceGrid = Grid::obtain({1, 1});
+	instanceGrid->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 17.75);
+	const auto *instance = instanceGrid->at({0, 0}).get();
 	EXPECT_EQ(instance->voxelIDAt(18), 0u);
 	EXPECT_EQ(instance->voxelIDAt(17), 1u);
 	EXPECT_EQ(instance->voxelIDAt(16), 2u);
@@ -1020,13 +1022,17 @@ TEST(VoxelStratumInstanceTest, ResolvesAbsoluteHeightsAndVoxelIDs)
 	EXPECT_EQ(instance->voxelIDAt(-200), 3u);
 	// Resolving a profile does not require the world's registry.
 	biome.strata().front().materials = {{5, 1}};
-	auto unregistered = Instance::obtain(biome, {0, 0}, 17.75);
+	auto unregisteredGrid = Grid::obtain({1, 1});
+	unregisteredGrid->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 17.75);
+	const auto *unregistered = unregisteredGrid->at({0, 0}).get();
 	EXPECT_EQ(unregistered->voxelIDAt(17), 5u);
 	biome.strata().front().materials = {{1, 1}};
 	EXPECT_THROW((void)instance->voxelIDAt(std::numeric_limits<double>::infinity()), spk::Exception);
 
 	biome.strata().resize(2);
-	auto finite = Instance::obtain(biome, {0, 0}, -2.25);
+	auto finiteGrid = Grid::obtain({1, 1});
+	finiteGrid->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, -2.25);
+	const auto *finite = finiteGrid->at({0, 0}).get();
 	EXPECT_EQ(finite->voxelIDAt(-2), 0u);
 	EXPECT_EQ(finite->voxelIDAt(-3), 1u);
 	EXPECT_EQ(finite->voxelIDAt(-4), 2u);
@@ -1034,19 +1040,20 @@ TEST(VoxelStratumInstanceTest, ResolvesAbsoluteHeightsAndVoxelIDs)
 	EXPECT_EQ(finite->voxelIDAt(-6), 0u);
 
 	biome.strata().clear();
-	auto empty = Instance::obtain(biome, {0, 0}, 0);
+	auto emptyGrid = Grid::obtain({1, 1});
+	emptyGrid->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 0);
+	const auto *empty = emptyGrid->at({0, 0}).get();
 	EXPECT_EQ(empty->voxelIDAt(0), 0u);
 	EXPECT_EQ(empty->voxelIDAt(-100), 0u);
 }
 
 TEST(VoxelStratumInstanceTest, ReusesGridAndInstancesWithoutKeepingOldLayers)
 {
-	using Instance = spk::World::Voxel::Strata::Instance;
 	using Grid = spk::World::Voxel::Strata::Grid;
 	Biome biome;
 	auto grid = Grid::obtain({2, 1});
-	(*grid)[{0, 0}] = Instance::obtain(biome, {0, 0}, 17);
-	(*grid)[{1, 0}] = Instance::obtain(biome, {1, 0}, 29);
+	grid->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 17);
+	grid->resolve(spk::Vector2UInt{1, 0}, biome, {1, 0}, 29);
 	const auto *gridAddress = grid.get();
 	const auto *first = (*grid)[{0, 0}].get();
 	const auto *second = (*grid)[{1, 0}].get();
@@ -1058,8 +1065,8 @@ TEST(VoxelStratumInstanceTest, ReusesGridAndInstancesWithoutKeepingOldLayers)
 	EXPECT_FALSE(static_cast<bool>((*recycled)[{0, 0}]));
 	EXPECT_FALSE(static_cast<bool>((*recycled)[{1, 0}]));
 	biome.strata().back().thickness = Biome::Stratum::Thickness::Fixed{2};
-	(*recycled)[{0, 0}] = Instance::obtain(biome, {0, 0}, -10);
-	(*recycled)[{1, 0}] = Instance::obtain(biome, {1, 0}, 40);
+	recycled->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, -10);
+	recycled->resolve(spk::Vector2UInt{1, 0}, biome, {1, 0}, 40);
 	const auto *a = (*recycled)[{0, 0}].get();
 	const auto *b = (*recycled)[{1, 0}].get();
 	EXPECT_TRUE((a == first && b == second) || (a == second && b == first));
@@ -1071,20 +1078,25 @@ TEST(VoxelStratumInstanceTest, ReusesGridAndInstancesWithoutKeepingOldLayers)
 
 TEST(VoxelStratumInstanceTest, FailedResolutionReturnsInstanceAndClearsPartialLayers)
 {
-	using Instance = spk::World::Voxel::Strata::Instance;
+	using Grid = spk::World::Voxel::Strata::Grid;
 	Biome biome;
-	auto initial = Instance::obtain(biome, {0, 0}, 0);
+	auto initial = Grid::obtain({1, 1});
+	initial->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 0);
 	const auto *address = initial.get();
 	initial = {};
 	biome.strata()[1].materials.clear();
-	EXPECT_THROW((void)Instance::obtain(biome, {0, 0}, 50), spk::Exception);
-	biome.strata()[1].materials = {{2, 1}};
-	auto recovered = Instance::obtain(biome, {0, 0}, -1);
+	auto recovered = Grid::obtain({1, 1});
 	EXPECT_EQ(recovered.get(), address);
-	EXPECT_EQ(recovered->voxelIDAt(50), 0u);
-	EXPECT_EQ(recovered->voxelIDAt(-1), 1u);
-	EXPECT_EQ(recovered->voxelIDAt(-2), 2u);
-	EXPECT_EQ(recovered->voxelIDAt(-4), 3u);
+	EXPECT_THROW(recovered->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, 50), spk::Exception);
+	EXPECT_FALSE(static_cast<bool>(recovered->at({0, 0})));
+	biome.strata()[1].materials = {{2, 1}};
+	recovered->resolve(spk::Vector2UInt{0, 0}, biome, {0, 0}, -1);
+	const auto *profile = recovered->at({0, 0}).get();
+	ASSERT_NE(profile, nullptr);
+	EXPECT_EQ(profile->voxelIDAt(50), 0u);
+	EXPECT_EQ(profile->voxelIDAt(-1), 1u);
+	EXPECT_EQ(profile->voxelIDAt(-2), 2u);
+	EXPECT_EQ(profile->voxelIDAt(-4), 3u);
 }
 
 TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)

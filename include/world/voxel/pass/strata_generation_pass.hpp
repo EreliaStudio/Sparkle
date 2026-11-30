@@ -34,7 +34,8 @@ namespace spk::World::Voxel
 			return value ^ (value >> 31);
 		}
 
-		[[nodiscard]] const World::SurfaceBiome *_selectBiome(const typename InfluenceGrid::InterpolatedCell &cell, std::uint64_t x, std::uint64_t z) const
+		template <typename TCell>
+		[[nodiscard]] const World::SurfaceBiome *_selectBiome(const TCell &cell, std::uint64_t x, std::uint64_t z) const
 		{
 			if (_selection == Selection::Dominant)
 			{
@@ -42,11 +43,15 @@ namespace spk::World::Voxel
 			}
 
 			double total = 0.0;
+			const World::SurfaceBiome *single = nullptr;
+			std::size_t count = 0;
 			for (const auto &influence : cell)
 			{
 				if (influence.biome != nullptr && influence.weight > 0.0f)
 				{
 					total += influence.weight;
+					single = influence.biome;
+					++count;
 				}
 			}
 			if (total <= 0.0)
@@ -54,6 +59,10 @@ namespace spk::World::Voxel
 				return nullptr;
 			}
 
+			if (count == 1)
+			{
+				return single;
+			}
 			const auto hash = _mix(_mix(x) ^ _mix(z ^ 0xd1b54a32d192ed03ULL) ^ _mix(_seed));
 			const double target = static_cast<double>(hash >> 11) * (1.0 / 9007199254740992.0) * total;
 			double cumulative = 0.0;
@@ -71,6 +80,17 @@ namespace spk::World::Voxel
 				}
 			}
 			return last;
+		}
+
+		[[nodiscard]] const Biome *_selectedBiome(const InfluenceGrid &influences, const spk::Vector2 &position, std::uint64_t x, std::uint64_t z) const
+		{
+			const auto *cell = influences.alignedSample(position);
+			const auto *biome = dynamic_cast<const Biome *>(cell ? _selectBiome(*cell, x, z) : _selectBiome(influences.interpolate(position), x, z));
+			if (biome == nullptr)
+			{
+				throw spk::Exception("Voxel strata require a selected voxel biome");
+			}
+			return biome;
 		}
 
 	public:
@@ -105,6 +125,38 @@ namespace spk::World::Voxel
 		}
 
 	public:
+		// Lightweight query used by prefab placement. Resolve the same selected
+		// biome and final height without allocating or storing underground layers.
+		[[nodiscard]] std::optional<std::int64_t> surfaceAt(const spk::Vector2Int &coordinate, const TGenerationData &data, const spk::Vector2UInt &position)
+		{
+			const auto &influences = _influenceGrid(coordinate, data);
+			const auto &heights = _heightMap(coordinate, data);
+			const auto origin = TChunk::chunkCoordinateToWorld({coordinate.x, 0, coordinate.y});
+			const spk::Vector2 worldOrigin{static_cast<float>(origin.x), static_cast<float>(origin.z)};
+			const spk::Vector2 localPosition{static_cast<float>(position.x), static_cast<float>(position.y)};
+			const auto x = static_cast<std::uint64_t>(origin.x) + position.x;
+			const auto z = static_cast<std::uint64_t>(origin.z) + position.y;
+			const auto *biome = _selectedBiome(influences, localPosition, x, z);
+			const double height = heights.interpolate(localPosition);
+			if (!std::isfinite(height))
+			{
+				throw spk::Exception("Voxel terrain height must be finite");
+			}
+			// Keep material and thickness validation for every consulted position.
+			biome->sampleStrata(worldOrigin + localPosition, [](const Biome::Layer &) {
+			});
+			if (biome->strata().empty())
+			{
+				return {};
+			}
+			const double surface = std::floor(height);
+			if (surface < -0x1p63 || surface >= 0x1p63)
+			{
+				throw spk::Exception("Terrain surface exceeds integer world coordinates");
+			}
+			return static_cast<std::int64_t>(surface) + 1;
+		}
+
 		void compute(const spk::Vector2Int &coordinate, TGenerationData &data)
 		{
 			const auto &influences = _influenceGrid(coordinate, data);
@@ -124,12 +176,8 @@ namespace spk::World::Voxel
 				const spk::Vector2 localPosition{static_cast<float>(position.x), static_cast<float>(position.y)};
 				const auto x = static_cast<std::uint64_t>(origin.x) + position.x;
 				const auto z = static_cast<std::uint64_t>(origin.z) + position.y;
-				const auto *biome = dynamic_cast<const Biome *>(_selectBiome(influences.interpolate(localPosition), x, z));
-				if (biome == nullptr)
-				{
-					throw spk::Exception("Voxel strata require a selected voxel biome");
-				}
-				instance = Strata::Instance::obtain(*biome, worldOrigin + localPosition, heights.interpolate(localPosition));
+				const auto *biome = _selectedBiome(influences, localPosition, x, z);
+				grid->resolve(instance, *biome, worldOrigin + localPosition, heights.interpolate(localPosition));
 			}
 			_storeStrataGrid(coordinate, data, std::move(grid));
 		}

@@ -41,6 +41,10 @@ namespace spk::World
 
 			[[nodiscard]] float interpolate(const spk::Vector2 &position) const
 			{
+				if (const auto *value = _unitSample(position))
+				{
+					return *value;
+				}
 				double result = 0.0;
 				_forEachInterpolationSample(position, [&](const float &value, double weight) {
 					if (weight == 1.0)

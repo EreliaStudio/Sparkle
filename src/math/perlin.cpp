@@ -51,10 +51,13 @@ namespace spk
 
 	int Perlin::_lattice(float coordinate) noexcept
 	{
-		// Modulo before conversion avoids overflowing an int for large finite
-		// coordinates. Negative coordinates wrap to the same 256-cell lattice.
-		const int wrapped = static_cast<int>(std::fmod(std::floor(coordinate), 256.0f));
-		return (wrapped + 256) & 255;
+		// At and above 2^31, float spacing is at least 256. Such finite
+		// integral coordinates are multiples of the lattice period.
+		if (coordinate >= 0x1p31f || coordinate < -0x1p31f)
+		{
+			return 0;
+		}
+		return static_cast<int>(static_cast<std::uint32_t>(static_cast<std::int32_t>(coordinate)) & 255u);
 	}
 
 	void Perlin::_validateRange(float minimum, float maximum)
@@ -98,8 +101,9 @@ namespace spk
 
 	float Perlin::_noise1D(float x) const noexcept
 	{
-		const int latticeX = _lattice(x);
-		const float dx = x - std::floor(x);
+		const float base = std::floor(x);
+		const int latticeX = _lattice(base);
+		const float dx = x - base;
 		const float u = _fade(dx, _interpolation);
 		return _lerp(
 			_gradient1D(_permutation[latticeX], dx),
@@ -109,10 +113,12 @@ namespace spk
 
 	float Perlin::_noise2D(float x, float y) const noexcept
 	{
-		const int ix = _lattice(x);
-		const int iy = _lattice(y);
-		const float dx = x - std::floor(x);
-		const float dy = y - std::floor(y);
+		const float baseX = std::floor(x);
+		const float baseY = std::floor(y);
+		const int ix = _lattice(baseX);
+		const int iy = _lattice(baseY);
+		const float dx = x - baseX;
+		const float dy = y - baseY;
 		const float u = _fade(dx, _interpolation);
 		const float v = _fade(dy, _interpolation);
 
@@ -129,12 +135,15 @@ namespace spk
 
 	float Perlin::_noise3D(float x, float y, float z) const noexcept
 	{
-		const int ix = _lattice(x);
-		const int iy = _lattice(y);
-		const int iz = _lattice(z);
-		const float dx = x - std::floor(x);
-		const float dy = y - std::floor(y);
-		const float dz = z - std::floor(z);
+		const float baseX = std::floor(x);
+		const float baseY = std::floor(y);
+		const float baseZ = std::floor(z);
+		const int ix = _lattice(baseX);
+		const int iy = _lattice(baseY);
+		const int iz = _lattice(baseZ);
+		const float dx = x - baseX;
+		const float dy = y - baseY;
+		const float dz = z - baseZ;
 		const float u = _fade(dx, _interpolation);
 		const float v = _fade(dy, _interpolation);
 		const float w = _fade(dz, _interpolation);
@@ -163,53 +172,70 @@ namespace spk
 			w);
 	}
 
-	float Perlin::_fractal(float x, float y, float z, int dimensions) const
+	void Perlin::_updateOctaves() noexcept
 	{
-		double total = 0.0;
 		double amplitude = 1.0;
-		double amplitudeSum = 0.0;
 		double frequency = _frequency;
-		const double limit = std::numeric_limits<float>::max();
-
+		_amplitudeSum = 0.0;
+		_validOctaves = 0;
 		for (int octave = 0; octave < _octaves; ++octave)
 		{
-			const double sx = static_cast<double>(x) * frequency;
-			const double sy = static_cast<double>(y) * frequency;
-			const double sz = static_cast<double>(z) * frequency;
-			if (!std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(sz) ||
-				std::abs(sx) > limit || std::abs(sy) > limit || std::abs(sz) > limit)
+			if (!std::isfinite(amplitude) || !std::isfinite(frequency) || !std::isfinite(_amplitudeSum))
 			{
-				throw std::out_of_range("Perlin octave coordinates overflow float range");
+				break;
 			}
+			_octaveContainer[octave] = {frequency, amplitude};
+			_amplitudeSum += amplitude;
+			++_validOctaves;
+			amplitude *= _persistence;
+			frequency *= _lacunarity;
+		}
+	}
 
-			float value = 0.0f;
-			if (dimensions == 1)
+	template <int TDimensions>
+	float Perlin::_fractal(float x, float y, float z) const
+	{
+		const auto sample = [&](const Octave &octave) {
+			const auto scale = [&](float coordinate) {
+				const double value = static_cast<double>(coordinate) * octave.frequency;
+				if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max())
+				{
+					throw std::out_of_range("Perlin octave coordinates overflow float range");
+				}
+				return static_cast<float>(value);
+			};
+			const float sx = scale(x);
+			if constexpr (TDimensions == 1)
 			{
-				value = _noise1D(static_cast<float>(sx));
+				return _noise1D(sx);
 			}
-			else if (dimensions == 2)
+			else if constexpr (TDimensions == 2)
 			{
-				value = _noise2D(static_cast<float>(sx), static_cast<float>(sy));
+				const float sy = scale(y);
+				return _noise2D(sx, sy);
 			}
 			else
 			{
-				value = _noise3D(static_cast<float>(sx), static_cast<float>(sy), static_cast<float>(sz));
+				const float sy = scale(y);
+				const float sz = scale(z);
+				return _noise3D(sx, sy, sz);
 			}
-			total += static_cast<double>(value) * amplitude;
-			amplitudeSum += amplitude;
-
-			if (octave + 1 != _octaves)
-			{
-				amplitude *= _persistence;
-				frequency *= _lacunarity;
-				if (!std::isfinite(amplitude) || !std::isfinite(frequency) ||
-					!std::isfinite(amplitudeSum))
-				{
-					throw std::out_of_range("Perlin fractal parameters overflow");
-				}
-			}
+		};
+		if (_octaves == 1)
+		{
+			return sample(_octaveContainer[0]);
 		}
-		return static_cast<float>(total / amplitudeSum);
+		double total = 0.0;
+		for (int octave = 0; octave < _validOctaves; ++octave)
+		{
+			const auto &configuration = _octaveContainer[octave];
+			total += static_cast<double>(sample(configuration)) * configuration.amplitude;
+		}
+		if (_validOctaves != _octaves)
+		{
+			throw std::out_of_range("Perlin fractal parameters overflow");
+		}
+		return static_cast<float>(total / _amplitudeSum);
 	}
 
 	float Perlin::_mapToRange(float value, float minimum, float maximum) noexcept
@@ -224,6 +250,7 @@ namespace spk
 	{
 		setInterpolation(interpolation);
 		_reseed(seed);
+		_updateOctaves();
 	}
 
 	void Perlin::setSeed(std::uint32_t seed) noexcept
@@ -247,6 +274,7 @@ namespace spk
 			throw std::invalid_argument("Perlin octaves must be in [1, 32]");
 		}
 		_octaves = count;
+		_updateOctaves();
 	}
 
 	void Perlin::setPersistence(float persistence)
@@ -256,6 +284,7 @@ namespace spk
 			throw std::invalid_argument("Perlin persistence must be finite and non-negative");
 		}
 		_persistence = persistence;
+		_updateOctaves();
 	}
 
 	void Perlin::setLacunarity(float lacunarity)
@@ -265,6 +294,7 @@ namespace spk
 			throw std::invalid_argument("Perlin lacunarity must be finite and positive");
 		}
 		_lacunarity = lacunarity;
+		_updateOctaves();
 	}
 
 	void Perlin::setFrequency(float frequency)
@@ -274,6 +304,7 @@ namespace spk
 			throw std::invalid_argument("Perlin frequency must be finite and positive");
 		}
 		_frequency = frequency;
+		_updateOctaves();
 	}
 
 	std::uint32_t Perlin::seed() const noexcept
@@ -313,7 +344,7 @@ namespace spk
 		{
 			throw std::invalid_argument("Perlin sample coordinates must be finite");
 		}
-		return _mapToRange(_fractal(x, 0.0f, 0.0f, 1), minimum, maximum);
+		return _mapToRange(_fractal<1>(x, 0.0f, 0.0f), minimum, maximum);
 	}
 
 	float Perlin::sample2D(float x, float y, float minimum, float maximum) const
@@ -323,7 +354,7 @@ namespace spk
 		{
 			throw std::invalid_argument("Perlin sample coordinates must be finite");
 		}
-		return _mapToRange(_fractal(x, y, 0.0f, 2), minimum, maximum);
+		return _mapToRange(_fractal<2>(x, y, 0.0f), minimum, maximum);
 	}
 
 	float Perlin::sample3D(float x, float y, float z, float minimum, float maximum) const
@@ -333,6 +364,6 @@ namespace spk
 		{
 			throw std::invalid_argument("Perlin sample coordinates must be finite");
 		}
-		return _mapToRange(_fractal(x, y, z, 3), minimum, maximum);
+		return _mapToRange(_fractal<3>(x, y, z), minimum, maximum);
 	}
 }
