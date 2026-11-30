@@ -1,0 +1,69 @@
+name: Diagnose Windows exception propagation
+on:
+  push:
+    branches: [chore/pr110-windows-exception-probe]
+    paths: [.github/workflows/diagnose-pr110-exceptions.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Exception pointer probe / ${{ matrix.compiler }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [cl, clang-cl]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Compile and execute exact task header probe
+        shell: pwsh
+        run: |
+          $compiler = '${{ matrix.compiler }}'
+          Get-Command $compiler
+          & $compiler /nologo /std:c++latest /EHsc /MT /Od /Zi /Iinclude tools/ci/pr110-exception-probe.cpp /Fe:probe-debug.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $compiler /nologo /std:c++latest /EHsc /MT /O2 /Zi /Iinclude tools/ci/pr110-exception-probe.cpp /Fe:probe-release.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./probe-debug.exe
+          $debugResult = $LASTEXITCODE
+          ./probe-release.exe
+          $releaseResult = $LASTEXITCODE
+          if ($debugResult -ne 0 -or $releaseResult -ne 0) { exit 1 }
+  native-asan:
+    name: Core / MSVC native ASan / Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: address-sanitizer
+      - name: Configure native MSVC ASan
+        shell: pwsh
+        run: >-
+          cmake -S . -B build/native-asan -G Ninja
+          -DCMAKE_CXX_COMPILER=cl
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
+          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO'
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build sanitized Core
+        run: cmake --build build/native-asan --target SparkleCoreTestSuite --parallel 4
+      - name: Run all memory-safety tests
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+        run: ctest --test-dir build/native-asan -L '^MemorySafety$' --output-on-failure --no-tests=error --timeout 120 --parallel 1
