@@ -12,6 +12,7 @@
 #include <numeric>
 #include <optional>
 #include <span>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -27,7 +28,6 @@ namespace
 	using Generator = showcase::Generator;
 
 	constexpr double TargetMilliseconds = 1.0;
-	constexpr std::size_t Repeats = 5;
 	constexpr std::size_t CacheSamples = 50;
 
 	struct VolumeSample
@@ -57,8 +57,26 @@ namespace
 		return result;
 	}
 
-	void report(const std::string &name, std::vector<double> timings)
+	template <typename T>
+	std::string rawSamples(const std::vector<T> &samples)
 	{
+		std::ostringstream stream;
+		stream << std::fixed << std::setprecision(9);
+		for (std::size_t i = 0; i < samples.size(); ++i)
+		{
+			if (i != 0)
+			{
+				stream << ',';
+			}
+			stream << samples[i];
+		}
+		return stream.str();
+	}
+
+	void report(const std::string &name, std::vector<double> timings, bool budget = false)
+	{
+		ASSERT_FALSE(timings.empty());
+		::testing::Test::RecordProperty(name + "_raw_ms", rawSamples(timings));
 		std::sort(timings.begin(), timings.end());
 		const double median = (timings[(timings.size() - 1) / 2] + timings[timings.size() / 2]) / 2.0;
 		const double minimum = timings.front();
@@ -79,7 +97,13 @@ namespace
 		std::cout << std::fixed << std::setprecision(3)
 				  << "[Generation] " << name << " | samples=" << timings.size()
 				  << " | min=" << minimum << " ms | mean=" << mean << " ms | median=" << median << " ms | stddev=" << deviation
-				  << " ms | p95=" << p95 << " ms | p99=" << p99 << " ms | total=" << total << " ms | max=" << maximum << " ms | over 1 ms=" << overBudget << '\n';
+				  << " ms | p95=" << p95 << " ms | p99=" << p99 << " ms | total=" << total << " ms | max=" << maximum << " ms";
+		if (budget)
+		{
+			std::cout << " | over 1 ms=" << overBudget;
+			::testing::Test::RecordProperty(name + "_over_budget", std::to_string(overBudget));
+		}
+		std::cout << '\n';
 		::testing::Test::RecordProperty(name + "_samples", std::to_string(timings.size()));
 		::testing::Test::RecordProperty(name + "_min_ms", std::to_string(minimum));
 		::testing::Test::RecordProperty(name + "_stddev_ms", std::to_string(deviation));
@@ -89,7 +113,6 @@ namespace
 		::testing::Test::RecordProperty(name + "_median_ms", std::to_string(median));
 		::testing::Test::RecordProperty(name + "_p95_ms", std::to_string(p95));
 		::testing::Test::RecordProperty(name + "_max_ms", std::to_string(maximum));
-		::testing::Test::RecordProperty(name + "_over_budget", std::to_string(overBudget));
 	}
 
 	using PassTimings = std::map<std::string, std::vector<double>>;
@@ -114,69 +137,6 @@ namespace
 		}
 	}
 
-	void measure(Generator &generator, std::span<const Coordinate> coordinates, bool expectPrefabs, bool everyChunk = false)
-	{
-		std::vector<double> cold, warm;
-		PassTimings coldPasses, warmPasses;
-		std::size_t prefabVoxels = 0;
-		for (const auto &coordinate : coordinates)
-		{
-			generator.flush();
-			const auto reference = generator.generate(coordinate);
-			ASSERT_TRUE(reference);
-			const auto expected = sample(*reference);
-			prefabVoxels += expected.prefabVoxels;
-			if (everyChunk)
-			{
-				EXPECT_GT(expected.prefabVoxels, 0u);
-			}
-			for (std::size_t repeat = 0; repeat < Repeats; ++repeat)
-			{
-				// Reset column data outside the timed interval. Worker services and
-				// the asset registry stay initialized, as they do during streaming.
-				generator.flush();
-				const auto beforeCold = generator.profiler().timeMeasurementSummaries();
-				auto start = Clock::now();
-				const auto first = generator.generate(coordinate);
-				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
-				const auto afterCold = generator.profiler().timeMeasurementSummaries();
-				ASSERT_TRUE(afterCold.contains("Height combination"));
-				ASSERT_EQ(afterCold.at(Generator::GenerationMeasurement).nbSample, beforeCold.at(Generator::GenerationMeasurement).nbSample + 1);
-				collectPassTimings(coldPasses, beforeCold, afterCold, cold.size() - 1);
-				ASSERT_TRUE(first);
-				EXPECT_TRUE(sample(*first) == expected);
-
-				start = Clock::now();
-				const auto second = generator.generate(coordinate);
-				warm.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
-				const auto afterWarm = generator.profiler().timeMeasurementSummaries();
-				ASSERT_EQ(afterWarm.at(Generator::GenerationMeasurement).nbSample, afterCold.at(Generator::GenerationMeasurement).nbSample + 1);
-				collectPassTimings(warmPasses, afterCold, afterWarm, warm.size() - 1);
-				ASSERT_TRUE(second);
-				EXPECT_TRUE(sample(*second) == expected);
-			}
-		}
-		EXPECT_EQ(prefabVoxels > 0, expectPrefabs);
-		::testing::Test::RecordProperty("prefab_voxels", std::to_string(prefabVoxels));
-		for (auto &[name, samples] : coldPasses)
-		{
-			EXPECT_EQ(samples.size(), cold.size());
-			auto key = name;
-			std::replace(key.begin(), key.end(), ' ', '_');
-			report("cold_pass_" + key, std::move(samples));
-		}
-		report("cold", std::move(cold));
-		for (auto &[name, samples] : warmPasses)
-		{
-			EXPECT_EQ(samples.size(), warm.size());
-			auto key = name;
-			std::replace(key.begin(), key.end(), ' ', '_');
-			report("warm_pass_" + key, std::move(samples));
-		}
-		report("warm", std::move(warm));
-	}
-
-
 	using Summaries = spk::Profiler::TimeMeasurementSummaries;
 
 	struct Series
@@ -184,7 +144,7 @@ namespace
 		std::vector<double> latency;
 		std::vector<Coordinate> coordinates;
 		PassTimings passes;
-		std::map<std::string, std::size_t> executions;
+		std::map<std::string, std::vector<std::size_t>> executions;
 	};
 
 	spk::Profiler::TimeMeasurement::Summary lookup(const Summaries &summaries, const std::string &name)
@@ -218,7 +178,9 @@ namespace
 			auto &samples = series.passes[name];
 			samples.resize(index, 0.0);
 			samples.push_back(std::chrono::duration<double, std::milli>(summary.total - previous.total).count());
-			series.executions[name] += summary.nbSample - previous.nbSample;
+			auto &counts = series.executions[name];
+			counts.resize(index, 0u);
+			counts.push_back(summary.nbSample - previous.nbSample);
 		}
 		EXPECT_EQ(invocations(before, after, Generator::GenerationMeasurement), 1u);
 		for (const auto *name : {"Biome distribution", "Height combination", "Strata generation"})
@@ -262,21 +224,39 @@ namespace
 		std::cout << "[Generation worst] " << name << " | seed=" << showcase::terrain::Seed
 				  << " | coordinate=" << coordinate.x << ',' << coordinate.y << ',' << coordinate.z << " | ms=" << *worst << '\n';
 		::testing::Test::RecordProperty(name + "_worst_coordinate", std::to_string(coordinate.x) + "," + std::to_string(coordinate.y) + "," + std::to_string(coordinate.z));
-		report(name, series.latency);
+		std::ostringstream locations;
+		for (const auto &location : series.coordinates)
+		{
+			locations << location.x << ',' << location.y << ',' << location.z << ';';
+		}
+		::testing::Test::RecordProperty(name + "_coordinates", locations.str());
+		::testing::Test::RecordProperty(name + "_seed", std::to_string(showcase::terrain::Seed));
+		report(name, series.latency, true);
 		for (auto &[pass, samples] : series.passes)
 		{
 			samples.resize(CacheSamples, 0.0);
 			auto key = pass;
 			std::replace(key.begin(), key.end(), ' ', '_');
 			std::replace(key.begin(), key.end(), '/', '_');
-			const auto count = series.executions.at(pass);
+			auto &counts = series.executions.at(pass);
+			counts.resize(CacheSamples, 0u);
+			const auto count = std::accumulate(counts.begin(), counts.end(), std::size_t{0});
 			const auto total = std::accumulate(samples.begin(), samples.end(), 0.0);
-			const std::string prefix = name + "_pass_" + key;
+			const bool global = pass == Generator::GenerationMeasurement;
+			const std::string prefix = global ? name + "_generator_latency" : name + "_pass_" + key;
+			const auto worstPass = std::max_element(samples.begin(), samples.end());
+			const auto &worstCoordinate = series.coordinates[static_cast<std::size_t>(worstPass - samples.begin())];
+			::testing::Test::RecordProperty(prefix + "_worst_coordinate", std::to_string(worstCoordinate.x) + "," + std::to_string(worstCoordinate.y) + "," + std::to_string(worstCoordinate.z));
+			::testing::Test::RecordProperty(prefix + "_raw_execution_counts", rawSamples(counts));
+			::testing::Test::RecordProperty(prefix + "_min_executions_per_request", std::to_string(*std::min_element(counts.begin(), counts.end())));
+			::testing::Test::RecordProperty(prefix + "_max_executions_per_request", std::to_string(*std::max_element(counts.begin(), counts.end())));
 			::testing::Test::RecordProperty(prefix + "_executions", std::to_string(count));
 			::testing::Test::RecordProperty(prefix + "_mean_ms_per_execution", std::to_string(count == 0 ? 0.0 : total / count));
 			std::cout << "[Generation executions] " << prefix << " | count=" << count
-					  << " | mean ms/execution=" << (count == 0 ? 0.0 : total / count) << '\n';
-			report(prefix, std::move(samples));
+					  << " | mean ms/execution=" << (count == 0 ? 0.0 : total / count)
+					  << " | min/max executions per request=" << *std::min_element(counts.begin(), counts.end()) << '/' << *std::max_element(counts.begin(), counts.end())
+					  << " | worst coordinate=" << worstCoordinate.x << ',' << worstCoordinate.y << ',' << worstCoordinate.z << '\n';
+			report(prefix, std::move(samples), global);
 		}
 	}
 
@@ -335,10 +315,30 @@ namespace
 			.probability = 1,
 			.rotations = {showcase::Distribution::Orientation::XPositive}};
 		Generator generator(definitions, showcase::Landscape::Plains, Generator::Settings{.region = showcase::Distribution::Region{source, source}, .rule = rule});
-		const std::array coordinates{Coordinate{0, 0, 0}};
-		// In the neighbor case there is no permitted source in the target
-		// column, so any resulting prefab voxel must originate externally.
-		measure(generator, coordinates, true, true);
+		const Coordinate coordinate{0, 0, 0};
+		// The bounded fixture deliberately uses the same coordinate, to preserve
+		// the local/external source guarantee over all fifty repetitions.
+		Series cold, warmColumn, regenerated;
+		for (std::size_t i = 0; i < CacheSamples; ++i)
+		{
+			SCOPED_TRACE(i);
+			generator.flush();
+			VolumeSample expected, actual;
+			capture(cold, generator, coordinate, true, true, expected);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			EXPECT_GT(expected.prefabVoxels, 0u);
+			generator.flush();
+			ASSERT_TRUE(generator.generate({0, 1, 0}));
+			capture(warmColumn, generator, coordinate, false, true, actual);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			EXPECT_TRUE(actual == expected);
+			capture(regenerated, generator, coordinate, false, true, actual);
+			ASSERT_FALSE(::testing::Test::HasFatalFailure());
+			EXPECT_TRUE(actual == expected);
+		}
+		reportSeries("cold", cold);
+		reportSeries("warm_column", warmColumn);
+		reportSeries("regenerated", regenerated);
 	}
 }
 
@@ -479,7 +479,7 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 		spk::WorkerPool pool(count);
 		std::vector<double> timings;
 		PassTimings passTimings;
-		for (int repeat = 0; repeat < 3; ++repeat)
+		for (std::size_t repeat = 0; repeat < CacheSamples; ++repeat)
 		{
 			generator.flush();
 			std::vector<spk::Task<std::optional<Chunk>>::Answer> answers;
@@ -511,10 +511,15 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 			}
 		}
 		const auto mean = std::accumulate(timings.begin(), timings.end(), 0.0) / timings.size();
+		const auto prefix = "parallel_workers_" + std::to_string(count);
+		report(prefix + "_batch", timings);
 		for (const auto &[name, samples] : passTimings)
 		{
 			const auto work = std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size();
 			std::cout << "[WorkerScaling] workers=" << count << " | pass=" << name << " | accumulated active=" << work << " ms/batch\n";
+			auto key = name;
+			std::replace(key.begin(), key.end(), ' ', '_');
+			report(prefix + "_pass_" + key, samples);
 		}
 		if (count == 1)
 		{
@@ -1140,4 +1145,39 @@ TEST(VoxelGenerationBenchmark, SyntheticCoarseGrid)
 TEST(VoxelGenerationBenchmark, SyntheticFineGrid)
 {
 	measureSynthetic(0.5f, 4, true, true, true);
+}
+
+TEST(VoxelGenerationBenchmark, StrataRetainedWorkingSetGrowth)
+{
+	FlatBiome biome;
+	configureLayers(biome, false, false, false);
+	std::vector<Strata::Instance::Lease> instances;
+	instances.reserve(MicroSamples * Points);
+	std::vector<double> acquisitions, releases;
+	for (std::size_t batch = 0; batch < MicroSamples; ++batch)
+	{
+		const auto start = Clock::now();
+		for (std::size_t i = 0; i < Points; ++i)
+		{
+			instances.push_back(Strata::Instance::obtain(biome, point(i), 17.75));
+		}
+		acquisitions.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+	}
+	ASSERT_EQ(instances.size(), MicroSamples * Points);
+	for (const auto &instance : instances)
+	{
+		EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
+	}
+	for (std::size_t batch = 0; batch < MicroSamples; ++batch)
+	{
+		const auto start = Clock::now();
+		for (std::size_t i = 0; i < Points; ++i)
+		{
+			instances.pop_back();
+		}
+		releases.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+	}
+	EXPECT_TRUE(instances.empty());
+	report("strata_retained_growth_256", std::move(acquisitions));
+	report("strata_retained_release_256", std::move(releases));
 }
