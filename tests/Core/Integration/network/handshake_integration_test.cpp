@@ -164,7 +164,12 @@ TEST(HandshakeIntegration, ExplicitServerRestartDisconnectsPreviousClients)
 	const auto previous = client.connect("127.0.0.1", server.port());
 	ASSERT_TRUE(NetworkTestUtils::waitConnected(previous));
 	server.start(0, spk::Server::StartBehaviour::Restart);
-	EXPECT_EQ(previous.status(), spk::Connection::Status::Disconnected);
+	// The server stops synchronously, but the remote client observes the
+	// closed connection on its own network thread.
+	const auto disconnected = [&] {
+		return previous.status() == spk::Connection::Status::Disconnected;
+	};
+	EXPECT_TRUE(NetworkTestUtils::waitUntil(disconnected, 3s));
 	EXPECT_TRUE(server.isRunning());
 	client.disconnect();
 	const auto replacement = client.connect("127.0.0.1", server.port());

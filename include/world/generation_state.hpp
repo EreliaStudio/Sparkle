@@ -1,7 +1,13 @@
 #pragma once
-#include "system/services.hpp"
+
+#include <functional>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
+#include <type_traits>
+
+#include "threading/worker_pool.hpp"
 
 namespace spk::World
 {
@@ -26,6 +32,72 @@ namespace spk::World
 			_pending.erase(mask);
 		}
 
+		struct Reservation
+		{
+			GenerationState &state;
+			Mask mask;
+			std::shared_ptr<void> lifetime;
+			Task<void> task;
+			bool registered = false;
+
+			Reservation(GenerationState &owner, Mask output, std::shared_ptr<void> execution) :
+				state(owner),
+				mask(output),
+				lifetime(std::move(execution))
+			{
+			}
+
+			void settle(std::exception_ptr failure = {}) noexcept
+			{
+				if (!registered)
+				{
+					return;
+				}
+				registered = false;
+				state._release(mask, !failure);
+				lifetime.reset();
+				if (failure)
+				{
+					task.fail(std::move(failure));
+				}
+				else
+				{
+					task.validate();
+				}
+			}
+
+			~Reservation()
+			{
+				if (registered)
+				{
+					settle(std::make_exception_ptr(Exception("Generation dependency was abandoned")));
+				}
+			}
+		};
+
+		template <typename F>
+		static Task<void>::Routine _run(std::shared_ptr<Reservation> reservation, std::optional<F> operation)
+		{
+			std::exception_ptr failure;
+			try
+			{
+				if constexpr (std::is_void_v<std::invoke_result_t<F &>>)
+				{
+					std::invoke(*operation);
+				}
+				else
+				{
+					co_await std::invoke(*operation);
+				}
+			} catch (...)
+			{
+				failure = std::current_exception();
+			}
+			operation.reset();
+			reservation->settle(failure);
+			co_return;
+		}
+
 	public:
 		bool hasMask(Mask mask)
 		{
@@ -34,7 +106,7 @@ namespace spk::World
 		}
 
 		template <typename F>
-		std::optional<Answer> request(Mask mask, bool asynchronous, F compute)
+		std::optional<Answer> request(Mask mask, WorkerPool &pool, std::shared_ptr<void> lifetime, F compute)
 		{
 			std::unique_lock lock(_mutex);
 			if ((_completed & mask) == mask)
@@ -45,36 +117,17 @@ namespace spk::World
 			{
 				return it->second;
 			}
-			auto task = std::make_shared<Task<void>>();
-			auto answer = task->answer();
+			auto reservation = std::make_shared<Reservation>(*this, mask, std::move(lifetime));
+			auto answer = reservation->task.answer();
 			_pending.emplace(mask, answer);
+			reservation->registered = true;
 			lock.unlock();
 			try
 			{
-				auto run = [this, mask, task, compute = std::move(compute)]() mutable {
-					try
-					{
-						compute();
-						_release(mask, true);
-						task->validate();
-					} catch (...)
-					{
-						_release(mask, false);
-						task->fail(std::current_exception());
-					}
-				};
-				if (asynchronous)
-				{
-					(void)Services::workerPool().submit(std::move(run));
-				}
-				else
-				{
-					run();
-				}
+				(void)pool.submit(_run(reservation, std::optional<F>{std::move(compute)}));
 			} catch (...)
 			{
-				_release(mask, false);
-				task->fail(std::current_exception());
+				reservation->settle(std::current_exception());
 			}
 			return answer;
 		}

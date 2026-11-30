@@ -130,7 +130,7 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			if (coordinate.x == 98)
@@ -142,6 +142,7 @@ namespace
 				throw std::runtime_error("Expected standard exception");
 			}
 			data.value(coordinate) = data.seed + coordinate.x + coordinate.y + coordinate.z;
+			co_return;
 		}
 	};
 
@@ -166,12 +167,13 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			_entered.set_value();
 			_release.wait();
 			data.value(coordinate) = data.seed;
+			co_return;
 		}
 	};
 

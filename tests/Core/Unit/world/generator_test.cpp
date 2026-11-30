@@ -176,7 +176,7 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &chunk = data.chunk(coordinate);
@@ -192,6 +192,7 @@ namespace
 			{
 				data.trace->push_back(_number);
 			}
+			co_return;
 		}
 	};
 
@@ -221,7 +222,7 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
 			++calls;
 			if (failure == Failure::Sparkle)
@@ -229,6 +230,7 @@ namespace
 				throw spk::Exception("pass rejected generation");
 			}
 			throw std::runtime_error("pass execution failed");
+			co_return;
 		}
 	};
 
@@ -250,9 +252,10 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
 			++calls;
+			co_return;
 		}
 	};
 
@@ -280,8 +283,9 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
+			co_return;
 		}
 	};
 

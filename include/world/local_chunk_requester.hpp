@@ -27,9 +27,7 @@ namespace spk::World
 
 		[[nodiscard]] typename ChunkRequester<TChunk>::Answer request(const ChunkCoordinate &coordinate) override
 		{
-			return _workerPool.submit([generator = &_generator, coordinate]() {
-				return generator->generate(coordinate);
-			});
+			return _generator.generateAsync(_workerPool, coordinate);
 		}
 	};
 }

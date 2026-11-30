@@ -1,4 +1,5 @@
 #pragma once
+#include "system/services.hpp"
 #include "threading/task_group.hpp"
 #include "world/chunk_coordinate.hpp"
 #include "world/generation_state.hpp"
@@ -26,17 +27,18 @@ namespace spk::World
 			{
 				return 0;
 			}
-			virtual void apply(const ChunkCoordinate &coordinate, Context &context) = 0;
+			virtual Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) = 0;
 		};
 		class ColumnPass : public Pass
 		{
 		protected:
-			virtual void _applyColumn(const Vector2Int &coordinate, Context &context) = 0;
+			virtual Task<void>::Routine _applyColumn(const Vector2Int &coordinate, Context &context) = 0;
 
 		public:
-			void apply(const ChunkCoordinate &coordinate, Context &context) final
+			Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) final
 			{
-				_applyColumn({coordinate.x, coordinate.z}, context);
+				const Vector2Int column{coordinate.x, coordinate.z};
+				co_await _applyColumn(column, context);
 			}
 		};
 
@@ -49,30 +51,106 @@ namespace spk::World
 		};
 		struct Execution
 		{
+			Generator &owner;
 			ChunkCoordinate coordinate;
 			GenerationState chunk;
+			bool prepared = false;
+
+			Execution(Generator &generator, ChunkCoordinate value) :
+				owner(generator),
+				coordinate(value)
+			{
+				const std::scoped_lock lock(owner._admission);
+				++owner._active;
+				owner._generated = true;
+			}
+
+			~Execution()
+			{
+				if (prepared)
+				{
+					owner._cleanGenerationData(coordinate, owner._generationData);
+				}
+				const std::scoped_lock lock(owner._admission);
+				--owner._active;
+			}
 		};
+
+		// Joining dependencies only requires their terminal status. Preserve the
+		// original exception_ptr rather than repeatedly throwing and recapturing it
+		// in coroutine loops (notably LLVM issue #182584 on the Windows ABI).
+		class Completion
+		{
+			GenerationState::Answer _answer;
+
+		public:
+			using CompletionContract = GenerationState::Answer::CompletionContract;
+			using CompletionCallback = GenerationState::Answer::CompletionCallback;
+
+			explicit Completion(GenerationState::Answer answer) :
+				_answer(std::move(answer))
+			{
+			}
+
+			auto status() const noexcept
+			{
+				return _answer.status();
+			}
+
+			auto subscribeToCompletion(CompletionCallback callback) const
+			{
+				return _answer.subscribeToCompletion(std::move(callback));
+			}
+
+			std::exception_ptr get() const
+			{
+				return _answer.status() == Task<void>::Status::Failed ? _answer.failure() : std::exception_ptr{};
+			}
+		};
+
+		static std::exception_ptr _generationFailure(const std::exception_ptr &failure)
+		{
+			try
+			{
+				std::rethrow_exception(failure);
+			} catch (const Exception &)
+			{
+				return failure;
+			} catch (...)
+			{
+				return std::make_exception_ptr(Exception("Chunk generation failed", failure));
+			}
+		}
 
 	public:
 		class Context
 		{
 			friend class Generator;
 			Generator &_generator;
-			Execution &_execution;
+			std::shared_ptr<Execution> _execution;
+			WorkerPool &_pool;
 			Mask _dependencies;
 			std::vector<GenerationState::Answer> _answers;
-			Context(Generator &generator, Execution &execution, Mask dependencies) :
+			Context(Generator &generator, std::shared_ptr<Execution> execution, WorkerPool &pool, Mask dependencies) :
 				_generator(generator),
-				_execution(execution),
+				_execution(std::move(execution)),
+				_pool(pool),
 				_dependencies(dependencies)
 			{
 			}
-			void _finish()
+			Task<std::exception_ptr>::Routine _finish()
 			{
+				std::exception_ptr failure;
 				for (const auto &answer : _answers)
 				{
-					answer.get();
+					const Completion completion(answer);
+					auto childFailure = co_await completion;
+					if (!failure)
+					{
+						failure = std::move(childFailure);
+					}
 				}
+				co_return failure;
 			}
 			template <typename Coordinate>
 			auto _request(std::span<const Coordinate> coordinates, Mask mask)
@@ -82,6 +160,12 @@ namespace spk::World
 					throw Exception("Requested undeclared generation dependency");
 				}
 				TaskGroup<void> group;
+				const auto passCount = _generator._passes.size();
+				if (passCount != 0 && coordinates.size() > (_answers.max_size() - _answers.size()) / passCount)
+				{
+					throw Exception("Too many generation dependencies");
+				}
+				_answers.reserve(_answers.size() + coordinates.size() * passCount);
 				for (const auto &coordinate : coordinates)
 				{
 					for (const auto &producer : _generator._passes)
@@ -103,23 +187,16 @@ namespace spk::World
 						{
 							target = coordinate;
 						}
-						if (!producer.column && target != _execution.coordinate)
+						if (!producer.column && target != _execution->coordinate)
 						{
 							throw Exception("Chunk scratch is available only for the requested chunk");
 						}
-						auto answer = _generator._request(producer, target, _execution, producer.column);
+						auto answer = _generator._request(producer, target, _execution, _pool);
 						if (!answer)
 						{
 							continue;
 						}
-						try
-						{
-							_answers.push_back(*answer);
-						} catch (...)
-						{
-							answer->wait();
-							throw;
-						}
+						_answers.push_back(*answer);
 						group.add(*answer);
 					}
 				}
@@ -128,13 +205,7 @@ namespace spk::World
 
 		public:
 			Context(const Context &) = delete;
-			~Context()
-			{
-				for (const auto &answer : _answers)
-				{
-					answer.wait();
-				}
-			}
+			~Context() = default;
 			TGenerationData &data() const noexcept
 			{
 				return _generator._generationData;
@@ -184,45 +255,53 @@ namespace spk::World
 			}
 		}
 
-		std::optional<GenerationState::Answer> _request(const Producer &producer, ChunkCoordinate coordinate, Execution &execution, bool asynchronous)
+		Task<void>::Routine _runStage(const Producer &producer, ChunkCoordinate coordinate, std::shared_ptr<Execution> execution, WorkerPool &pool)
+		{
+			for (const auto &input : _passes)
+			{
+				if (input.output & producer.dependencies)
+				{
+					if (auto answer = _request(input, coordinate, execution, pool))
+					{
+						const Completion completion(*answer);
+						if (auto failure = co_await completion)
+						{
+							std::rethrow_exception(failure);
+						}
+					}
+				}
+			}
+			Context context(*this, execution, pool, producer.dependencies);
+			std::exception_ptr failure;
+			try
+			{
+				co_await producer.pass->apply(coordinate, context);
+			} catch (...)
+			{
+				failure = std::current_exception();
+			}
+			auto dependencyFailure = co_await context._finish();
+			if (!failure)
+			{
+				failure = std::move(dependencyFailure);
+			}
+			if (failure)
+			{
+				std::rethrow_exception(failure);
+			}
+		}
+
+		std::optional<GenerationState::Answer> _request(const Producer &producer, ChunkCoordinate coordinate, const std::shared_ptr<Execution> &execution, WorkerPool &pool)
 		{
 			if (producer.column)
 			{
 				coordinate.y = 0;
 			}
-			return _state(producer, coordinate, execution).request(producer.output, asynchronous, [this, &producer, coordinate, &execution] {
-				for (const auto &input : _passes)
-				{
-					if (input.output & producer.dependencies)
-					{
-						if (auto answer = _request(input, coordinate, execution, false))
-						{
-							answer->get();
-						}
-					}
-				}
-				Context context(*this, execution, producer.dependencies);
-				producer.pass->apply(coordinate, context);
-				context._finish();
+			return _state(producer, coordinate, *execution).request(producer.output, pool, execution, [this, &producer, coordinate, execution, &pool] {
+				return _runStage(producer, coordinate, execution, pool);
 			});
 		}
 
-		struct Admission
-		{
-			Generator &owner;
-			explicit Admission(Generator &generator) :
-				owner(generator)
-			{
-				const std::scoped_lock lock(owner._admission);
-				++owner._active;
-				owner._generated = true;
-			}
-			~Admission()
-			{
-				const std::scoped_lock lock(owner._admission);
-				--owner._active;
-			}
-		};
 		void _ensureIdle() const
 		{
 			if (_active)
@@ -319,40 +398,62 @@ namespace spk::World
 			return _insert<TPass>(index, std::forward<TArgs>(args)...);
 		}
 
-		[[nodiscard]] std::optional<TChunk> generate(const ChunkCoordinate &coordinate)
+	private:
+		typename Task<std::optional<TChunk>>::Routine _generate(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> *output = nullptr)
 		{
-			Admission admission(*this);
+			using Failure = typename Task<std::optional<TChunk>>::Routine::Failure;
+			auto execution = std::make_shared<Execution>(*this, coordinate);
 			try
 			{
 				if (!_prepareGenerationData(coordinate, _generationData))
 				{
-					return std::nullopt;
+					co_return std::nullopt;
 				}
-				struct Cleanup
-				{
-					Generator &owner;
-					const ChunkCoordinate &coordinate;
-					~Cleanup()
-					{
-						owner._cleanGenerationData(coordinate, owner._generationData);
-					}
-				} cleanup{*this, coordinate};
-				Execution execution{coordinate, {}};
+				execution->prepared = true;
 				for (const auto &producer : _passes)
 				{
-					if (auto answer = _request(producer, coordinate, execution, false))
+					if (auto answer = _request(producer, coordinate, execution, pool))
 					{
-						answer->get();
+						const Completion completion(*answer);
+						if (auto failure = co_await completion)
+						{
+							const auto normalized = _generationFailure(failure);
+							const Failure result(normalized);
+							co_return result;
+						}
 					}
 				}
-				return _instantiateChunk(coordinate, _generationData);
-			} catch (const Exception &)
-			{
-				throw;
+				if (output != nullptr)
+				{
+					output->emplace(_instantiateChunk(coordinate, _generationData));
+					co_return std::nullopt;
+				}
+				co_return _instantiateChunk(coordinate, _generationData);
 			} catch (...)
 			{
-				throw Exception("Chunk generation failed", std::current_exception());
+				const auto captured = std::current_exception();
+				const auto normalized = _generationFailure(captured);
+				const Failure result(normalized);
+				co_return result;
 			}
+		}
+
+	public:
+		[[nodiscard]] typename Task<std::optional<TChunk>>::Answer generateAsync(WorkerPool &pool, ChunkCoordinate coordinate)
+		{
+			return pool.submit(_generate(pool, coordinate));
+		}
+
+		[[nodiscard]] std::optional<TChunk> generate(const ChunkCoordinate &coordinate)
+		{
+			auto &pool = Services::workerPool();
+			if (pool.isWorkerThread())
+			{
+				throw Exception("Use generateAsync and co_await from a generation worker");
+			}
+			std::optional<TChunk> output;
+			(void)pool.submit(_generate(pool, coordinate, &output)).get();
+			return output;
 		}
 	};
 }

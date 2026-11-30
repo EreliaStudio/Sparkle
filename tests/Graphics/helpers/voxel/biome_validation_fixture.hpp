@@ -330,7 +330,7 @@ namespace sparkle_test::biome_validation
 			{
 				return 2;
 			}
-			void _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
+			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
 			{
 				auto &data = context.data();
 				auto &column = data.column(coordinate);
@@ -343,6 +343,7 @@ namespace sparkle_test::biome_validation
 						grid.sample({x, z}) = 4.0f * std::floor(grid.sample({x, z}) / 4.0f);
 					}
 				}
+				co_return;
 			}
 		};
 

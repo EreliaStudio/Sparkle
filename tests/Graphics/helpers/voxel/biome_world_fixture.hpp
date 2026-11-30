@@ -125,7 +125,7 @@ namespace sparkle_test::biome_world
 			{
 				return 2;
 			}
-			void _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
+			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
 			{
 				auto &data = context.data();
 				auto &column = data.column(coordinate);
@@ -140,6 +140,7 @@ namespace sparkle_test::biome_world
 						grid.sample({x, z}) = std::lerp(grid.sample({x, z}), 7.0f, weight);
 					}
 				}
+				co_return;
 			}
 		};
 

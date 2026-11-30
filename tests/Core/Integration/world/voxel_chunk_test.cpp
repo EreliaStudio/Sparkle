@@ -89,7 +89,7 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
@@ -110,6 +110,7 @@ namespace
 					}
 				}
 			}
+			co_return;
 		}
 	};
 
@@ -124,7 +125,7 @@ namespace
 		{
 			return 0;
 		}
-		void apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
@@ -140,6 +141,7 @@ namespace
 					volume.set(spk::Vector3UInt(Chunk::worldToLocalCoordinate(world)), 2);
 				}
 			}
+			co_return;
 		}
 	};
 

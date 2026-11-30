@@ -152,12 +152,12 @@ jobs:
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^Stress$'
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit stress-results.xml
-      - name: Repeat concurrent networking workload
+      - name: Repeat concurrent workloads
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatConcurrency$'
           --repeat until-fail:20 --output-on-failure --no-tests=error --timeout 120
-      - name: Repeat deterministic randomized network workload
+      - name: Repeat deterministic randomized workloads
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatRandomized$'
@@ -195,22 +195,17 @@ jobs:
         continue-on-error: true
         with:
           scope: ${{ github.job }}
-      - name: Locate Windows sanitizer runtime
-        if: runner.os == 'Windows'
-        run: |
-          $resource = (clang-cl -print-resource-dir).Trim()
-          $runtime = Join-Path $resource 'lib/windows'
-          "LIB=$env:LIB;$runtime" >> $env:GITHUB_ENV
-          $symbolizer = Join-Path (Split-Path (Get-Command clang-cl).Source) 'llvm-symbolizer.exe'
-          if (Test-Path $symbolizer) { "ASAN_SYMBOLIZER_PATH=$symbolizer" >> $env:GITHUB_ENV }
-      - name: Configure Windows AddressSanitizer
+      # Use the platform-native sanitizer on Windows; Clang remains the Linux
+      # sanitizer and the Windows functional/coverage compiler. SPK-41 diagnostics
+      # found Windows Clang ASan exception-unwind crashes not reproduced by MSVC ASan.
+      - name: Configure native MSVC AddressSanitizer (Windows)
         if: runner.os == 'Windows'
         run: >-
           cmake -S . -B build/asan -G Ninja
-          -DCMAKE_CXX_COMPILER=clang-cl
+          -DCMAKE_CXX_COMPILER=cl
           -DCMAKE_BUILD_TYPE=Release
           '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
-          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /wholearchive:clang_rt.asan-x86_64.lib /wholearchive:clang_rt.asan_cxx-x86_64.lib'
+          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO'
           '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=x64-windows-static
@@ -235,11 +230,12 @@ jobs:
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Build sanitized Core tests
+        id: build-sanitized-core
         run: cmake --build build/asan --target SparkleCoreTestSuite --parallel 4
       - name: Run memory-safety tests (Windows)
         if: runner.os == 'Windows'
         env:
-          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:detect_odr_violation=0:fast_unwind_on_malloc=0:windows_hook_rtl_allocators=false
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
         run: >-
           ctest --test-dir build/asan
           -L '^MemorySafety$'

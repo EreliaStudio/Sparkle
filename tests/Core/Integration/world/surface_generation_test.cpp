@@ -274,17 +274,18 @@ TEST(SurfaceGenerationTest, ConcurrentRequestsShareOneWeightedColumnUntilFlush)
 	const Coordinate upper{-1, 1, 2};
 	DistributionPass distribution;
 	ColumnCombination combination(ColumnCombinationBase::Combination::Weighted);
+	spk::WorkerPool pool(2);
 	const auto generate = [&](const Coordinate &coordinate) {
 		data.prepareChunk(coordinate, {16, 16, 16});
 		auto &state = data.column(coordinate).generation;
 		const spk::Vector2Int source{coordinate.x, coordinate.z};
-		if (auto result = state.request(1, false, [&] {
+		if (auto result = state.request(1, pool, {}, [&] {
 				distribution.compute(source, data);
 			}))
 		{
 			result->get();
 		}
-		if (auto result = state.request(2, false, [&] {
+		if (auto result = state.request(2, pool, {}, [&] {
 				combination.compute(source, data);
 			}))
 		{
@@ -326,7 +327,8 @@ TEST(SurfaceGenerationTest, FailedColumnBuildCanBeRetried)
 	data.prepareChunk(coordinate, {16, 16, 16});
 	EXPECT_FALSE(std::as_const(data).column(coordinate).heights);
 	auto &state = data.column(coordinate).generation;
-	auto failed = state.request(1, false, [] {
+	spk::WorkerPool pool(1);
+	auto failed = state.request(1, pool, {}, [] {
 		throw spk::Exception("injected");
 	});
 	ASSERT_TRUE(failed);
@@ -334,11 +336,11 @@ TEST(SurfaceGenerationTest, FailedColumnBuildCanBeRetried)
 	EXPECT_FALSE(state.hasMask(1));
 	data.cleanChunk(coordinate);
 	data.prepareChunk(coordinate, {16, 16, 16});
-	state.request(1, false, [&] {
+	state.request(1, pool, {}, [&] {
 			 distribution.compute({}, data);
 		 })
 		->get();
-	state.request(2, false, [&] {
+	state.request(2, pool, {}, [&] {
 			 combination.compute({}, data);
 		 })
 		->get();
