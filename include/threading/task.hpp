@@ -278,6 +278,15 @@ namespace spk
 				}
 			}
 
+			void get() const
+			{
+				wait();
+				if (status() == Status::Failed)
+				{
+					std::rethrow_exception(_state->failure);
+				}
+			}
+
 			[[nodiscard]] std::exception_ptr failure() const
 			{
 				if (status() != Status::Failed)

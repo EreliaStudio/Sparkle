@@ -120,7 +120,7 @@ namespace
 				}
 			}
 		}
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	// A single mesh containing cube, slab, slope and stair cells validates both
@@ -154,7 +154,7 @@ namespace
 				volume.set({x, 0, z}, (x + z) % 4 + 1, directions[z]);
 			}
 		}
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Palette palette(const Atlas &atlas, std::uint32_t tile)

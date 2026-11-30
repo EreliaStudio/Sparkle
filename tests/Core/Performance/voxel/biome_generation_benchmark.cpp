@@ -1,0 +1,190 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <numeric>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "../../../Common/voxel/biome_showcase_generation.hpp"
+
+namespace
+{
+	namespace showcase = sparkle_test::biome_showcase;
+	using Coordinate = showcase::terrain::Coordinate;
+	using Chunk = showcase::terrain::Chunk;
+	using Clock = std::chrono::steady_clock;
+	using Generator = showcase::Generator;
+
+	constexpr double TargetMilliseconds = 1.0;
+	constexpr std::size_t Repeats = 5;
+
+	struct VolumeSample
+	{
+		std::array<spk::Voxel::Volume::PackedCell::Storage, 4096> cells{};
+		std::size_t prefabVoxels = 0;
+
+		bool operator==(const VolumeSample &) const = default;
+	};
+
+	VolumeSample sample(const Chunk &chunk)
+	{
+		VolumeSample result;
+		std::size_t index = 0;
+		for (unsigned z = 0; z < 16; ++z)
+		{
+			for (unsigned y = 0; y < 16; ++y)
+			{
+				for (unsigned x = 0; x < 16; ++x)
+				{
+					const auto raw = chunk.volume().atRaw({x, y, z});
+					result.cells[index++] = raw;
+					result.prefabVoxels += spk::Voxel::Volume::PackedCell::definitionId(raw) > showcase::Snow;
+				}
+			}
+		}
+		return result;
+	}
+
+	void report(const std::string &name, std::vector<double> timings)
+	{
+		std::sort(timings.begin(), timings.end());
+		const double median = timings[timings.size() / 2];
+		const double p95 = timings[(timings.size() * 95 + 99) / 100 - 1];
+		const double maximum = timings.back();
+		const double mean = std::accumulate(timings.begin(), timings.end(), 0.0) / timings.size();
+		const auto overBudget = std::count_if(timings.begin(), timings.end(), [](double duration) {
+			return duration > TargetMilliseconds;
+		});
+		std::cout << std::fixed << std::setprecision(3)
+				  << "[Generation] " << name << " | samples=" << timings.size()
+				  << " | mean=" << mean << " ms | median=" << median << " ms | p95=" << p95
+				  << " ms | max=" << maximum << " ms | over 1 ms=" << overBudget << '\n';
+		::testing::Test::RecordProperty(name + "_mean_ms", std::to_string(mean));
+		::testing::Test::RecordProperty(name + "_median_ms", std::to_string(median));
+		::testing::Test::RecordProperty(name + "_p95_ms", std::to_string(p95));
+		::testing::Test::RecordProperty(name + "_max_ms", std::to_string(maximum));
+		::testing::Test::RecordProperty(name + "_over_budget", std::to_string(overBudget));
+	}
+
+	void measure(Generator &generator, std::span<const Coordinate> coordinates, bool expectPrefabs, bool everyChunk = false)
+	{
+		std::vector<double> cold, warm;
+		std::size_t prefabVoxels = 0;
+		for (const auto &coordinate : coordinates)
+		{
+			generator.flush();
+			const auto reference = generator.generate(coordinate);
+			ASSERT_TRUE(reference);
+			const auto expected = sample(*reference);
+			prefabVoxels += expected.prefabVoxels;
+			if (everyChunk)
+			{
+				EXPECT_GT(expected.prefabVoxels, 0u);
+			}
+			for (std::size_t repeat = 0; repeat < Repeats; ++repeat)
+			{
+				// Reset column data outside the timed interval. Worker services and
+				// the asset registry stay initialized, as they do during streaming.
+				generator.flush();
+				auto start = Clock::now();
+				const auto first = generator.generate(coordinate);
+				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+				ASSERT_TRUE(first);
+				EXPECT_TRUE(sample(*first) == expected);
+
+				start = Clock::now();
+				const auto second = generator.generate(coordinate);
+				warm.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+				ASSERT_TRUE(second);
+				EXPECT_TRUE(sample(*second) == expected);
+			}
+		}
+		EXPECT_EQ(prefabVoxels > 0, expectPrefabs);
+		::testing::Test::RecordProperty("prefab_voxels", std::to_string(prefabVoxels));
+		report("cold", std::move(cold));
+		report("warm", std::move(warm));
+	}
+
+	void measureLandscape(showcase::Landscape type, bool prefabs, int maximumY)
+	{
+		const auto definitions = showcase::registry();
+		Generator generator(definitions, type, Generator::Settings{.prefabs = prefabs});
+		std::vector<Coordinate> coordinates;
+		for (const int x : {-2, 0, 1})
+		{
+			for (const int z : {-1, 1})
+			{
+				for (int y = 0; y <= maximumY; ++y)
+				{
+					coordinates.push_back({x, y, z});
+				}
+			}
+		}
+		measure(generator, coordinates, prefabs);
+	}
+
+	void measureStone(bool neighbor)
+	{
+		const auto definitions = showcase::registry();
+		const spk::Vector2Int source{neighbor ? 1 : 0, 0};
+		const showcase::Distribution::Rule rule{
+			.id = 1,
+			.choices = {{showcase::stone(5, showcase::Pebble), 1}},
+			.spacing = {16, 16},
+			.offset = {neighbor ? 0 : 8, 8},
+			.probability = 1,
+			.rotations = {showcase::Distribution::Orientation::XPositive}};
+		Generator generator(definitions, showcase::Landscape::Plains, Generator::Settings{.region = showcase::Distribution::Region{source, source}, .rule = rule});
+		const std::array coordinates{Coordinate{0, 0, 0}};
+		// In the neighbor case there is no permitted source in the target
+		// column, so any resulting prefab voxel must originate externally.
+		measure(generator, coordinates, true, true);
+	}
+}
+
+TEST(VoxelGenerationBenchmark, PlainsTerrainOnly)
+{
+	measureLandscape(showcase::Landscape::Plains, false, 0);
+}
+
+TEST(VoxelGenerationBenchmark, PlainsLocalPrefab)
+{
+	measureStone(false);
+}
+
+TEST(VoxelGenerationBenchmark, PlainsExternalPrefab)
+{
+	measureStone(true);
+}
+
+TEST(VoxelGenerationBenchmark, PlainsStandardScenery)
+{
+	measureLandscape(showcase::Landscape::Plains, true, 1);
+}
+
+TEST(VoxelGenerationBenchmark, CanyonStandardScenery)
+{
+	measureLandscape(showcase::Landscape::Canyon, true, 3);
+}
+
+TEST(VoxelGenerationBenchmark, PeaksStandardScenery)
+{
+	measureLandscape(showcase::Landscape::Peaks, true, 4);
+}
+
+TEST(VoxelGenerationBenchmark, MixedStandardScenery)
+{
+	measureLandscape(showcase::Landscape::Mixed, true, 4);
+}
+
+TEST(VoxelGenerationBenchmark, VolcanoStandardScenery)
+{
+	measureLandscape(showcase::Landscape::Volcano, true, 4);
+}

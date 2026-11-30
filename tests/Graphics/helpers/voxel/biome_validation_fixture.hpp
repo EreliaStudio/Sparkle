@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "voxel_world_fixture.hpp"
@@ -127,8 +128,9 @@ namespace sparkle_test::biome_validation
 		}
 
 	public:
-		Biome(Settings settings, std::uint32_t surfaceID, float altitudeOffset, std::uint32_t seed)
+		Biome(Settings settings, std::uint32_t surfaceID, float altitudeOffset, std::uint32_t seed, PrefabRuleContainer rules = {})
 		{
+			prefabRules() = std::move(rules);
 			float altitude = 28.0f + altitudeOffset;
 			if (settings.height == Height::BelowZero)
 			{
@@ -320,8 +322,17 @@ namespace sparkle_test::biome_validation
 		class Terrace final : public spk::World::SurfacePass<voxel_world::Chunk, Data>
 		{
 		public:
-			void _applySurface(const spk::Vector2Int &coordinate, Data &data) override
+			std::uint64_t mask() const override
 			{
+				return 16;
+			}
+			std::uint64_t dependencyMask() const override
+			{
+				return 2;
+			}
+			void _applyColumn(const spk::Vector2Int &coordinate, typename Base::Context &context) override
+			{
+				auto &data = context.data();
 				auto &column = data.column(coordinate);
 				auto &grid = *column.heights;
 				const auto layout = grid.sampleSize();
@@ -338,11 +349,11 @@ namespace sparkle_test::biome_validation
 		spk::World::Biome::Registry _biomes;
 
 	public:
-		Generator(const voxel_world::Registry &registry, Settings settings)
+		Generator(const voxel_world::Registry &registry, Settings settings, std::map<std::string, Biome::PrefabRuleContainer> rules = {})
 		{
-			_biomes.add<Biome>("first", settings, 1, 0, 107);
-			_biomes.add<Biome>("second", settings, 4, -12, 211);
-			_biomes.add<Biome>("third", settings, 3, -5, 317);
+			_biomes.add<Biome>("first", settings, 1, 0, 107, std::move(rules["first"]));
+			_biomes.add<Biome>("second", settings, 4, -12, 211, std::move(rules["second"]));
+			_biomes.add<Biome>("third", settings, 3, -5, 317, std::move(rules["third"]));
 			this->bind(&_biomes);
 			this->bind(&registry);
 			this->template addPass<PlacementPass>(settings);

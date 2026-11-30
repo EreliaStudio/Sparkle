@@ -77,12 +77,21 @@ namespace
 		return builder.build();
 	}
 
-	[[nodiscard]] Volume single(const Definition &definition, Shape::Orientation orientation = {})
+	struct FixtureVolume
+	{
+		Volume volume;
+		Definition::Registry definitions;
+		Geometry bake(const Mesher &mesher = Mesher{}) const
+		{
+			return mesher.bake(volume, definitions);
+		}
+	};
+	[[nodiscard]] FixtureVolume single(const Definition &definition, Shape::Orientation orientation = {})
 	{
 		Volume::Builder builder({1, 1, 1});
-		builder.bind(registry({definition}));
+		const auto definitions = registry({definition});
 		builder.set({0, 0, 0}, 1, orientation.horizontal, orientation.vertical);
-		return builder.build();
+		return {builder.build(), definitions};
 	}
 
 	[[nodiscard]] Position neighbor(Face face)
@@ -93,7 +102,7 @@ namespace
 		return result;
 	}
 
-	[[nodiscard]] Volume pair(
+	[[nodiscard]] FixtureVolume pair(
 		const Definition &source,
 		Shape::Orientation sourceOrientation,
 		const Definition &blocker,
@@ -101,10 +110,10 @@ namespace
 		Face face)
 	{
 		Volume::Builder builder({3, 3, 3});
-		builder.bind(registry({source, blocker}));
+		const auto definitions = registry({source, blocker});
 		builder.set({1, 1, 1}, 1, sourceOrientation.horizontal, sourceOrientation.vertical);
 		builder.set(neighbor(face), 2, blockerOrientation.horizontal, blockerOrientation.vertical);
-		return builder.build();
+		return {builder.build(), definitions};
 	}
 
 	[[nodiscard]] std::vector<Geometry::Vertex> vertices(const Geometry::SurfaceMesh &mesh)
@@ -374,7 +383,7 @@ namespace
 		std::optional<Face> onlyFace;
 
 	protected:
-		[[nodiscard]] OutsideCell outsideCell(Position, Face face) const override
+		[[nodiscard]] OutsideCell outsideCell(Position, Face face, const Definition::Registry &) const override
 		{
 			if (onlyFace && face != *onlyFace)
 			{
@@ -395,7 +404,7 @@ TEST(MesherGeometry, StandaloneShapesProduceExactShadowSurfacesInEveryOrientatio
 		for (const auto orientation : Orientations)
 		{
 			SCOPED_TRACE(::testing::Message() << Names[i] << " orientation " << static_cast<unsigned>(orientation.horizontal) << "/" << static_cast<unsigned>(orientation.vertical));
-			const Geometry model = Mesher().bake(single(definition(shape, "stone_"), orientation));
+			const Geometry model = single(definition(shape, "stone_"), orientation).bake();
 			EXPECT_EQ(model.opaqueMesh().indexCount(), ExpectedIndices[i]);
 			EXPECT_TRUE(model.transparentMesh().empty());
 			EXPECT_EQ(model.depthMesh().indexCount(), ExpectedIndices[i]);
@@ -419,10 +428,10 @@ TEST(MesherGeometry, IsolatedInteriorCellMatchesTranslatedStandaloneGeometry)
 				SCOPED_TRACE(::testing::Message() << name << " orientation " << static_cast<unsigned>(orientation.horizontal) << "/" << static_cast<unsigned>(orientation.vertical) << " opacity " << opacity);
 				const Definition material = uniformDefinition(shape, "isolated", opacity);
 				Volume::Builder builder({3, 3, 3});
-				builder.bind(registry({material}));
+				const auto definitions = registry({material});
 				builder.set({1, 1, 1}, 1, orientation.horizontal, orientation.vertical);
-				const Geometry interior = Mesher().bake(builder.build());
-				const Geometry standalone = Mesher().bake(single(material, orientation));
+				const Geometry interior = Mesher().bake(builder.build(), definitions);
+				const Geometry standalone = single(material, orientation).bake();
 				ASSERT_EQ(interior.materialSlots().size(), standalone.materialSlots().size());
 				for (std::size_t index = 0; index < interior.materialSlots().size(); ++index)
 				{
@@ -458,7 +467,7 @@ TEST(MesherGeometry, AdjacentCubesHaveNoInternalShadowFacesInAnyDirection)
 	for (const Face face : Faces)
 	{
 		SCOPED_TRACE(static_cast<unsigned>(face));
-		const Geometry model = Mesher().bake(pair(definition(cube, "source_"), {}, definition(cube, "other_"), {}, face));
+		const Geometry model = pair(definition(cube, "source_"), {}, definition(cube, "other_"), {}, face).bake();
 		EXPECT_EQ(model.opaqueMesh().indexCount(), 60u);
 		EXPECT_EQ(model.depthMesh().indexCount(), 36u);
 		EXPECT_NEAR(shadowArea(model), 10.0f, 1.0e-5f);
@@ -472,7 +481,7 @@ TEST(MesherGeometry, SolidMixedMaterialChunkCollapsesToTwelveShadowTriangles)
 {
 	const auto cube = fixture("cube");
 	Volume::Builder builder({16, 16, 16});
-	builder.bind(registry({definition(cube, "stone_"), definition(cube, "grass_")}));
+	const auto definitions = registry({definition(cube, "stone_"), definition(cube, "grass_")});
 	for (std::uint32_t z = 0; z < 16; ++z)
 	{
 		for (std::uint32_t y = 0; y < 16; ++y)
@@ -483,7 +492,7 @@ TEST(MesherGeometry, SolidMixedMaterialChunkCollapsesToTwelveShadowTriangles)
 			}
 		}
 	}
-	const Geometry model = Mesher().bake(builder.build());
+	const Geometry model = Mesher().bake(builder.build(), definitions);
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 6u * 16u * 16u * 6u);
 	EXPECT_EQ(model.depthMesh().indexCount(), 36u);
 	EXPECT_NEAR(shadowArea(model), 1536.0f, 1.0e-4f);
@@ -506,7 +515,7 @@ TEST(MesherGeometry, GreedyMaskMergesNonAlignedRowsAcrossWordBoundaries)
 {
 	const auto stone = definition(fixture("cube"), "stone_");
 	Volume::Builder builder({65, 2, 3});
-	builder.bind(registry({stone}));
+	const auto definitions = registry({stone});
 	for (std::uint32_t z = 0; z < 3; ++z)
 	{
 		for (std::uint32_t y = 0; y < 2; ++y)
@@ -517,7 +526,7 @@ TEST(MesherGeometry, GreedyMaskMergesNonAlignedRowsAcrossWordBoundaries)
 			}
 		}
 	}
-	const Geometry model = Mesher().bake(builder.build());
+	const Geometry model = Mesher().bake(builder.build(), definitions);
 	EXPECT_EQ(model.depthMesh().indexCount(), 36u);
 	EXPECT_NEAR(shadowArea(model), 662.0f, 1.0e-4f);
 	EXPECT_NEAR(shadowArea(model), visualArea(model.opaqueMesh()), 1.0e-4f);
@@ -529,7 +538,7 @@ TEST(MesherGeometry, SimplifiedShadowSurfacePreservesHoleAndWinding)
 {
 	const auto stone = definition(fixture("cube"), "stone_");
 	Volume::Builder builder({3, 1, 3});
-	builder.bind(registry({stone}));
+	const auto definitions = registry({stone});
 	for (std::uint32_t z = 0; z < 3; ++z)
 	{
 		for (std::uint32_t x = 0; x < 3; ++x)
@@ -540,7 +549,7 @@ TEST(MesherGeometry, SimplifiedShadowSurfacePreservesHoleAndWinding)
 			}
 		}
 	}
-	const Geometry model = Mesher().bake(builder.build());
+	const Geometry model = Mesher().bake(builder.build(), definitions);
 	EXPECT_LT(model.depthMesh().indexCount(), model.opaqueMesh().indexCount());
 	EXPECT_NEAR(shadowArea(model), 32.0f, 1.0e-5f);
 	const auto positions = model.depthMesh().vertices();
@@ -575,10 +584,10 @@ TEST(MesherGeometry, AirGapPreservesBothIndependentCubeShadowSurfaces)
 {
 	const auto stone = definition(fixture("cube"), "stone_");
 	Volume::Builder builder({3, 1, 1});
-	builder.bind(registry({stone}));
+	const auto definitions = registry({stone});
 	builder.set({0, 0, 0}, 1);
 	builder.set({2, 0, 0}, 1);
-	const Geometry model = Mesher().bake(builder.build());
+	const Geometry model = Mesher().bake(builder.build(), definitions);
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 72u);
 	EXPECT_NEAR(shadowArea(model), 12.0f, 1.0e-5f);
 	expectShadowGeometryMatchesOpaque(model);
@@ -588,7 +597,7 @@ TEST(MesherGeometry, HalfHeightSlabClipsCubeShadowBoundary)
 {
 	const auto cube = definition(fixture("cube"), "source_");
 	const auto slab = definition(fixture("slab"), "blocker_");
-	const Geometry model = Mesher().bake(pair(cube, {}, slab, {}, Face::PositiveX));
+	const Geometry model = pair(cube, {}, slab, {}, Face::PositiveX).bake();
 	EXPECT_NEAR(generatedBoundaryArea(model, Face::PositiveX), 0.5f, 1.0e-5f);
 	EXPECT_NEAR(shadowArea(model), 9.0f, 1.0e-5f);
 	expectValidTriangles(model, model.opaqueMesh(), 1.0f);
@@ -601,7 +610,7 @@ TEST(MesherGeometry, MixedMaterialOpacityCastsOnlyOpaqueFaces)
 	mapping.emplace("side", Definition::Slot{"glass", 0.25f});
 	mapping.emplace("top", Definition::Slot{"roof", 1.0f});
 	mapping.emplace("bottom", Definition::Slot{"floor", 1.0f});
-	const Geometry model = Mesher().bake(single(Definition(fixture("cube"), std::move(mapping))));
+	const Geometry model = single(Definition(fixture("cube"), std::move(mapping))).bake();
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 12u);
 	EXPECT_EQ(model.transparentMesh().indexCount(), 24u);
 	EXPECT_EQ(model.depthMesh().indexCount(), 12u);
@@ -617,7 +626,7 @@ TEST(MesherGeometry, TransparentNeighborDoesNotOccludeOpaqueShadow)
 	const Shape cube = fixture("cube");
 	const auto stone = definition(cube, "stone_");
 	const auto glass = definition(cube, "glass_", 0.5f);
-	const Geometry model = Mesher().bake(pair(stone, {}, glass, {}, Face::PositiveX));
+	const Geometry model = pair(stone, {}, glass, {}, Face::PositiveX).bake();
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 36u);
 	EXPECT_EQ(model.transparentMesh().indexCount(), 30u);
 	EXPECT_NEAR(shadowArea(model), 6.0f, 1.0e-5f);
@@ -634,7 +643,7 @@ TEST(MesherGeometry, MatchingTranslucentNeighborsCullTheirSharedFaces)
 	{
 		SCOPED_TRACE(static_cast<unsigned>(face));
 		const auto volume = pair(glass, {}, glass, {}, face);
-		const Geometry model = Mesher().bake(volume);
+		const Geometry model = volume.bake();
 		EXPECT_TRUE(model.opaqueMesh().empty());
 		EXPECT_TRUE(model.depthMesh().empty());
 		EXPECT_EQ(model.transparentMesh().indexCount(), 60u);
@@ -645,7 +654,7 @@ TEST(MesherGeometry, MatchingTranslucentNeighborsCullTheirSharedFaces)
 		Occlusion::Cache cache;
 		Mesher cached;
 		cached.attachCache(cache);
-		expectEqual(model, cached.bake(volume));
+		expectEqual(model, volume.bake(cached));
 	}
 }
 
@@ -654,7 +663,7 @@ TEST(MesherGeometry, DifferentTranslucentMaterialsRetainInternalFaces)
 	const auto cube = fixture("cube");
 	const auto blue = uniformDefinition(cube, "blue_glass", 0.5f);
 	const auto green = uniformDefinition(cube, "green_glass", 0.5f);
-	const Geometry model = Mesher().bake(pair(blue, {}, green, {}, Face::PositiveY));
+	const Geometry model = pair(blue, {}, green, {}, Face::PositiveY).bake();
 	EXPECT_TRUE(model.opaqueMesh().empty());
 	EXPECT_TRUE(model.depthMesh().empty());
 	EXPECT_EQ(model.transparentMesh().indexCount(), 72u);
@@ -666,7 +675,7 @@ TEST(MesherGeometry, MatchingTranslucentSlabClipsOnlyCoveredInterface)
 {
 	const auto cube = uniformDefinition(fixture("cube"), "glass", 0.5f);
 	const auto slab = uniformDefinition(fixture("slab"), "glass", 0.5f);
-	const Geometry model = Mesher().bake(pair(cube, {}, slab, {}, Face::PositiveX));
+	const Geometry model = pair(cube, {}, slab, {}, Face::PositiveX).bake();
 	EXPECT_TRUE(model.opaqueMesh().empty());
 	EXPECT_TRUE(model.depthMesh().empty());
 	EXPECT_NEAR(visualArea(model.transparentMesh()), 9.0f, 1.0e-5f);
@@ -675,7 +684,7 @@ TEST(MesherGeometry, MatchingTranslucentSlabClipsOnlyCoveredInterface)
 
 TEST(MesherGeometry, CompletelyTransparentGeometryProducesNoShadow)
 {
-	const Geometry model = Mesher().bake(single(definition(fixture("stair"), "invisible_", 0.0f)));
+	const Geometry model = single(definition(fixture("stair"), "invisible_", 0.0f)).bake();
 	EXPECT_TRUE(model.opaqueMesh().empty());
 	EXPECT_TRUE(model.depthMesh().empty());
 	EXPECT_EQ(model.transparentMesh().indexCount(), 60u);
@@ -693,7 +702,7 @@ TEST(MesherGeometry, ExternalOpaqueBoundaryRemovesOnlyItsOwnShadowFace)
 	{
 		SCOPED_TRACE(static_cast<unsigned>(face));
 		mesher.onlyFace = face;
-		const Geometry model = mesher.bake(source);
+		const Geometry model = source.bake(mesher);
 		EXPECT_EQ(model.depthMesh().indexCount(), 30u);
 		EXPECT_NEAR(shadowArea(model), 5.0f, 1.0e-5f);
 		expectShadowGeometryMatchesOpaque(model);
@@ -703,7 +712,7 @@ TEST(MesherGeometry, ExternalOpaqueBoundaryRemovesOnlyItsOwnShadowFace)
 TEST(MesherTest, EmptyVolumeBuildsThreeEmptyMeshesAndNoSlots)
 {
 	Volume::Builder builder({3, 2, 1});
-	const auto model = Mesher().bake(builder.build());
+	const auto model = Mesher().bake(builder.build(), Definition::Registry{});
 	EXPECT_TRUE(model.opaqueMesh().empty());
 	EXPECT_TRUE(model.transparentMesh().empty());
 	EXPECT_TRUE(model.depthMesh().empty());
@@ -713,7 +722,7 @@ TEST(MesherTest, EmptyVolumeBuildsThreeEmptyMeshesAndNoSlots)
 
 TEST(MesherTest, CubeHasTwelveTrianglesAndMatchingDepthGeometryWithoutOpenGLContext)
 {
-	const auto model = Mesher().bake(single(definition(fixture("cube"), "stone_")));
+	const auto model = single(definition(fixture("cube"), "stone_")).bake();
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 36u);
 	EXPECT_EQ(model.opaqueMesh().vertexCount(), 36u);
 	EXPECT_TRUE(model.transparentMesh().empty());
@@ -732,7 +741,7 @@ TEST(MesherTest, AdjacentOpaqueCubesCullBothSharedFaces)
 {
 	const Shape cube = fixture("cube");
 	const auto volume = pair(definition(cube, "source_"), {}, definition(cube, "blocker_"), {}, Face::PositiveX);
-	const auto model = Mesher().bake(volume);
+	const auto model = volume.bake();
 	EXPECT_EQ(model.opaqueMesh().indexCount(), 60u);
 	EXPECT_EQ(model.depthMesh().indexCount(), 36u);
 	EXPECT_EQ(generatedBoundaryArea(model, Face::PositiveX), 0.0f);
@@ -743,11 +752,11 @@ TEST(MesherTest, TranslucentPolygonsNeverOccludeOrCastDepth)
 	const Shape cube = fixture("cube");
 	const auto glass = definition(cube, "glass_", 0.5f);
 	const auto stone = definition(cube, "stone_");
-	const auto translucent = Mesher().bake(single(glass));
+	const auto translucent = single(glass).bake();
 	EXPECT_TRUE(translucent.opaqueMesh().empty());
 	EXPECT_EQ(translucent.transparentMesh().indexCount(), 36u);
 	EXPECT_TRUE(translucent.depthMesh().empty());
-	const auto pairModel = Mesher().bake(pair(stone, {}, glass, {}, Face::PositiveX));
+	const auto pairModel = pair(stone, {}, glass, {}, Face::PositiveX).bake();
 	EXPECT_EQ(pairModel.opaqueMesh().indexCount(), 36u);
 	EXPECT_EQ(pairModel.transparentMesh().indexCount(), 30u);
 	EXPECT_EQ(pairModel.depthMesh().indexCount(), 36u);
@@ -757,20 +766,20 @@ TEST(MesherTest, OutsideStatesDoNotAssumeUnknownIsOccluding)
 {
 	ExternalMesher mesher;
 	const auto volume = single(definition(fixture("cube"), "source_"));
-	EXPECT_EQ(mesher.bake(volume).opaqueMesh().indexCount(), 36u);
+	EXPECT_EQ(volume.bake(mesher).opaqueMesh().indexCount(), 36u);
 	mesher.state.state = ExternalMesher::State::Unknown;
-	EXPECT_EQ(mesher.bake(volume).opaqueMesh().indexCount(), 36u);
+	EXPECT_EQ(volume.bake(mesher).opaqueMesh().indexCount(), 36u);
 	mesher.state.state = ExternalMesher::State::Occupied;
 	mesher.state.cell = Cell(definition(fixture("cube"), "outside_"));
-	EXPECT_EQ(mesher.bake(volume).opaqueMesh().indexCount(), 0u);
+	EXPECT_EQ(volume.bake(mesher).opaqueMesh().indexCount(), 0u);
 	for (Face face : Faces)
 	{
 		mesher.onlyFace = face;
-		EXPECT_EQ(mesher.bake(volume).opaqueMesh().indexCount(), 30u);
+		EXPECT_EQ(volume.bake(mesher).opaqueMesh().indexCount(), 30u);
 	}
 	mesher.onlyFace.reset();
 	mesher.state.cell = Cell();
-	EXPECT_EQ(mesher.bake(volume).opaqueMesh().indexCount(), 36u);
+	EXPECT_EQ(volume.bake(mesher).opaqueMesh().indexCount(), 36u);
 }
 
 TEST(MesherTest, GlobalInnerShellRequiresAllSixOpaqueNeighbors)
@@ -782,14 +791,14 @@ TEST(MesherTest, GlobalInnerShellRequiresAllSixOpaqueNeighbors)
 			const Shape cube = fixture("cube");
 			const Shape shape = fixture(name);
 			Volume::Builder builder({3, 3, 3});
-			builder.bind(registry({definition(shape, "source_"), definition(cube, "neighbor_")}));
+			const auto definitions = registry({definition(shape, "source_"), definition(cube, "neighbor_")});
 			builder.set({1, 1, 1}, 1, orientation.horizontal, orientation.vertical);
 			for (const Face face : Faces)
 			{
 				builder.set(neighbor(face), 2);
 			}
 			const Volume sealed = builder.build();
-			const Geometry closed = Mesher().bake(sealed);
+			const Geometry closed = Mesher().bake(sealed, definitions);
 			for (const auto &vertex : vertices(closed.opaqueMesh()))
 			{
 				EXPECT_FALSE(closed.materialSlots()[vertex.materialIndex].name.starts_with("source_"));
@@ -797,7 +806,7 @@ TEST(MesherTest, GlobalInnerShellRequiresAllSixOpaqueNeighbors)
 			Volume::Builder opening(sealed.dimensions());
 			opening.load(sealed);
 			opening.erase(neighbor(Face::PositiveX));
-			const auto open = Mesher().bake(opening.build());
+			const auto open = Mesher().bake(opening.build(), definitions);
 			bool found = false;
 			for (const auto &vertex : vertices(open.opaqueMesh()))
 			{
@@ -815,9 +824,9 @@ TEST(MesherTest, EmptyGeometryKeepsUsedSlotsButNotUnusedDefinitions)
 	const auto hidden = definition(builder.build(), "used_");
 	const auto unused = definition(fixture("cube"), "unused_");
 	Volume::Builder volume({1, 1, 1});
-	volume.bind(registry({hidden, unused}));
+	const auto definitions = registry({hidden, unused});
 	volume.set({0, 0, 0}, 1);
-	const Geometry model = Mesher().bake(volume.build());
+	const Geometry model = Mesher().bake(volume.build(), definitions);
 	EXPECT_TRUE(model.opaqueMesh().empty());
 	EXPECT_TRUE(model.transparentMesh().empty());
 	EXPECT_TRUE(model.depthMesh().empty());
@@ -830,7 +839,7 @@ TEST(MesherTest, SlotOrderMergeCollisionAndHiddenSlotPreservation)
 	const Shape cube = fixture("cube");
 	const auto stone = definition(cube, "z_");
 	const auto other = definition(cube, "a_");
-	const Geometry model = Mesher().bake(pair(stone, {}, other, {}, Face::PositiveX));
+	const Geometry model = pair(stone, {}, other, {}, Face::PositiveX).bake();
 	ASSERT_EQ(model.materialSlots().size(), 6u);
 	for (std::size_t i = 1; i < model.materialSlots().size(); ++i)
 	{
@@ -848,8 +857,8 @@ TEST(MesherTest, SlotOrderMergeCollisionAndHiddenSlotPreservation)
 		slot.opacity = 0.5f;
 	}
 	const Definition second(cube, same);
-	EXPECT_EQ(Mesher().bake(pair(first, {}, first, {}, Face::PositiveX)).materialSlots().size(), 1u);
-	EXPECT_THROW((void)Mesher().bake(pair(first, {}, second, {}, Face::PositiveX)), spk::Exception);
+	EXPECT_EQ(pair(first, {}, first, {}, Face::PositiveX).bake().materialSlots().size(), 1u);
+	EXPECT_THROW((void)pair(first, {}, second, {}, Face::PositiveX).bake(), spk::Exception);
 }
 
 TEST(MesherTest, CacheBindingAndDeterminismPreserveFullMeshPayload)
@@ -858,17 +867,17 @@ TEST(MesherTest, CacheBindingAndDeterminismPreserveFullMeshPayload)
 	const Shape blocker = fixture("slope");
 	const auto volume = pair(definition(source, "source_"), Orientations[5], definition(blocker, "blocker_"), Orientations[3], Face::NegativeY);
 	Mesher mesher;
-	const auto baseline = mesher.bake(volume);
-	expectEqual(baseline, mesher.bake(volume));
+	const auto baseline = volume.bake(mesher);
+	expectEqual(baseline, volume.bake(mesher));
 	Occlusion::Cache cache;
 	mesher.attachCache(cache);
-	expectEqual(baseline, mesher.bake(volume));
-	expectEqual(baseline, mesher.bake(volume));
+	expectEqual(baseline, volume.bake(mesher));
+	expectEqual(baseline, volume.bake(mesher));
 	Mesher another;
 	another.attachCache(cache);
-	expectEqual(baseline, another.bake(volume));
+	expectEqual(baseline, volume.bake(another));
 	mesher.detachCache();
-	expectEqual(baseline, mesher.bake(volume));
+	expectEqual(baseline, volume.bake(mesher));
 }
 
 TEST(MesherTest, InvalidToleranceDoesNotChangeExistingConfiguration)
@@ -887,10 +896,10 @@ TEST(MesherTest, GeometriesSharePublishedImmutableMeshData)
 {
 	const auto volume = single(definition(fixture("cube"), "source_"));
 	Mesher mesher;
-	const Geometry first = mesher.bake(volume);
+	const Geometry first = volume.bake(mesher);
 	const Geometry copy = first;
 	EXPECT_EQ(&first.opaqueMesh().content(), &copy.opaqueMesh().content());
-	const auto other = mesher.bake(volume);
+	const auto other = volume.bake(mesher);
 	EXPECT_NE(&first.opaqueMesh().content(), &other.opaqueMesh().content());
 	expectEqual(first, other);
 }
@@ -911,13 +920,13 @@ TEST(MesherFixtures, EveryShapePairOrientationAndNeighborDirectionMatchesIndepen
 					for (const auto face : Faces)
 					{
 						SCOPED_TRACE(::testing::Message() << Names[s] << " vs " << Names[b] << ", face " << static_cast<int>(face));
-						const Volume volume = pair(
+						const auto volume = pair(
 							definition(shapes[s], "source_"),
 							sourceOrientation,
 							definition(shapes[b], "blocker_"),
 							blockerOrientation,
 							face);
-						const Geometry model = mesher.bake(volume);
+						const Geometry model = volume.bake(mesher);
 						const float expected = sampledVisibleArea(shapes[s], sourceOrientation, shapes[b], blockerOrientation, face);
 						EXPECT_NEAR(generatedBoundaryArea(model, face), expected, 0.05f);
 						EXPECT_LE(model.depthMesh().indexCount(), model.opaqueMesh().indexCount());
@@ -945,7 +954,7 @@ TEST(MesherTest, ClippedQuadPreservesAffineUVNormalsAndTriangleWinding)
 		definition(blockerBuilder.build(), "blocker_"),
 		{},
 		Face::PositiveX);
-	const Geometry model = Mesher().bake(volume);
+	const Geometry model = volume.bake();
 	EXPECT_NEAR(generatedBoundaryArea(model, Face::PositiveX), 0.5f, 1.0e-5f);
 	const auto view = model.opaqueMesh().vertices();
 	const auto triangles = model.opaqueMesh().indices();
@@ -980,7 +989,7 @@ TEST(MesherMaterialIndices, BakeUsesLocalIndicesForOpaqueAndTranslucentGeometry)
 	mapping.emplace("top", Definition::Slot{"roof", 1.0f});
 	mapping.emplace("bottom", Definition::Slot{"floor", 1.0f});
 	const auto volume = single(Definition(fixture("cube"), std::move(mapping)));
-	const Geometry geometry = Mesher().bake(volume);
+	const Geometry geometry = volume.bake();
 	ASSERT_EQ(geometry.materialSlots().size(), 3u);
 	EXPECT_EQ(geometry.materialSlots()[0].name, "floor");
 	EXPECT_EQ(geometry.materialSlots()[1].name, "glass");
@@ -1012,7 +1021,7 @@ TEST(MesherMaterialIndices, UnusedSlotsArePreservedWithoutMaterialIndexOffset)
 
 TEST(MesherMaterialIndices, GeometryCopiesKeepTheirOriginalSlotIndices)
 {
-	const Geometry source = Mesher().bake(single(definition(fixture("cube"), "stone_")));
+	const Geometry source = single(definition(fixture("cube"), "stone_")).bake();
 	const Geometry copy = source;
 	EXPECT_EQ(&copy.opaqueMesh().content(), &source.opaqueMesh().content());
 	EXPECT_EQ(&copy.depthMesh().content(), &source.depthMesh().content());
@@ -1028,7 +1037,7 @@ TEST(MesherTest, ConcurrentBakesCanShareAnOcclusionCache)
 	const auto cube = definition(fixture("cube"), "stone_");
 	const auto slab = definition(fixture("slab"), "stone_");
 	const auto volume = pair(cube, {}, slab, {}, Face::PositiveX);
-	const auto expected = Mesher().bake(volume);
+	const auto expected = volume.bake();
 	Occlusion::Cache cache;
 	std::vector<std::future<Geometry>> jobs;
 	for (int index = 0; index < 8; ++index)
@@ -1036,7 +1045,7 @@ TEST(MesherTest, ConcurrentBakesCanShareAnOcclusionCache)
 		jobs.push_back(std::async(std::launch::async, [&]() {
 			Mesher mesher;
 			mesher.attachCache(cache);
-			return mesher.bake(volume);
+			return volume.bake(mesher);
 		}));
 	}
 	for (auto &job : jobs)
@@ -1064,6 +1073,6 @@ TEST(MesherTest, SparseRegistryIdsAliasingOneDefinitionPreserveOrientedGeometry)
 		expected.bind(denseRegistry);
 		expected.set({0, 0, 0}, 1, orientationValue.horizontal, orientationValue.vertical);
 		expected.set({1, 0, 0}, 1, orientationValue.horizontal, orientationValue.vertical);
-		expectEqual(Mesher().bake(actual.build()), Mesher().bake(expected.build()));
+		expectEqual(Mesher().bake(actual.build(), sparseRegistry), Mesher().bake(expected.build(), denseRegistry));
 	}
 }

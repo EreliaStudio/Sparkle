@@ -86,7 +86,7 @@ namespace
 		spk::Voxel::Volume::Builder volume({1, 1, 1});
 		volume.bind(registry.build());
 		volume.set({0, 0, 0}, 1);
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Palette appearance(const spk::Texture &texture)

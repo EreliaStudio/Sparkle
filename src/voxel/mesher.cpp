@@ -708,7 +708,7 @@ namespace spk::Voxel
 			std::vector<Definition::Slot> slots;
 		};
 
-		[[nodiscard]] PreparedVolume prepare(const Volume &volume)
+		[[nodiscard]] PreparedVolume prepare(const Volume &volume, const Definition::Registry &registry)
 		{
 			PreparedVolume result;
 			const auto dimensions = volume.dimensions();
@@ -732,8 +732,7 @@ namespace spk::Voxel
 						std::size_t definitionIndex;
 						if (found == registeredDefinitions.end())
 						{
-							const auto cell = volume.at({x, y, z});
-							const auto &definition = cell.definition();
+							const auto &definition = registry.at(id);
 							const auto existing = std::find(result.definitions.begin(), result.definitions.end(), definition);
 							definitionIndex = static_cast<std::size_t>(existing - result.definitions.begin());
 							registeredDefinitions.emplace_back(id, definitionIndex);
@@ -785,7 +784,7 @@ namespace spk::Voxel
 		}
 	}
 
-	Mesher::OutsideCell Mesher::outsideCell(Position, Face) const
+	Mesher::OutsideCell Mesher::outsideCell(Position, Face, const Definition::Registry &) const
 	{
 		return {};
 	}
@@ -814,9 +813,9 @@ namespace spk::Voxel
 		return _tolerance;
 	}
 
-	Geometry Mesher::bake(const Volume &volume) const
+	Geometry Mesher::bake(const Volume &volume, const Definition::Registry &registry) const
 	{
-		auto prepared = prepare(volume);
+		auto prepared = prepare(volume, registry);
 		const auto indices = indexSlots(prepared.slots);
 		std::vector<ResolvedSlotContainer> materials;
 		materials.reserve(prepared.definitions.size());
@@ -910,7 +909,7 @@ namespace spk::Voxel
 						}
 						else
 						{
-							outside.emplace(outsideCell(position, face));
+							outside.emplace(outsideCell(position, face, registry));
 							blocker = &outside->cell;
 							occupied = outside->state == OutsideCell::State::Occupied && !blocker->isAir();
 						}

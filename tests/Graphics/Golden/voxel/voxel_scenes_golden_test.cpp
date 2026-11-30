@@ -1,3 +1,4 @@
+#include "voxel/cell.hpp"
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
@@ -134,7 +135,7 @@ namespace
 		Builder builder(size);
 		builder.bind(registry());
 		fill(builder);
-		return spk::Voxel::Mesher().bake(builder.build());
+		return spk::Voxel::Mesher().bake(builder.build(), registry());
 	}
 
 	struct Scene
@@ -856,7 +857,7 @@ namespace
 		fillSword(builder);
 		const auto volume = builder.build();
 		const auto material = [&](std::uint32_t x, std::uint32_t y) {
-			return volume.at({x, y, 0}).definition().slot("side").name;
+			return registry().cellFromPacked(volume.atRaw({x, y, 0})).definition().slot("side").name;
 		};
 		EXPECT_EQ(material(1, 0), "wood");
 		EXPECT_EQ(material(1, 1), "wood");
@@ -873,10 +874,10 @@ namespace
 		builder.bind(registry());
 		fillCharacter(builder, Pose::Sword);
 		const auto volume = builder.build();
-		EXPECT_EQ(volume.at({8, 5, 2}).definition().slot("side").name, "skin");
-		EXPECT_TRUE(volume.at({8, 4, 2}).isAir());
-		EXPECT_TRUE(volume.at({8, 3, 2}).isAir());
-		EXPECT_TRUE(volume.at({9, 3, 2}).isAir());
+		EXPECT_EQ(registry().cellFromPacked(volume.atRaw({8, 5, 2})).definition().slot("side").name, "skin");
+		EXPECT_TRUE(registry().cellFromPacked(volume.atRaw({8, 4, 2})).isAir());
+		EXPECT_TRUE(registry().cellFromPacked(volume.atRaw({8, 3, 2})).isAir());
+		EXPECT_TRUE(registry().cellFromPacked(volume.atRaw({9, 3, 2})).isAir());
 	}
 
 	TEST(VoxelSceneFunctionalTest, HandArticulationOrientsAndFollowsCharacter)

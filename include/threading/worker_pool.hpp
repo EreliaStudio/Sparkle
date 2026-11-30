@@ -34,7 +34,7 @@ namespace spk
 
 	private:
 		template <typename TResult>
-			requires std::movable<TResult>
+			requires(std::movable<TResult> || std::is_void_v<TResult>)
 		class TaskJob final : public Job, private Task<TResult>
 		{
 		private:
@@ -44,7 +44,15 @@ namespace spk
 			{
 				try
 				{
-					this->validate(_operation());
+					if constexpr (std::is_void_v<TResult>)
+					{
+						_operation();
+						this->validate();
+					}
+					else
+					{
+						this->validate(_operation());
+					}
 				} catch (...)
 				{
 					try
@@ -151,11 +159,11 @@ namespace spk
 		~WorkerPool() = default;
 
 		template <typename TResult, typename TOperation>
-			requires std::movable<TResult> &&
-					 std::invocable<std::decay_t<TOperation> &> &&
-					 std::convertible_to<
-						 std::invoke_result_t<std::decay_t<TOperation> &>,
-						 TResult>
+			requires(std::movable<TResult> || std::is_void_v<TResult>) &&
+					std::invocable<std::decay_t<TOperation> &> &&
+					std::convertible_to<
+						std::invoke_result_t<std::decay_t<TOperation> &>,
+						TResult>
 		[[nodiscard]] typename Task<TResult>::Answer submit(
 			Task<TResult> &&task,
 			TOperation &&operation)
@@ -173,7 +181,7 @@ namespace spk
 
 		template <typename TOperation>
 			requires std::invocable<std::decay_t<TOperation> &> &&
-					 std::movable<OperationResult<TOperation>>
+					 (std::movable<OperationResult<TOperation>> || std::is_void_v<OperationResult<TOperation>>)
 		[[nodiscard]] auto submit(TOperation &&operation)
 		{
 			using TResult =

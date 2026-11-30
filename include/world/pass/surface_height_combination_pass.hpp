@@ -36,7 +36,22 @@ namespace spk::World
 		}
 
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, TGenerationData &data) override
+		using Context = typename spk::World::Generator<TChunk, TGenerationData>::Context;
+		std::uint64_t mask() const override
+		{
+			return 2;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 1;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			compute(coordinate, context.data());
+		}
+
+	public:
+		void compute(const spk::Vector2Int &coordinate, TGenerationData &data)
 		{
 			const auto &influences = _influenceGrid(coordinate, data);
 			const auto &config = influences.configuration();

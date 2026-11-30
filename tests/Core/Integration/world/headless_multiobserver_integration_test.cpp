@@ -118,8 +118,17 @@ namespace
 	class FirstPass : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			data.value(coordinate) = 200 + coordinate.x * 11 + coordinate.y * 13 + coordinate.z * 17;
 		}
 	};
@@ -127,8 +136,17 @@ namespace
 	class SecondPass : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 2;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			data.value(coordinate) = data.value(coordinate) * 3 + coordinate.x - coordinate.y * 2 + coordinate.z;
 		}
 	};
@@ -577,8 +595,17 @@ TEST(HeadlessMultiObserverIntegrationTest, LocalWorkerShutdownDoesNotWaitForBloc
 		{
 		}
 
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 64;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			_entered.set_value();
 			_release.wait();
 			data.value(coordinate) = 77;

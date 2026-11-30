@@ -1,4 +1,5 @@
 #include "voxel/cell.hpp"
+#include "voxel/packed_cell.hpp"
 
 #include <utility>
 
@@ -32,5 +33,18 @@ namespace spk::Voxel
 	bool Cell::isAir() const noexcept
 	{
 		return _definition.isAir();
+	}
+}
+
+namespace spk::Voxel
+{
+	Cell Definition::Registry::cell(ID id, Shape::HorizontalOrientation horizontal, Shape::VerticalOrientation vertical) const
+	{
+		return Cell(at(id), horizontal, vertical);
+	}
+
+	Cell Definition::Registry::cellFromPacked(std::uint32_t value) const
+	{
+		return cell(PackedCell::definitionId(value), PackedCell::horizontal(value), PackedCell::vertical(value));
 	}
 }

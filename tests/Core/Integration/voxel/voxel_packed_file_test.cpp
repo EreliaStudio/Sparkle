@@ -1,3 +1,4 @@
+#include "voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include <array>
@@ -162,7 +163,7 @@ namespace
 		for (std::uint32_t index = 0; index < 8; ++index)
 		{
 			EXPECT_EQ(volume.atRaw({index % 4, index / 4, 0}), words[index]);
-			const Cell cell = volume.at({index % 4, index / 4, 0});
+			const Cell cell = registry.cellFromPacked(volume.atRaw({index % 4, index / 4, 0}));
 			EXPECT_TRUE(cell.definition() == (index < 4 ? a : b));
 			EXPECT_EQ(cell.horizontalOrientation(), horizontals[index % 4]);
 			EXPECT_EQ(cell.verticalOrientation(), verticals[index / 4]);
@@ -177,7 +178,7 @@ namespace
 		builder.bind(Registry());
 		builder.loadPacked(file.path);
 		const Volume volume = builder.build();
-		const Cell cell = volume.at({0, 0, 0});
+		const Cell cell = Registry().cellFromPacked(volume.atRaw({0, 0, 0}));
 		EXPECT_TRUE(cell.isAir());
 		EXPECT_EQ(cell.horizontalOrientation(), Cell::HorizontalOrientation::ZPositive);
 		EXPECT_EQ(cell.verticalOrientation(), Cell::VerticalOrientation::YNegative);
@@ -199,10 +200,10 @@ namespace
 		builder.bind(registry);
 		builder.loadPacked(file.path);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == first);
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == second);
-		EXPECT_TRUE(volume.at({0, 1, 0}).isAir());
-		EXPECT_TRUE(volume.at({1, 1, 0}).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 0, 0})).definition() == second);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 1, 0})).isAir());
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 1, 0})).definition() == first);
 	}
 
 	TEST(VoxelPackedFileTest, AliasedIDsAreRetainedAcrossVolumeCopies)
@@ -215,12 +216,12 @@ namespace
 		builder.bind(registry);
 		builder.loadPacked(file.path);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == first);
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 0, 0})).definition() == first);
 		Volume::Builder changed(volume.dimensions());
 		changed.load(volume);
 		changed.erase({0, 0, 0});
-		EXPECT_TRUE(changed.build().at({1, 0, 0}).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(changed.build().atRaw({1, 0, 0})).definition() == first);
 	}
 
 	TEST(VoxelPackedFileTest, BindUsesImmutableSnapshotsAndAllowsExplicitReplacement)
@@ -231,7 +232,7 @@ namespace
 		definitions.add(4, first);
 		const Registry before = definitions.build();
 		Volume::Builder builder({2, 1, 1});
-		EXPECT_THROW(builder.set({0, 0, 0}, 4), spk::Exception);
+		EXPECT_NO_THROW(builder.set({0, 0, 0}, 4));
 		builder.bind(before);
 		definitions.add(5, second);
 		const Registry after = definitions.build();
@@ -240,8 +241,8 @@ namespace
 		builder.bind(after);
 		builder.set({1, 0, 0}, 5, Cell::HorizontalOrientation::XNegative, Cell::VerticalOrientation::YNegative);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == first);
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == second);
+		EXPECT_TRUE(after.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
+		EXPECT_TRUE(after.cellFromPacked(volume.atRaw({1, 0, 0})).definition() == second);
 	}
 
 	TEST(VoxelPackedFileTest, BoundRegistryOutlivesItsOriginalOwner)
@@ -250,7 +251,7 @@ namespace
 		const Definition definition = createDefinition();
 		builder.bind(makeRegistry({{3, definition}}));
 		builder.set({0, 0, 0}, 3);
-		EXPECT_TRUE(builder.build().at({0, 0, 0}).definition() == definition);
+		EXPECT_TRUE(makeRegistry({{3, definition}}).cellFromPacked(builder.build().atRaw({0, 0, 0})).definition() == definition);
 	}
 
 	TEST(VoxelPackedFileTest, MissingFileAndInvalidSizesAreRejected)
@@ -265,7 +266,7 @@ namespace
 		EXPECT_THROW(builder.loadPacked(file.path), spk::Exception);
 		file.write({0});
 		EXPECT_NO_THROW(builder.loadPacked(file.path));
-		EXPECT_TRUE(builder.build().at({0, 0, 0}).isAir());
+		EXPECT_TRUE(Registry().cellFromPacked(builder.build().atRaw({0, 0, 0})).isAir());
 	}
 
 	TEST(VoxelPackedFileTest, UnknownIDsRejectLoadWithoutChangingPreviouslyEditedBuilder)
@@ -280,14 +281,14 @@ namespace
 		file.write({Packed::encode(2, Cell::HorizontalOrientation::ZPositive, Cell::VerticalOrientation::YPositive), Packed::encode(19, Cell::HorizontalOrientation::XPositive, Cell::VerticalOrientation::YPositive)});
 		EXPECT_THROW(builder.loadPacked(file.path), spk::Exception);
 		const Volume unchanged = Volume::Builder(builder).build();
-		EXPECT_TRUE(unchanged.at({0, 0, 0}).definition() == a);
-		EXPECT_TRUE(unchanged.at({1, 0, 0}).isAir());
+		EXPECT_TRUE(definitions.build().cellFromPacked(unchanged.atRaw({0, 0, 0})).definition() == a);
+		EXPECT_TRUE(definitions.build().cellFromPacked(unchanged.atRaw({1, 0, 0})).isAir());
 		definitions.add(19, createDefinition());
 		builder.bind(definitions.build());
 		builder.loadPacked(file.path);
 		const Volume updated = builder.build();
-		EXPECT_EQ(updated.at({0, 0, 0}).horizontalOrientation(), Cell::HorizontalOrientation::ZPositive);
-		EXPECT_FALSE(updated.at({1, 0, 0}).isAir());
+		EXPECT_EQ(definitions.build().cellFromPacked(updated.atRaw({0, 0, 0})).horizontalOrientation(), Cell::HorizontalOrientation::ZPositive);
+		EXPECT_FALSE(definitions.build().cellFromPacked(updated.atRaw({1, 0, 0})).isAir());
 	}
 
 	TEST(VoxelPackedFileTest, LoadingASecondFileReplacesCellsWithoutRemapping)
@@ -303,9 +304,9 @@ namespace
 		file.write({Packed::encode(3, Cell::HorizontalOrientation::XPositive, Cell::VerticalOrientation::YPositive), 0});
 		builder.loadPacked(file.path);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == second);
-		EXPECT_TRUE(volume.at({1, 0, 0}).isAir());
-		EXPECT_FALSE(volume.at({0, 0, 0}).definition() == first);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == second);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 0, 0})).isAir());
+		EXPECT_FALSE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
 	}
 
 	TEST(VoxelPackedFileTest, FailedLoadCanBeFixedAndRetriedWithoutRebinding)
@@ -323,9 +324,9 @@ namespace
 		file.write({Packed::encode(1, Cell::HorizontalOrientation::ZNegative, Cell::VerticalOrientation::YPositive), 0});
 		EXPECT_NO_THROW(builder.loadPacked(file.path));
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).definition() == first);
-		EXPECT_EQ(volume.at({0, 0, 0}).horizontalOrientation(), Cell::HorizontalOrientation::ZNegative);
-		EXPECT_TRUE(volume.at({1, 0, 0}).isAir());
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).definition() == first);
+		EXPECT_EQ(registry.cellFromPacked(volume.atRaw({0, 0, 0})).horizontalOrientation(), Cell::HorizontalOrientation::ZNegative);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 0, 0})).isAir());
 	}
 
 	TEST(VoxelPackedFileTest, BindingOrLoadingAfterBuildIsRejected)
@@ -339,6 +340,6 @@ namespace
 		EXPECT_THROW(builder.load(volume), spk::Exception);
 		EXPECT_THROW(builder.loadPacked(file.path), spk::Exception);
 		EXPECT_THROW(builder.set({0, 0, 0}, 0), spk::Exception);
-		EXPECT_TRUE(volume.at({0, 0, 0}).isAir());
+		EXPECT_TRUE(Registry().cellFromPacked(volume.atRaw({0, 0, 0})).isAir());
 	}
 }

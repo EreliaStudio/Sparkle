@@ -18,7 +18,7 @@ namespace spk::World::Voxel
 		World::ChunkCoordinate _coordinate;
 
 	protected:
-		[[nodiscard]] OutsideCell outsideCell(spk::Vector3UInt position, spk::Voxel::Shape::Face face) const override
+		[[nodiscard]] OutsideCell outsideCell(spk::Vector3UInt position, spk::Voxel::Shape::Face face, const spk::Voxel::Definition::Registry &registry) const override
 		{
 			World::ChunkCoordinate neighbor = _coordinate;
 			switch (face)
@@ -78,7 +78,7 @@ namespace spk::World::Voxel
 			{
 				return {};
 			}
-			return {OutsideCell::State::Occupied, adjacent->volume().at(position)};
+			return {OutsideCell::State::Occupied, registry.cellFromPacked(adjacent->volume().atRaw(position))};
 		}
 
 	public:

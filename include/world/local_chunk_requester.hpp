@@ -1,6 +1,6 @@
 #pragma once
 
-#include "threading/worker_pool.hpp"
+#include "system/services.hpp"
 #include "world/chunk_requester.hpp"
 #include "world/generator.hpp"
 
@@ -14,6 +14,11 @@ namespace spk::World
 		Generator<TChunk, TGenerationData> &_generator;
 
 	public:
+		explicit LocalChunkRequester(Generator<TChunk, TGenerationData> &generator) :
+			LocalChunkRequester(Services::workerPool(), generator)
+		{
+		}
+
 		LocalChunkRequester(WorkerPool &workerPool, Generator<TChunk, TGenerationData> &generator) :
 			_workerPool(workerPool),
 			_generator(generator)

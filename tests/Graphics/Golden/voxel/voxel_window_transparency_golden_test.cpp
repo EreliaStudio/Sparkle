@@ -115,7 +115,7 @@ namespace
 				}
 			}
 		}
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Voxel::Geometry glassGeometry()
@@ -126,7 +126,7 @@ namespace
 		volume.bind(registry.build());
 		volume.set({0, 0, 0}, 1);
 		volume.set({0, 1, 0}, 1);
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Voxel::Geometry characterGeometry()
@@ -172,7 +172,7 @@ namespace
 		}
 		volume.set({2, 11, 2}, 5);
 		volume.set({4, 11, 2}, 5);
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Palette solidPalette(const char *name, const spk::Texture &texture)

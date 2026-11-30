@@ -62,6 +62,7 @@ namespace spk::World::Voxel
 
 		Collection *_collection = nullptr;
 		std::optional<spk::Palette> _palette;
+		std::optional<spk::Voxel::Definition::Registry> _definitions;
 		typename Collection::EditionContract _edition;
 		LifeCycle::DestructionContract _collectionDestruction;
 		std::map<Coordinate, Tracked> _tracked;
@@ -143,7 +144,7 @@ namespace spk::World::Voxel
 		RenderingSystem(const RenderingSystem &) = delete;
 		RenderingSystem &operator=(const RenderingSystem &) = delete;
 
-		void bind(Collection &collection, spk::Palette palette)
+		void bind(Collection &collection, spk::Palette palette, const spk::Voxel::Definition::Registry &definitions)
 		{
 			if (_collection != nullptr)
 			{
@@ -154,6 +155,7 @@ namespace spk::World::Voxel
 				throw spk::Exception("Voxel chunk rendering requires a collection attached to the same Graphics Engine");
 			}
 			_collection = &collection;
+			_definitions = definitions;
 			_palette.emplace(std::move(palette));
 			_edition = collection.subscribeToChunkEdition([this](const Coordinate &coordinate) {
 				_mark(coordinate);
@@ -193,6 +195,7 @@ namespace spk::World::Voxel
 			_tracked.clear();
 			_dirty.clear();
 			_palette.reset();
+			_definitions.reset();
 			_occlusionCache.clear();
 			_collection = nullptr;
 		}
@@ -231,7 +234,7 @@ namespace spk::World::Voxel
 				Mesher mesher(*_collection, coordinate);
 				mesher.attachCache(_occlusionCache);
 				const auto start = std::chrono::steady_clock::now();
-				spk::Voxel::Geometry geometry = mesher.bake(chunk.volume());
+				spk::Voxel::Geometry geometry = mesher.bake(chunk.volume(), *_definitions);
 				next.meshingTime += std::chrono::duration_cast<std::chrono::nanoseconds>(
 					std::chrono::steady_clock::now() - start);
 				++next.chunks;

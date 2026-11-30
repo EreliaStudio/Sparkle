@@ -1,4 +1,5 @@
 #include "byte_stream_test_utils.hpp"
+#include "voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include "container/byte_stream.hpp"
@@ -113,7 +114,7 @@ TEST(VoxelVolumeStreamTest, ByteStreamRoundTripPreservesPackedIDsAndAllEightOrie
 
 	EXPECT_EQ(reader.remaining(), 0u);
 	expectSame(original, restored);
-	EXPECT_TRUE(restored.at({0, 0, 0}).definition() == original.at({0, 0, 0}).definition());
+	EXPECT_TRUE(definitions.cellFromPacked(restored.atRaw({0, 0, 0})).definition() == definitions.cellFromPacked(original.atRaw({0, 0, 0})).definition());
 }
 
 TEST(VoxelVolumeStreamTest, MessageWriterAndReaderUseTheSameVoxelCodec)
@@ -218,7 +219,7 @@ TEST(VoxelVolumeStreamTest, RejectsUnknownMagicVersionAndDimensionsAtomically)
 	}
 }
 
-TEST(VoxelVolumeStreamTest, MissingDefinitionIdRejectsEntirePayloadWithoutChanges)
+TEST(VoxelVolumeStreamTest, BoundRegistryRejectsUnknownIdInPayloadWithoutChanges)
 {
 	const auto definitions = registry();
 	const auto original = populated(definitions);
@@ -240,6 +241,7 @@ TEST(VoxelVolumeStreamTest, EmptyRegistryRejectsNonAirPayloadAndAcceptsAirOnly)
 	const auto definitions = registry();
 	const auto full = encode(populated(definitions));
 	Volume::Builder missing({4, 2, 1});
+	missing.bind(Registry{});
 	auto reader = full.reader();
 	EXPECT_THROW(missing.load(reader), spk::Exception);
 	EXPECT_EQ(reader.readOffset(), 0u);

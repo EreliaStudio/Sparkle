@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <random>
 
 #include <algorithm>
 #include <array>
@@ -68,9 +69,10 @@ namespace
 			strata().push_back(deep);
 		}
 
-		explicit Biome(StratumContainer layers)
+		explicit Biome(StratumContainer layers, PrefabRuleContainer rules = {})
 		{
 			strata() = std::move(layers);
+			prefabRules() = std::move(rules);
 		}
 
 		float groundHeight(const spk::Vector2 &) const override
@@ -140,12 +142,12 @@ namespace
 			return _observedData.load()->columnCount();
 		}
 
-		explicit Generator(float scale = 1.0f, Biome::StratumContainer layers = Biome().strata()) :
+		explicit Generator(float scale = 1.0f, Biome::StratumContainer layers = Biome().strata(), Biome::PrefabRuleContainer rules = {}) :
 			_distributionPass(addPass<SingleBiomeDistributionPass>(scale)),
 			samples(_distributionPass.samples),
 			preparations(_distributionPass.preparations)
 		{
-			_biomes.add<Biome>("terrain", std::move(layers));
+			_biomes.add<Biome>("terrain", std::move(layers), std::move(rules));
 			bind(&_biomes);
 			bind(&registry());
 			addPass<CombinationPass>(HeightCombination::Weighted);
@@ -307,7 +309,7 @@ TEST(VoxelBiomeGeneratorTest, StrataApplicationSupportsIndependentGenerationData
 	}
 
 	Pass pass;
-	pass.apply({0, 1, 0}, data);
+	pass.compute({0, 1, 0}, data);
 	Chunk chunk;
 	chunk.setVolume(data.volume.build());
 	EXPECT_EQ(idAt(chunk, 0, 0, 0), 2u);
@@ -529,8 +531,17 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		std::vector<int> &_trace;
 
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 4;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			EXPECT_EQ(coordinate, (spk::Vector2Int{3, -2}));
 			const auto &column = std::as_const(data).column(coordinate);
 			EXPECT_TRUE(static_cast<bool>(column.influences));
@@ -558,8 +569,17 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		{
 		}
 
-		void apply(const Coordinate &coordinate, Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 32;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 8;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			// Appended passes execute after the built-in voxel application pass.
 			data.chunk(coordinate).builder.set({0, 0, 0}, 4);
 			EXPECT_EQ(coordinate.x, 3);
@@ -591,14 +611,24 @@ TEST(VoxelBiomeGeneratorTest, FailedSurfacePassDoesNotPublishPartialColumn)
 		bool _first = true;
 
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Generator::Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 2;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &column = data.column(coordinate);
 			auto &height = column.heights->sample({0, 0});
 			EXPECT_FLOAT_EQ(height, 17.75f);
 			if (std::exchange(_first, false))
 			{
-				height += 1.0f;
+				auto scratch = height + 1.0f;
+				EXPECT_FLOAT_EQ(scratch, 18.75f);
 				throw spk::Exception("Injected surface failure");
 			}
 		}
@@ -610,9 +640,9 @@ TEST(VoxelBiomeGeneratorTest, FailedSurfacePassDoesNotPublishPartialColumn)
 	EXPECT_EQ(generator.activeChunkCount(), 0u);
 	EXPECT_EQ(generator.samples.load(), 289);
 	ASSERT_TRUE(generator.generate({0, 0, 0}));
-	EXPECT_EQ(generator.samples.load(), 578);
+	EXPECT_EQ(generator.samples.load(), 289);
 	ASSERT_TRUE(generator.generate({0, 1, 0}));
-	EXPECT_EQ(generator.samples.load(), 578);
+	EXPECT_EQ(generator.samples.load(), 289);
 }
 
 TEST(VoxelBiomeGeneratorTest, FiniteStrataAndCustomMaterialSelection)
@@ -930,7 +960,15 @@ TEST(VoxelBiomeGeneratorTest, SimultaneousDuplicateCoordinatesAreRejectedWithout
 		{
 		}
 
-		void apply(const spk::World::ChunkCoordinate &, Generator::Data &) override
+		std::uint64_t mask() const override
+		{
+			return 64;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const spk::World::ChunkCoordinate &, Context &) override
 		{
 			if (!_blocked.exchange(true))
 			{
@@ -1050,8 +1088,17 @@ TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)
 	class RaiseSurface : public Generator::SurfacePass
 	{
 	protected:
-		void _applySurface(const spk::Vector2Int &coordinate, Generator::Data &data) override
+		std::uint64_t mask() const override
 		{
+			return 16;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 2;
+		}
+		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &grid = *data.column(coordinate).heights;
 			const auto size = grid.sampleSize();
 			for (std::uint32_t z = 0; z < size.y; ++z)
@@ -1081,4 +1128,149 @@ TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)
 	EXPECT_EQ(idAt(*upper, 0, 0, 0), 2u);
 	EXPECT_EQ(idAt(*upper, 0, 1, 0), 1u);
 	EXPECT_EQ(idAt(*upper, 0, 2, 0), 0u);
+}
+
+namespace
+{
+	using Scenery = spk::World::Voxel::PrefabDistribution;
+	using Asset = spk::Voxel::Prefab;
+	using Orientation = spk::Voxel::Shape::HorizontalOrientation;
+	using Coordinate = spk::World::ChunkCoordinate;
+
+	std::map<unsigned, Asset> sceneryAssets()
+	{
+		std::map<unsigned, Asset> assets;
+		for (unsigned id : {3u, 4u})
+		{
+			spk::Voxel::Volume::Builder volume({23, 19, 3});
+			for (unsigned x = 0; x < 23; ++x)
+			{
+				volume.set({x, 0, 1}, id, Orientation::ZNegative);
+			}
+			for (unsigned y = 0; y < 19; ++y)
+			{
+				volume.set({1, y, 1}, id, Orientation::ZPositive, spk::Voxel::Shape::VerticalOrientation::YNegative);
+			}
+			Asset::Builder prefab(volume.build());
+			prefab.setAnchor({2, 1, -1});
+			assets.emplace(id, prefab.build());
+		}
+		return assets;
+	}
+	void configureScenery(Generator &generator, std::uint64_t seed)
+	{
+		generator.configurePrefabs(seed);
+		generator.addPass<Generator::PrefabDistributionPass>();
+		generator.addPass<Generator::PrefabNeighborhoodPass>();
+		generator.addPass<Generator::PrefabApplicationPass>();
+	}
+	std::vector<std::uint32_t> words(const Chunk &chunk)
+	{
+		std::vector<std::uint32_t> result;
+		for (unsigned z = 0; z < 16; ++z)
+		{
+			for (unsigned y = 0; y < 16; ++y)
+			{
+				for (unsigned x = 0; x < 16; ++x)
+				{
+					result.push_back(chunk.volume().atRaw({x, y, z}));
+				}
+			}
+		}
+		return result;
+	}
+
+	TEST(PrefabWorldTest, CompletePackedWorldSurvivesSchedulingRegenerationAndFlush)
+	{
+		const auto assets = sceneryAssets();
+		Scenery::Rule rule{.id = 74, .choices = {{assets.at(3), 1}, {assets.at(4), 2}}, .spacing = {9, 12}, .jitter = {4, 3}, .offset = {-2, 1}, .probability = 0.8};
+		rule.consultation = {1, 0};
+		rule.suitability = [](auto position, const auto &sample) {
+			return sample({-1, 0}) == position.y ? 1.0 : 0.0;
+		};
+		std::vector<Coordinate> order{{-1, 1, -1}, {0, 1, 0}, {-1, 2, -1}, {0, 2, 0}, {1, 1, 0}, {1, 2, 0}};
+		Generator reference(1.0f, Biome().strata(), {rule});
+		configureScenery(reference, 51);
+		std::map<Coordinate, std::vector<std::uint32_t>> expected;
+		for (auto c : order)
+		{
+			expected[c] = words(*reference.generate(c));
+		}
+		ASSERT_TRUE(std::ranges::any_of(expected.at({0, 2, 0}), [](auto word) {
+			return word != 0;
+		}));
+		for (int mode = 0; mode < 3; ++mode)
+		{
+			Generator world(1.0f, Biome().strata(), {rule});
+			configureScenery(world, 51);
+			if (mode == 0)
+			{
+				std::ranges::reverse(order);
+			}
+			if (mode == 1)
+			{
+				std::shuffle(order.begin(), order.end(), std::mt19937(9));
+			}
+			if (mode == 2)
+			{
+				std::vector<std::future<void>> jobs;
+				for (auto c : order)
+				{
+					jobs.push_back(std::async(std::launch::async, [&, c] {
+						EXPECT_EQ(words(*world.generate(c)), expected.at(c));
+					}));
+				}
+				for (auto &job : jobs)
+				{
+					job.get();
+				}
+			}
+			else
+			{
+				for (auto c : order)
+				{
+					EXPECT_EQ(words(*world.generate(c)), expected.at(c));
+				}
+			}
+			const auto samples = world.samples.load();
+			EXPECT_EQ(words(*world.generate(order.front())), expected.at(order.front()));
+			EXPECT_EQ(world.samples.load(), samples);
+			world.flush();
+			EXPECT_EQ(words(*world.generate(order.back())), expected.at(order.back()));
+		}
+	}
+
+	TEST(PrefabWorldTest, SingleObservedChunkReceivesOffRegionStructureAndRetriesFailedDistribution)
+	{
+		const auto assets = sceneryAssets();
+		Scenery::Rule rule{.id = 1, .choices = {{assets.at(4), 1}}, .spacing = {128, 128}, .rotations = {Orientation::XPositive}};
+		std::atomic_bool fail = true;
+		rule.suitability = [&](auto, const auto &) {
+			if (fail.exchange(false))
+			{
+				throw spk::Exception("once");
+			}
+			return 1.0;
+		};
+		Generator world(1.0f, Biome().strata(), {rule});
+		configureScenery(world, 5);
+		const Coordinate only{1, 1, 0};
+		EXPECT_THROW((void)world.generate(only), spk::Exception);
+		EXPECT_EQ(world.activeChunkCount(), 0u);
+		const auto chunk = world.generate(only);
+		ASSERT_TRUE(chunk);
+		EXPECT_EQ(chunk->volume().idAt({0, 1, 2}), 4u);
+		const auto again = world.generate(only);
+		EXPECT_EQ(words(*chunk), words(*again));
+	}
+
+	TEST(PrefabWorldTest, AbsenceOfSolidStrataSuppressesSurfacePlacement)
+	{
+		const auto assets = sceneryAssets();
+		Generator world(1.0f, {}, {{.id = 1, .choices = {{assets.at(4), 1}}, .spacing = {7, 7}}});
+		configureScenery(world, 0);
+		EXPECT_TRUE(std::ranges::all_of(words(*world.generate({0, 1, 0})), [](auto word) {
+			return word == 0;
+		}));
+	}
 }

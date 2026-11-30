@@ -17,7 +17,7 @@
 namespace spk
 {
 	template <typename TResult>
-		requires std::movable<TResult>
+		requires(std::movable<TResult> || std::is_void_v<TResult>)
 	class TaskGroup final
 	{
 	public:

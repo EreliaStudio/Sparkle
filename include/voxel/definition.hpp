@@ -12,6 +12,7 @@
 
 namespace spk::Voxel
 {
+	class Cell;
 	class Definition
 	{
 	public:
@@ -79,6 +80,8 @@ namespace spk::Voxel
 
 	public:
 		Registry();
+		[[nodiscard]] Cell cell(ID id, Shape::HorizontalOrientation horizontal, Shape::VerticalOrientation vertical) const;
+		[[nodiscard]] Cell cellFromPacked(std::uint32_t value) const;
 
 		[[nodiscard]] const Definition &at(ID id) const;
 		[[nodiscard]] const Definition &operator[](ID id) const;

@@ -92,7 +92,7 @@ namespace
 				}
 			}
 		}
-		return spk::Voxel::Mesher().bake(volume.build());
+		return spk::Voxel::Mesher().bake(volume.build(), registry.build());
 	}
 
 	[[nodiscard]] spk::Palette palette(const Atlas &atlas, std::uint32_t tile)

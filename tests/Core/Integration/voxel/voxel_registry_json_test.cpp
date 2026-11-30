@@ -1,3 +1,4 @@
+#include "voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -405,7 +406,7 @@ namespace
 		builder.bind(registry);
 		builder.set({1, 0, 0}, 42);
 		const Volume volume = builder.build();
-		EXPECT_TRUE(volume.at({0, 0, 0}).isAir());
-		EXPECT_TRUE(volume.at({1, 0, 0}).definition() == registry[42]);
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({0, 0, 0})).isAir());
+		EXPECT_TRUE(registry.cellFromPacked(volume.atRaw({1, 0, 0})).definition() == registry[42]);
 	}
 }

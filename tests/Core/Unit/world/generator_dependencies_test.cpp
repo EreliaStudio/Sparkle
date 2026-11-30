@@ -1,0 +1,163 @@
+#include "world/generator.hpp"
+#include <future>
+#include <gtest/gtest.h>
+#include <latch>
+
+namespace
+{
+	struct Data
+	{
+		struct Column
+		{
+			spk::World::GenerationState generation;
+			int value = 0;
+		};
+		std::mutex mutex;
+		std::map<spk::Vector2Int, Column> cache;
+		Column &column(spk::Vector2Int coordinate)
+		{
+			std::scoped_lock lock(mutex);
+			return cache[coordinate];
+		}
+		void flush()
+		{
+			cache.clear();
+		}
+	};
+	using Base = spk::World::Generator<int, Data>;
+	struct Recipe : Base
+	{
+		int _instantiateChunk(const spk::World::ChunkCoordinate &c, Data &data) override
+		{
+			return data.column({c.x, c.z}).value;
+		}
+	};
+	template <class TPass>
+	struct Probe : TPass
+	{
+		using Mask = Base::Mask;
+		Mask output, inputs;
+		Probe(Mask id, Mask deps = 0) :
+			output(id),
+			inputs(deps)
+		{
+		}
+		Mask mask() const override
+		{
+			return output;
+		}
+		Mask dependencyMask() const override
+		{
+			return inputs;
+		}
+	};
+	struct Column : Probe<Base::ColumnPass>
+	{
+		using Probe::Probe;
+		using Function = std::function<void(spk::Vector2Int, Context &)>;
+		Function compute;
+		std::atomic_int calls = 0;
+		void _applyColumn(const spk::Vector2Int &c, Context &context) override
+		{
+			++calls;
+			if (compute)
+			{
+				compute(c, context);
+			}
+		}
+	};
+	struct Chunk : Probe<Base::Pass>
+	{
+		using Probe::Probe;
+		std::atomic_int calls = 0;
+		void apply(const spk::World::ChunkCoordinate &, Context &) override
+		{
+			++calls;
+		}
+	};
+
+	TEST(GenerationDependencyTest, RejectsInvalidRegistrationAtomically)
+	{
+		Recipe recipe;
+		recipe.addPass<Column>(3);
+		EXPECT_THROW(recipe.addPass<Column>(0), spk::Exception);
+		EXPECT_THROW(recipe.addPass<Column>(6), spk::Exception);
+		EXPECT_THROW(recipe.addPass<Column>(4, 8), spk::Exception);
+		EXPECT_THROW(recipe.insertPass<Column>(0, 4, 1), spk::Exception);
+		recipe.addPass<Chunk>(4, 3);
+		EXPECT_THROW(recipe.addPass<Column>(8, 4), spk::Exception);
+		recipe.addPass<Chunk>(8, 5);
+		EXPECT_TRUE(recipe.generate({}));
+	}
+
+	TEST(GenerationDependencyTest, SelectiveSpatialRequestRunsOnlyTransitiveProducersAndReusesColumnAcrossY)
+	{
+		Recipe recipe;
+		auto &base = recipe.addPass<Column>(1);
+		auto &unrelated = recipe.addPass<Column>(2);
+		auto &middle = recipe.addPass<Column>(4, 1);
+		auto &spatial = recipe.addPass<Column>(8, 4);
+		spatial.compute = [](auto, auto &context) {
+			const std::array coordinates{spk::Vector2Int{-2, 3}, spk::Vector2Int{-2, 3}};
+			(void)context.request(coordinates, 4).get();
+			EXPECT_THROW((void)context.request(coordinates, 2), spk::Exception);
+			EXPECT_THROW((void)context.request(coordinates, 8), spk::Exception);
+		};
+		auto &last = recipe.addPass<Chunk>(16, 8);
+		ASSERT_TRUE(recipe.generate({0, 2, 0}));
+		ASSERT_TRUE(recipe.generate({0, 3, 0}));
+		EXPECT_EQ(base.calls, 2);
+		EXPECT_EQ(middle.calls, 2);
+		EXPECT_EQ(unrelated.calls, 1);
+		EXPECT_EQ(spatial.calls, 1);
+		EXPECT_EQ(last.calls, 2);
+		recipe.flush();
+		ASSERT_TRUE(recipe.generate({0, 2, 0}));
+		EXPECT_EQ(base.calls, 4);
+	}
+
+	TEST(GenerationDependencyTest, ConcurrentRequestsShareFailureAndRetryAfterDescendantsSettle)
+	{
+		Recipe recipe;
+		auto &producer = recipe.addPass<Column>(1);
+		std::promise<void> entered, release;
+		auto gate = release.get_future().share();
+		std::atomic_bool fail = true;
+		producer.compute = [&](auto c, auto &context) {
+			if (c.x == 9 && fail.exchange(false))
+			{
+				entered.set_value();
+				gate.wait();
+				throw std::runtime_error("neighbor failure");
+			}
+			context.data().column(c).value = 7;
+		};
+		auto &consumer = recipe.addPass<Column>(2, 1);
+		std::latch requested(2);
+		consumer.compute = [&](auto, auto &context) {
+			auto answer = context.request(spk::Vector2Int{9, 0}, 1);
+			if (requested.try_wait() == false)
+			{
+				requested.count_down();
+			}
+			(void)answer.get();
+		};
+		auto run = [&](int x) {
+			return std::async(std::launch::async, [&, x] {
+				return recipe.generate({x, 0, 0});
+			});
+		};
+		auto a = run(0);
+		auto b = run(1);
+		entered.get_future().wait();
+		requested.wait();
+		EXPECT_THROW(recipe.flush(), spk::Exception);
+		EXPECT_THROW(recipe.addPass<Chunk>(4), spk::Exception);
+		release.set_value();
+		EXPECT_THROW((void)a.get(), spk::Exception);
+		EXPECT_THROW((void)b.get(), spk::Exception);
+		EXPECT_EQ(producer.calls, 3);
+		ASSERT_EQ(recipe.generate({0, 0, 0}), 7);
+		EXPECT_EQ(producer.calls, 4);
+	}
+}

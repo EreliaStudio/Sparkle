@@ -81,8 +81,17 @@ namespace
 	class TerrainPass final : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 1;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
 			volume.bind(data.definitions);
 			const auto origin = Chunk::chunkCoordinateToWorld(coordinate);
@@ -107,8 +116,17 @@ namespace
 	class WallPass final : public Generator::Pass
 	{
 	public:
-		void apply(const Coordinate &coordinate, GenerationData &data) override
+		std::uint64_t mask() const override
 		{
+			return 2;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 0;
+		}
+		void apply(const Coordinate &coordinate, Context &context) override
+		{
+			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
 			for (std::int64_t x = -2; x <= 10; ++x)
 			{
@@ -216,7 +234,7 @@ namespace
 	[[nodiscard]] bool isSolid(const spk::World::ChunkCollection<Chunk> &collection, const spk::World::ChunkWorldCoordinate &world)
 	{
 		const auto local = Chunk::worldToLocalCoordinate(world);
-		return !chunkAtWorld(collection, world).volume().at(spk::Vector3UInt(local)).isAir();
+		return chunkAtWorld(collection, world).volume().idAt(spk::Vector3UInt(local)) != 0;
 	}
 
 	class StreamingFixture
@@ -276,8 +294,8 @@ TEST(VoxelChunkTest, NonCubicDimensionsAreExactlyThoseOfTheVolume)
 
 	EXPECT_EQ(NonCubic::Size, (spk::Vector3Int{8, 16, 32}));
 	EXPECT_EQ(chunk.volume().dimensions(), (spk::Vector3UInt{8, 16, 32}));
-	EXPECT_TRUE(chunk.volume().at({7, 15, 31}).isAir());
-	EXPECT_THROW((void)chunk.volume().at({8, 0, 0}), spk::Exception);
+	EXPECT_TRUE(chunk.volume().idAt({7, 15, 31}) == 0);
+	EXPECT_THROW((void)chunk.volume().idAt({8, 0, 0}), spk::Exception);
 	EXPECT_THROW(chunk.setVolume(Volume::Builder({8, 16, 31}).build()), spk::Exception);
 }
 
@@ -294,7 +312,7 @@ TEST(VoxelChunkTest, SetVolumeAlwaysSignalsReplacement)
 	EXPECT_EQ(editions, 1);
 	chunk.setVolume(changedVolume(chunk));
 	EXPECT_EQ(editions, 2);
-	EXPECT_EQ(chunk.volume().atRaw({1, 2, 3}), Volume::PackedCell::encode(2, spk::Voxel::Cell::HorizontalOrientation::XPositive, spk::Voxel::Cell::VerticalOrientation::YPositive));
+	EXPECT_EQ(chunk.volume().atRaw({1, 2, 3}), Volume::PackedCell::encode(2, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive));
 	EXPECT_EQ(original.atRaw({1, 2, 3}), Volume::PackedCell::Air);
 	chunk.setVolume(chunk.volume());
 	EXPECT_EQ(editions, 3);
@@ -316,7 +334,7 @@ TEST(VoxelChunkTest, VolumeBuilderLoadsExistingSnapshotAndIsConsumedByBuild)
 
 	EXPECT_EQ(source.volume().atRaw({0, 0, 0}), first);
 	EXPECT_EQ(changed.volume().atRaw({0, 0, 0}), Volume::PackedCell::Air);
-	EXPECT_FALSE(changed.volume().at({7, 15, 31}).isAir());
+	EXPECT_FALSE(changed.volume().idAt({7, 15, 31}) == 0);
 	EXPECT_THROW((void)builder.build(), spk::Exception);
 	EXPECT_THROW(builder.load(source.volume()), spk::Exception);
 }

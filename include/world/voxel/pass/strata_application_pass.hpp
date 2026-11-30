@@ -14,7 +14,22 @@ namespace spk::World::Voxel
 		virtual const Strata::Grid &_strataGrid(const World::ChunkCoordinate &coordinate, const TGenerationData &data) = 0;
 
 	public:
-		void apply(const World::ChunkCoordinate &coordinate, TGenerationData &data) override
+		using Context = typename spk::World::Generator<TChunk, TGenerationData>::Context;
+		std::uint64_t mask() const override
+		{
+			return 8;
+		}
+		std::uint64_t dependencyMask() const override
+		{
+			return 4;
+		}
+		void apply(const World::ChunkCoordinate &coordinate, Context &context) override
+		{
+			compute(coordinate, context.data());
+		}
+
+	public:
+		void compute(const World::ChunkCoordinate &coordinate, TGenerationData &data)
 		{
 			auto &builder = _builder(coordinate, data);
 			const auto &strata = _strataGrid(coordinate, data);
