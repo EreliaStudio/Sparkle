@@ -108,17 +108,17 @@ namespace spk::World
 			}
 		};
 
-		[[noreturn]] static void _throwGenerationFailure(std::exception_ptr failure)
+		static std::exception_ptr _generationFailure(std::exception_ptr failure)
 		{
 			try
 			{
 				std::rethrow_exception(failure);
 			} catch (const Exception &)
 			{
-				throw;
+				return failure;
 			} catch (...)
 			{
-				throw Exception("Chunk generation failed", failure);
+				return std::make_exception_ptr(Exception("Chunk generation failed", failure));
 			}
 		}
 
@@ -397,8 +397,9 @@ namespace spk::World
 		}
 
 	private:
-		typename Task<std::optional<TChunk>>::Routine _generate(WorkerPool &pool, ChunkCoordinate coordinate)
+		typename Task<std::optional<TChunk>>::Routine _generate(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> *output = nullptr)
 		{
+			using Failure = typename Task<std::optional<TChunk>>::Routine::Failure;
 			auto execution = std::make_shared<Execution>(*this, coordinate);
 			try
 			{
@@ -413,23 +414,20 @@ namespace spk::World
 					{
 						if (auto failure = co_await Completion(*answer))
 						{
-							_throwGenerationFailure(std::move(failure));
+							co_return Failure{_generationFailure(std::move(failure))};
 						}
 					}
 				}
+				if (output != nullptr)
+				{
+					output->emplace(_instantiateChunk(coordinate, _generationData));
+					co_return std::nullopt;
+				}
 				co_return _instantiateChunk(coordinate, _generationData);
-			} catch (const Exception &)
-			{
-				throw;
 			} catch (...)
 			{
-				throw Exception("Chunk generation failed", std::current_exception());
+				co_return Failure{_generationFailure(std::current_exception())};
 			}
-		}
-
-		Task<void>::Routine _generateInto(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> &output)
-		{
-			output = co_await _generate(pool, coordinate);
 		}
 
 	public:
@@ -446,7 +444,7 @@ namespace spk::World
 				throw Exception("Use generateAsync and co_await from a generation worker");
 			}
 			std::optional<TChunk> output;
-			pool.submit(_generateInto(pool, coordinate, output)).get();
+			(void)pool.submit(_generate(pool, coordinate, &output)).get();
 			return output;
 		}
 	};

@@ -269,7 +269,14 @@ TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
 	EXPECT_EQ(answer.status(), spk::Task<std::optional<int>>::Status::Pending);
 	EXPECT_THROW(recipe.flush(), spk::Exception);
 	gate.validate();
-	EXPECT_THROW((void)answer.get(), spk::Exception);
+	try
+	{
+		(void)answer.get();
+		FAIL() << "Expected injected generation failure";
+	} catch (const spk::Exception &error)
+	{
+		EXPECT_EQ(error.message(), "Injected failure after requesting neighbor");
+	}
 	EXPECT_NO_THROW(recipe.flush());
 }
 

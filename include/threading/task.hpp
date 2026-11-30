@@ -431,20 +431,40 @@ namespace spk
 			bool continueImmediately = false;
 		};
 
+		struct Failure
+		{
+			std::exception_ptr cause;
+		};
+
 		template <typename T, bool = std::is_void_v<T>>
 		struct RoutineResult
 		{
+			std::exception_ptr failure;
 			std::optional<T> result;
 
 			void return_value(T value)
 			{
 				result.emplace(std::move(value));
 			}
+
+			// Publish an already captured failure without unwinding the coroutine.
+			template <typename F>
+				requires std::same_as<std::remove_cvref_t<F>, Failure>
+			void return_value(F &&value)
+			{
+				if (!value.cause)
+				{
+					throw Exception("Routine failure cannot be null");
+				}
+				failure = std::forward<F>(value).cause;
+			}
 		};
 
 		template <typename T>
 		struct RoutineResult<T, true>
 		{
+			std::exception_ptr failure;
+
 			void return_void() noexcept
 			{
 			}
@@ -548,12 +568,13 @@ namespace spk
 
 		public:
 			using Result = T;
+			using Failure = TaskRoutineSupport::Failure;
 
 			struct promise_type : RoutineResult<T>
 			{
+				using RoutineResult<T>::failure;
 				Control *control = nullptr;
 				std::coroutine_handle<> continuation;
-				std::exception_ptr failure;
 
 				struct FinalAwaiter
 				{

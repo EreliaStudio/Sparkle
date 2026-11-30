@@ -344,3 +344,23 @@ TEST(WorkerPoolRoutine, NestedFailureSurvivesAnotherSuspension)
 		EXPECT_STREQ(error.what(), "nested failure after suspension");
 	}
 }
+
+TEST(WorkerPoolRoutine, PublishesCapturedFailureWithoutRethrow)
+{
+	spk::WorkerPool pool(1);
+	spk::Task<void> gate;
+	const auto failure = std::make_exception_ptr(std::runtime_error("captured failure"));
+	auto answer = pool.submit([&]() -> spk::Task<int>::Routine {
+		co_await gate.answer();
+		co_return spk::Task<int>::Routine::Failure{failure};
+	});
+	pool.submit([] {
+		})
+		.get();
+	EXPECT_EQ(answer.status(), spk::Task<int>::Status::Pending);
+	gate.validate();
+	answer.wait();
+	ASSERT_EQ(answer.status(), spk::Task<int>::Status::Failed);
+	EXPECT_EQ(answer.failure(), failure);
+	EXPECT_THROW((void)answer.get(), std::runtime_error);
+}
