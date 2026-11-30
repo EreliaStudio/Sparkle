@@ -22,7 +22,6 @@ namespace spk::World::Voxel
 		{
 			PrefabDistribution distribution;
 			const spk::Voxel::Definition::Registry *voxelRegistry = nullptr;
-			const spk::Voxel::Prefab::Registry *prefabRegistry = nullptr;
 			const spk::World::Biome::Registry *biomeRegistry = nullptr;
 		};
 
@@ -56,13 +55,15 @@ namespace spk::World::Voxel
 	public:
 		GenerationData() = default;
 
-		void setPrefabDistribution(PrefabDistribution distribution)
+		void configurePrefabs(std::uint64_t seed, std::optional<PrefabDistribution::Region> region)
 		{
 			const std::scoped_lock lock(_mutex);
 			if (!_chunks.empty())
 			{
 				throw spk::Exception("Cannot configure prefabs during generation");
 			}
+			PrefabDistribution distribution(seed, region);
+			distribution.bind(_world.biomeRegistry);
 			_world.distribution = std::move(distribution);
 			_columns.clear();
 		}
@@ -79,12 +80,9 @@ namespace spk::World::Voxel
 			{
 				_world.voxelRegistry = registry;
 			}
-			else if constexpr (std::same_as<Registry, spk::Voxel::Prefab::Registry>)
-			{
-				_world.prefabRegistry = registry;
-			}
 			else
 			{
+				_world.distribution.bind(registry);
 				_world.biomeRegistry = registry;
 			}
 			_columns.clear();

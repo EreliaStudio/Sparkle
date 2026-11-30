@@ -90,32 +90,4 @@ namespace spk::Voxel
 		}
 	}
 
-	Prefab::Registry::Registry() :
-		Registry(PrefabCollection{})
-	{
-	}
-	Prefab::Registry::Registry(const PrefabCollection &collection) :
-		_collection(std::make_shared<const PrefabCollection>(collection))
-	{
-	}
-	const Prefab *Prefab::Registry::tryGet(const ID &id) const
-	{
-		const auto found = _collection->find(id);
-		return found == _collection->end() ? nullptr : &found->second;
-	}
-	const Prefab &Prefab::Registry::at(const ID &id) const
-	{
-		if (const auto *value = tryGet(id))
-		{
-			return *value;
-		}
-		throw Exception("Unknown prefab: " + id);
-	}
-	void Prefab::Registry::Builder::add(const ID &id, const Prefab &prefab)
-	{
-		if (id.empty() || !_collection.try_emplace(id, prefab).second)
-		{
-			throw Exception("Empty or duplicate prefab identifier: " + id);
-		}
-	}
 }

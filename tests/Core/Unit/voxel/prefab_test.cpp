@@ -9,25 +9,20 @@ namespace
 	using H = Shape::HorizontalOrientation;
 	using V = Shape::VerticalOrientation;
 
-	TEST(PrefabTest, RegistrySnapshotsKeepValuesAndExternalAnchorsAlive)
+	TEST(PrefabTest, CopiesKeepVoxelValuesAndIndependentAnchors)
 	{
 		Volume::Builder geometry({1, 1, 1});
 		geometry.set({}, 23);
 		Prefab::Builder builder(geometry.build());
 		builder.setAnchor({-5, 2, 7});
-		Prefab::Registry::Builder definitions;
-		definitions.add("arch", builder.build());
-		const auto snapshot = definitions.build();
-		EXPECT_THROW(definitions.add("arch", builder.build()), spk::Exception);
-		EXPECT_THROW(definitions.add("", builder.build()), spk::Exception);
-		definitions.add("bridge", builder.build());
-		EXPECT_EQ(snapshot.size(), 1u);
-		EXPECT_EQ(snapshot.tryGet("bridge"), nullptr);
-		EXPECT_THROW((void)snapshot.at("bridge"), spk::Exception);
-		const auto copy = snapshot;
-		EXPECT_EQ(copy.tryGet("arch"), snapshot.tryGet("arch"));
-		EXPECT_EQ(copy["arch"].anchor(), (spk::Vector3Int{-5, 2, 7}));
-		EXPECT_EQ(copy["arch"].volume().idAt({}), 23u);
+		const auto original = builder.build();
+		const auto copy = original;
+		builder.setAnchor({1, 2, 3});
+		const auto second = builder.build();
+		EXPECT_EQ(copy.anchor(), (spk::Vector3Int{-5, 2, 7}));
+		EXPECT_EQ(second.anchor(), (spk::Vector3Int{1, 2, 3}));
+		EXPECT_EQ(copy.volume().idAt({}), 23u);
+		EXPECT_EQ(second.volume().idAt({}), 23u);
 	}
 
 	TEST(PrefabTest, ClippedPlacementMatchesForwardScatterAcrossRotationsAndChunks)

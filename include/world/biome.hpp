@@ -51,6 +51,15 @@ namespace spk::World
 			return it == _biomes.end() ? nullptr : it->second.get();
 		}
 
+		template <typename TCallback>
+		void forEach(TCallback &&callback) const
+		{
+			for (const auto &[name, biome] : _biomes)
+			{
+				callback(name, std::as_const(*biome));
+			}
+		}
+
 		[[nodiscard]] bool contains(const std::string &name) const
 		{
 			return _biomes.contains(name);

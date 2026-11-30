@@ -1,5 +1,6 @@
 #pragma once
 #include "voxel_world_fixture.hpp"
+#include <map>
 #include "world/voxel/prefab_distribution.hpp"
 
 namespace sparkle_test::prefab_showcase
@@ -64,8 +65,8 @@ namespace sparkle_test::prefab_showcase
 
 	inline auto assets()
 	{
-		Asset::Registry::Builder b;
-		b.add("fir", build({9, 13, 9}, {4, 0, 4}, [](int x, int y, int z) {
+		std::map<std::string, Asset> b;
+		b.emplace("fir", build({9, 13, 9}, {4, 0, 4}, [](int x, int y, int z) {
 				  const int r = std::max(std::abs(x - 4), std::abs(z - 4));
 				  if (y < 10 && x == 4 && z == 4)
 				  {
@@ -79,13 +80,13 @@ namespace sparkle_test::prefab_showcase
 																   : 2 - (y - 10);
 				  return r <= radius && std::abs(x - 4) + std::abs(z - 4) <= radius + 1 ? 9 : 0;
 			  }));
-		b.add("cairn", build({7, 8, 6}, {3, 0, 2}, [](int x, int y, int z) {
+		b.emplace("cairn", build({7, 8, 6}, {3, 0, 2}, [](int x, int y, int z) {
 				  const int dx = x - (y < 3 ? 3 : 4), dz = z - 2;
 				  const int radius = y < 3 ? 3 : y < 6 ? 2
 													   : 1;
 				  return dx * dx + dz * dz <= radius * radius + 1 ? (y == 7 ? 11 : 10) : 0;
 			  }));
-		b.add("hall", build({23, 14, 13}, {11, 0, 6}, [](int x, int y, int z) {
+		b.emplace("hall", build({23, 14, 13}, {11, 0, 6}, [](int x, int y, int z) {
 				  const auto edge = x == 1 || x == 21 || z == 1 || z == 11;
 				  if (y == 0)
 				  {
@@ -109,7 +110,7 @@ namespace sparkle_test::prefab_showcase
 				  }
 				  return (x == 1 || x == 21) && y >= 8 && y < 13 - std::abs(z - 6) ? 11 : 0;
 			  }));
-		b.add("viaduct", build({37, 10, 5}, {1, 0, 2}, [](int x, int y, int z) {
+		b.emplace("viaduct", build({37, 10, 5}, {1, 0, 2}, [](int x, int y, int z) {
 				  const int dx = x % 12 - 6;
 				  if (y == 8)
 				  {
@@ -125,7 +126,7 @@ namespace sparkle_test::prefab_showcase
 				  }
 				  return dx * dx + (y - 1) * (y - 1) >= 39 ? 10 : 0;
 			  }));
-		b.add("spire", build({7, 23, 7}, {3, 0, 3}, [](int x, int y, int z) {
+		b.emplace("spire", build({7, 23, 7}, {3, 0, 3}, [](int x, int y, int z) {
 				  const int r = std::max(std::abs(x - 3), std::abs(z - 3));
 				  if (y <= 2 || y == 16)
 				  {
@@ -137,15 +138,15 @@ namespace sparkle_test::prefab_showcase
 				  }
 				  return r <= 2 && (r <= 1 || x % 2 == 1) ? 10 : 0;
 			  }));
-		b.add("buried", build({9, 12, 5}, {4, 5, 2}, [](int x, int y, int z) {
+		b.emplace("buried", build({9, 12, 5}, {4, 5, 2}, [](int x, int y, int z) {
 				  return (x <= 1 || x >= 7 || y >= 9) && (z == 1 || z == 2 || z == 3) ? (y == 10 ? 11 : 10) : 0;
 			  }));
-		return b.build();
+		return b;
 	}
 
 	struct Shot
 	{
-		std::vector<Distribution::Rule> rules;
+		std::map<std::string, std::vector<Distribution::Rule>> rules;
 		spk::Vector3 camera{31, 53, 39}, target{0, 32, 0};
 		int minX = -2, maxX = 2, minZ = -2, maxZ = 2;
 		bool blend = false, rough = false;
@@ -153,11 +154,12 @@ namespace sparkle_test::prefab_showcase
 	inline Shot shot(SceneType type)
 	{
 		Shot s;
+		const auto prefabs = assets();
+		std::uint64_t nextRuleId = 0;
 		auto add = [&](std::string asset, std::uint32_t spacing, spk::Vector2Int offset = {}, std::string biome = "first") -> auto & {
-			auto &r = s.rules.emplace_back();
-			r.id = s.rules.size();
-			r.biome = std::move(biome);
-			r.choices = {{std::move(asset), 1}};
+			auto &r = s.rules[biome].emplace_back();
+			r.id = ++nextRuleId;
+			r.choices = {{prefabs.at(asset), 1}};
 			r.spacing = {spacing, spacing};
 			r.offset = offset;
 			r.rotations = {H::XPositive};

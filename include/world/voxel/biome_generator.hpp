@@ -129,17 +129,10 @@ namespace spk::World::Voxel
 			});
 		}
 
-		void setPrefabDistribution(PrefabDistribution distribution)
+		void configurePrefabs(std::uint64_t seed, std::optional<PrefabDistribution::Region> region = {})
 		{
 			this->_configure([&](Data &data) {
-				data.setPrefabDistribution(std::move(distribution));
-			});
-		}
-
-		void bind(const spk::Voxel::Prefab::Registry *registry)
-		{
-			this->_configure([&](Data &data) {
-				data.bind(registry);
+				data.configurePrefabs(seed, region);
 			});
 		}
 

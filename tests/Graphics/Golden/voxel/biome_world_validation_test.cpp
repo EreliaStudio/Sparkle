@@ -1544,7 +1544,6 @@ namespace
 		namespace showcase = sparkle_test::prefab_showcase;
 		namespace validation = sparkle_test::biome_validation;
 		auto shot = showcase::shot(type);
-		const auto assets = showcase::assets();
 		Scene scene(false, {}, showcase::definitions());
 		scene.useShowcaseQuality();
 		auto fill = [&]<validation::Placement Placement>() {
@@ -1553,10 +1552,9 @@ namespace
 			{
 				settings.height = validation::Height::Multilayer;
 			}
-			validation::Generator<Placement> gen(scene.definitions, settings);
+			validation::Generator<Placement> gen(scene.definitions, settings, shot.rules);
 			using Recipe = decltype(gen);
-			gen.bind(&assets);
-			gen.setPrefabDistribution(showcase::Distribution(913, shot.rules));
+			gen.configurePrefabs(913);
 			gen.template addPass<typename Recipe::PrefabDistributionPass>();
 			gen.template addPass<typename Recipe::PrefabNeighborhoodPass>();
 			gen.template addPass<typename Recipe::PrefabApplicationPass>();

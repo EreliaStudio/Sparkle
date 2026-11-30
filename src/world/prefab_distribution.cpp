@@ -1,3 +1,4 @@
+#include "world/voxel/biome.hpp"
 #include "world/voxel/prefab_distribution.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,7 +31,7 @@ namespace
 	using Rule = spk::World::Voxel::PrefabDistribution::Rule;
 	void validate(const Rule &rule)
 	{
-		if (rule.biome.empty() || rule.choices.empty() || rule.rotations.empty() || !rule.spacing.x || !rule.spacing.y ||
+		if (rule.choices.empty() || rule.rotations.empty() || !rule.spacing.x || !rule.spacing.y ||
 			!std::isfinite(rule.probability) || rule.probability < 0 || rule.probability > 1)
 		{
 			throw spk::Exception("Invalid prefab distribution settings");
@@ -38,7 +39,7 @@ namespace
 		double total = 0;
 		for (const auto &choice : rule.choices)
 		{
-			if (choice.prefab.empty() || !std::isfinite(choice.weight) || choice.weight <= 0)
+			if (!std::isfinite(choice.weight) || choice.weight <= 0)
 			{
 				throw spk::Exception("Invalid weighted prefab choice");
 			}
@@ -57,25 +58,43 @@ namespace
 
 namespace spk::World::Voxel
 {
-	PrefabDistribution::PrefabDistribution(std::uint64_t seed, std::vector<Rule> rules, std::optional<Region> region) :
+	PrefabDistribution::PrefabDistribution(std::uint64_t seed, std::optional<Region> region) :
 		_seed(seed),
-		_rules(std::move(rules)),
 		_region(region.value_or(Region{{INT32_MIN, INT32_MIN}, {INT32_MAX, INT32_MAX}}))
 	{
 		if (_region.minimum.x > _region.maximum.x || _region.minimum.y > _region.maximum.y)
 		{
 			throw Exception("Empty prefab source region");
 		}
-		std::set<std::uint64_t> ids;
-		for (const auto &rule : _rules)
-		{
-			validate(rule);
-			if (!ids.insert(rule.id).second)
-			{
-				throw Exception("Duplicate prefab rule identity");
-			}
-		}
 	}
+
+	void PrefabDistribution::bind(const World::Biome::Registry *registry)
+	{
+		std::vector<BoundRule> rules;
+		std::set<std::uint64_t> ids;
+		if (registry)
+		{
+			registry->forEach([&](const auto &, const World::Biome &base) {
+				if (const auto *biome = dynamic_cast<const Biome *>(&base))
+				{
+					for (const auto &rule : biome->prefabRules())
+					{
+						validate(rule);
+						if (!ids.insert(rule.id).second)
+						{
+							throw Exception("Duplicate prefab rule identity");
+						}
+						rules.push_back({biome, &rule});
+					}
+				}
+			});
+		}
+		std::ranges::sort(rules, {}, [](const BoundRule &entry) {
+			return entry.rule->id;
+		});
+		_rules = std::move(rules);
+	}
+
 	bool PrefabDistribution::contains(Vector2Int c) const noexcept
 	{
 		return c.x >= _region.minimum.x && c.y >= _region.minimum.y && c.x <= _region.maximum.x && c.y <= _region.maximum.y;
@@ -90,17 +109,18 @@ namespace spk::World::Voxel
 			}
 		}
 	}
-	PrefabDistribution::ColumnContainer PrefabDistribution::sources(Vector2Int target, Vector2Int size, const Asset::Registry &assets) const
+	PrefabDistribution::ColumnContainer PrefabDistribution::sources(Vector2Int target, Vector2Int size) const
 	{
 		checkSize(size);
 		std::set<Vector2Int> result;
-		for (const auto &rule : _rules)
+		for (const auto &entry : _rules)
 		{
+			const auto &rule = *entry.rule;
 			for (const auto &choice : rule.choices)
 			{
 				for (auto rotation : rule.rotations)
 				{
-					const auto box = assets.at(choice.prefab).bounds(rotation);
+					const auto box = choice.prefab.bounds(rotation);
 					const Wide dx = rule.offset.x, dz = rule.offset.y;
 					const Wide x0 = target.x - floorDiv(box.maximum.x + dx + rule.jitter.x + size.x - 1, size.x);
 					const Wide z0 = target.y - floorDiv(box.maximum.z + dz + rule.jitter.y + size.y - 1, size.y);
@@ -118,8 +138,9 @@ namespace spk::World::Voxel
 		std::set<Vector2Int> result;
 		for (auto source : sources)
 		{
-			for (const auto &rule : _rules)
+			for (const auto &entry : _rules)
 			{
+				const auto &rule = *entry.rule;
 				const Wide dx = rule.offset.x, dz = rule.offset.y;
 				const Wide rx = Wide(rule.jitter.x) + rule.consultation.x, rz = Wide(rule.jitter.y) + rule.consultation.y;
 				_collect(result, source.x + floorDiv(dx - rx, size.x), source.y + floorDiv(dz - rz, size.y), source.x + floorDiv(dx + rx + size.x - 1, size.x), source.y + floorDiv(dz + rz + size.y - 1, size.y));
@@ -134,7 +155,7 @@ namespace spk::World::Voxel
 		{
 			throw Exception("Invalid prefab rule index");
 		}
-		const Rule &rule = _rules[ruleIndex];
+		const Rule &rule = *_rules[ruleIndex].rule;
 		if (!contains(source) || rule.probability == 0)
 		{
 			return;

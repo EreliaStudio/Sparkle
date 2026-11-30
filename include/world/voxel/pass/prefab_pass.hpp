@@ -84,7 +84,7 @@ namespace spk::World::Voxel
 					return;
 				}
 			}
-			output.push_back({data.world().prefabRegistry->at(candidate.choice.prefab), position, candidate.rotation});
+			output.push_back({candidate.choice.prefab, position, candidate.rotation});
 		}
 
 	public:
@@ -102,10 +102,6 @@ namespace spk::World::Voxel
 		{
 			auto &data = context.data();
 			const auto &world = data.world();
-			if (!world.prefabRegistry)
-			{
-				throw Exception("Missing world prefab registry");
-			}
 			typename TData::Column::PlacementContainer placements;
 			const auto &distribution = world.distribution;
 			if (distribution.contains(source))
@@ -114,14 +110,9 @@ namespace spk::World::Voxel
 				(void)context.request(terrain, 5).get();
 				for (std::size_t i = 0; i < distribution.rules().size(); ++i)
 				{
-					const auto &rule = distribution.rules()[i];
-					const auto *biome = world.biomeRegistry->get(rule.biome);
-					if (!biome)
-					{
-						throw Exception("Unknown prefab rule biome: " + rule.biome);
-					}
+					const auto &entry = distribution.rules()[i];
 					distribution.visit(i, source, Footprint, [&](const Candidate &candidate) {
-						_place(placements, data, rule, *biome, candidate);
+						_place(placements, data, *entry.rule, *entry.biome, candidate);
 					});
 				}
 			}
@@ -149,7 +140,7 @@ namespace spk::World::Voxel
 		{
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
-			auto sources = world.distribution.sources(target, size, *world.prefabRegistry);
+			auto sources = world.distribution.sources(target, size);
 			const auto terrain = world.distribution.terrain(sources, size);
 			(void)context.request(terrain, 5).get();
 			(void)context.request(sources, 16).get();

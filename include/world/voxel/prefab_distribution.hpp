@@ -1,5 +1,6 @@
 #pragma once
 #include "voxel/prefab.hpp"
+#include "world/biome.hpp"
 #include <functional>
 #include <set>
 
@@ -13,13 +14,12 @@ namespace spk::World::Voxel
 		using SurfaceSample = std::function<std::optional<std::int64_t>(Vector2Int offset)>;
 		struct Choice
 		{
-			std::string prefab;
+			Asset prefab;
 			double weight = 1;
 		};
 		struct Rule
 		{
-			std::uint64_t id;
-			std::string biome;
+			std::uint64_t id = 0;
 			std::vector<Choice> choices;
 			Vector2UInt spacing{1, 1};
 			Vector2UInt jitter{};
@@ -29,6 +29,12 @@ namespace spk::World::Voxel
 			Vector2UInt consultation{};
 			std::function<double(const ChunkWorldCoordinate &, const SurfaceSample &)> suitability;
 		};
+		struct BoundRule
+		{
+			const World::Biome *biome;
+			const Rule *rule;
+		};
+
 		struct Region
 		{
 			Vector2Int minimum, maximum;
@@ -44,18 +50,19 @@ namespace spk::World::Voxel
 
 	private:
 		std::uint64_t _seed;
-		std::vector<Rule> _rules;
+		std::vector<BoundRule> _rules;
 		Region _region;
 		void _collect(std::set<Vector2Int> &output, std::int64_t x0, std::int64_t z0, std::int64_t x1, std::int64_t z1) const;
 
 	public:
-		PrefabDistribution(std::uint64_t seed = 0, std::vector<Rule> rules = {}, std::optional<Region> sourceRegion = {});
+		PrefabDistribution(std::uint64_t seed = 0, std::optional<Region> sourceRegion = {});
+		void bind(const World::Biome::Registry *registry);
 		[[nodiscard]] const auto &rules() const noexcept
 		{
 			return _rules;
 		}
 		[[nodiscard]] bool contains(Vector2Int column) const noexcept;
-		[[nodiscard]] ColumnContainer sources(Vector2Int target, Vector2Int size, const Asset::Registry &assets) const;
+		[[nodiscard]] ColumnContainer sources(Vector2Int target, Vector2Int size) const;
 		[[nodiscard]] ColumnContainer terrain(std::span<const Vector2Int> sources, Vector2Int size) const;
 		void visit(std::size_t ruleIndex, Vector2Int source, Vector2Int size, const std::function<void(const Candidate &)> &visitor) const;
 		template <typename TChunk, typename TData>

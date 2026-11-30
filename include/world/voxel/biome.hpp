@@ -15,6 +15,7 @@
 #include "math/perlin.hpp"
 #include "voxel/volume.hpp"
 #include "world/surface_biome.hpp"
+#include "world/voxel/prefab_distribution.hpp"
 
 namespace spk::World::Voxel
 {
@@ -82,6 +83,8 @@ namespace spk::World::Voxel
 		};
 
 		using StratumContainer = std::vector<Stratum>;
+		using PrefabRule = PrefabDistribution::Rule;
+		using PrefabRuleContainer = std::vector<PrefabRule>;
 
 		struct Layer
 		{
@@ -91,6 +94,7 @@ namespace spk::World::Voxel
 
 	private:
 		StratumContainer _strata;
+		PrefabRuleContainer _prefabRules;
 
 		[[nodiscard]] static std::uint32_t _mix(std::uint32_t value) noexcept
 		{
@@ -205,6 +209,15 @@ namespace spk::World::Voxel
 		[[nodiscard]] const StratumContainer &strata() const noexcept
 		{
 			return _strata;
+		}
+
+		[[nodiscard]] PrefabRuleContainer &prefabRules() noexcept
+		{
+			return _prefabRules;
+		}
+		[[nodiscard]] const PrefabRuleContainer &prefabRules() const noexcept
+		{
+			return _prefabRules;
 		}
 
 		template <typename TCallback>

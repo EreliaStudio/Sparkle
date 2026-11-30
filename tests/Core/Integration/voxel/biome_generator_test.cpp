@@ -69,9 +69,10 @@ namespace
 			strata().push_back(deep);
 		}
 
-		explicit Biome(StratumContainer layers)
+		explicit Biome(StratumContainer layers, PrefabRuleContainer rules = {})
 		{
 			strata() = std::move(layers);
+			prefabRules() = std::move(rules);
 		}
 
 		float groundHeight(const spk::Vector2 &) const override
@@ -141,12 +142,12 @@ namespace
 			return _observedData.load()->columnCount();
 		}
 
-		explicit Generator(float scale = 1.0f, Biome::StratumContainer layers = Biome().strata()) :
+		explicit Generator(float scale = 1.0f, Biome::StratumContainer layers = Biome().strata(), Biome::PrefabRuleContainer rules = {}) :
 			_distributionPass(addPass<SingleBiomeDistributionPass>(scale)),
 			samples(_distributionPass.samples),
 			preparations(_distributionPass.preparations)
 		{
-			_biomes.add<Biome>("terrain", std::move(layers));
+			_biomes.add<Biome>("terrain", std::move(layers), std::move(rules));
 			bind(&_biomes);
 			bind(&registry());
 			addPass<CombinationPass>(HeightCombination::Weighted);
@@ -1136,9 +1137,9 @@ namespace
 	using Orientation = spk::Voxel::Shape::HorizontalOrientation;
 	using Coordinate = spk::World::ChunkCoordinate;
 
-	Asset::Registry sceneryAssets()
+	std::map<unsigned, Asset> sceneryAssets()
 	{
-		Asset::Registry::Builder assets;
+		std::map<unsigned, Asset> assets;
 		for (unsigned id : {3u, 4u})
 		{
 			spk::Voxel::Volume::Builder volume({23, 19, 3});
@@ -1152,14 +1153,13 @@ namespace
 			}
 			Asset::Builder prefab(volume.build());
 			prefab.setAnchor({2, 1, -1});
-			assets.add(std::to_string(id), prefab.build());
+			assets.emplace(id, prefab.build());
 		}
-		return assets.build();
+		return assets;
 	}
-	void configureScenery(Generator &generator, const Asset::Registry &assets, Scenery distribution)
+	void configureScenery(Generator &generator, std::uint64_t seed)
 	{
-		generator.bind(&assets);
-		generator.setPrefabDistribution(std::move(distribution));
+		generator.configurePrefabs(seed);
 		generator.addPass<Generator::PrefabDistributionPass>();
 		generator.addPass<Generator::PrefabNeighborhoodPass>();
 		generator.addPass<Generator::PrefabApplicationPass>();
@@ -1183,14 +1183,14 @@ namespace
 	TEST(PrefabWorldTest, CompletePackedWorldSurvivesSchedulingRegenerationAndFlush)
 	{
 		const auto assets = sceneryAssets();
-		Scenery::Rule rule{.id = 74, .biome = "terrain", .choices = {{"3", 1}, {"4", 2}}, .spacing = {9, 12}, .jitter = {4, 3}, .offset = {-2, 1}, .probability = 0.8};
+		Scenery::Rule rule{.id = 74, .choices = {{assets.at(3), 1}, {assets.at(4), 2}}, .spacing = {9, 12}, .jitter = {4, 3}, .offset = {-2, 1}, .probability = 0.8};
 		rule.consultation = {1, 0};
 		rule.suitability = [](auto position, const auto &sample) {
 			return sample({-1, 0}) == position.y ? 1.0 : 0.0;
 		};
 		std::vector<Coordinate> order{{-1, 1, -1}, {0, 1, 0}, {-1, 2, -1}, {0, 2, 0}, {1, 1, 0}, {1, 2, 0}};
-		Generator reference;
-		configureScenery(reference, assets, Scenery(51, {rule}));
+		Generator reference(1.0f, Biome().strata(), {rule});
+		configureScenery(reference, 51);
 		std::map<Coordinate, std::vector<std::uint32_t>> expected;
 		for (auto c : order)
 		{
@@ -1201,8 +1201,8 @@ namespace
 		}));
 		for (int mode = 0; mode < 3; ++mode)
 		{
-			Generator world;
-			configureScenery(world, assets, Scenery(51, {rule}));
+			Generator world(1.0f, Biome().strata(), {rule});
+			configureScenery(world, 51);
 			if (mode == 0)
 			{
 				std::ranges::reverse(order);
@@ -1243,7 +1243,7 @@ namespace
 	TEST(PrefabWorldTest, SingleObservedChunkReceivesOffRegionStructureAndRetriesFailedDistribution)
 	{
 		const auto assets = sceneryAssets();
-		Scenery::Rule rule{.id = 1, .biome = "terrain", .choices = {{"4", 1}}, .spacing = {128, 128}, .rotations = {Orientation::XPositive}};
+		Scenery::Rule rule{.id = 1, .choices = {{assets.at(4), 1}}, .spacing = {128, 128}, .rotations = {Orientation::XPositive}};
 		std::atomic_bool fail = true;
 		rule.suitability = [&](auto, const auto &) {
 			if (fail.exchange(false))
@@ -1252,8 +1252,8 @@ namespace
 			}
 			return 1.0;
 		};
-		Generator world;
-		configureScenery(world, assets, Scenery(5, {rule}));
+		Generator world(1.0f, Biome().strata(), {rule});
+		configureScenery(world, 5);
 		const Coordinate only{1, 1, 0};
 		EXPECT_THROW((void)world.generate(only), spk::Exception);
 		EXPECT_EQ(world.activeChunkCount(), 0u);
@@ -1267,8 +1267,8 @@ namespace
 	TEST(PrefabWorldTest, AbsenceOfSolidStrataSuppressesSurfacePlacement)
 	{
 		const auto assets = sceneryAssets();
-		Generator world(1.0f, {});
-		configureScenery(world, assets, Scenery(0, {{.id = 1, .biome = "terrain", .choices = {{"4", 1}}, .spacing = {7, 7}}}));
+		Generator world(1.0f, {}, {{.id = 1, .choices = {{assets.at(4), 1}}, .spacing = {7, 7}}});
+		configureScenery(world, 0);
 		EXPECT_TRUE(std::ranges::all_of(words(*world.generate({0, 1, 0})), [](auto word) {
 			return word == 0;
 		}));
