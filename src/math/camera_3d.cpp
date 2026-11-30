@@ -146,4 +146,51 @@ namespace spk
 	{
 		return _viewProjection.get();
 	}
+	Geometry::Ray Camera3D::screenPointToRay(const Vector2Int &pixel, const Rect2D &viewport) const
+	{
+		const double localX = static_cast<double>(pixel.x) - viewport.anchor.x;
+		const double localY = static_cast<double>(pixel.y) - viewport.anchor.y;
+		if (viewport.size.x == 0 || viewport.size.y == 0 || localX < 0.0 || localY < 0.0 || localX >= viewport.size.x || localY >= viewport.size.y)
+		{
+			throw std::invalid_argument("Camera3D picking pixel is outside the viewport");
+		}
+		const double x = 2.0 * (localX + 0.5) / viewport.size.x - 1.0;
+		const double y = 1.0 - 2.0 * (localY + 0.5) / viewport.size.y;
+		const auto &projection = projectionMatrix();
+		const auto rotation = Matrix4x4::rotation(_rotation);
+
+		// Invert the actual stored OpenGL projection, not reconstructed field of
+		// view parameters. The perspective divide is evaluated in double.
+		const auto unproject = [&](double depth) {
+			Geometry::Vector local;
+			if (_projectionMode == ProjectionMode::Perspective)
+			{
+				local.z = -static_cast<double>(projection[3][2]) / (depth + projection[2][2]);
+				local.x = -x * local.z / projection[0][0];
+				local.y = -y * local.z / projection[1][1];
+			}
+			else
+			{
+				local.x = (x - projection[3][0]) / projection[0][0];
+				local.y = (y - projection[3][1]) / projection[1][1];
+				local.z = (depth - projection[3][2]) / projection[2][2];
+			}
+			const Geometry::Vector world{
+				_position.x + rotation[0][0] * local.x + rotation[1][0] * local.y + rotation[2][0] * local.z,
+				_position.y + rotation[0][1] * local.x + rotation[1][1] * local.y + rotation[2][1] * local.z,
+				_position.z + rotation[0][2] * local.x + rotation[1][2] * local.y + rotation[2][2] * local.z};
+			if (!std::isfinite(world.x) || !std::isfinite(world.y) || !std::isfinite(world.z))
+			{
+				throw std::invalid_argument("Camera3D projection cannot be unprojected to a finite ray");
+			}
+			return world;
+		};
+		const Geometry::Segment segment{unproject(-1.0), unproject(1.0)};
+		const auto ray = segment.ray();
+		if (ray.distance() == 0.0)
+		{
+			throw std::invalid_argument("Camera3D clipping interval collapsed");
+		}
+		return ray;
+	}
 }

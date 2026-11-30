@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "container/cached_data.hpp"
+#include "geometry/ray.hpp"
 #include "math/matrix.hpp"
+#include "math/rect2d.hpp"
 #include "math/vector3.hpp"
 
 namespace spk
@@ -51,5 +53,9 @@ namespace spk
 		[[nodiscard]] const Matrix4x4 &viewMatrix() const;
 		[[nodiscard]] const Matrix4x4 &projectionMatrix() const noexcept;
 		[[nodiscard]] Matrix4x4 viewProjectionMatrix() const;
+
+		// Pixel coordinates are relative to the window, with a top-left origin.
+		// Sample pixel centers and clip the ray to this camera's near/far planes.
+		[[nodiscard]] Geometry::Ray screenPointToRay(const Vector2Int &pixel, const Rect2D &viewport) const;
 	};
 }
