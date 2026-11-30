@@ -153,3 +153,86 @@ TEST(WorkerPoolRoutine, PreparedTaskSupportsSuspension)
 	EXPECT_EQ(answer.get(), 42);
 	EXPECT_EQ(submitted.get(), 42);
 }
+ 
+TEST(WorkerPoolRoutine, BlockingWaitOnPendingAnswerFailsInsteadOfDeadlocking)
+{
+	spk::WorkerPool pool(1);
+	spk::Task<int> task;
+	auto answer = task.answer();
+	auto blocked = pool.submit([answer] {
+		return answer.get();
+	});
+	EXPECT_THROW((void)blocked.get(), spk::Exception);
+	task.validate(9);
+	EXPECT_EQ(pool.submit([answer] { return answer.get(); }).get(), 9);
+}
+
+TEST(WorkerPoolRoutine, TemporaryAnswersReturnOwnedValues)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+		const auto &value = co_await pool.submit([] { return 42; });
+		co_return value;
+	});
+	EXPECT_EQ(answer.get(), 42);
+}
+
+TEST(WorkerPoolRoutine, TemporaryGroupAnswerReturnsOwnedCollection)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+		spk::TaskGroup<int> group;
+		group.add(pool.submit([] { return 19; }));
+		group.add(pool.submit([] { return 23; }));
+		const auto results = co_await std::move(group).answer();
+		co_return results[0].get() + results[1].get();
+	});
+	EXPECT_EQ(answer.get(), 42);
+}
+
+TEST(WorkerPoolRoutine, MoveOnlyResultCanBeAwaitedThroughNamedAnswer)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+		auto child = pool.submit([] { return std::make_unique<int>(42); });
+		const auto &value = co_await child;
+		co_return *value;
+	});
+	EXPECT_EQ(answer.get(), 42);
+}
+
+TEST(WorkerPoolRoutine, CompletionRacesAndMultipleWaiters)
+{
+	spk::WorkerPool pool(8);
+	for (int round = 0; round < 128; ++round)
+	{
+		spk::Task<int> task;
+		std::atomic_int resumptions = 0;
+		std::vector<spk::Task<int>::Answer> answers;
+		for (int i = 0; i < 8; ++i)
+		{
+			answers.push_back(pool.submit(external(task.answer(), resumptions)));
+		}
+		task.validate(round);
+		for (const auto &answer : answers)
+		{
+			EXPECT_EQ(answer.get(), round);
+		}
+		EXPECT_EQ(resumptions, 8);
+	}
+}
+
+TEST(WorkerPoolRoutine, GroupBlockingWaitIsRejectedInsideWorker)
+{
+	spk::WorkerPool pool(1);
+	spk::Task<void> task;
+	spk::TaskGroup<void> group;
+	group.add(task.answer());
+	auto answer = std::move(group).answer();
+	auto blocked = pool.submit([answer] {
+		answer.wait();
+	});
+	EXPECT_THROW(blocked.get(), spk::Exception);
+	task.validate();
+	EXPECT_NO_THROW(answer.wait());
+}

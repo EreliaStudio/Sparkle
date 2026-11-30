@@ -285,7 +285,6 @@ namespace spk
 			}
 		};
 
-		inline static thread_local const Scheduler *_currentScheduler = nullptr;
 		std::shared_ptr<Scheduler> _scheduler = std::make_shared<Scheduler>();
 		std::vector<std::jthread> _workers;
 
@@ -314,9 +313,9 @@ namespace spk
 			{
 				_workers.emplace_back(
 					[scheduler = _scheduler](std::stop_token stopToken) {
-						_currentScheduler = scheduler.get();
+						TaskWaitContext::_scheduler = scheduler.get();
 						scheduler->run(stopToken);
-						_currentScheduler = nullptr;
+						TaskWaitContext::_scheduler = nullptr;
 					});
 			}
 		}
@@ -377,7 +376,7 @@ namespace spk
 
 		[[nodiscard]] bool isWorkerThread() const noexcept
 		{
-			return _currentScheduler == _scheduler.get();
+			return TaskWaitContext::_scheduler == _scheduler.get();
 		}
 
 		[[nodiscard]] std::size_t workerCount() const noexcept

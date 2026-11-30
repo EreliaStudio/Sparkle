@@ -259,7 +259,7 @@ namespace spk::World
 			{
 				coordinate.y = 0;
 			}
-			return _state(producer, coordinate, *execution).request(producer.output, pool, execution, [&] {
+			return _state(producer, coordinate, *execution).request(producer.output, pool, execution, [this, &producer, coordinate, execution, &pool] {
 				return _runStage(producer, coordinate, execution, pool);
 			});
 		}

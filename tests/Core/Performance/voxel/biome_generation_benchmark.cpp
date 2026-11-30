@@ -10,6 +10,7 @@
 #include <numeric>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../../../Common/voxel/biome_showcase_generation.hpp"
@@ -187,4 +188,70 @@ TEST(VoxelGenerationBenchmark, MixedStandardScenery)
 TEST(VoxelGenerationBenchmark, VolcanoStandardScenery)
 {
 	measureLandscape(showcase::Landscape::Volcano, true, 4);
+}
+
+TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
+{
+	const auto definitions = showcase::registry();
+	Generator generator(definitions, showcase::Landscape::Mixed);
+	std::vector<Coordinate> coordinates;
+	for (int x = -2; x < 2; ++x)
+	{
+		for (int z = -2; z < 2; ++z)
+		{
+			for (int y = 0; y < 3; ++y)
+			{
+				coordinates.push_back({x, y, z});
+			}
+		}
+	}
+	std::vector<VolumeSample> reference;
+	const auto available = std::max(1u, std::thread::hardware_concurrency());
+	double baseline = 0;
+	for (const auto count : {1u, 2u, 4u, 8u, 16u})
+	{
+		if (count > available)
+		{
+			continue;
+		}
+		spk::WorkerPool pool(count);
+		std::vector<double> timings;
+		for (int repeat = 0; repeat < 3; ++repeat)
+		{
+			generator.flush();
+			std::vector<spk::Task<std::optional<Chunk>>::Answer> answers;
+			answers.reserve(coordinates.size());
+			const auto start = Clock::now();
+			for (const auto &coordinate : coordinates)
+			{
+				answers.push_back(generator.generateAsync(pool, coordinate));
+			}
+			for (const auto &answer : answers)
+			{
+				answer.wait();
+			}
+			timings.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+			for (std::size_t i = 0; i < answers.size(); ++i)
+			{
+				const auto &result = answers[i].get();
+				ASSERT_TRUE(result);
+				if (count == 1 && repeat == 0)
+				{
+					reference.push_back(sample(*result));
+				}
+				else
+				{
+					EXPECT_TRUE(sample(*result) == reference[i]);
+				}
+			}
+		}
+		const auto mean = std::accumulate(timings.begin(), timings.end(), 0.0) / timings.size();
+		if (count == 1)
+		{
+			baseline = mean;
+		}
+		std::cout << "[WorkerScaling] workers=" << count << " | chunks=" << coordinates.size()
+				  << " | batch=" << mean << " ms | chunks/s=" << coordinates.size() * 1000.0 / mean
+				  << " | speedup=" << baseline / mean << " | efficiency=" << baseline / (mean * count) << '\n';
+	}
 }

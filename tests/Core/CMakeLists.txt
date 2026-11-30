@@ -67,10 +67,13 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
 set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*")
+set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*")
+sparkle_discover_category(SparkleCoreTestSuite Core
+    "${routineSuites}" "Core;Fast;MemorySafety" TIMEOUT 30)
 sparkle_discover_category(SparkleCoreTestSuite Core
     "${voxelPerformance}" "Core;Performance;Benchmark;Randomized" RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
     "${benchmarkSuites}-${voxelPerformance}" "Core;Benchmark" RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
-    "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}" "Core;Fast")
+    "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}:${routineSuites}" "Core;Fast")
 

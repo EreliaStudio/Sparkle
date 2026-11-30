@@ -13,6 +13,24 @@
 
 namespace spk
 {
+	class WorkerPool;
+
+	// Pending answers must be awaited, not blocked on, inside a worker.
+	class TaskWaitContext
+	{
+		friend class WorkerPool;
+		inline static thread_local const void *_scheduler = nullptr;
+
+	public:
+		static void ensureBlockingAllowed()
+		{
+			if (_scheduler != nullptr)
+			{
+				throw Exception("A worker must co_await a pending task answer");
+			}
+		}
+	};
+
 	template <typename TResult>
 	class Task;
 
@@ -67,11 +85,12 @@ namespace spk
 					std::memory_order_acquire);
 			}
 
-			void wait() const noexcept
+			void wait() const
 			{
 				Status current = status();
 				while (current == Status::Pending)
 				{
+					TaskWaitContext::ensureBlockingAllowed();
 					_state->status.wait(
 						Status::Pending,
 						std::memory_order_acquire);
@@ -268,11 +287,12 @@ namespace spk
 				return _state->status.load(std::memory_order_acquire);
 			}
 
-			void wait() const noexcept
+			void wait() const
 			{
 				Status current = status();
 				while (current == Status::Pending)
 				{
+					TaskWaitContext::ensureBlockingAllowed();
 					_state->status.wait(Status::Pending, std::memory_order_acquire);
 					current = status();
 				}

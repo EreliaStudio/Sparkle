@@ -1,6 +1,8 @@
 #pragma once
 
+#include <functional>
 #include <map>
+#include <type_traits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -73,16 +75,26 @@ namespace spk::World
 			}
 		};
 
-		static Routine<void> _run(std::shared_ptr<Reservation> reservation, Routine<void> operation)
+		template <typename F>
+		static Routine<void> _run(std::shared_ptr<Reservation> reservation, std::optional<F> operation)
 		{
+			std::exception_ptr failure;
 			try
 			{
-				co_await std::move(operation);
-				reservation->settle();
+				if constexpr (std::is_void_v<std::invoke_result_t<F &>>)
+				{
+					std::invoke(*operation);
+				}
+				else
+				{
+					co_await std::invoke(*operation);
+				}
 			} catch (...)
 			{
-				reservation->settle(std::current_exception());
+				failure = std::current_exception();
 			}
+			operation.reset();
+			reservation->settle(failure);
 		}
 
 	public:
@@ -111,7 +123,7 @@ namespace spk::World
 			lock.unlock();
 			try
 			{
-				(void)pool.submit(_run(reservation, compute()));
+				(void)pool.submit(_run(reservation, std::optional<F>{std::move(compute)}));
 			} catch (...)
 			{
 				reservation->settle(std::current_exception());

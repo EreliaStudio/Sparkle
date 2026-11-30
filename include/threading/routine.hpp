@@ -1,6 +1,8 @@
 #pragma once
 
 #include <coroutine>
+#include <span>
+#include <vector>
 #include <type_traits>
 #include <functional>
 #include <optional>
@@ -41,17 +43,17 @@ namespace spk
 	template <typename T>
 	class Routine
 	{
-		template <typename TAnswer>
+		template <typename TAnswer, bool TOwnResult>
 		class Awaiter
 		{
 			TAnswer _answer;
-			std::function<void()> _wake;
+			RoutineControl &_control;
 			typename TAnswer::CompletionContract _contract;
 
 		public:
-			Awaiter(TAnswer answer, std::function<void()> wake) :
+			Awaiter(TAnswer answer, RoutineControl &control) :
 				_answer(std::move(answer)),
-				_wake(std::move(wake))
+				_control(control)
 			{
 			}
 
@@ -63,13 +65,28 @@ namespace spk
 
 			void await_suspend(std::coroutine_handle<>)
 			{
-				_contract = _answer.subscribeToCompletion(_wake);
+				_contract = _answer.subscribeToCompletion(_control.wake);
 			}
 
 			decltype(auto) await_resume()
 			{
 				_contract.resign();
-				return _answer.get();
+				using Result = decltype(_answer.get());
+				if constexpr (!TOwnResult || std::is_void_v<Result>)
+				{
+					return _answer.get();
+				}
+				else if constexpr (requires { _answer.answers(); })
+				{
+					const auto answers = _answer.get();
+					return std::vector<typename decltype(answers)::value_type>(answers.begin(), answers.end());
+				}
+				else
+				{
+					using Value = std::remove_cvref_t<Result>;
+					static_assert(std::copy_constructible<Value>, "Keep a named Answer alive when awaiting a move-only result");
+					return Value(_answer.get());
+				}
 			}
 		};
 
@@ -177,9 +194,10 @@ namespace spk
 			}
 
 			template <typename TAnswer>
-			auto await_transform(TAnswer answer)
+				requires requires(const std::remove_reference_t<TAnswer> &answer) { answer.status(); answer.get(); }
+			auto await_transform(TAnswer &&answer)
 			{
-				return Awaiter<TAnswer>(std::move(answer), control->wake);
+				return Awaiter<std::remove_cvref_t<TAnswer>, !std::is_lvalue_reference_v<TAnswer>>(std::forward<TAnswer>(answer), *control);
 			}
 		};
 

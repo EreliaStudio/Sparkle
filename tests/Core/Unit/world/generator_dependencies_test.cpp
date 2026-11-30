@@ -186,3 +186,65 @@ TEST(GenerationDependencyTest, ExplicitPoolMakesProgressWithOneWorkerAndOverlapp
 	EXPECT_EQ(consumer.calls, 2);
 	EXPECT_NO_THROW(recipe.flush());
 }
+
+TEST(GenerationDependencyTest, CancellationReleasesPendingStageAndExecution)
+{
+	Recipe recipe;
+	spk::Task<void> gate;
+	std::promise<void> entered;
+	auto ready = entered.get_future();
+	auto &producer = recipe.addPass<Column>(1);
+	std::atomic_bool first = true;
+	producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
+		if (first.exchange(false))
+		{
+			entered.set_value();
+			co_await gate.answer();
+		}
+		context.data().column(c).value = 42;
+	};
+	auto abandoned = [&] {
+		spk::WorkerPool pool(1);
+		auto answer = recipe.generateAsync(pool, {0, 0, 0});
+		EXPECT_EQ(ready.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+		pool.submit([] {}).get();
+		return answer;
+	}();
+	EXPECT_THROW((void)abandoned.get(), spk::Exception);
+	gate.validate();
+	EXPECT_NO_THROW(recipe.flush());
+	spk::WorkerPool pool(1);
+	EXPECT_EQ(recipe.generateAsync(pool, {0, 0, 0}).get(), 42);
+}
+
+TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
+{
+	Recipe recipe;
+	spk::Task<void> gate;
+	std::promise<void> entered;
+	auto ready = entered.get_future();
+	auto &producer = recipe.addPass<Column>(1);
+	producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
+		if (c.x == 9)
+		{
+			entered.set_value();
+			co_await gate.answer();
+		}
+		context.data().column(c).value = 42;
+	};
+	auto &consumer = recipe.addPass<Column>(2, 1);
+	consumer.compute = [](auto, auto &context) -> spk::Routine<void> {
+		(void)context.request(spk::Vector2Int{9, 0}, 1);
+		throw spk::Exception("Injected failure after requesting neighbor");
+		co_return;
+	};
+	spk::WorkerPool pool(1);
+	auto answer = recipe.generateAsync(pool, {0, 0, 0});
+	EXPECT_EQ(ready.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+	pool.submit([] {}).get();
+	EXPECT_EQ(answer.status(), spk::Task<std::optional<int>>::Status::Pending);
+	EXPECT_THROW(recipe.flush(), spk::Exception);
+	gate.validate();
+	EXPECT_THROW((void)answer.get(), spk::Exception);
+	EXPECT_NO_THROW(recipe.flush());
+}
