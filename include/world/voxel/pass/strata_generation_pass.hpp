@@ -125,6 +125,38 @@ namespace spk::World::Voxel
 		}
 
 	public:
+		// Lightweight query used by prefab placement. Resolve the same selected
+		// biome and final height without allocating or storing underground layers.
+		[[nodiscard]] std::optional<std::int64_t> surfaceAt(const spk::Vector2Int &coordinate, const TGenerationData &data, const spk::Vector2UInt &position)
+		{
+			const auto &influences = _influenceGrid(coordinate, data);
+			const auto &heights = _heightMap(coordinate, data);
+			const auto origin = TChunk::chunkCoordinateToWorld({coordinate.x, 0, coordinate.y});
+			const spk::Vector2 worldOrigin{static_cast<float>(origin.x), static_cast<float>(origin.z)};
+			const spk::Vector2 localPosition{static_cast<float>(position.x), static_cast<float>(position.y)};
+			const auto x = static_cast<std::uint64_t>(origin.x) + position.x;
+			const auto z = static_cast<std::uint64_t>(origin.z) + position.y;
+			const auto *biome = _selectedBiome(influences, localPosition, x, z);
+			const double height = heights.interpolate(localPosition);
+			if (!std::isfinite(height))
+			{
+				throw spk::Exception("Voxel terrain height must be finite");
+			}
+			// Keep material and thickness validation for every consulted position.
+			biome->sampleStrata(worldOrigin + localPosition, [](const Biome::Layer &) {
+			});
+			if (biome->strata().empty())
+			{
+				return {};
+			}
+			const double surface = std::floor(height);
+			if (surface < -0x1p63 || surface >= 0x1p63)
+			{
+				throw spk::Exception("Terrain surface exceeds integer world coordinates");
+			}
+			return static_cast<std::int64_t>(surface) + 1;
+		}
+
 		void compute(const spk::Vector2Int &coordinate, TGenerationData &data)
 		{
 			const auto &influences = _influenceGrid(coordinate, data);
