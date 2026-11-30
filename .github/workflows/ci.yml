@@ -241,6 +241,20 @@ jobs:
           if (-not (Test-Path $runtime -PathType Container)) { throw "Missing sanitizer runtime: $runtime" }
           Write-Host "Sanitizer runtime: $runtime"
           Get-ChildItem $runtime -Filter '*asan*x86_64*' | Select-Object Name
+          foreach ($library in @('clang_rt.asan_dynamic-x86_64.lib', 'clang_rt.asan_static_runtime_thunk-x86_64.lib')) {
+            if (-not (Test-Path (Join-Path $runtime $library) -PathType Leaf)) {
+              throw "Missing LLVM AddressSanitizer library: $library"
+            }
+          }
+          $llvmBin = Split-Path $compiler
+          $dll = 'clang_rt.asan_dynamic-x86_64.dll'
+          if (Test-Path (Join-Path $runtime $dll) -PathType Leaf) {
+            $runtime >> $env:GITHUB_PATH
+          } elseif (Test-Path (Join-Path $llvmBin $dll) -PathType Leaf) {
+            $llvmBin >> $env:GITHUB_PATH
+          } else {
+            throw "Missing LLVM AddressSanitizer DLL: $dll"
+          }
           "LIB=$runtime;$env:LIB" >> $env:GITHUB_ENV
           $runtime >> $env:GITHUB_PATH
           $symbolizer = Join-Path (Split-Path $compiler) 'llvm-symbolizer.exe'
@@ -253,7 +267,7 @@ jobs:
           "-DCMAKE_CXX_COMPILER=$env:SPARKLE_ASAN_CLANG_CL"
           -DCMAKE_BUILD_TYPE=Release
           '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
-          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /wholearchive:clang_rt.asan-x86_64.lib /wholearchive:clang_rt.asan_cxx-x86_64.lib'
+          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO clang_rt.asan_dynamic-x86_64.lib /wholearchive:clang_rt.asan_static_runtime_thunk-x86_64.lib'
           '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=x64-windows-static
