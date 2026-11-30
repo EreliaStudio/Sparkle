@@ -119,6 +119,7 @@ namespace
 				const auto first = generator.generate(coordinate);
 				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 				const auto afterCold = generator.profiler().timeMeasurementSummaries();
+				ASSERT_FALSE(afterCold.empty());
 				collectPassTimings(coldPasses, beforeCold, afterCold, cold.size() - 1);
 				ASSERT_TRUE(first);
 				EXPECT_TRUE(sample(*first) == expected);
