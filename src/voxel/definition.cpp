@@ -11,6 +11,7 @@ namespace spk::Voxel
 	{
 		Shape shape;
 		SlotMapping slots;
+		bool blocking = true;
 	};
 
 	Definition::Definition() :
@@ -18,7 +19,12 @@ namespace spk::Voxel
 	{
 	}
 
-	Definition::Definition(Shape shape, SlotMapping mapping)
+	Definition::Definition(Shape shape, SlotMapping mapping) :
+		Definition(std::move(shape), std::move(mapping), true)
+	{
+	}
+
+	Definition::Definition(Shape shape, SlotMapping mapping, bool blocking)
 	{
 		if (mapping.size() != shape.slots().size())
 		{
@@ -47,12 +53,13 @@ namespace spk::Voxel
 		auto data = std::make_shared<Data>();
 		data->shape = std::move(shape);
 		data->slots = std::move(mapping);
+		data->blocking = blocking;
 		_data = std::move(data);
 	}
 
 	const Definition &Definition::air()
 	{
-		static const Definition result(Shape::Builder{}.build(), {});
+		static const Definition result(Shape::Builder{}.build(), {}, false);
 		return result;
 	}
 
@@ -94,5 +101,9 @@ namespace spk::Voxel
 	bool Definition::isAir() const noexcept
 	{
 		return *this == air();
+	}
+	bool Definition::isBlocking() const noexcept
+	{
+		return _data->blocking && !_data->shape.empty();
 	}
 }

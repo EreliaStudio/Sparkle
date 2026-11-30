@@ -15,6 +15,8 @@ namespace spk::Voxel
 		Occlusion::Cache *_cache = nullptr;
 		float _tolerance = 1.0e-5f;
 
+		[[nodiscard]] Geometry _bake(const Volume &volume, const Definition::Registry &registry, bool depthOnly) const;
+
 	protected:
 		struct OutsideCell
 		{
@@ -35,6 +37,25 @@ namespace spk::Voxel
 			const Definition::Registry &registry) const;
 
 	public:
+		class PhysicalPolicy
+		{
+		private:
+			friend class Mesher;
+			Definition::Registry _source;
+			Definition::Registry _physical;
+			bool _sharesShadow;
+
+		public:
+			explicit PhysicalPolicy(const Definition::Registry &registry);
+			[[nodiscard]] bool sharesShadow() const noexcept;
+		};
+
+		struct Products
+		{
+			Geometry visual;
+			spk::TriangleMesh physical;
+		};
+
 		virtual ~Mesher() = default;
 
 		void attachCache(Occlusion::Cache &cache) noexcept;
@@ -42,5 +63,7 @@ namespace spk::Voxel
 		void setTolerance(float tolerance);
 		[[nodiscard]] float tolerance() const noexcept;
 		[[nodiscard]] Geometry bake(const Volume &volume, const Definition::Registry &registry) const;
+		[[nodiscard]] spk::TriangleMesh bakePhysical(const Volume &volume, const PhysicalPolicy &policy) const;
+		[[nodiscard]] Products bakeWithPhysics(const Volume &volume, const PhysicalPolicy &policy) const;
 	};
 }

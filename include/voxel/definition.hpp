@@ -34,6 +34,7 @@ namespace spk::Voxel
 	public:
 		Definition();
 		Definition(Shape shape, SlotMapping mapping);
+		Definition(Shape shape, SlotMapping mapping, bool blocking);
 
 		[[nodiscard]] static const Definition &air();
 		[[nodiscard]] const Shape &shape() const noexcept;
@@ -43,6 +44,7 @@ namespace spk::Voxel
 		[[nodiscard]] const std::string &semanticSlot(std::string_view geometricKey) const;
 		[[nodiscard]] bool operator==(const Definition &other) const noexcept;
 		[[nodiscard]] bool isAir() const noexcept;
+		[[nodiscard]] bool isBlocking() const noexcept;
 	};
 
 	class Definition::Builder
@@ -51,6 +53,7 @@ namespace spk::Voxel
 		Shape::Registry _shapes;
 		std::optional<Shape> _shape;
 		SlotMapping _slots;
+		bool _blocking = true;
 
 	public:
 		Builder() = default;
@@ -58,6 +61,7 @@ namespace spk::Voxel
 
 		void setShape(std::string_view id);
 		void setSlots(SlotMapping slots);
+		void setBlocking(bool blocking) noexcept;
 		void addFromJSON(const spk::JSON::Value &value);
 		[[nodiscard]] Definition build() const;
 	};
@@ -88,6 +92,11 @@ namespace spk::Voxel
 		[[nodiscard]] const Definition *tryGet(ID id) const noexcept;
 		[[nodiscard]] bool contains(ID id) const noexcept;
 		[[nodiscard]] std::size_t size() const noexcept;
+
+		// Physical projection preserves packed IDs and replaces nonblocking
+		// definitions with air, and blocking surface opacities with one.
+		[[nodiscard]] bool shadowMatchesPhysical() const noexcept;
+		[[nodiscard]] Registry physicalSurfaceRegistry() const;
 	};
 
 	class Definition::Registry::Builder final : public spk::JSON::Catalog<Definition, std::uint32_t>

@@ -22,10 +22,16 @@ namespace spk::Voxel
 		_slots.swap(slots);
 	}
 
+	void Definition::Builder::setBlocking(bool blocking) noexcept
+	{
+		_blocking = blocking;
+	}
+
 	void Definition::Builder::addFromJSON(const spk::JSON::Value &value)
 	{
 		spk::JSON::Reader reader(value, "<definition>");
-		reader.forbidUnknown({"shape", "slots"});
+		reader.forbidUnknown({"shape", "slots", "blocking"});
+		const bool blocking = reader.optional<bool>("blocking", true);
 		Shape shape = _shapes.at(reader.require<std::string>("shape"));
 		SlotMapping slots;
 		for (const auto &[key, value] : reader.child("slots").value().asObject())
@@ -39,9 +45,10 @@ namespace spk::Voxel
 			slotReader.forbidUnknown({"name", "opacity"});
 			slots.emplace(key, Slot{slotReader.require<std::string>("name"), slotReader.optional<float>("opacity", 1.0f)});
 		}
-		(void)Definition(shape, slots);
+		(void)Definition(shape, slots, blocking);
 		_shape = std::move(shape);
 		_slots.swap(slots);
+		_blocking = blocking;
 	}
 
 	Definition Definition::Builder::build() const
@@ -50,6 +57,6 @@ namespace spk::Voxel
 		{
 			throw spk::Exception("Voxel Definition Builder requires a Shape");
 		}
-		return Definition(*_shape, _slots);
+		return Definition(*_shape, _slots, _blocking);
 	}
 }

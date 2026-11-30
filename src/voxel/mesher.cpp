@@ -813,7 +813,36 @@ namespace spk::Voxel
 		return _tolerance;
 	}
 
+	Mesher::PhysicalPolicy::PhysicalPolicy(const Definition::Registry &registry) :
+		_source(registry),
+		_physical(registry.physicalSurfaceRegistry()),
+		_sharesShadow(registry.shadowMatchesPhysical())
+	{
+	}
+
+	bool Mesher::PhysicalPolicy::sharesShadow() const noexcept
+	{
+		return _sharesShadow;
+	}
+
 	Geometry Mesher::bake(const Volume &volume, const Definition::Registry &registry) const
+	{
+		return _bake(volume, registry, false);
+	}
+
+	spk::TriangleMesh Mesher::bakePhysical(const Volume &volume, const PhysicalPolicy &policy) const
+	{
+		return _bake(volume, policy._physical, true).depthMesh();
+	}
+
+	Mesher::Products Mesher::bakeWithPhysics(const Volume &volume, const PhysicalPolicy &policy) const
+	{
+		auto visual = bake(volume, policy._source);
+		auto physical = policy.sharesShadow() ? visual.depthMesh() : bakePhysical(volume, policy);
+		return {std::move(visual), std::move(physical)};
+	}
+
+	Geometry Mesher::_bake(const Volume &volume, const Definition::Registry &registry, bool depthOnly) const
 	{
 		auto prepared = prepare(volume, registry);
 		const auto indices = indexSlots(prepared.slots);
@@ -977,6 +1006,10 @@ namespace spk::Voxel
 			}
 		}
 		auto depth = shadowSimplifier.build(opaque);
+		if (depthOnly)
+		{
+			return Geometry({}, {}, std::move(depth), {});
+		}
 		Geometry::SurfaceMesh opaqueMesh = buildSurface(opaque);
 		return Geometry(std::move(opaqueMesh), buildSurface(translucent), std::move(depth), std::move(prepared.slots));
 	}

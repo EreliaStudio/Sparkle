@@ -57,6 +57,59 @@ namespace spk::Voxel
 		return _data->definitions.size() + 1;
 	}
 
+	bool Definition::Registry::shadowMatchesPhysical() const noexcept
+	{
+		for (const auto &[id, definition] : _data->definitions)
+		{
+			(void)id;
+			if (definition.shape().empty())
+			{
+				continue;
+			}
+			if (!definition.isBlocking())
+			{
+				return false;
+			}
+			for (const auto &[key, slot] : definition.slots())
+			{
+				(void)key;
+				if (slot.opacity != 1.0f)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	Definition::Registry Definition::Registry::physicalSurfaceRegistry() const
+	{
+		if (shadowMatchesPhysical())
+		{
+			return *this;
+		}
+		auto physical = std::make_shared<Data>();
+		physical->definitions.reserve(_data->definitions.size());
+		for (const auto &[id, definition] : _data->definitions)
+		{
+			if (!definition.isBlocking())
+			{
+				physical->definitions.emplace(id, Definition::air());
+				continue;
+			}
+			auto mapping = definition.slots();
+			bool identical = true;
+			for (auto &[key, slot] : mapping)
+			{
+				(void)key;
+				identical = identical && slot.opacity == 1.0f;
+				slot.opacity = 1.0f;
+			}
+			physical->definitions.emplace(id, identical ? definition : Definition(definition.shape(), std::move(mapping)));
+		}
+		return Registry(std::move(physical));
+	}
+
 	void Definition::Registry::Builder::bind(const Shape::Registry &shapes)
 	{
 		_shapes = shapes;

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -13,6 +14,7 @@
 
 #include "container/json/object.hpp"
 #include "exception.hpp"
+#include "geometry/triangle_mesh_index.hpp"
 #include "voxel/mesher.hpp"
 
 namespace
@@ -1075,4 +1077,63 @@ TEST(MesherTest, SparseRegistryIdsAliasingOneDefinitionPreserveOrientedGeometry)
 		expected.set({1, 0, 0}, 1, orientationValue.horizontal, orientationValue.vertical);
 		expectEqual(Mesher().bake(actual.build(), sparseRegistry), Mesher().bake(expected.build(), denseRegistry));
 	}
+}
+
+TEST(VoxelPhysicalMeshTest, EquivalentShadowGeometrySharesActualBuffers)
+{
+	for (const auto *name : Names)
+	{
+		for (const auto orientation : Orientations)
+		{
+			const auto input = single(definition(fixture(name), name), orientation);
+			const Mesher::PhysicalPolicy policy(input.definitions);
+			ASSERT_TRUE(policy.sharesShadow());
+			const auto products = Mesher{}.bakeWithPhysics(input.volume, policy);
+			EXPECT_EQ(products.physical.identifier(), products.visual.depthMesh().identifier());
+			EXPECT_EQ(products.physical.vertices().data(), products.visual.depthMesh().vertices().data());
+			EXPECT_EQ(products.physical.indices().data(), products.visual.depthMesh().indices().data());
+			const auto headless = Mesher{}.bakePhysical(input.volume, policy);
+			EXPECT_TRUE(std::equal(headless.vertices().begin(), headless.vertices().end(), products.physical.vertices().begin(), products.physical.vertices().end()));
+			EXPECT_TRUE(std::equal(headless.indices().begin(), headless.indices().end(), products.physical.indices().begin(), products.physical.indices().end()));
+		}
+	}
+}
+
+TEST(VoxelPhysicalMeshTest, TransparentSolidAndOpaqueNonblockingHaveIndependentSurfaces)
+{
+	const auto cube = fixture("cube");
+	const auto glass = definition(cube, "glass", 0.4f);
+	const auto foliage = Definition(cube, definition(cube, "foliage").slots(), false);
+	EXPECT_TRUE(glass.isBlocking());
+	EXPECT_FALSE(foliage.isBlocking());
+	EXPECT_FALSE(Definition::air().isBlocking());
+	const auto solid = single(glass);
+	const Mesher::PhysicalPolicy glassPolicy(solid.definitions);
+	EXPECT_FALSE(glassPolicy.sharesShadow());
+	const auto glassProducts = Mesher{}.bakeWithPhysics(solid.volume, glassPolicy);
+	EXPECT_TRUE(glassProducts.visual.depthMesh().empty());
+	EXPECT_FALSE(glassProducts.physical.empty());
+	EXPECT_FALSE(glassProducts.visual.transparentMesh().empty());
+
+	const auto passable = single(foliage);
+	const Mesher::PhysicalPolicy foliagePolicy(passable.definitions);
+	EXPECT_FALSE(foliagePolicy.sharesShadow());
+	const auto foliageProducts = Mesher{}.bakeWithPhysics(passable.volume, foliagePolicy);
+	EXPECT_FALSE(foliageProducts.visual.depthMesh().empty());
+	EXPECT_TRUE(foliageProducts.physical.empty());
+}
+
+TEST(VoxelPhysicalMeshTest, NonblockingNeighborDoesNotOccludeBlockingSurface)
+{
+	const auto cube = fixture("cube");
+	const auto blocking = definition(cube, "glass", 0.5f);
+	const auto passable = Definition(cube, definition(cube, "leaf").slots(), false);
+	const auto input = pair(blocking, {}, passable, {}, Face::PositiveX);
+	const auto physical = Mesher{}.bakePhysical(input.volume, Mesher::PhysicalPolicy(input.definitions));
+	EXPECT_EQ(physical.bounds().minimum, (spk::Vector3{1, 1, 1}));
+	EXPECT_EQ(physical.bounds().maximum, (spk::Vector3{2, 2, 2}));
+	const spk::Geometry::TriangleMeshIndex index(physical);
+	const auto hit = index.raycast(spk::Geometry::Ray({3, 1.5, 1.5}, {-1, 0, 0}, 3));
+	ASSERT_TRUE(hit.triangle);
+	EXPECT_NEAR(hit.intersection.distance, 1.0, 1e-12);
 }
