@@ -90,6 +90,7 @@
 #include "math/vector2.hpp"
 #include "math/vector3.hpp"
 #include "math/vector4.hpp"
+#include "motion/character_motor.hpp"
 #include "model3d/blueprint.hpp"
 #include "model3d/object_headless.hpp"
 #include "network/network.hpp"
