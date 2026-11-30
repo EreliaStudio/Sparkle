@@ -1,0 +1,252 @@
+name: Validate callable adapter failure forwarding
+on:
+  push:
+    branches: [chore/pr110-verify-adapter-forwarding]
+    paths: [.github/workflows/validate-pr110-adapter-forwarding.yml]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  SCCACHE_GHA_ENABLED: 'true'
+  SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
+
+jobs:
+  probe:
+    name: Exception pointer probe / ${{ matrix.compiler }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [cl, clang-cl]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Compile and execute exact task header probe
+        shell: pwsh
+        run: |
+          $compiler = '${{ matrix.compiler }}'
+          Get-Command $compiler
+          & $compiler /nologo /std:c++latest /EHsc /MT /Od /Zi /Iinclude tools/ci/pr110-exception-probe.cpp /Fe:probe-debug.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $compiler /nologo /std:c++latest /EHsc /MT /O2 /Zi /Iinclude tools/ci/pr110-exception-probe.cpp /Fe:probe-release.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./probe-debug.exe
+          $debugResult = $LASTEXITCODE
+          ./probe-release.exe
+          $releaseResult = $LASTEXITCODE
+          if ($debugResult -ne 0 -or $releaseResult -ne 0) { exit 1 }
+  native-asan:
+    name: Core / MSVC native ASan / Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: address-sanitizer
+      - name: Configure native MSVC ASan
+        shell: pwsh
+        run: >-
+          cmake -S . -B build/native-asan -G Ninja
+          -DCMAKE_CXX_COMPILER=cl
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
+          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO'
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build sanitized Core
+        run: cmake --build build/native-asan --target SparkleCoreTestSuite --parallel 4
+      - name: Run all memory-safety tests
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+        run: ctest --test-dir build/native-asan -L '^MemorySafety$' --output-on-failure --no-tests=error --timeout 120 --parallel 1
+
+  clang-asan:
+    name: Test / Core / ${{ matrix.os == 'windows-2022' && 'ASan / Windows' || 'ASan+LSan / Linux' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: ${{ github.job }}
+      - name: Install LLVM 23.1.6 for Windows AddressSanitizer
+        if: runner.os == 'Windows'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '23.1.6'
+          $package = "clang+llvm-$version-x86_64-pc-windows-msvc.tar.zst"
+          $archive = Join-Path $env:RUNNER_TEMP $package
+          $destination = Join-Path $env:RUNNER_TEMP "llvm-asan-$version"
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$package" -OutFile $archive
+          $expectedHash = '7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expectedHash) {
+            throw 'LLVM package checksum mismatch'
+          }
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          # Decode Zstandard explicitly: the runner's tar auto-detection failed.
+          $zstd = (Get-Command zstd.exe -ErrorAction Stop).Source
+          $tarArchive = Join-Path $env:RUNNER_TEMP "llvm-asan-$version.tar"
+          Write-Host "Decompressing $archive with $zstd"
+          # LLVM uses a 1 GiB Zstandard window; the CLI defaults to 128 MiB.
+          & $zstd -d --long=30 -f $archive -o $tarArchive
+          if ($LASTEXITCODE -ne 0) { throw 'LLVM Zstandard decompression failed' }
+          Write-Host "Extracting $tarArchive"
+          & "$env:SystemRoot/System32/tar.exe" -xf $tarArchive -C $destination
+          if ($LASTEXITCODE -ne 0) { throw 'LLVM TAR extraction failed' }
+          Remove-Item $tarArchive, $archive
+          $compiler = @(Get-ChildItem -Path $destination -Recurse -File -Filter clang-cl.exe)
+          if ($compiler.Count -ne 1) { throw 'Expected one clang-cl executable in LLVM archive' }
+          $bin = $compiler[0].DirectoryName
+          $env:PATH = "$bin;$env:PATH"
+          $compilerVersion = (& clang-cl --version | Out-String)
+          Write-Host $compilerVersion
+          if ($LASTEXITCODE -ne 0 -or $compilerVersion -notmatch 'clang version 23\.1\.6\b') {
+            throw 'Unexpected LLVM compiler version'
+          }
+          $bin >> $env:GITHUB_PATH
+          "SPARKLE_ASAN_CLANG_CL=$($compiler[0].FullName)" >> $env:GITHUB_ENV
+      - name: Locate Windows sanitizer runtime
+        if: runner.os == 'Windows'
+        run: |
+          $compiler = $env:SPARKLE_ASAN_CLANG_CL
+          $resource = (& $compiler -print-resource-dir).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot locate LLVM resource directory' }
+          $runtime = Join-Path $resource 'lib/windows'
+          if (-not (Test-Path $runtime -PathType Container)) { throw "Missing sanitizer runtime: $runtime" }
+          Write-Host "Sanitizer runtime: $runtime"
+          Get-ChildItem $runtime -Filter '*asan*x86_64*' | Select-Object Name
+          foreach ($library in @('clang_rt.asan_dynamic-x86_64.lib', 'clang_rt.asan_static_runtime_thunk-x86_64.lib')) {
+            if (-not (Test-Path (Join-Path $runtime $library) -PathType Leaf)) {
+              throw "Missing LLVM AddressSanitizer library: $library"
+            }
+          }
+          $llvmBin = Split-Path $compiler
+          $dll = 'clang_rt.asan_dynamic-x86_64.dll'
+          if (Test-Path (Join-Path $runtime $dll) -PathType Leaf) {
+            $runtime >> $env:GITHUB_PATH
+          } elseif (Test-Path (Join-Path $llvmBin $dll) -PathType Leaf) {
+            $llvmBin >> $env:GITHUB_PATH
+          } else {
+            throw "Missing LLVM AddressSanitizer DLL: $dll"
+          }
+          "LIB=$runtime;$env:LIB" >> $env:GITHUB_ENV
+          $runtime >> $env:GITHUB_PATH
+          $symbolizer = Join-Path (Split-Path $compiler) 'llvm-symbolizer.exe'
+          if (-not (Test-Path $symbolizer -PathType Leaf)) { throw 'Missing LLVM symbolizer' }
+          "ASAN_SYMBOLIZER_PATH=$symbolizer" >> $env:GITHUB_ENV
+      - name: Configure Windows AddressSanitizer
+        if: runner.os == 'Windows'
+        run: >-
+          cmake -S . -B build/asan -G Ninja
+          "-DCMAKE_CXX_COMPILER=$env:SPARKLE_ASAN_CLANG_CL"
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
+          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO clang_rt.asan_dynamic-x86_64.lib /wholearchive:clang_rt.asan_static_runtime_thunk-x86_64.lib'
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Configure Linux AddressSanitizer and LeakSanitizer
+        if: runner.os == 'Linux'
+        run: >-
+          cmake -S . -B build/asan -G Ninja
+          -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer -g'
+          -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-linux
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build sanitized Core tests
+        id: build-sanitized-core
+        run: cmake --build build/asan --target SparkleCoreTestSuite --parallel 4
+      - name: Reproduce coroutine exception regressions (Windows)
+        if: runner.os == 'Windows'
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:detect_odr_violation=0:fast_unwind_on_malloc=0:windows_hook_rtl_allocators=false
+        run: >-
+          ctest --test-dir build/asan
+          -R 'Core\.(WorkerPoolRoutine\.NestedFailureSurvivesAnotherSuspension|GenerationDependencyTest\.(ConcurrentRequestsShareFailureAndRetryAfterDescendantsSettle|FailedPassStillJoinsUnawaitedRequests))$'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 1
+      - name: Run memory-safety tests (Windows)
+        if: always() && !cancelled() && runner.os == 'Windows' && steps.build-sanitized-core.outcome == 'success'
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:detect_odr_violation=0:fast_unwind_on_malloc=0:windows_hook_rtl_allocators=false
+        run: >-
+          ctest --test-dir build/asan
+          -L '^MemorySafety$'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
+      - name: Run memory-safety and leak tests (Linux)
+        if: runner.os == 'Linux'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+        run: >-
+          ctest --test-dir build/asan
+          -L '^MemorySafety$'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload sanitizer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-asan-${{ matrix.os }}
+          path: |
+            build/asan/Testing
+            build/asan/results.xml
+            build/asan/CMakeFiles/CMakeConfigureLog.yaml
+
+
+  format:
+    name: Format / C++
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install clang-format==21.1.0
+        shell: bash
+      - name: Validate formatting
+        shell: bash
+        run: |
+          git diff --name-only --diff-filter=ACMR -z 3daf98dbbeeae5ee915ad90847d761144c82203d HEAD -- include tests | xargs -0 -r clang-format --style=file --dry-run --Werror
