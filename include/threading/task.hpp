@@ -434,6 +434,11 @@ namespace spk
 		struct Failure
 		{
 			std::exception_ptr cause;
+
+			explicit Failure(const std::exception_ptr &error) noexcept :
+				cause(error)
+			{
+			}
 		};
 
 		template <typename T, bool = std::is_void_v<T>>
@@ -448,15 +453,13 @@ namespace spk
 			}
 
 			// Publish an already captured failure without unwinding the coroutine.
-			template <typename F>
-				requires std::same_as<std::remove_cvref_t<F>, Failure>
-			void return_value(F &&value)
+			void return_value(const Failure &value)
 			{
 				if (!value.cause)
 				{
 					throw Exception("Routine failure cannot be null");
 				}
-				failure = std::forward<F>(value).cause;
+				failure = value.cause;
 			}
 		};
 

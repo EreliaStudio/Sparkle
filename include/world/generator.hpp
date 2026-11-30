@@ -108,7 +108,7 @@ namespace spk::World
 			}
 		};
 
-		static std::exception_ptr _generationFailure(std::exception_ptr failure)
+		static std::exception_ptr _generationFailure(const std::exception_ptr &failure)
 		{
 			try
 			{
@@ -143,7 +143,8 @@ namespace spk::World
 				std::exception_ptr failure;
 				for (const auto &answer : _answers)
 				{
-					auto childFailure = co_await Completion(answer);
+					const Completion completion(answer);
+					auto childFailure = co_await completion;
 					if (!failure)
 					{
 						failure = std::move(childFailure);
@@ -262,7 +263,8 @@ namespace spk::World
 				{
 					if (auto answer = _request(input, coordinate, execution, pool))
 					{
-						if (auto failure = co_await Completion(*answer))
+						const Completion completion(*answer);
+						if (auto failure = co_await completion)
 						{
 							std::rethrow_exception(failure);
 						}
@@ -412,9 +414,12 @@ namespace spk::World
 				{
 					if (auto answer = _request(producer, coordinate, execution, pool))
 					{
-						if (auto failure = co_await Completion(*answer))
+						const Completion completion(*answer);
+						if (auto failure = co_await completion)
 						{
-							co_return Failure{_generationFailure(std::move(failure))};
+							const auto normalized = _generationFailure(failure);
+							const Failure result(normalized);
+							co_return result;
 						}
 					}
 				}
@@ -426,7 +431,10 @@ namespace spk::World
 				co_return _instantiateChunk(coordinate, _generationData);
 			} catch (...)
 			{
-				co_return Failure{_generationFailure(std::current_exception())};
+				const auto captured = std::current_exception();
+				const auto normalized = _generationFailure(captured);
+				const Failure result(normalized);
+				co_return result;
 			}
 		}
 

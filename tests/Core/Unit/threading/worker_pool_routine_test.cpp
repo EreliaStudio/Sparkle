@@ -362,5 +362,29 @@ TEST(WorkerPoolRoutine, PublishesCapturedFailureWithoutRethrow)
 	answer.wait();
 	ASSERT_EQ(answer.status(), spk::Task<int>::Status::Failed);
 	EXPECT_EQ(answer.failure(), failure);
-	EXPECT_THROW((void)answer.get(), std::runtime_error);
+	try
+	{
+		(void)answer.get();
+		FAIL() << "Expected captured failure";
+	} catch (const std::runtime_error &error)
+	{
+		EXPECT_STREQ(error.what(), "captured failure");
+	}
+
+	spk::Task<void> second;
+	auto named = pool.submit([&]() -> spk::Task<int>::Routine {
+		co_await second.answer();
+		const spk::Task<int>::Routine::Failure result(failure);
+		EXPECT_EQ(result.cause, failure);
+		co_return result;
+	});
+	pool.submit([] {
+		})
+		.get();
+	EXPECT_EQ(named.status(), spk::Task<int>::Status::Pending);
+	second.validate();
+	named.wait();
+	ASSERT_EQ(named.status(), spk::Task<int>::Status::Failed);
+	EXPECT_EQ(named.failure(), failure);
+	EXPECT_THROW((void)named.get(), std::runtime_error);
 }
