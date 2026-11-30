@@ -6,6 +6,7 @@
 #include <set>
 #include <utility>
 
+#include "diagnostics/profiler.hpp"
 #include "world/chunk_coordinate.hpp"
 #include "world/generation_state.hpp"
 #include "world/height_map.hpp"
@@ -49,11 +50,17 @@ namespace spk::World::Voxel
 
 		mutable std::mutex _mutex;
 		World _world;
+		spk::Profiler _profiler;
 		ColumnCollection _columns;
 		ChunkCollection _chunks;
 
 	public:
 		GenerationData() = default;
+
+		[[nodiscard]] spk::Profiler &profiler() noexcept
+		{
+			return _profiler;
+		}
 
 		void configurePrefabs(std::uint64_t seed, std::optional<PrefabDistribution::Region> region)
 		{

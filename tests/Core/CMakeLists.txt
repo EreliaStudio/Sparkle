@@ -67,7 +67,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
 set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*")
-set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.RoutineTimeMeasurement*")
+set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
 set(routineRandomCases "WorkerPoolRoutineStressTest.SeededDependencyGraphs")

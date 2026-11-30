@@ -1,4 +1,6 @@
 #pragma once
+
+#include "diagnostics/profiler.hpp"
 #include "world/generator.hpp"
 #include "world/voxel/prefab_distribution.hpp"
 #include <cmath>
@@ -101,13 +103,17 @@ namespace spk::World::Voxel
 		spk::Task<void>::Routine _applyColumn(const Vector2Int &source, Context &context) override
 		{
 			auto &data = context.data();
+			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Prefab distribution"));
 			const auto &world = data.world();
 			typename TData::Column::PlacementContainer placements;
 			const auto &distribution = world.distribution;
 			if (distribution.contains(source))
 			{
 				const auto terrain = distribution.terrain(std::span(&source, 1), Footprint);
-				(void)co_await context.request(terrain, 5);
+				auto dependencies = context.request(terrain, 5);
+				scope.pause();
+				(void)co_await dependencies;
+				scope.resume();
 				for (std::size_t i = 0; i < distribution.rules().size(); ++i)
 				{
 					const auto &entry = distribution.rules()[i];
@@ -139,12 +145,19 @@ namespace spk::World::Voxel
 	protected:
 		spk::Task<void>::Routine _applyColumn(const Vector2Int &target, Context &context) override
 		{
+			spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Prefab neighborhood"));
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
 			auto sources = world.distribution.sources(target, size);
 			const auto terrain = world.distribution.terrain(sources, size);
-			(void)co_await context.request(terrain, 5);
-			(void)co_await context.request(sources, 16);
+			auto terrainDependencies = context.request(terrain, 5);
+			scope.pause();
+			(void)co_await terrainDependencies;
+			scope.resume();
+			auto sourceDependencies = context.request(sources, 16);
+			scope.pause();
+			(void)co_await sourceDependencies;
+			scope.resume();
 			context.data().column(target).prefabSources = std::move(sources);
 			co_return;
 		}
@@ -166,6 +179,7 @@ namespace spk::World::Voxel
 		}
 		spk::Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) override
 		{
+			spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Prefab application"));
 			auto &builder = context.data().chunk(coordinate).builder;
 			const auto &data = std::as_const(context.data());
 			const auto origin = TChunk::chunkCoordinateToWorld(coordinate);

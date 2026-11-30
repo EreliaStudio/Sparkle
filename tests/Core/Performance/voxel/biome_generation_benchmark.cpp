@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <numeric>
 #include <span>
 #include <string>
@@ -74,9 +75,25 @@ namespace
 		::testing::Test::RecordProperty(name + "_over_budget", std::to_string(overBudget));
 	}
 
+	using PassTimings = std::map<std::string, std::vector<double>>;
+
+	void collectPassTimings(PassTimings &timings, const spk::Profiler::TimeMeasurementSummaries &before,
+		const spk::Profiler::TimeMeasurementSummaries &after, std::size_t sampleIndex)
+	{
+		for (const auto &[name, summary] : after)
+		{
+			const auto previous = before.find(name);
+			const auto total = previous == before.end() ? spk::Chronometer::Duration{} : previous->second.total;
+			auto &samples = timings[name];
+			samples.resize(sampleIndex, 0.0);
+			samples.push_back(std::chrono::duration<double, std::milli>(summary.total - total).count());
+		}
+	}
+
 	void measure(Generator &generator, std::span<const Coordinate> coordinates, bool expectPrefabs, bool everyChunk = false)
 	{
 		std::vector<double> cold, warm;
+		PassTimings coldPasses, warmPasses;
 		std::size_t prefabVoxels = 0;
 		for (const auto &coordinate : coordinates)
 		{
@@ -94,22 +111,41 @@ namespace
 				// Reset column data outside the timed interval. Worker services and
 				// the asset registry stay initialized, as they do during streaming.
 				generator.flush();
+				const auto beforeCold = generator.profiler().timeMeasurementSummaries();
 				auto start = Clock::now();
 				const auto first = generator.generate(coordinate);
 				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+				const auto afterCold = generator.profiler().timeMeasurementSummaries();
+				collectPassTimings(coldPasses, beforeCold, afterCold, cold.size() - 1);
 				ASSERT_TRUE(first);
 				EXPECT_TRUE(sample(*first) == expected);
 
 				start = Clock::now();
 				const auto second = generator.generate(coordinate);
 				warm.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+				const auto afterWarm = generator.profiler().timeMeasurementSummaries();
+				collectPassTimings(warmPasses, afterCold, afterWarm, warm.size() - 1);
 				ASSERT_TRUE(second);
 				EXPECT_TRUE(sample(*second) == expected);
 			}
 		}
 		EXPECT_EQ(prefabVoxels > 0, expectPrefabs);
 		::testing::Test::RecordProperty("prefab_voxels", std::to_string(prefabVoxels));
+		for (auto &[name, samples] : coldPasses)
+		{
+			EXPECT_EQ(samples.size(), cold.size());
+			auto key = name;
+			std::replace(key.begin(), key.end(), ' ', '_');
+			report("cold_pass_" + key, std::move(samples));
+		}
 		report("cold", std::move(cold));
+		for (auto &[name, samples] : warmPasses)
+		{
+			EXPECT_EQ(samples.size(), warm.size());
+			auto key = name;
+			std::replace(key.begin(), key.end(), ' ', '_');
+			report("warm_pass_" + key, std::move(samples));
+		}
 		report("warm", std::move(warm));
 	}
 

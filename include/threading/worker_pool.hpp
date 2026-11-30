@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include <diagnostics/profiler.hpp>
 #include <exception.hpp>
 
 #include <threading/task.hpp>
@@ -109,7 +108,6 @@ namespace spk
 		class RoutineJob final : public Job
 		{
 			TaskRoutineSupport::Control _control;
-			Profiler::RoutineTimeMeasurement::Execution _measurementExecution;
 			typename Task<T>::Routine _routine;
 			Task<T> _task;
 
@@ -119,14 +117,11 @@ namespace spk
 				_control.wake = std::move(wake);
 				// Return to an ordinary stack frame between nested coroutine resumes.
 				// This avoids recursive resume chains and ABI-specific symmetric transfer.
+				do
 				{
-					const Profiler::RoutineTimeMeasurement::Execution::Activation activation(_measurementExecution);
-					do
-					{
-						_control.continueImmediately = false;
-						_control.active.resume();
-					} while (_control.continueImmediately);
-				}
+					_control.continueImmediately = false;
+					_control.active.resume();
+				} while (_control.continueImmediately);
 				if (!handle.done())
 				{
 					return false;

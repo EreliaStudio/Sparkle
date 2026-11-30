@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
@@ -21,8 +22,6 @@
 
 namespace spk
 {
-	class WorkerPool;
-
 	class Profiler final
 	{
 	public:
@@ -141,6 +140,11 @@ namespace spk
 				}
 			}
 
+			[[nodiscard]] const TType &total() const
+			{
+				return _total;
+			}
+
 			[[nodiscard]] const TType &average() const
 			{
 				return _average;
@@ -168,10 +172,20 @@ namespace spk
 			using Duration = Chronometer::Duration;
 			using Statistics = Statistic<Duration>;
 
+			struct Summary
+			{
+				Duration total{};
+				Duration average{};
+				Duration min{};
+				Duration max{};
+				std::size_t nbSample = 0;
+			};
+
 			class Scope
 			{
 			private:
 				TimeMeasurement &_measurement;
+				Chronometer _chronometer;
 
 			public:
 				explicit Scope(TimeMeasurement &measurement);
@@ -181,10 +195,15 @@ namespace spk
 				Scope(Scope &&) = delete;
 				Scope &operator=(Scope &&) = delete;
 
+				void pause();
+				void resume();
+				[[nodiscard]] bool isRunning() const;
 				~Scope() noexcept;
 			};
 
 		private:
+			mutable std::mutex _mutex;
+			std::atomic_size_t _activeScopes{0};
 			Statistics _stats;
 			Chronometer _chronometer;
 			bool _running = false;
@@ -197,110 +216,10 @@ namespace spk
 
 			[[nodiscard]] bool isRunning() const;
 
+			// The legacy reference API requires external synchronization while recording.
 			[[nodiscard]] Statistics &stats();
 			[[nodiscard]] const Statistics &stats() const;
-		};
-
-		// Measures a lexical scope in a WorkerPool routine, including nested routines
-		// but excluding time spent outside the worker's execution slices.
-		class RoutineTimeMeasurement final : public Measurement
-		{
-		public:
-			using Duration = Chronometer::Duration;
-
-			struct Summary
-			{
-				Duration average{};
-				Duration min{};
-				Duration max{};
-				std::size_t nbSample = 0;
-			};
-
-			struct Statistics
-			{
-				Summary active;
-				Summary elapsed;
-				Summary inactive;
-			};
-
-		private:
-			friend class WorkerPool;
-
-			// Owned by each job, not by a worker thread. Only the currently
-			// executing worker (or the thread destroying an abandoned frame)
-			// accesses this clock.
-			struct Execution
-			{
-				Chronometer clock;
-				std::size_t scopeCount = 0;
-				inline static thread_local Execution *current = nullptr;
-
-				class Activation
-				{
-				private:
-					Execution &_execution;
-					Execution *_previous;
-
-				public:
-					explicit Activation(Execution &execution) noexcept :
-						_execution(execution),
-						_previous(std::exchange(current, &execution))
-					{
-						if (_execution.scopeCount != 0)
-						{
-							_execution.clock.start();
-						}
-					}
-
-					Activation(const Activation &) = delete;
-					Activation &operator=(const Activation &) = delete;
-
-					~Activation() noexcept
-					{
-						(void)_execution.clock.stop();
-						current = _previous;
-					}
-				};
-			};
-
-		public:
-			class Scope
-			{
-			private:
-				RoutineTimeMeasurement &_measurement;
-				Execution &_execution;
-				Chronometer::TimePoint _start;
-				Duration _activeStart;
-
-				static Execution &_currentExecution();
-
-			public:
-				// Keep the measurement alive until the routine has settled.
-				// The scope must remain local to the job that created it.
-				explicit Scope(RoutineTimeMeasurement &measurement);
-
-				Scope(const Scope &) = delete;
-				Scope &operator=(const Scope &) = delete;
-				Scope(Scope &&) = delete;
-				Scope &operator=(Scope &&) = delete;
-
-				~Scope() noexcept;
-			};
-
-		private:
-			mutable std::mutex _mutex;
-			Statistic<Duration> _active;
-			Statistic<Duration> _elapsed;
-			Statistic<Duration> _inactive;
-
-			void _record(Duration active, Duration elapsed);
-			static Summary _summary(const Statistic<Duration> &statistic);
-
-		public:
-			explicit RoutineTimeMeasurement(const Identifier &identifier);
-
-			// A synchronized snapshot, safe to read while workers publish samples.
-			[[nodiscard]] Statistics stats() const;
+			[[nodiscard]] Summary summary() const;
 		};
 
 		template <typename TType>
@@ -445,6 +364,11 @@ namespace spk
 
 			[[nodiscard]] Measurement *find(const Identifier &identifier);
 
+			[[nodiscard]] auto timeMeasurements() const
+			{
+				return this->template getElements<TimeMeasurement>();
+			}
+
 			template <typename TMeasurement, typename... TArgs>
 				requires std::derived_from<TMeasurement, Measurement>
 			[[nodiscard]] TMeasurement &emplace(TArgs &&...args)
@@ -489,7 +413,8 @@ namespace spk
 		[[nodiscard]] TimeMeasurement &timeMeasurement(
 			const Identifier &identifier);
 
-		[[nodiscard]] RoutineTimeMeasurement &routineTimeMeasurement(const Identifier &identifier);
+		using TimeMeasurementSummaries = std::map<Identifier, TimeMeasurement::Summary>;
+		[[nodiscard]] TimeMeasurementSummaries timeMeasurementSummaries() const;
 
 		template <typename TType = std::size_t>
 			requires std::is_arithmetic_v<TType>

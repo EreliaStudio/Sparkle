@@ -20,25 +20,39 @@ namespace spk
 	Profiler::TimeMeasurement::Scope::Scope(TimeMeasurement &measurement) :
 		_measurement(measurement)
 	{
-		try
+		resume();
+	}
+
+	void Profiler::TimeMeasurement::Scope::pause()
+	{
+		if (_chronometer.isRunning())
 		{
-			_measurement.start();
-		} catch (...)
-		{
-			throw spk::Exception(
-				"Exception while creating a TimeMeasurement::Scope",
-				std::current_exception());
+			(void)_chronometer.stop();
+			_measurement._activeScopes.fetch_sub(1, std::memory_order_relaxed);
 		}
+	}
+
+	void Profiler::TimeMeasurement::Scope::resume()
+	{
+		if (!_chronometer.isRunning())
+		{
+			_measurement._activeScopes.fetch_add(1, std::memory_order_relaxed);
+			_chronometer.start();
+		}
+	}
+
+	bool Profiler::TimeMeasurement::Scope::isRunning() const
+	{
+		return _chronometer.isRunning();
 	}
 
 	Profiler::TimeMeasurement::Scope::~Scope() noexcept
 	{
+		pause();
 		try
 		{
-			if (_measurement.isRunning() == true)
-			{
-				_measurement.stop();
-			}
+			const std::scoped_lock lock(_measurement._mutex);
+			_measurement._stats.insert(_chronometer.elapsedTime());
 		} catch (...)
 		{
 		}
@@ -51,6 +65,7 @@ namespace spk
 
 	void Profiler::TimeMeasurement::start()
 	{
+		const std::scoped_lock lock(_mutex);
 		if (_running == true)
 		{
 			throw spk::Exception("TimeMeasurement already started");
@@ -63,6 +78,7 @@ namespace spk
 
 	void Profiler::TimeMeasurement::stop()
 	{
+		const std::scoped_lock lock(_mutex);
 		if (_running == false)
 		{
 			throw spk::Exception("TimeMeasurement isn't running");
@@ -76,7 +92,8 @@ namespace spk
 
 	bool Profiler::TimeMeasurement::isRunning() const
 	{
-		return _running;
+		const std::scoped_lock lock(_mutex);
+		return _running || _activeScopes.load(std::memory_order_relaxed) != 0;
 	}
 
 	Profiler::TimeMeasurement::Statistics &Profiler::TimeMeasurement::stats()
@@ -89,65 +106,21 @@ namespace spk
 		return _stats;
 	}
 
-	Profiler::RoutineTimeMeasurement::Execution &Profiler::RoutineTimeMeasurement::Scope::_currentExecution()
-	{
-		if (Execution::current == nullptr)
-		{
-			throw spk::Exception("RoutineTimeMeasurement requires a running WorkerPool routine");
-		}
-		return *Execution::current;
-	}
-
-	Profiler::RoutineTimeMeasurement::Scope::Scope(RoutineTimeMeasurement &measurement) :
-		_measurement(measurement),
-		_execution(_currentExecution()),
-		_start(Chronometer::Clock::now())
-	{
-		if (_execution.scopeCount++ == 0)
-		{
-			_execution.clock.start();
-		}
-		_activeStart = _execution.clock.elapsedTime();
-	}
-
-	Profiler::RoutineTimeMeasurement::Scope::~Scope() noexcept
-	{
-		const auto active = _execution.clock.elapsedTime() - _activeStart;
-		const auto elapsed = Chronometer::Clock::now() - _start;
-		if (--_execution.scopeCount == 0)
-		{
-			(void)_execution.clock.stop();
-		}
-		try
-		{
-			_measurement._record(active, elapsed);
-		} catch (...)
-		{
-		}
-	}
-
-	Profiler::RoutineTimeMeasurement::RoutineTimeMeasurement(const Identifier &identifier) :
-		Measurement(identifier)
-	{
-	}
-
-	void Profiler::RoutineTimeMeasurement::_record(Duration active, Duration elapsed)
+	Profiler::TimeMeasurement::Summary Profiler::TimeMeasurement::summary() const
 	{
 		const std::scoped_lock lock(_mutex);
-		_active.insert(active);
-		_elapsed.insert(elapsed);
-		_inactive.insert(elapsed - active);
+		return {_stats.total(), _stats.average(), _stats.min(), _stats.max(), _stats.nbSample()};
 	}
 
-	Profiler::RoutineTimeMeasurement::Summary Profiler::RoutineTimeMeasurement::_summary(const Statistic<Duration> &statistic)
-	{
-		return Summary{statistic.average(), statistic.min(), statistic.max(), statistic.nbSample()};
-	}
-
-	Profiler::RoutineTimeMeasurement::Statistics Profiler::RoutineTimeMeasurement::stats() const
+	Profiler::TimeMeasurementSummaries Profiler::timeMeasurementSummaries() const
 	{
 		const std::scoped_lock lock(_mutex);
-		return Statistics{_summary(_active), _summary(_elapsed), _summary(_inactive)};
+		TimeMeasurementSummaries result;
+		for (const auto *measurement : _measurements.timeMeasurements())
+		{
+			result.emplace(measurement->identifier(), measurement->summary());
+		}
+		return result;
 	}
 
 	Profiler::Measurement *Profiler::MeasurementCollection::find(
@@ -163,11 +136,6 @@ namespace spk
 		const Identifier &identifier)
 	{
 		return _measurement<TimeMeasurement>(identifier);
-	}
-
-	Profiler::RoutineTimeMeasurement &Profiler::routineTimeMeasurement(const Identifier &identifier)
-	{
-		return _measurement<RoutineTimeMeasurement>(identifier);
 	}
 
 	Profiler &Profiler::defaultProfiler()
