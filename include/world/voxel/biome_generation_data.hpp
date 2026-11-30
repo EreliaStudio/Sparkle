@@ -19,6 +19,8 @@ namespace spk::World::Voxel
 	class Biome::GenerationData
 	{
 	public:
+		static constexpr std::size_t InfluenceCapacity = TCapacity;
+
 		struct World
 		{
 			PrefabDistribution distribution;
