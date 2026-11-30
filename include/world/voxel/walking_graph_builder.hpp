@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -73,7 +74,7 @@ namespace spk::World::Voxel
 		// product on any terrain edit, including edits in a clearance halo.
 		[[nodiscard]] static Product build(
 			const GeometrySystem &source,
-			const CollisionSystem::View &scene,
+			CollisionSystem &collision,
 			std::vector<Coordinate> coordinates,
 			const AgentProfile &profile,
 			CollisionSystem::Filter filter = {})
@@ -82,6 +83,11 @@ namespace spk::World::Voxel
 			{
 				throw Exception("Walking graph requires a valid upright capsule profile");
 			}
+			if (source.engine() == nullptr || source.engine() != collision.engine())
+			{
+				throw Exception("Walking graph and collision system must share an engine");
+			}
+			const auto scene = collision.capture();
 			filter.triggers = false;
 			filter.queryOnly = false;
 			Product result;

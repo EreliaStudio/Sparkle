@@ -62,9 +62,10 @@ namespace spk::Navigation
 			std::sort(edges.begin(), edges.end(), [](const Edge &a, const Edge &b) {
 				return a.target == b.target ? a.cost < b.cost : a.target < b.target;
 			});
-			edges.erase(std::unique(edges.begin(), edges.end(), [](const Edge &a, const Edge &b) {
+			const auto duplicate = [](const Edge &a, const Edge &b) {
 				return a.target == b.target;
-			}), edges.end());
+			};
+			edges.erase(std::unique(edges.begin(), edges.end(), duplicate), edges.end());
 		}
 		return WalkingGraph(std::move(data));
 	}

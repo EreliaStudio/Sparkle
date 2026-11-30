@@ -40,7 +40,7 @@ TEST(VoxelWalkingGraphTest, FlatChunkRoutesAndEditInvalidation)
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	geometry.bind(collection, definitions.build());
 	geometry.synchronize();
-	const auto product = Builder::build(geometry, collision.capture(), {{0, 0, 0}}, {});
+	const auto product = Builder::build(geometry, collision, {{0, 0, 0}}, {});
 	EXPECT_TRUE(product.isCurrent(geometry));
 	const auto a = product.graph.nearest({0.5, 1, 0.5}, 0.01);
 	const auto b = product.graph.nearest({3.5, 1, 3.5}, 0.01);
@@ -49,6 +49,6 @@ TEST(VoxelWalkingGraphTest, FlatChunkRoutesAndEditInvalidation)
 	EXPECT_EQ(product.graph.route(*a, *b).status, Builder::Graph::Status::Complete);
 	collection.at({0, 0, 0}).setVolume(spk::Voxel::Volume::Builder({4, 4, 4}).build());
 	EXPECT_FALSE(product.isCurrent(geometry));
-	const auto pending = Builder::build(geometry, collision.capture(), {{0, 0, 0}}, {});
+	const auto pending = Builder::build(geometry, collision, {{0, 0, 0}}, {});
 	EXPECT_FALSE(pending.graph.coverageComplete());
 }
