@@ -158,6 +158,13 @@ namespace spk::World
 												});
 		}
 
+		// Generated cells are validated and normalized by the distribution pass.
+		// Direct access is safe for those cells, but not for arbitrary mutable grids.
+		[[nodiscard]] const Cell *alignedSample(const spk::Vector2 &position) const
+		{
+			return this->_unitSample(position);
+		}
+
 		[[nodiscard]] InterpolatedCell interpolate(const spk::Vector2 &position) const
 		{
 			InterpolatedCell result{};
