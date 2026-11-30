@@ -109,6 +109,7 @@ namespace
 		spk::Light::Directional &_sun = _sunEntity.addComponent<spk::Light::Directional>();
 		Chunk::RenderingSystem &_graphics;
 		Clock::duration _generationTime{};
+		spk::Profiler::TimeMeasurementSummaries _generationPasses;
 		Clock::duration _synchronizationTime{};
 		std::size_t _generatedChunks = 0;
 		std::size_t _prefabVoxels = 0;
@@ -264,6 +265,7 @@ namespace
 					}
 				}
 			}
+			_generationPasses = generator.profiler().timeMeasurementSummaries();
 			const auto start = Clock::now();
 			_graphics.synchronize();
 			_synchronizationTime = Clock::now() - start;
@@ -316,6 +318,17 @@ namespace
 			debug.add(2, "Scene vertices", std::to_string(stats.opaqueVertices + stats.translucentVertices));
 			debug.add(3, "Generation", decimal(milliseconds(_generationTime)) + " ms");
 			debug.add(3, "Generation / chunk", decimal(milliseconds(_generationTime) / _generatedChunks) + " ms");
+			for (const auto &[name, summary] : _generationPasses)
+			{
+				if (name == showcase::Generator::GenerationMeasurement)
+				{
+					debug.add(3, "Generator latency", decimal(milliseconds(summary.average)) + " ms/chunk");
+				}
+				else
+				{
+					debug.add(3, name, decimal(milliseconds(summary.total) / _generatedChunks) + " ms/chunk");
+				}
+			}
 			debug.add(3, "Meshing", decimal(milliseconds(stats.meshingTime)) + " ms");
 			debug.add(3, "Meshing / chunk", decimal(stats.millisecondsPerChunk()) + " ms");
 			debug.add(3, "Graphics sync", decimal(milliseconds(_synchronizationTime)) + " ms");

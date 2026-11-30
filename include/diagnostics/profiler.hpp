@@ -1,10 +1,12 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
 #include <exception>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -139,6 +141,11 @@ namespace spk
 				}
 			}
 
+			[[nodiscard]] const TType &total() const
+			{
+				return _total;
+			}
+
 			[[nodiscard]] const TType &average() const
 			{
 				return _average;
@@ -166,10 +173,20 @@ namespace spk
 			using Duration = Chronometer::Duration;
 			using Statistics = Statistic<Duration>;
 
+			struct Summary
+			{
+				Duration total{};
+				Duration average{};
+				Duration min{};
+				Duration max{};
+				std::size_t nbSample = 0;
+			};
+
 			class Scope
 			{
 			private:
 				TimeMeasurement &_measurement;
+				Chronometer _chronometer;
 
 			public:
 				explicit Scope(TimeMeasurement &measurement);
@@ -179,10 +196,15 @@ namespace spk
 				Scope(Scope &&) = delete;
 				Scope &operator=(Scope &&) = delete;
 
+				void pause();
+				void resume();
+				[[nodiscard]] bool isRunning() const;
 				~Scope() noexcept;
 			};
 
 		private:
+			mutable std::mutex _mutex;
+			std::atomic_size_t _activeScopes{0};
 			Statistics _stats;
 			Chronometer _chronometer;
 			bool _running = false;
@@ -195,8 +217,10 @@ namespace spk
 
 			[[nodiscard]] bool isRunning() const;
 
+			// The legacy reference API requires external synchronization while recording.
 			[[nodiscard]] Statistics &stats();
 			[[nodiscard]] const Statistics &stats() const;
+			[[nodiscard]] Summary summary() const;
 		};
 
 		template <typename TType>
@@ -341,6 +365,11 @@ namespace spk
 
 			[[nodiscard]] Measurement *find(const Identifier &identifier);
 
+			[[nodiscard]] auto timeMeasurements() const
+			{
+				return this->template getElements<TimeMeasurement>();
+			}
+
 			template <typename TMeasurement, typename... TArgs>
 				requires std::derived_from<TMeasurement, Measurement>
 			[[nodiscard]] TMeasurement &emplace(TArgs &&...args)
@@ -384,6 +413,9 @@ namespace spk
 
 		[[nodiscard]] TimeMeasurement &timeMeasurement(
 			const Identifier &identifier);
+
+		using TimeMeasurementSummaries = std::map<Identifier, TimeMeasurement::Summary>;
+		[[nodiscard]] TimeMeasurementSummaries timeMeasurementSummaries() const;
 
 		template <typename TType = std::size_t>
 			requires std::is_arithmetic_v<TType>

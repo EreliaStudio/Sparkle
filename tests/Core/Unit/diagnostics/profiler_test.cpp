@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <stdexcept>
 #include <thread>
+#include <vector>
+
+#include "threading/worker_pool.hpp"
 
 #include "diagnostics/profiler.hpp"
 
@@ -137,6 +141,86 @@ namespace
 
 		EXPECT_FALSE(measurement.isRunning());
 		EXPECT_EQ(measurement.stats().nbSample(), 1);
+	}
+
+	TEST(ProfilerTest, TimeMeasurementPauseResumeAccumulatesOneSample)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.timeMeasurement("manual");
+		const auto start = spk::Chronometer::Clock::now();
+		{
+			spk::Profiler::TimeMeasurement::Scope scope(measurement);
+			std::this_thread::sleep_for(2ms);
+			scope.pause();
+			scope.pause();
+			EXPECT_FALSE(scope.isRunning());
+			EXPECT_EQ(measurement.summary().nbSample, 0u);
+			std::this_thread::sleep_for(30ms);
+			scope.resume();
+			scope.resume();
+			std::this_thread::sleep_for(2ms);
+			scope.pause();
+		}
+		EXPECT_EQ(measurement.summary().nbSample, 1u);
+		EXPECT_GE(measurement.summary().total, 4ms);
+		EXPECT_GE(spk::Chronometer::Clock::now() - start - measurement.summary().total, 30ms);
+	}
+
+	TEST(ProfilerTest, TimeMeasurementConcurrentScopesAndSnapshots)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.timeMeasurement("shared");
+		{
+			std::vector<std::jthread> workers;
+			for (int i = 0; i < 4; ++i)
+			{
+				workers.emplace_back([&] {
+					for (int sample = 0; sample < 100; ++sample)
+					{
+						spk::Profiler::TimeMeasurement::Scope scope(measurement);
+						(void)measurement.summary();
+					}
+				});
+			}
+		}
+		EXPECT_EQ(profiler.timeMeasurementSummaries().at("shared").nbSample, 400u);
+	}
+
+	TEST(ProfilerTest, TimeMeasurementScopeCanSuspendInRoutine)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.timeMeasurement("routine");
+		spk::Task<void> gate;
+		spk::WorkerPool pool(1);
+		auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+			spk::Profiler::TimeMeasurement::Scope scope(measurement);
+			scope.pause();
+			co_await gate.answer();
+			scope.resume();
+		});
+		pool.submit([&] {
+				EXPECT_FALSE(measurement.isRunning());
+				EXPECT_EQ(measurement.summary().nbSample, 0u);
+			})
+			.get();
+		gate.validate();
+		answer.get();
+		EXPECT_EQ(measurement.summary().nbSample, 1u);
+	}
+
+	TEST(ProfilerTest, TimeMeasurementScopePublishesWhenUnwinding)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.timeMeasurement("exception");
+		EXPECT_THROW(
+			{
+				spk::Profiler::TimeMeasurement::Scope scope(measurement);
+				scope.pause();
+				throw std::runtime_error("failed");
+			},
+			std::runtime_error);
+		EXPECT_FALSE(measurement.isRunning());
+		EXPECT_EQ(measurement.summary().nbSample, 1u);
 	}
 
 	TEST(ProfilerTest, RateMeasurementRefreshesAfterPeriodAndResetsCurrentValue)

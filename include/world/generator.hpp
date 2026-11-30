@@ -1,4 +1,5 @@
 #pragma once
+#include "diagnostics/profiler.hpp"
 #include "system/services.hpp"
 #include "threading/task_group.hpp"
 #include "world/chunk_coordinate.hpp"
@@ -15,6 +16,7 @@ namespace spk::World
 	{
 	public:
 		using Mask = GenerationState::Mask;
+		inline static constexpr const char *GenerationMeasurement = "Generation/chunk";
 		class Context;
 		class Pass
 		{
@@ -402,6 +404,11 @@ namespace spk::World
 		typename Task<std::optional<TChunk>>::Routine _generate(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> *output = nullptr)
 		{
 			using Failure = typename Task<std::optional<TChunk>>::Routine::Failure;
+			std::optional<spk::Profiler::TimeMeasurement::Scope> measurement;
+			if constexpr (requires { { _generationData.profiler() } -> std::same_as<spk::Profiler &>; })
+			{
+				measurement.emplace(_generationData.profiler().timeMeasurement(GenerationMeasurement));
+			}
 			auto execution = std::make_shared<Execution>(*this, coordinate);
 			try
 			{

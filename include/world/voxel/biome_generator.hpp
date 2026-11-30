@@ -16,6 +16,7 @@ namespace spk::World::Voxel
 	{
 	public:
 		using Data = Biome::GenerationData<TCapacity>;
+		using Context = typename spk::World::Generator<TChunk, Data>::Context;
 		using PrefabDistributionPass = PrefabDistribution::DistributionPass<TChunk, Data>;
 		using PrefabNeighborhoodPass = PrefabDistribution::NeighborhoodPass<TChunk, Data>;
 		using PrefabApplicationPass = PrefabDistribution::ApplicationPass<TChunk, Data>;
@@ -38,6 +39,15 @@ namespace spk::World::Voxel
 		class DistributionPass : public DistributionBase<TDistributionData>
 		{
 		protected:
+			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+			{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Biome distribution"));
+#endif
+				this->compute(coordinate, context.data());
+				co_return;
+			}
+
 			const spk::World::Biome::Registry *_biomeRegistry(const Data &data) const override
 			{
 				return data.world().biomeRegistry;
@@ -55,6 +65,15 @@ namespace spk::World::Voxel
 			using CombinationBase::CombinationBase;
 
 		protected:
+			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+			{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Height combination"));
+#endif
+				this->compute(coordinate, context.data());
+				co_return;
+			}
+
 			const InfluenceGrid &_influenceGrid(const spk::Vector2Int &coordinate, const Data &data) override
 			{
 				return *data.column(coordinate).influences;
@@ -71,6 +90,15 @@ namespace spk::World::Voxel
 			using StrataBase::StrataBase;
 
 		protected:
+			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+			{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Strata generation"));
+#endif
+				this->compute(coordinate, context.data());
+				co_return;
+			}
+
 			const InfluenceGrid &_influenceGrid(const spk::Vector2Int &coordinate, const Data &data) override
 			{
 				return *data.column(coordinate).influences;
@@ -90,6 +118,15 @@ namespace spk::World::Voxel
 		class Application : public ApplicationBase
 		{
 		protected:
+			spk::Task<void>::Routine apply(const spk::World::ChunkCoordinate &coordinate, Context &context) override
+			{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Strata application"));
+#endif
+				this->compute(coordinate, context.data());
+				co_return;
+			}
+
 			spk::Voxel::Volume::Builder &_builder(const spk::World::ChunkCoordinate &coordinate, Data &data) override
 			{
 				return data.chunk(coordinate).builder;
@@ -105,12 +142,18 @@ namespace spk::World::Voxel
 
 		bool _prepareGenerationData(const spk::World::ChunkCoordinate &coordinate, Data &data) override
 		{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Prepare chunk"));
+#endif
 			data.prepareChunk(coordinate, spk::Vector3UInt{TChunk::Size});
 			return true;
 		}
 
 		TChunk _instantiateChunk(const spk::World::ChunkCoordinate &coordinate, Data &data) override
 		{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Build chunk"));
+#endif
 			TChunk chunk;
 			chunk.setVolume(data.chunk(coordinate).builder.build());
 			return chunk;
@@ -122,6 +165,11 @@ namespace spk::World::Voxel
 		}
 
 	public:
+		[[nodiscard]] spk::Profiler &profiler() noexcept
+		{
+			return this->_data().profiler();
+		}
+
 		void bind(const spk::Voxel::Definition::Registry *registry)
 		{
 			this->_configure([&](Data &data) {

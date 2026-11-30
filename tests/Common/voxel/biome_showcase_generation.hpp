@@ -507,6 +507,9 @@ namespace sparkle_test::biome_showcase
 			spk::Task<void>::Routine apply(const terrain::Coordinate &coordinate, Context &context) override
 			{
 				auto &data = context.data();
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+				spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Terrain detail"));
+#endif
 				auto &builder = data.chunk(coordinate).builder;
 				const auto &column = std::as_const(data).column(coordinate);
 				const auto origin = terrain::Chunk::chunkCoordinateToWorld(coordinate);

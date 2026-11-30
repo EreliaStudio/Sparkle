@@ -50,6 +50,10 @@ set_target_properties(sparkle_core PROPERTIES
 )
 target_compile_features(sparkle_core PUBLIC cxx_std_23)
 
+if(SPARKLE_BUILD_TESTS)
+    target_compile_definitions(sparkle_core PUBLIC SPARKLE_ENABLE_GENERATION_PROFILING)
+endif()
+
 if(WIN32)
     target_link_libraries(sparkle_core PRIVATE ws2_32)
 endif()
