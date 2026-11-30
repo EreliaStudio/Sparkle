@@ -98,7 +98,7 @@ namespace spk::World::Voxel
 		}
 
 	protected:
-		void _applyColumn(const Vector2Int &source, Context &context) override
+		spk::Routine<void> _applyColumn(const Vector2Int &source, Context &context) override
 		{
 			auto &data = context.data();
 			const auto &world = data.world();
@@ -107,7 +107,7 @@ namespace spk::World::Voxel
 			if (distribution.contains(source))
 			{
 				const auto terrain = distribution.terrain(std::span(&source, 1), Footprint);
-				(void)context.request(terrain, 5).get();
+				(void)co_await context.request(terrain, 5);
 				for (std::size_t i = 0; i < distribution.rules().size(); ++i)
 				{
 					const auto &entry = distribution.rules()[i];
@@ -117,6 +117,7 @@ namespace spk::World::Voxel
 				}
 			}
 			data.column(source).placements = std::move(placements);
+			co_return;
 		}
 	};
 
@@ -136,15 +137,16 @@ namespace spk::World::Voxel
 		}
 
 	protected:
-		void _applyColumn(const Vector2Int &target, Context &context) override
+		spk::Routine<void> _applyColumn(const Vector2Int &target, Context &context) override
 		{
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
 			auto sources = world.distribution.sources(target, size);
 			const auto terrain = world.distribution.terrain(sources, size);
-			(void)context.request(terrain, 5).get();
-			(void)context.request(sources, 16).get();
+			(void)co_await context.request(terrain, 5);
+			(void)co_await context.request(sources, 16);
 			context.data().column(target).prefabSources = std::move(sources);
+			co_return;
 		}
 	};
 
@@ -162,7 +164,7 @@ namespace spk::World::Voxel
 		{
 			return 32 | 8;
 		}
-		void apply(const ChunkCoordinate &coordinate, Context &context) override
+		spk::Routine<void> apply(const ChunkCoordinate &coordinate, Context &context) override
 		{
 			auto &builder = context.data().chunk(coordinate).builder;
 			const auto &data = std::as_const(context.data());
@@ -174,6 +176,7 @@ namespace spk::World::Voxel
 					placement.apply(builder, origin);
 				}
 			}
+			co_return;
 		}
 	};
 }

@@ -504,7 +504,7 @@ namespace sparkle_test::biome_showcase
 			{
 				return 8;
 			}
-			void apply(const terrain::Coordinate &coordinate, Context &context) override
+			spk::Routine<void> apply(const terrain::Coordinate &coordinate, Context &context) override
 			{
 				auto &data = context.data();
 				auto &builder = data.chunk(coordinate).builder;
@@ -534,6 +534,7 @@ namespace sparkle_test::biome_showcase
 						}
 					}
 				}
+				co_return;
 			}
 		};
 

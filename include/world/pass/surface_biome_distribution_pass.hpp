@@ -44,9 +44,10 @@ namespace spk::World
 		{
 			return 0;
 		}
-		void _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		spk::Routine<void> _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 		{
 			compute(coordinate, context.data());
+			co_return;
 		}
 
 	public:

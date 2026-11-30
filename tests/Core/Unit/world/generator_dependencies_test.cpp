@@ -54,25 +54,27 @@ namespace
 	struct Column : Probe<Base::ColumnPass>
 	{
 		using Probe::Probe;
-		using Function = std::function<void(spk::Vector2Int, Context &)>;
+		using Function = std::function<spk::Routine<void>(spk::Vector2Int, Context &)>;
 		Function compute;
 		std::atomic_int calls = 0;
-		void _applyColumn(const spk::Vector2Int &c, Context &context) override
+		spk::Routine<void> _applyColumn(const spk::Vector2Int &c, Context &context) override
 		{
 			++calls;
 			if (compute)
 			{
-				compute(c, context);
+				co_await compute(c, context);
 			}
+			co_return;
 		}
 	};
 	struct Chunk : Probe<Base::Pass>
 	{
 		using Probe::Probe;
 		std::atomic_int calls = 0;
-		void apply(const spk::World::ChunkCoordinate &, Context &) override
+		spk::Routine<void> apply(const spk::World::ChunkCoordinate &, Context &) override
 		{
 			++calls;
+			co_return;
 		}
 	};
 
@@ -97,9 +99,9 @@ namespace
 		auto &unrelated = recipe.addPass<Column>(2);
 		auto &middle = recipe.addPass<Column>(4, 1);
 		auto &spatial = recipe.addPass<Column>(8, 4);
-		spatial.compute = [](auto, auto &context) {
+		spatial.compute = [](auto, auto &context) -> spk::Routine<void> {
 			const std::array coordinates{spk::Vector2Int{-2, 3}, spk::Vector2Int{-2, 3}};
-			(void)context.request(coordinates, 4).get();
+			(void)co_await context.request(coordinates, 4);
 			EXPECT_THROW((void)context.request(coordinates, 2), spk::Exception);
 			EXPECT_THROW((void)context.request(coordinates, 8), spk::Exception);
 		};
@@ -123,7 +125,7 @@ namespace
 		std::promise<void> entered, release;
 		auto gate = release.get_future().share();
 		std::atomic_bool fail = true;
-		producer.compute = [&](auto c, auto &context) {
+		producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
 			if (c.x == 9 && fail.exchange(false))
 			{
 				entered.set_value();
@@ -131,16 +133,17 @@ namespace
 				throw std::runtime_error("neighbor failure");
 			}
 			context.data().column(c).value = 7;
+			co_return;
 		};
 		auto &consumer = recipe.addPass<Column>(2, 1);
 		std::latch requested(2);
-		consumer.compute = [&](auto, auto &context) {
+		consumer.compute = [&](auto, auto &context) -> spk::Routine<void> {
 			auto answer = context.request(spk::Vector2Int{9, 0}, 1);
 			if (requested.try_wait() == false)
 			{
 				requested.count_down();
 			}
-			(void)answer.get();
+			(void)co_await answer;
 		};
 		auto run = [&](int x) {
 			return std::async(std::launch::async, [&, x] {
@@ -160,4 +163,26 @@ namespace
 		ASSERT_EQ(recipe.generate({0, 0, 0}), 7);
 		EXPECT_EQ(producer.calls, 4);
 	}
+}
+
+TEST(GenerationDependencyTest, ExplicitPoolMakesProgressWithOneWorkerAndOverlappingColumns)
+{
+	Recipe recipe;
+	auto &producer = recipe.addPass<Column>(1);
+	producer.compute = [](auto c, auto &context) -> spk::Routine<void> {
+		context.data().column(c).value = 42;
+		co_return;
+	};
+	auto &consumer = recipe.addPass<Column>(2, 1);
+	consumer.compute = [](auto, auto &context) -> spk::Routine<void> {
+		(void)co_await context.request(spk::Vector2Int{9, 0}, 1);
+	};
+	spk::WorkerPool pool(1);
+	auto first = recipe.generateAsync(pool, {0, 0, 0});
+	auto second = recipe.generateAsync(pool, {1, 0, 0});
+	EXPECT_EQ(first.get(), 42);
+	EXPECT_EQ(second.get(), 42);
+	EXPECT_EQ(producer.calls, 3);
+	EXPECT_EQ(consumer.calls, 2);
+	EXPECT_NO_THROW(recipe.flush());
 }
