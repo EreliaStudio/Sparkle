@@ -95,6 +95,7 @@ namespace spk::World
 			}
 			operation.reset();
 			reservation->settle(failure);
+			co_return;
 		}
 
 	public:
