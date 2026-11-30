@@ -89,6 +89,67 @@ namespace spk
 		return _stats;
 	}
 
+	Profiler::RoutineTimeMeasurement::Execution &Profiler::RoutineTimeMeasurement::Scope::_currentExecution()
+	{
+		if (Execution::current == nullptr)
+		{
+			throw spk::Exception("RoutineTimeMeasurement requires a running WorkerPool routine");
+		}
+		return *Execution::current;
+	}
+
+	Profiler::RoutineTimeMeasurement::Scope::Scope(RoutineTimeMeasurement &measurement) :
+		_measurement(measurement),
+		_execution(_currentExecution()),
+		_start(Chronometer::Clock::now())
+	{
+		if (_execution.scopeCount++ == 0)
+		{
+			_execution.clock.start();
+		}
+		_activeStart = _execution.clock.elapsedTime();
+	}
+
+	Profiler::RoutineTimeMeasurement::Scope::~Scope() noexcept
+	{
+		const auto active = _execution.clock.elapsedTime() - _activeStart;
+		const auto elapsed = Chronometer::Clock::now() - _start;
+		if (--_execution.scopeCount == 0)
+		{
+			(void)_execution.clock.stop();
+		}
+		try
+		{
+			_measurement._record(active, elapsed);
+		} catch (...)
+		{
+		}
+	}
+
+	Profiler::RoutineTimeMeasurement::RoutineTimeMeasurement(const Identifier &identifier) :
+		Measurement(identifier)
+	{
+	}
+
+	void Profiler::RoutineTimeMeasurement::_record(Duration active, Duration elapsed)
+	{
+		const std::scoped_lock lock(_mutex);
+		_active.insert(active);
+		_elapsed.insert(elapsed);
+		_inactive.insert(elapsed - active);
+	}
+
+	Profiler::RoutineTimeMeasurement::Summary Profiler::RoutineTimeMeasurement::_summary(const Statistic<Duration> &statistic)
+	{
+		return Summary{statistic.average(), statistic.min(), statistic.max(), statistic.nbSample()};
+	}
+
+	Profiler::RoutineTimeMeasurement::Statistics Profiler::RoutineTimeMeasurement::stats() const
+	{
+		const std::scoped_lock lock(_mutex);
+		return Statistics{_summary(_active), _summary(_elapsed), _summary(_inactive)};
+	}
+
 	Profiler::Measurement *Profiler::MeasurementCollection::find(
 		const Identifier &identifier)
 	{
@@ -102,6 +163,11 @@ namespace spk
 		const Identifier &identifier)
 	{
 		return _measurement<TimeMeasurement>(identifier);
+	}
+
+	Profiler::RoutineTimeMeasurement &Profiler::routineTimeMeasurement(const Identifier &identifier)
+	{
+		return _measurement<RoutineTimeMeasurement>(identifier);
 	}
 
 	Profiler &Profiler::defaultProfiler()

@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <stdexcept>
 #include <thread>
+#include <vector>
 
 #include "diagnostics/profiler.hpp"
+#include "threading/worker_pool.hpp"
 
 namespace
 {
@@ -174,5 +177,159 @@ namespace
 	TEST(ProfilerTest, DefaultProfilerIsSingleton)
 	{
 		EXPECT_EQ(&spk::Profiler::defaultProfiler(), &spk::Profiler::defaultProfiler());
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementRequiresWorkerContext)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("routine");
+		EXPECT_EQ(&measurement, &profiler.routineTimeMeasurement("routine"));
+		EXPECT_THROW((void)profiler.timeMeasurement("routine"), spk::Exception);
+		EXPECT_THROW((void)spk::Profiler::RoutineTimeMeasurement::Scope(measurement), spk::Exception);
+		EXPECT_EQ(measurement.stats().active.nbSample, 0);
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementExcludesSuspensionAndOtherJobs)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("routine");
+		spk::Task<void> gate;
+		spk::WorkerPool pool(1);
+
+		auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+			spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+			co_await gate.answer();
+		});
+
+		// The single worker can only reach this job once the first job suspends.
+		pool.submit([] {
+			std::this_thread::sleep_for(30ms);
+		}).get();
+		EXPECT_EQ(measurement.stats().active.nbSample, 0);
+		gate.validate();
+		answer.get();
+
+		const auto stats = measurement.stats();
+		EXPECT_EQ(stats.active.nbSample, 1);
+		EXPECT_EQ(stats.elapsed.nbSample, 1);
+		EXPECT_EQ(stats.inactive.nbSample, 1);
+		EXPECT_GE(stats.inactive.average, 30ms);
+		EXPECT_EQ(stats.active.average + stats.inactive.average, stats.elapsed.average);
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementSupportsOverlappingScopes)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("shared");
+		spk::Task<void> gate;
+		spk::WorkerPool pool(1);
+		std::vector<spk::Task<void>::Answer> answers;
+		for (int index = 0; index < 8; ++index)
+		{
+			answers.push_back(pool.submit([&]() -> spk::Task<void>::Routine {
+				spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+				co_await gate.answer();
+			}));
+		}
+		pool.submit([] {}).get();
+		EXPECT_EQ(measurement.stats().active.nbSample, 0);
+		gate.validate();
+		for (const auto &answer : answers)
+		{
+			answer.get();
+		}
+		const auto stats = measurement.stats();
+		EXPECT_EQ(stats.active.nbSample, answers.size());
+		EXPECT_EQ(stats.elapsed.nbSample, answers.size());
+		EXPECT_EQ(stats.inactive.nbSample, answers.size());
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementSupportsConcurrentPublication)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("shared");
+		spk::WorkerPool pool(4);
+		std::vector<spk::Task<void>::Answer> answers;
+		for (int index = 0; index < 128; ++index)
+		{
+			answers.push_back(pool.submit([&] {
+				spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+			}));
+		}
+		for (const auto &answer : answers)
+		{
+			const auto snapshot = measurement.stats();
+			EXPECT_EQ(snapshot.active.nbSample, snapshot.elapsed.nbSample);
+			EXPECT_EQ(snapshot.elapsed.nbSample, snapshot.inactive.nbSample);
+			answer.get();
+		}
+		EXPECT_EQ(measurement.stats().active.nbSample, answers.size());
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementIncludesNestedRoutineExecution)
+	{
+		spk::Profiler profiler;
+		auto &outer = profiler.routineTimeMeasurement("outer");
+		auto &inner = profiler.routineTimeMeasurement("inner");
+		spk::Task<void> gate;
+		spk::WorkerPool pool(1);
+
+		auto child = [&]() -> spk::Task<void>::Routine {
+			spk::Profiler::RoutineTimeMeasurement::Scope scope(inner);
+			std::this_thread::sleep_for(10ms);
+			co_await gate.answer();
+		};
+		auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+			spk::Profiler::RoutineTimeMeasurement::Scope scope(outer);
+			co_await child();
+		});
+		pool.submit([] {
+			std::this_thread::sleep_for(30ms);
+		}).get();
+		gate.validate();
+		answer.get();
+
+		EXPECT_EQ(outer.stats().active.nbSample, 1);
+		EXPECT_EQ(inner.stats().active.nbSample, 1);
+		EXPECT_GE(inner.stats().active.average, 10ms);
+		EXPECT_GE(outer.stats().active.average, inner.stats().active.average);
+		EXPECT_GE(outer.stats().inactive.average, 30ms);
+		EXPECT_GE(inner.stats().inactive.average, 30ms);
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementRecordsScopeOnFailure)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("failure");
+		spk::WorkerPool pool(1);
+		auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+			spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+			throw std::runtime_error("failure");
+			co_return;
+		});
+		EXPECT_THROW(answer.get(), std::runtime_error);
+		EXPECT_EQ(measurement.stats().active.nbSample, 1);
+	}
+
+	TEST(ProfilerTest, RoutineTimeMeasurementRecordsAbandonedScope)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("abandoned");
+		spk::Task<void> gate;
+		auto answer = [&] {
+			spk::WorkerPool pool(1);
+			auto result = pool.submit([&]() -> spk::Task<void>::Routine {
+				spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+				co_await gate.answer();
+			});
+			pool.submit([] {
+				std::this_thread::sleep_for(30ms);
+			}).get();
+			return result;
+		}();
+		EXPECT_THROW(answer.get(), spk::Exception);
+		EXPECT_EQ(measurement.stats().active.nbSample, 1);
+		EXPECT_GE(measurement.stats().inactive.average, 30ms);
+		gate.validate();
 	}
 }
