@@ -27,6 +27,13 @@ namespace spk
 			auto operator<=>(const Key &) const = default;
 		};
 
+		enum class IndexPolicy
+		{
+			Automatic,
+			Linear,
+			Indexed
+		};
+
 		struct Filter
 		{
 			std::uint32_t categories = 0xffffffffu;
@@ -144,6 +151,8 @@ namespace spk
 			std::shared_ptr<const Geometry::TriangleMeshIndex> meshIndex;
 		};
 
+		class SceneIndex;
+
 	public:
 		// Copies of a view retain immutable proxy and mesh data. No live ECS
 		// pointers are read during a query, including on worker threads.
@@ -152,6 +161,7 @@ namespace spk
 		private:
 			friend class CollisionSystem;
 			std::shared_ptr<const std::vector<Proxy>> _proxyContainer;
+			std::shared_ptr<const SceneIndex> _sceneIndex;
 			std::vector<std::shared_ptr<const Coverage>> _coverageContainer;
 			std::uint64_t _world = 0;
 			std::uint64_t _stamp = 0;
@@ -160,6 +170,9 @@ namespace spk
 			[[nodiscard]] bool _accept(const Proxy &proxy, const Filter &filter) const;
 			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
 			[[nodiscard]] static std::optional<Region> _worldRegion(const Proxy &proxy);
+			[[nodiscard]] static std::optional<Geometry::AxisAlignedBox> _proxyBounds(const Proxy &proxy);
+			[[nodiscard]] std::optional<std::vector<std::size_t>> _candidates(const Geometry::Ray &ray) const;
+			[[nodiscard]] std::optional<std::vector<std::size_t>> _candidates(const Geometry::AxisAlignedBox &bounds) const;
 			[[nodiscard]] static Geometry::Contact _overlapMesh(const Region &region, const Proxy &mesh);
 			[[nodiscard]] const Proxy *_find(Key key) const;
 			[[nodiscard]] bool _covers(const Geometry::Ray &ray) const;
@@ -170,6 +183,8 @@ namespace spk
 			[[nodiscard]] std::uint64_t world() const noexcept;
 			[[nodiscard]] std::size_t size() const noexcept;
 			[[nodiscard]] std::size_t meshCookCount() const noexcept;
+			[[nodiscard]] bool indexed() const noexcept;
+			[[nodiscard]] std::size_t sceneIndexBytes() const noexcept;
 			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray, const Filter &filter) const;
 			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray) const;
 			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray, const Filter &filter) const;
@@ -205,7 +220,7 @@ namespace spk
 
 		// Capture and resolve are owner-thread operations. Capture is explicit:
 		// callers choose the barrier relative to world edits and motion.
-		[[nodiscard]] View capture();
+		[[nodiscard]] View capture(IndexPolicy policy = IndexPolicy::Automatic);
 		[[nodiscard]] Collider *resolve(Key key) const noexcept;
 		[[nodiscard]] std::optional<Key> key(const Collider &collider) const noexcept;
 		[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray);

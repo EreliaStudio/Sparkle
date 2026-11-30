@@ -52,20 +52,23 @@ TEST(CollisionBenchmark, FlatSceneRaycastScaling)
 			objects.push_back(std::move(entity));
 		}
 		auto &collision = engine.addSystem<spk::CollisionSystem>();
-		const auto start = Clock::now();
-		const auto scene = collision.capture();
-		std::cout << "scene=" << count << " capture_us=" << micros(Clock::now() - start) << '\n';
-		ASSERT_EQ(scene.size(), count);
-		std::vector<double> samples;
-		for (std::size_t i = 0; i < 128; ++i)
+		for (const auto policy : {spk::CollisionSystem::IndexPolicy::Linear, spk::CollisionSystem::IndexPolicy::Indexed})
 		{
-			const auto tick = Clock::now();
-			const auto result = scene.raycast(spk::Geometry::Ray({static_cast<double>(i) * 3, 2, 0}, {0, -1, 0}, 4));
-			samples.push_back(micros(Clock::now() - tick));
-			ASSERT_TRUE(result.hit);
-			EXPECT_NEAR(result.hit->intersection.distance, 1.5, 1e-12);
+			const auto start = Clock::now();
+			const auto scene = collision.capture(policy);
+			std::cout << "scene=" << count << " indexed=" << scene.indexed() << " capture_us=" << micros(Clock::now() - start) << " index_bytes=" << scene.sceneIndexBytes() << '\n';
+			ASSERT_EQ(scene.size(), count);
+			std::vector<double> samples;
+			for (std::size_t i = 0; i < 128; ++i)
+			{
+				const auto tick = Clock::now();
+				const auto result = scene.raycast(spk::Geometry::Ray({static_cast<double>(i) * 3, 2, 0}, {0, -1, 0}, 4));
+				samples.push_back(micros(Clock::now() - tick));
+				ASSERT_TRUE(result.hit);
+				EXPECT_NEAR(result.hit->intersection.distance, 1.5, 1e-12);
+			}
+			report(scene.indexed() ? "scene BVH raycast" : "flat raycast", std::move(samples));
 		}
-		report("flat raycast", std::move(samples));
 	}
 }
 

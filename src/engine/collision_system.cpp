@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -53,6 +54,168 @@ namespace spk
 			return a.collider < b.collider;
 		}
 	}
+
+	// Scene-level median BVH. Unbounded/invalid proxies stay in the
+	// fallback container: the broad phase must not certify them as misses.
+	class CollisionSystem::SceneIndex
+	{
+	private:
+		using Bounds = Geometry::AxisAlignedBox;
+
+		struct Entry
+		{
+			Bounds bounds;
+			Vector center;
+			std::size_t proxy;
+		};
+
+		struct Node
+		{
+			Bounds bounds;
+			std::size_t first = 0;
+			std::size_t count = 0;
+			std::size_t left = 0;
+			std::size_t right = 0;
+		};
+
+		std::vector<Entry> _entryContainer;
+		std::vector<Node> _nodeContainer;
+		std::vector<std::size_t> _fallbackContainer;
+
+		[[nodiscard]] static double coordinate(const Vector &point, std::size_t axis)
+		{
+			return axis == 0 ? point.x : (axis == 1 ? point.y : point.z);
+		}
+
+		[[nodiscard]] static Vector minimum(const Vector &a, const Vector &b)
+		{
+			return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
+		}
+
+		[[nodiscard]] static Vector maximum(const Vector &a, const Vector &b)
+		{
+			return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
+		}
+
+		[[nodiscard]] std::size_t _build(std::size_t first, std::size_t count)
+		{
+			auto bounds = _entryContainer[first].bounds;
+			auto low = _entryContainer[first].center;
+			auto high = low;
+			for (std::size_t i = first + 1; i < first + count; ++i)
+			{
+				const auto &entry = _entryContainer[i];
+				bounds.minimum = minimum(bounds.minimum, entry.bounds.minimum);
+				bounds.maximum = maximum(bounds.maximum, entry.bounds.maximum);
+				low = minimum(low, entry.center);
+				high = maximum(high, entry.center);
+			}
+			const auto index = _nodeContainer.size();
+			_nodeContainer.push_back(Node{bounds});
+			constexpr std::size_t leafSize = 8;
+			if (count <= leafSize)
+			{
+				_nodeContainer[index].first = first;
+				_nodeContainer[index].count = count;
+				return index;
+			}
+			const auto extent = high - low;
+			std::size_t axis = extent.y > extent.x ? 1 : 0;
+			if (extent.z > coordinate(extent, axis))
+			{
+				axis = 2;
+			}
+			const auto middle = first + count / 2;
+			const auto compare = [axis](const Entry &a, const Entry &b) {
+				const auto x = coordinate(a.center, axis);
+				const auto y = coordinate(b.center, axis);
+				return x == y ? a.proxy < b.proxy : x < y;
+			};
+			std::nth_element(_entryContainer.begin() + first, _entryContainer.begin() + middle, _entryContainer.begin() + first + count, compare);
+			const auto left = _build(first, middle - first);
+			const auto right = _build(middle, first + count - middle);
+			_nodeContainer[index].left = left;
+			_nodeContainer[index].right = right;
+			return index;
+		}
+
+		template <typename TIntersects>
+		[[nodiscard]] std::vector<std::size_t> _query(const TIntersects &intersects) const
+		{
+			auto result = _fallbackContainer;
+			if (!_nodeContainer.empty())
+			{
+				std::array<std::size_t, std::numeric_limits<std::size_t>::digits + 1> stack{};
+				std::size_t count = 1;
+				while (count != 0)
+				{
+					const auto &node = _nodeContainer[stack[--count]];
+					if (!intersects(node.bounds))
+					{
+						continue;
+					}
+					if (node.count == 0)
+					{
+						stack[count++] = node.right;
+						stack[count++] = node.left;
+						continue;
+					}
+					for (std::size_t i = node.first; i < node.first + node.count; ++i)
+					{
+						const auto &entry = _entryContainer[i];
+						if (intersects(entry.bounds))
+						{
+							result.push_back(entry.proxy);
+						}
+					}
+				}
+			}
+			// Preserve the linear reference ordering, including equal hits,
+			// trigger/region results and the representative any-hit result.
+			std::sort(result.begin(), result.end());
+			return result;
+		}
+
+	public:
+		explicit SceneIndex(const std::vector<std::optional<Bounds>> &bounds)
+		{
+			_entryContainer.reserve(bounds.size());
+			for (std::size_t i = 0; i < bounds.size(); ++i)
+			{
+				if (!bounds[i])
+				{
+					_fallbackContainer.push_back(i);
+					continue;
+				}
+				const auto &box = *bounds[i];
+				_entryContainer.push_back({box, multiply(box.minimum, 0.5) + multiply(box.maximum, 0.5), i});
+			}
+			if (!_entryContainer.empty())
+			{
+				_nodeContainer.reserve(_entryContainer.size() / 2 + 1);
+				(void)_build(0, _entryContainer.size());
+			}
+		}
+
+		[[nodiscard]] std::vector<std::size_t> query(const Geometry::Ray &ray) const
+		{
+			return _query([&](const Bounds &box) {
+				return Geometry::RayIntersectionAlgorithm::intersect(ray, box).status != IntersectionStatus::Miss;
+			});
+		}
+
+		[[nodiscard]] std::vector<std::size_t> query(const Bounds &bounds) const
+		{
+			return _query([&](const Bounds &box) {
+				return box.minimum.x <= bounds.maximum.x && box.maximum.x >= bounds.minimum.x && box.minimum.y <= bounds.maximum.y && box.maximum.y >= bounds.minimum.y && box.minimum.z <= bounds.maximum.z && box.maximum.z >= bounds.minimum.z;
+			});
+		}
+
+		[[nodiscard]] std::size_t allocatedBytes() const noexcept
+		{
+			return _entryContainer.capacity() * sizeof(Entry) + _nodeContainer.capacity() * sizeof(Node) + _fallbackContainer.capacity() * sizeof(std::size_t);
+		}
+	};
 
 	CollisionSystem::CollisionSystem() :
 		System("Collision system")
@@ -161,7 +324,7 @@ namespace spk
 		return Pose{center, rotated, lengths[0]};
 	}
 
-	CollisionSystem::View CollisionSystem::capture()
+	CollisionSystem::View CollisionSystem::capture(IndexPolicy policy)
 	{
 		if (engine() == nullptr)
 		{
@@ -220,6 +383,16 @@ namespace spk
 			return a.key < b.key;
 		});
 		View view;
+		if (policy == IndexPolicy::Indexed || (policy == IndexPolicy::Automatic && proxies->size() >= 128))
+		{
+			std::vector<std::optional<Geometry::AxisAlignedBox>> bounds;
+			bounds.reserve(proxies->size());
+			for (const auto &proxy : *proxies)
+			{
+				bounds.push_back(View::_proxyBounds(proxy));
+			}
+			view._sceneIndex = std::make_shared<const SceneIndex>(bounds);
+		}
 		view._proxyContainer = std::move(proxies);
 		const auto &sources = Registry<CoverageSource, EngineHeadless *>::instance().elements(engine());
 		for (const auto *source : sources)
@@ -266,7 +439,7 @@ namespace spk
 
 	CollisionSystem::RaycastResult CollisionSystem::raycast(const Geometry::Ray &ray)
 	{
-		return capture().raycast(ray);
+		return capture(IndexPolicy::Linear).raycast(ray);
 	}
 
 	std::uint64_t CollisionSystem::View::stamp() const noexcept
@@ -287,6 +460,67 @@ namespace spk
 	std::size_t CollisionSystem::View::meshCookCount() const noexcept
 	{
 		return _meshCookCount;
+	}
+
+	bool CollisionSystem::View::indexed() const noexcept
+	{
+		return static_cast<bool>(_sceneIndex);
+	}
+
+	std::size_t CollisionSystem::View::sceneIndexBytes() const noexcept
+	{
+		return _sceneIndex ? _sceneIndex->allocatedBytes() : 0;
+	}
+
+	std::optional<std::vector<std::size_t>> CollisionSystem::View::_candidates(const Geometry::Ray &ray) const
+	{
+		return _sceneIndex ? std::optional{_sceneIndex->query(ray)} : std::nullopt;
+	}
+
+	std::optional<std::vector<std::size_t>> CollisionSystem::View::_candidates(const Geometry::AxisAlignedBox &bounds) const
+	{
+		return _sceneIndex ? std::optional{_sceneIndex->query(bounds)} : std::nullopt;
+	}
+
+	std::optional<Geometry::AxisAlignedBox> CollisionSystem::View::_proxyBounds(const Proxy &proxy)
+	{
+		if (!proxy.pose)
+		{
+			return std::nullopt;
+		}
+		std::optional<Geometry::AxisAlignedBox> result;
+		if (const auto region = _worldRegion(proxy))
+		{
+			const auto boundsOf = [](const auto &shape) {
+				return Geometry::BoundsAlgorithm::bounds(shape);
+			};
+			result = std::visit(boundsOf, *region);
+		}
+		else if (const auto *mesh = std::get_if<TriangleMesh>(&proxy.shape))
+		{
+			const auto &pose = *proxy.pose;
+			const auto &local = mesh->bounds();
+			const Vector low = local.minimum;
+			const Vector high = local.maximum;
+			const auto center = multiply(low, 0.5) + multiply(high, 0.5);
+			const auto half = multiply(high - low, 0.5 * pose.scale);
+			const auto world = pose.center + multiply(pose.axis[0], center.x * pose.scale) + multiply(pose.axis[1], center.y * pose.scale) + multiply(pose.axis[2], center.z * pose.scale);
+			const Vector extent{
+				std::abs(pose.axis[0].x) * half.x + std::abs(pose.axis[1].x) * half.y + std::abs(pose.axis[2].x) * half.z,
+				std::abs(pose.axis[0].y) * half.x + std::abs(pose.axis[1].y) * half.y + std::abs(pose.axis[2].y) * half.z,
+				std::abs(pose.axis[0].z) * half.x + std::abs(pose.axis[1].z) * half.y + std::abs(pose.axis[2].z) * half.z};
+			result = Geometry::BoundsAlgorithm::expanded(world, world, extent);
+		}
+		if (!result)
+		{
+			return std::nullopt;
+		}
+		// Expand conservatively for transform/bounds arithmetic roundoff.
+		const auto &a = result->minimum;
+		const auto &b = result->maximum;
+		const auto magnitude = std::max({1.0, std::abs(a.x), std::abs(a.y), std::abs(a.z), std::abs(b.x), std::abs(b.y), std::abs(b.z)});
+		const auto pad = magnitude * std::numeric_limits<double>::epsilon() * 64.0;
+		return Geometry::BoundsAlgorithm::expanded(a, b, {pad, pad, pad});
 	}
 
 	bool CollisionSystem::View::_covers(const Geometry::Ray &ray) const
@@ -411,8 +645,11 @@ namespace spk
 		{
 			result.status = Status::IncompleteCoverage;
 		}
-		for (const auto &proxy : *_proxyContainer)
+		const auto candidates = _candidates(ray);
+		const auto count = candidates ? candidates->size() : _proxyContainer->size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const auto &proxy = (*_proxyContainer)[candidates ? (*candidates)[i] : i];
 			if (!_accept(proxy, filter))
 			{
 				continue;
@@ -444,8 +681,11 @@ namespace spk
 		{
 			result.status = Status::IncompleteCoverage;
 		}
-		for (const auto &proxy : *_proxyContainer)
+		const auto candidates = _candidates(ray);
+		const auto count = candidates ? candidates->size() : _proxyContainer->size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const auto &proxy = (*_proxyContainer)[candidates ? (*candidates)[i] : i];
 			if (!_accept(proxy, filter))
 			{
 				continue;
@@ -477,8 +717,11 @@ namespace spk
 		{
 			result.status = Status::IncompleteCoverage;
 		}
-		for (const auto &proxy : *_proxyContainer)
+		const auto candidates = _candidates(ray);
+		const auto count = candidates ? candidates->size() : _proxyContainer->size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const auto &proxy = (*_proxyContainer)[candidates ? (*candidates)[i] : i];
 			if (!_accept(proxy, filter))
 			{
 				continue;
@@ -676,10 +919,11 @@ namespace spk
 		{
 			return {Status::Indeterminate};
 		}
-		const auto validate = [](const auto &shape) {
-			return Geometry::BoundsAlgorithm::bounds(shape).has_value();
+		const auto boundsOf = [](const auto &shape) {
+			return Geometry::BoundsAlgorithm::bounds(shape);
 		};
-		if (!std::visit(validate, region))
+		const auto bounds = std::visit(boundsOf, region);
+		if (!bounds)
 		{
 			return {Status::Indeterminate};
 		}
@@ -688,8 +932,11 @@ namespace spk
 		{
 			result.status = Status::IncompleteCoverage;
 		}
-		for (const auto &proxy : *_proxyContainer)
+		const auto candidates = _candidates(*bounds);
+		const auto count = candidates ? candidates->size() : _proxyContainer->size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const auto &proxy = (*_proxyContainer)[candidates ? (*candidates)[i] : i];
 			if (!_accept(proxy, filter))
 			{
 				continue;
@@ -798,8 +1045,11 @@ namespace spk
 			result.safeFraction = std::min(result.safeFraction, candidate.safeFraction);
 			result.hitContainer.push_back({key, std::move(candidate)});
 		};
-		for (const auto &proxy : *_proxyContainer)
+		const auto candidates = _candidates(*swept);
+		const auto count = candidates ? candidates->size() : _proxyContainer->size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const auto &proxy = (*_proxyContainer)[candidates ? (*candidates)[i] : i];
 			if (!_accept(proxy, filter))
 			{
 				continue;
