@@ -62,6 +62,7 @@ namespace spk
 		}
 		_removalContract.resign();
 		_keyCollection.clear();
+		_meshIndexCollection.clear();
 		_world = _nextWorld.fetch_add(1, std::memory_order_relaxed);
 		_nextSerial = 1;
 		_stamp = 0;
@@ -169,6 +170,8 @@ namespace spk
 		auto proxies = std::make_shared<std::vector<Proxy>>();
 		proxies->reserve(colliderContainer.size());
 		std::unordered_map<const Entity3D *, std::uint64_t> ownerCollection;
+		decltype(_meshIndexCollection) nextMeshIndexCollection;
+		std::size_t meshCookCount = 0;
 		for (auto *collider : colliderContainer)
 		{
 			const auto [it, inserted] = _keyCollection.try_emplace(collider, Key{_world, _nextSerial});
@@ -181,17 +184,39 @@ namespace spk
 				continue;
 			}
 			auto shape = collider->_captureShape();
-			if (const auto *mesh = std::get_if<TriangleMesh>(&shape); mesh != nullptr && mesh->empty())
+			std::shared_ptr<const Geometry::TriangleMeshIndex> meshIndex;
+			if (const auto *mesh = std::get_if<TriangleMesh>(&shape); mesh != nullptr)
 			{
-				continue;
+				if (mesh->empty())
+				{
+					continue;
+				}
+				const auto identifier = mesh->identifier();
+				auto &entry = nextMeshIndexCollection[identifier];
+				if (!entry)
+				{
+					const auto previous = _meshIndexCollection.find(identifier);
+					if (previous != _meshIndexCollection.end())
+					{
+						entry = previous->second;
+					}
+					else
+					{
+						entry = std::make_shared<const Geometry::TriangleMeshIndex>(*mesh);
+						++meshCookCount;
+					}
+				}
+				meshIndex = entry;
 			}
 			const auto ownerGroup = ownerCollection.try_emplace(collider->owner(), it->second.serial).first->second;
-			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mask(), ownerGroup, collider->mode(), _capturePose(*collider), std::move(shape)});
+			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mask(), ownerGroup, collider->mode(), _capturePose(*collider), std::move(shape), std::move(meshIndex)});
 		}
 		View view;
 		view._proxyContainer = std::move(proxies);
 		view._world = _world;
 		view._stamp = ++_stamp;
+		view._meshCookCount = meshCookCount;
+		_meshIndexCollection.swap(nextMeshIndexCollection);
 		return view;
 	}
 
@@ -243,6 +268,11 @@ namespace spk
 		return _proxyContainer ? _proxyContainer->size() : 0;
 	}
 
+	std::size_t CollisionSystem::View::meshCookCount() const noexcept
+	{
+		return _meshCookCount;
+	}
+
 	bool CollisionSystem::View::_accept(const Proxy &proxy, const Filter &filter)
 	{
 		if ((proxy.category & filter.categories) == 0 || (filter.ignoredCollider && *filter.ignoredCollider == proxy.key))
@@ -289,27 +319,17 @@ namespace spk
 			}
 			else if constexpr (std::is_same_v<Shape, TriangleMesh>)
 			{
-				result = {IntersectionStatus::Miss};
-				const auto &bounds = shape.bounds();
-				const auto broad = Geometry::RayIntersectionAlgorithm::intersect(localRay, Geometry::AxisAlignedBox{bounds.minimum, bounds.maximum});
-				if (broad.status == IntersectionStatus::Miss)
+				if (!proxy.meshIndex)
 				{
+					status = Status::Indeterminate;
 					return;
 				}
-				const auto vertices = shape.vertices();
-				const auto indices = shape.indices();
-				for (std::size_t i = 0; i < indices.size(); i += 3)
+				const auto hit = proxy.meshIndex->raycast(localRay);
+				result = hit.intersection;
+				triangle = hit.triangle;
+				if (!hit.complete)
 				{
-					const auto candidate = Geometry::RayIntersectionAlgorithm::intersect(localRay, Geometry::Triangle{vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]});
-					if (candidate.status == IntersectionStatus::Hit && (!triangle || candidate.distance < result.distance))
-					{
-						result = candidate;
-						triangle = i / 3;
-					}
-					else if (candidate.status == IntersectionStatus::Indeterminate || candidate.status == IntersectionStatus::InvalidInput)
-					{
-						status = Status::Indeterminate;
-					}
+					status = Status::Indeterminate;
 				}
 			}
 			else

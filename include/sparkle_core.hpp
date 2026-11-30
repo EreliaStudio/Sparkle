@@ -80,6 +80,7 @@
 #include "geometry/intersection.hpp"
 #include "geometry/ray.hpp"
 #include "geometry/triangle_mesh.hpp"
+#include "geometry/triangle_mesh_index.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"

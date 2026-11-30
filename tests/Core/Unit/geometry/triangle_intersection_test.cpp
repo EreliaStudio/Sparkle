@@ -27,7 +27,7 @@ TEST(GeometryTriangleTest, BoundaryMissAndUnresolvedDegeneracy)
 	EXPECT_EQ(intersect(Ray({1, 1, 1}, {0, 0, -1}, 1), triangle).status, Status::Hit);
 	EXPECT_EQ(intersect(Ray({2, 2, 1}, {0, 0, -1}, 2), triangle).status, Status::Miss);
 	EXPECT_EQ(intersect(Ray({0.5, 0.5, 1}, {0, 0, -1}, 0.5), triangle).status, Status::Miss);
-	EXPECT_EQ(intersect(Ray({0, 0, 0}, {1, 0, 0}, 2), triangle).status, Status::Indeterminate);
+	EXPECT_EQ(intersect(Ray({0, 0, 0}, {1, 0, 0}, 2), triangle).status, Status::Hit);
 	EXPECT_EQ(intersect(Ray({0, 0, 1}, {0, 0, -1}, 2), Triangle{{}, {}, {}}).status, Status::Indeterminate);
 }
 
@@ -41,4 +41,14 @@ TEST(GeometryPlaneTest, ParallelAndSurfaceStart)
 	EXPECT_EQ(intersect(Ray({0, 2, 0}, {1, 0, 0}, 4), plane).status, Status::Miss);
 	EXPECT_EQ(intersect(Ray({}, {1, 0, 0}, 0), plane).status, Status::Hit);
 	EXPECT_EQ(intersect(Ray({}, {1, 0, 0}, 0), Plane{{}, {0, 2, 0}}).status, Status::InvalidInput);
+}
+
+TEST(GeometryTriangleTest, CoplanarRayEntersThroughTriangleEdge)
+{
+	const Triangle triangle{{0, 0, 0}, {2, 0, 0}, {0, 2, 0}};
+	const auto hit = intersect(Ray({-1, 0.5, 0}, {1, 0, 0}, 4), triangle);
+	ASSERT_EQ(hit.status, Status::Hit);
+	EXPECT_NEAR(hit.distance, 1.0, 1e-12);
+	EXPECT_EQ(intersect(Ray({-1, 3, 0}, {1, 0, 0}, 4), triangle).status, Status::Miss);
+	EXPECT_EQ(intersect(Ray({-1, 0.5, 0}, {1, 0, 0}, 0.5), triangle).status, Status::Miss);
 }

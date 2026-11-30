@@ -12,6 +12,7 @@
 #include "collision/collider.hpp"
 #include "engine/system.hpp"
 #include "geometry/contact.hpp"
+#include "geometry/triangle_mesh_index.hpp"
 
 namespace spk
 {
@@ -93,6 +94,7 @@ namespace spk
 			Collider::Mode mode;
 			std::optional<Pose> pose;
 			Collider::Shape shape;
+			std::shared_ptr<const Geometry::TriangleMeshIndex> meshIndex;
 		};
 
 	public:
@@ -105,6 +107,7 @@ namespace spk
 			std::shared_ptr<const std::vector<Proxy>> _proxyContainer;
 			std::uint64_t _world = 0;
 			std::uint64_t _stamp = 0;
+			std::size_t _meshCookCount = 0;
 
 			[[nodiscard]] static bool _accept(const Proxy &proxy, const Filter &filter);
 			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
@@ -115,6 +118,7 @@ namespace spk
 			[[nodiscard]] std::uint64_t stamp() const noexcept;
 			[[nodiscard]] std::uint64_t world() const noexcept;
 			[[nodiscard]] std::size_t size() const noexcept;
+			[[nodiscard]] std::size_t meshCookCount() const noexcept;
 			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray, const Filter &filter) const;
 			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray) const;
 			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray, const Filter &filter) const;
@@ -134,6 +138,7 @@ namespace spk
 		std::uint64_t _nextSerial = 1;
 		std::uint64_t _stamp = 0;
 		std::unordered_map<Collider *, Key> _keyCollection;
+		std::unordered_map<std::uint64_t, std::shared_ptr<const Geometry::TriangleMeshIndex>> _meshIndexCollection;
 		ColliderRegistry::OnEditionContract _removalContract;
 
 		[[nodiscard]] static std::optional<Pose> _capturePose(const Collider &collider);

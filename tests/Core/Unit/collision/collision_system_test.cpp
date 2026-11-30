@@ -199,3 +199,31 @@ TEST(CollisionSystemTest, AnyHitAndOldViewsRemainIndependentOfEngineLifetime)
 	ASSERT_TRUE(hit.hit);
 	EXPECT_NEAR(hit.hit->intersection.distance, 2.7, 1e-12);
 }
+
+TEST(CollisionSystemTest, SharedMeshIndexIsCookedOnceAndRetainedAcrossCaptures)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D first("First");
+	spk::Entity3D second("Second");
+	engine.addEntity(&first);
+	engine.addEntity(&second);
+	spk::TriangleMesh::Builder builder;
+	(void)builder.addVertex({0, 0, 0});
+	(void)builder.addVertex({2, 0, 0});
+	(void)builder.addVertex({0, 2, 0});
+	builder.addTriangle(0, 1, 2);
+	const auto mesh = std::move(builder).build();
+	auto &a = first.addComponent<spk::MeshCollider>();
+	auto &b = second.addComponent<spk::MeshCollider>();
+	a.bind(mesh);
+	b.bind(mesh);
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const auto old = collision.capture();
+	EXPECT_EQ(old.meshCookCount(), 1u);
+	second.transform().place({0, 0, 2});
+	EXPECT_EQ(collision.capture().meshCookCount(), 0u);
+	a.unbind();
+	b.unbind();
+	EXPECT_EQ(collision.capture().size(), 0u);
+	EXPECT_TRUE(old.raycast(Ray({0.25, 0.25, 1}, {0, 0, -1}, 2)).hit);
+}

@@ -281,11 +281,59 @@ namespace spk::Geometry
 			{
 				return {Status::Miss};
 			}
-			// A coplanar ray can enter through an edge. Do not report a miss until
-			// a coplanar segment/triangle algorithm is implemented.
 			if (denominator == 0.0)
 			{
-				return {Status::Indeterminate};
+				// Coplanar rays are clipped against the three oriented edge
+				// half-planes, including segment endpoints and grazing edges.
+				const std::array<Vector, 3> starts{Vector{}, e1, e2};
+				const std::array<Vector, 3> edges{e1, e2 - e1, -e2};
+				double entry = 0.0;
+				double exit = ray.distance() / scale;
+				if (!std::isfinite(exit))
+				{
+					return {Status::Indeterminate};
+				}
+				for (std::size_t edge = 0; edge < 3; ++edge)
+				{
+					const double offset = edges[edge].cross(localOrigin - starts[edge]).dot(normal);
+					const double velocity = edges[edge].cross(ray.direction()).dot(normal);
+					if (!std::isfinite(offset) || !std::isfinite(velocity))
+					{
+						return {Status::Indeterminate};
+					}
+					if (velocity == 0.0)
+					{
+						if (offset < 0.0)
+						{
+							return {Status::Miss};
+						}
+						continue;
+					}
+					const double boundary = -offset / velocity;
+					if (!std::isfinite(boundary))
+					{
+						return {Status::Indeterminate};
+					}
+					if (velocity > 0.0)
+					{
+						entry = std::max(entry, boundary);
+					}
+					else
+					{
+						exit = std::min(exit, boundary);
+					}
+					if (entry > exit)
+					{
+						return {Status::Miss};
+					}
+				}
+				const double distance = entry * scale;
+				const auto point = ray.pointAt(distance);
+				if (!std::isfinite(distance) || !finite(point))
+				{
+					return {Status::Indeterminate};
+				}
+				return {Status::Hit, distance, point, normal, true};
 			}
 			const double localDistance = numerator / denominator;
 			const double distance = localDistance * scale;
