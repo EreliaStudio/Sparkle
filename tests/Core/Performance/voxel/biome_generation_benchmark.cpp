@@ -10,6 +10,7 @@
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -307,9 +308,13 @@ namespace
 			ASSERT_FALSE(::testing::Test::HasFatalFailure());
 			EXPECT_TRUE(actual == expected);
 		}
-		if (!prefabs && type != showcase::Landscape::Sea && type != showcase::Landscape::Coast)
+		if (!prefabs)
 		{
 			EXPECT_EQ(prefabVoxels, 0u);
+		}
+		else if (type == showcase::Landscape::Plains || type == showcase::Landscape::Canyon || type == showcase::Landscape::Peaks || type == showcase::Landscape::Mixed || type == showcase::Landscape::Volcano)
+		{
+			EXPECT_GT(prefabVoxels, 0u);
 		}
 		::testing::Test::RecordProperty("prefab_voxels", std::to_string(prefabVoxels));
 		reportSeries("cold", cold);
@@ -518,4 +523,467 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 				  << " | batch=" << mean << " ms | chunks/s=" << coordinates.size() * 1000.0 / mean
 				  << " | speedup=" << baseline / mean << " | efficiency=" << baseline / (mean * count) << '\n';
 	}
+}
+
+namespace
+{
+	constexpr std::size_t MicroSamples = 50;
+	constexpr std::size_t Points = 256;
+	using Strata = spk::World::Voxel::Strata;
+	using Biome = spk::World::Voxel::Biome;
+	using Influence = spk::World::SurfaceBiome::Influence;
+
+	spk::Vector2 point(std::size_t i)
+	{
+		return {static_cast<float>(i % 16), static_cast<float>(i / 16)};
+	}
+
+	template <typename F>
+	void micro(const std::string &name, std::size_t operations, F operation)
+	{
+		std::vector<double> timings;
+		double reference = 0.0;
+		for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
+		{
+			double checksum = 0.0;
+			const auto start = Clock::now();
+			for (std::size_t i = 0; i < operations; ++i)
+			{
+				checksum += operation(i);
+			}
+			const double elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			ASSERT_TRUE(std::isfinite(checksum));
+			if (repeat == 0)
+			{
+				reference = checksum;
+			}
+			else
+			{
+				EXPECT_EQ(checksum, reference);
+				timings.push_back(elapsed);
+			}
+		}
+		const auto total = std::accumulate(timings.begin(), timings.end(), 0.0);
+		const double nsPerOperation = total * 1000000.0 / (operations * timings.size());
+		::testing::Test::RecordProperty(name + "_operations_per_batch", std::to_string(operations));
+		::testing::Test::RecordProperty(name + "_mean_ns_per_operation", std::to_string(nsPerOperation));
+		::testing::Test::RecordProperty(name + "_checksum", std::to_string(reference));
+		std::cout << "[Generation micro] " << name << " | operations/batch=" << operations
+				  << " | mean ns/operation=" << nsPerOperation << " | checksum=" << reference << '\n';
+		report(name, std::move(timings));
+	}
+
+	class FlatBiome final : public Biome
+	{
+	public:
+		float groundHeight(const spk::Vector2 &) const override
+		{
+			return 17.75f;
+		}
+	};
+
+	void configureLayers(Biome &biome, bool weighted, bool noise, bool variable)
+	{
+		Biome::Stratum layer;
+		layer.materials = {{showcase::Grass, 1}};
+		if (weighted)
+		{
+			layer.materials.push_back({showcase::Soil, 2});
+		}
+		if (noise)
+		{
+			layer.distribution = Biome::Stratum::Distribution::Perlin{};
+		}
+		if (variable)
+		{
+			layer.thickness = Biome::Stratum::Thickness::Variable{1, 5};
+		}
+		biome.strata().push_back(layer);
+		layer.thickness = Biome::Stratum::Thickness::Fixed{2};
+		biome.strata().push_back(layer);
+		layer.thickness = Biome::Stratum::Thickness::Infinite{};
+		biome.strata().push_back(layer);
+	}
+
+	void measureLayers(const std::string &name, Biome &biome)
+	{
+		micro(name, Points, [&](std::size_t i) {
+			double checksum = 0.0;
+			biome.sampleStrata(point(i), [&](const Biome::Layer &layer) {
+				checksum += layer.voxelID + layer.thickness.value_or(0);
+			});
+			return checksum;
+		});
+	}
+
+	template <typename F>
+	void gridPoints(const std::string &name, F operation)
+	{
+		micro(name, Points, [&](std::size_t i) {
+			return operation(point(i));
+		});
+	}
+
+	void measureRecipe(const std::string &name, showcase::Landscape landscape)
+	{
+		const showcase::LandscapeBiome biome(landscape, false);
+		micro(name, 289, [&](std::size_t i) {
+			return biome.groundHeight({static_cast<float>(i % 17) - 8.0f, static_cast<float>(i / 17) - 8.0f});
+		});
+	}
+}
+
+TEST(VoxelGenerationBenchmark, PerlinOctavesAndDimensions)
+{
+	for (const int octaves : {1, 2, 4, 8})
+	{
+		spk::Perlin noise(showcase::terrain::Seed);
+		noise.setOctaves(octaves);
+		noise.setFrequency(0.045f);
+		const auto prefix = "perlin_" + std::to_string(octaves);
+		micro(prefix + "_1d", 4096, [&](std::size_t i) {
+			return noise.sample1D(static_cast<float>(i) * 0.137f - 123.0f);
+		});
+		micro(prefix + "_2d", 4096, [&](std::size_t i) {
+			const auto x = static_cast<float>(i) * 0.137f - 123.0f;
+			return noise.sample2D(x, x * 0.61f);
+		});
+		micro(prefix + "_3d", 4096, [&](std::size_t i) {
+			const auto x = static_cast<float>(i) * 0.137f - 123.0f;
+			return noise.sample3D(x, x * 0.61f, -x * 0.29f);
+		});
+	}
+}
+
+TEST(VoxelGenerationBenchmark, PerlinGridAndLargeCoordinates)
+{
+	spk::Perlin noise(showcase::terrain::Seed);
+	noise.setOctaves(1);
+	for (const auto offset : {0.0f, -1024.0f, 1000000.0f, -1000000.0f, 1.0e12f})
+	{
+		gridPoints("noise_grid_" + std::to_string(offset), [&](const spk::Vector2 &p) {
+			return noise.sample2D((p.x + offset) * 0.045f, (p.y - offset) * 0.045f);
+		});
+	}
+}
+
+TEST(VoxelGenerationBenchmark, HeightRecipeCosts)
+{
+	measureRecipe("height_plains", showcase::Landscape::Plains);
+	measureRecipe("height_canyon", showcase::Landscape::Canyon);
+	measureRecipe("height_peaks", showcase::Landscape::Peaks);
+	measureRecipe("height_sea", showcase::Landscape::Sea);
+	measureRecipe("height_cliffs", showcase::Landscape::Cliffs);
+	measureRecipe("height_terraces", showcase::Landscape::Terraces);
+	measureRecipe("height_dunes", showcase::Landscape::Dunes);
+	measureRecipe("height_volcano", showcase::Landscape::Volcano);
+}
+
+TEST(VoxelGenerationBenchmark, HeightGridSampling)
+{
+	auto grid = spk::World::HeightMap::Grid::obtain({{16, 16}, 1.0f}, {});
+	for (unsigned z = 0; z <= 16; ++z)
+	{
+		for (unsigned x = 0; x <= 16; ++x)
+		{
+			grid->sample({x, z}) = static_cast<float>(x + 2 * z);
+		}
+	}
+	EXPECT_FLOAT_EQ(grid->interpolate({4.25f, 5.5f}), 15.25f);
+	micro("height_direct", Points, [&](std::size_t i) {
+		return grid->sample({static_cast<unsigned>(i % 16), static_cast<unsigned>(i / 16)});
+	});
+	gridPoints("height_aligned", [&](const spk::Vector2 &p) {
+		return grid->interpolate(p);
+	});
+	gridPoints("height_fractional", [&](const spk::Vector2 &p) {
+		return grid->interpolate(p + spk::Vector2{0.25f, 0.5f});
+	});
+}
+
+TEST(VoxelGenerationBenchmark, InfluenceNormalizationAndSelection)
+{
+	FlatBiome first, second, third, fourth;
+	using Cell = Influence::Cell<4>;
+	micro("influence_single", Points, [&](std::size_t i) {
+		Cell cell{};
+		cell[0] = {&first, static_cast<float>(i + 1)};
+		cell.normalize();
+		return cell[0].weight;
+	});
+	micro("influence_four", Points, [&](std::size_t i) {
+		Cell cell{};
+		cell[0] = {&first, static_cast<float>(i + 1)};
+		cell[1] = {&second, 2};
+		cell[2] = {&third, 3};
+		cell[3] = {&fourth, 4};
+		cell.normalize();
+		return cell[0].weight + 2.0 * cell[1].weight + 3.0 * cell[2].weight + 4.0 * cell[3].weight;
+	});
+	Cell cell{};
+	cell[0] = {&first, 1};
+	cell[1] = {&second, 2};
+	cell.normalize();
+	EXPECT_EQ(cell.dominant(), &second);
+}
+
+TEST(VoxelGenerationBenchmark, InfluenceGridSampling)
+{
+	FlatBiome first, second;
+	using Grid = Influence::Grid<4>;
+	auto grid = Grid::obtain({{16, 16}, 1.0f}, {});
+	for (unsigned z = 0; z <= 16; ++z)
+	{
+		for (unsigned x = 0; x <= 16; ++x)
+		{
+			auto &cell = grid->sample({x, z});
+			cell[0] = {&first, static_cast<float>(x + 1)};
+			cell[1] = {&second, static_cast<float>(z + 1)};
+			cell.normalize();
+		}
+	}
+	EXPECT_EQ(grid->interpolate({2, 2}).dominant(), &first);
+	micro("influence_direct", Points, [&](std::size_t i) {
+		const auto &cell = grid->sample({static_cast<unsigned>(i % 16), static_cast<unsigned>(i / 16)});
+		return cell[0].weight + 2.0 * cell[1].weight;
+	});
+	gridPoints("influence_aligned", [&](const spk::Vector2 &p) {
+		const auto cell = grid->interpolate(p);
+		return cell[0].weight + 2.0 * cell[1].weight;
+	});
+	gridPoints("influence_fractional", [&](const spk::Vector2 &p) {
+		const auto cell = grid->interpolate(p + spk::Vector2{0.25f, 0.5f});
+		return cell[0].weight + 2.0 * cell[1].weight;
+	});
+	gridPoints("influence_dominant_and_cast", [&](const spk::Vector2 &p) {
+		const auto *selected = dynamic_cast<const Biome *>(grid->interpolate(p).dominant());
+		return selected == &first ? 1.0 : (selected == &second ? 2.0 : 0.0);
+	});
+}
+
+TEST(VoxelGenerationBenchmark, StrataMaterialAndThicknessSampling)
+{
+	FlatBiome fixed, weighted, noise, variable, combined, custom;
+	configureLayers(fixed, false, false, false);
+	configureLayers(weighted, true, false, false);
+	configureLayers(noise, true, true, false);
+	configureLayers(variable, false, false, true);
+	configureLayers(combined, true, true, true);
+	configureLayers(custom, true, false, false);
+	for (auto &layer : custom.strata())
+	{
+		layer.distribution = Biome::Stratum::Distribution::Custom{[](const spk::Vector2 &p) {
+			return p.x / 16.0f;
+		}};
+	}
+	measureLayers("strata_fixed_single", fixed);
+	measureLayers("strata_fixed_weighted", weighted);
+	measureLayers("strata_perlin_material", noise);
+	measureLayers("strata_variable_thickness", variable);
+	measureLayers("strata_perlin_combined", combined);
+	measureLayers("strata_custom_material", custom);
+	std::size_t layers = 0;
+	fixed.sampleStrata({}, [&](const Biome::Layer &layer) {
+		EXPECT_EQ(layer.voxelID, showcase::Grass);
+		++layers;
+	});
+	EXPECT_EQ(layers, 3u);
+}
+
+TEST(VoxelGenerationBenchmark, StrataInstanceAcquisitionAndRelease)
+{
+	FlatBiome biome;
+	configureLayers(biome, false, false, false);
+	std::vector<double> acquire, release;
+	for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
+	{
+		std::vector<Strata::Instance::Lease> instances;
+		instances.reserve(Points);
+		const auto start = Clock::now();
+		for (std::size_t i = 0; i < Points; ++i)
+		{
+			instances.push_back(Strata::Instance::obtain(biome, point(i), 17.75));
+		}
+		const double acquisition = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+		for (const auto &instance : instances)
+		{
+			EXPECT_EQ(instance->firstEmptyAbove(), 18);
+			EXPECT_EQ(instance->voxelIDAt(18), 0u);
+			EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
+		}
+		const auto releaseStart = Clock::now();
+		instances.clear();
+		const double released = std::chrono::duration<double, std::milli>(Clock::now() - releaseStart).count();
+		if (repeat != 0)
+		{
+			acquire.push_back(acquisition);
+			release.push_back(released);
+		}
+	}
+	report("strata_acquire_256", std::move(acquire));
+	report("strata_release_256", std::move(release));
+}
+
+TEST(VoxelGenerationBenchmark, StrataVerticalLookup)
+{
+	FlatBiome biome;
+	configureLayers(biome, false, false, false);
+	biome.strata()[1].materials = {{showcase::Soil, 1}};
+	biome.strata()[2].materials = {{showcase::Rock, 1}};
+	const auto instance = Strata::Instance::obtain(biome, {}, 17.75);
+	EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
+	EXPECT_EQ(instance->voxelIDAt(16), showcase::Soil);
+	EXPECT_EQ(instance->voxelIDAt(14), showcase::Rock);
+	micro("strata_vertical_lookup", 4096, [&](std::size_t i) {
+		return instance->voxelIDAt(static_cast<double>(i % 32));
+	});
+}
+
+TEST(VoxelGenerationBenchmark, StrataConcurrentAcquisition)
+{
+	FlatBiome biome;
+	configureLayers(biome, false, false, false);
+	const auto available = std::max(1u, std::thread::hardware_concurrency());
+	for (const unsigned workers : {1u, 2u, 4u, 8u, 16u})
+	{
+		if (workers > available)
+		{
+			continue;
+		}
+		spk::WorkerPool pool(workers);
+		std::vector<double> timings;
+		for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
+		{
+			std::vector<spk::Task<std::uint64_t>::Answer> answers;
+			answers.reserve(workers);
+			const auto start = Clock::now();
+			for (unsigned worker = 0; worker < workers; ++worker)
+			{
+				answers.push_back(pool.submit([&, worker] {
+					std::vector<Strata::Instance::Lease> instances;
+					instances.reserve(1024 / workers);
+					std::uint64_t checksum = 0;
+					for (std::size_t i = worker; i < 1024; i += workers)
+					{
+						instances.push_back(Strata::Instance::obtain(biome, point(i % Points), 17.75));
+						checksum += instances.back()->voxelIDAt(17);
+					}
+					return checksum;
+				}));
+			}
+			std::uint64_t checksum = 0;
+			for (const auto &answer : answers)
+			{
+				checksum += answer.get();
+			}
+			const double elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			EXPECT_EQ(checksum, 1024u * showcase::Grass);
+			if (repeat != 0)
+			{
+				timings.push_back(elapsed);
+			}
+		}
+		report("strata_concurrent_1024_workers_" + std::to_string(workers), std::move(timings));
+	}
+}
+
+TEST(VoxelGenerationBenchmark, PrefabSpatialQueriesAndCandidates)
+{
+	spk::World::Biome::Registry registry;
+	registry.add<showcase::LandscapeBiome>("woods", showcase::Landscape::Plains);
+	showcase::Distribution distribution(showcase::terrain::Seed);
+	distribution.bind(&registry);
+	const spk::Vector2Int size{16, 16};
+	const auto sources = distribution.sources({}, size);
+	ASSERT_FALSE(sources.empty());
+	gridPoints("prefab_sources", [&](const spk::Vector2 &p) {
+		return distribution.sources({static_cast<int>(p.x), static_cast<int>(p.y)}, size).size();
+	});
+	micro("prefab_terrain", Points, [&](std::size_t) {
+		return distribution.terrain(sources, size).size();
+	});
+	gridPoints("prefab_candidates", [&](const spk::Vector2 &p) {
+		std::size_t count = 0;
+		for (std::size_t rule = 0; rule < distribution.rules().size(); ++rule)
+		{
+			distribution.visit(rule, {static_cast<int>(p.x), static_cast<int>(p.y)}, size, [&](const auto &candidate) {
+				count += 1 + candidate.choice.prefab.volume().idAt({});
+			});
+		}
+		return count;
+	});
+}
+
+TEST(VoxelGenerationBenchmark, PrefabApplicationLocalAndClipped)
+{
+	const auto definitions = showcase::registry();
+	const auto prefab = showcase::tree(12, false);
+	for (const auto x : {8, 15, 16})
+	{
+		std::vector<double> timings;
+		for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
+		{
+			spk::Voxel::Volume::Builder builder({16, 16, 16});
+			builder.bind(definitions);
+			const spk::Voxel::Prefab::Placement placement{prefab, {x, 1, 8}};
+			const auto start = Clock::now();
+			placement.apply(builder, {});
+			const double elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			const auto volume = builder.build();
+			std::size_t occupied = 0;
+			for (unsigned z = 0; z < 16; ++z)
+			{
+				for (unsigned y = 0; y < 16; ++y)
+				{
+					for (unsigned localX = 0; localX < 16; ++localX)
+					{
+						occupied += volume.idAt({localX, y, z}) != 0;
+					}
+				}
+			}
+			EXPECT_GT(occupied, 0u);
+			if (repeat != 0)
+			{
+				timings.push_back(elapsed);
+			}
+		}
+		report("prefab_application_x_" + std::to_string(x), std::move(timings));
+	}
+}
+
+TEST(VoxelGenerationBenchmark, VolumePreparationFillAndPublication)
+{
+	const auto definitions = showcase::registry();
+	std::vector<double> prepare, fill, publish;
+	for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
+	{
+		const auto start = Clock::now();
+		spk::Voxel::Volume::Builder builder({16, 16, 16});
+		builder.bind(definitions);
+		const auto fillStart = Clock::now();
+		for (unsigned z = 0; z < 16; ++z)
+		{
+			for (unsigned y = 0; y < 16; ++y)
+			{
+				for (unsigned x = 0; x < 16; ++x)
+				{
+					builder.set({x, y, z}, y < 8 ? showcase::Rock : showcase::Soil);
+				}
+			}
+		}
+		const auto publishStart = Clock::now();
+		const auto volume = builder.build();
+		const auto end = Clock::now();
+		EXPECT_EQ(volume.idAt({0, 0, 0}), showcase::Rock);
+		EXPECT_EQ(volume.idAt({15, 15, 15}), showcase::Soil);
+		if (repeat != 0)
+		{
+			prepare.push_back(std::chrono::duration<double, std::milli>(fillStart - start).count());
+			fill.push_back(std::chrono::duration<double, std::milli>(publishStart - fillStart).count());
+			publish.push_back(std::chrono::duration<double, std::milli>(end - publishStart).count());
+		}
+	}
+	report("volume_prepare", std::move(prepare));
+	report("volume_fill_4096", std::move(fill));
+	report("volume_publish", std::move(publish));
 }
