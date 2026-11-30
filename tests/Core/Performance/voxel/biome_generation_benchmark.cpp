@@ -803,22 +803,21 @@ TEST(VoxelGenerationBenchmark, StrataInstanceAcquisitionAndRelease)
 	std::vector<double> acquire, release;
 	for (std::size_t repeat = 0; repeat <= MicroSamples; ++repeat)
 	{
-		std::vector<Strata::Instance::Lease> instances;
-		instances.reserve(Points);
 		const auto start = Clock::now();
+		auto grid = Strata::Grid::obtain({16, 16});
 		for (std::size_t i = 0; i < Points; ++i)
 		{
-			instances.push_back(Strata::Instance::obtain(biome, point(i), 17.75));
+			grid->resolve(spk::Vector2UInt{static_cast<std::uint32_t>(i % 16), static_cast<std::uint32_t>(i / 16)}, biome, point(i), 17.75);
 		}
 		const double acquisition = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-		for (const auto &instance : instances)
+		for (const auto &[position, instance] : *grid)
 		{
 			EXPECT_EQ(instance->firstEmptyAbove(), 18);
 			EXPECT_EQ(instance->voxelIDAt(18), 0u);
 			EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
 		}
 		const auto releaseStart = Clock::now();
-		instances.clear();
+		grid = {};
 		const double released = std::chrono::duration<double, std::milli>(Clock::now() - releaseStart).count();
 		if (repeat != 0)
 		{
@@ -836,7 +835,9 @@ TEST(VoxelGenerationBenchmark, StrataVerticalLookup)
 	configureLayers(biome, false, false, false);
 	biome.strata()[1].materials = {{showcase::Soil, 1}};
 	biome.strata()[2].materials = {{showcase::Rock, 1}};
-	const auto instance = Strata::Instance::obtain(biome, {}, 17.75);
+	auto grid = Strata::Grid::obtain({1, 1});
+	grid->resolve(spk::Vector2UInt{0, 0}, biome, {}, 17.75);
+	const auto &instance = grid->at({0, 0});
 	EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
 	EXPECT_EQ(instance->voxelIDAt(16), showcase::Soil);
 	EXPECT_EQ(instance->voxelIDAt(14), showcase::Rock);
@@ -866,13 +867,13 @@ TEST(VoxelGenerationBenchmark, StrataConcurrentAcquisition)
 			for (unsigned worker = 0; worker < workers; ++worker)
 			{
 				answers.push_back(pool.submit([&, worker] {
-					std::vector<Strata::Instance::Lease> instances;
-					instances.reserve(1024 / workers);
+					auto grid = Strata::Grid::obtain({static_cast<std::uint32_t>(1024 / workers), 1});
 					std::uint64_t checksum = 0;
 					for (std::size_t i = worker; i < 1024; i += workers)
 					{
-						instances.push_back(Strata::Instance::obtain(biome, point(i % Points), 17.75));
-						checksum += instances.back()->voxelIDAt(17);
+						const spk::Vector2UInt local{static_cast<std::uint32_t>(i / workers), 0};
+						grid->resolve(local, biome, point(i % Points), 17.75);
+						checksum += grid->at(local)->voxelIDAt(17);
 					}
 					return checksum;
 				}));
@@ -1151,33 +1152,36 @@ TEST(VoxelGenerationBenchmark, StrataRetainedWorkingSetGrowth)
 {
 	FlatBiome biome;
 	configureLayers(biome, false, false, false);
-	std::vector<Strata::Instance::Lease> instances;
-	instances.reserve(MicroSamples * Points);
+	std::vector<Strata::Grid::Lease> grids;
+	grids.reserve(MicroSamples);
 	std::vector<double> acquisitions, releases;
 	for (std::size_t batch = 0; batch < MicroSamples; ++batch)
 	{
 		const auto start = Clock::now();
+		auto grid = Strata::Grid::obtain({16, 16});
 		for (std::size_t i = 0; i < Points; ++i)
 		{
-			instances.push_back(Strata::Instance::obtain(biome, point(i), 17.75));
+			grid->resolve(spk::Vector2UInt{static_cast<std::uint32_t>(i % 16), static_cast<std::uint32_t>(i / 16)}, biome, point(i), 17.75);
 		}
+		grids.push_back(std::move(grid));
 		acquisitions.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 	}
-	ASSERT_EQ(instances.size(), MicroSamples * Points);
-	for (const auto &instance : instances)
+	ASSERT_EQ(grids.size(), MicroSamples);
+	for (const auto &grid : grids)
 	{
-		EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
+		ASSERT_EQ(grid->count(), Points);
+		for (const auto &[position, instance] : *grid)
+		{
+			EXPECT_EQ(instance->voxelIDAt(17), showcase::Grass);
+		}
 	}
 	for (std::size_t batch = 0; batch < MicroSamples; ++batch)
 	{
 		const auto start = Clock::now();
-		for (std::size_t i = 0; i < Points; ++i)
-		{
-			instances.pop_back();
-		}
+		grids.pop_back();
 		releases.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 	}
-	EXPECT_TRUE(instances.empty());
+	EXPECT_TRUE(grids.empty());
 	report("strata_retained_growth_256", std::move(acquisitions));
 	report("strata_retained_release_256", std::move(releases));
 }
