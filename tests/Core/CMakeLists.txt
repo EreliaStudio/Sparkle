@@ -68,6 +68,15 @@ string(JOIN ":" voxelPerformance
 )
 set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*")
+set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
+set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
+set(routineRandomCases "WorkerPoolRoutineStressTest.SeededDependencyGraphs")
+sparkle_discover_category(SparkleCoreTestSuite Core
+    "${routineRaceCases}" "Core;Stress;MemorySafety;RepeatConcurrency" TIMEOUT 120 RUN_SERIAL TRUE)
+sparkle_discover_category(SparkleCoreTestSuite Core
+    "${routineRandomCases}" "Core;Stress;MemorySafety;Randomized;RepeatRandomized" TIMEOUT 120 RUN_SERIAL TRUE)
+sparkle_discover_category(SparkleCoreTestSuite Core
+    "${routineStressSuites}-${routineRaceCases}:${routineRandomCases}" "Core;Stress;MemorySafety" TIMEOUT 120 RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
     "${routineSuites}" "Core;Fast;MemorySafety" TIMEOUT 30)
 sparkle_discover_category(SparkleCoreTestSuite Core
@@ -75,5 +84,5 @@ sparkle_discover_category(SparkleCoreTestSuite Core
 sparkle_discover_category(SparkleCoreTestSuite Core
     "${benchmarkSuites}-${voxelPerformance}" "Core;Benchmark" RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
-    "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}:${routineSuites}" "Core;Fast")
+    "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}:${routineSuites}:${routineStressSuites}" "Core;Fast")
 

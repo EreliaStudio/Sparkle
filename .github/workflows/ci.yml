@@ -152,12 +152,12 @@ jobs:
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^Stress$'
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit stress-results.xml
-      - name: Repeat concurrent networking workload
+      - name: Repeat concurrent workloads
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatConcurrency$'
           --repeat until-fail:20 --output-on-failure --no-tests=error --timeout 120
-      - name: Repeat deterministic randomized network workload
+      - name: Repeat deterministic randomized workloads
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatRandomized$'

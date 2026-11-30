@@ -1,5 +1,7 @@
 #include "world/generator.hpp"
+#include <array>
 #include <future>
+#include <vector>
 #include <gtest/gtest.h>
 #include <latch>
 
@@ -251,4 +253,67 @@ TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
 	gate.validate();
 	EXPECT_THROW((void)answer.get(), spk::Exception);
 	EXPECT_NO_THROW(recipe.flush());
+}
+
+TEST(GenerationDependencyStressTest, OverlappingSpatialDependenciesAreComputedExactlyOnce)
+{
+	constexpr int Width = 12;
+	constexpr int Height = 4;
+	for (const auto workers : {1u, 2u, 4u, 8u, 16u})
+	{
+		Recipe recipe;
+		auto &producer = recipe.addPass<Column>(1);
+		producer.compute = [](auto c, auto &context) -> spk::Task<void>::Routine {
+			context.data().column(c).value = c.x * 17 + c.y * 31 + 1000;
+			co_return;
+		};
+		auto &consumer = recipe.addPass<Column>(2, 1);
+		consumer.compute = [](auto c, auto &context) -> spk::Task<void>::Routine {
+			const std::array neighbors{
+				spk::Vector2Int{c.x - 1, c.y},
+				spk::Vector2Int{c.x + 1, c.y},
+				spk::Vector2Int{c.x, c.y - 1},
+				spk::Vector2Int{c.x, c.y + 1}};
+			(void)co_await context.request(neighbors, 1);
+			for (const auto &neighbor : neighbors)
+			{
+				EXPECT_EQ(context.data().column(neighbor).value, neighbor.x * 17 + neighbor.y * 31 + 1000);
+			}
+		};
+		auto &chunk = recipe.addPass<Chunk>(4, 2);
+		spk::WorkerPool pool(workers);
+		for (int round = 0; round < 2; ++round)
+		{
+			recipe.flush();
+			producer.calls = 0;
+			consumer.calls = 0;
+			chunk.calls = 0;
+			std::vector<spk::Task<std::optional<int>>::Answer> answers;
+			for (int y = 0; y < Height; ++y)
+			{
+				for (int x = 0; x < Width; ++x)
+				{
+					for (int z = 0; z < Width; ++z)
+					{
+						answers.push_back(recipe.generateAsync(pool, {x, y, z}));
+					}
+				}
+			}
+			std::size_t index = 0;
+			for (int y = 0; y < Height; ++y)
+			{
+				for (int x = 0; x < Width; ++x)
+				{
+					for (int z = 0; z < Width; ++z)
+					{
+						EXPECT_EQ(answers[index++].get(), x * 17 + z * 31 + 1000);
+					}
+				}
+			}
+			EXPECT_EQ(producer.calls, Width * Width + 4 * Width);
+			EXPECT_EQ(consumer.calls, Width * Width);
+			EXPECT_EQ(chunk.calls, Width * Width * Height);
+		}
+		EXPECT_NO_THROW(recipe.flush());
+	}
 }
