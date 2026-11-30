@@ -168,6 +168,7 @@ namespace spk
 		});
 		auto proxies = std::make_shared<std::vector<Proxy>>();
 		proxies->reserve(colliderContainer.size());
+		std::unordered_map<const Entity3D *, std::uint64_t> ownerCollection;
 		for (auto *collider : colliderContainer)
 		{
 			const auto [it, inserted] = _keyCollection.try_emplace(collider, Key{_world, _nextSerial});
@@ -184,7 +185,8 @@ namespace spk
 			{
 				continue;
 			}
-			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mode(), _capturePose(*collider), std::move(shape)});
+			const auto ownerGroup = ownerCollection.try_emplace(collider->owner(), it->second.serial).first->second;
+			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mask(), ownerGroup, collider->mode(), _capturePose(*collider), std::move(shape)});
 		}
 		View view;
 		view._proxyContainer = std::move(proxies);
@@ -207,6 +209,18 @@ namespace spk
 			}
 		}
 		return nullptr;
+	}
+
+	std::optional<CollisionSystem::Key> CollisionSystem::key(const Collider &collider) const noexcept
+	{
+		for (const auto &[registered, current] : _keyCollection)
+		{
+			if (registered == &collider)
+			{
+				return current;
+			}
+		}
+		return std::nullopt;
 	}
 
 	CollisionSystem::RaycastResult CollisionSystem::raycast(const Geometry::Ray &ray)
@@ -267,7 +281,7 @@ namespace spk
 		std::optional<std::size_t> triangle;
 		Status status = Status::Complete;
 
-		std::visit([&](const auto &shape) {
+		const auto visitShape = [&](const auto &shape) {
 			using Shape = std::decay_t<decltype(shape)>;
 			if constexpr (std::is_same_v<Shape, Geometry::Sphere> || std::is_same_v<Shape, Geometry::AxisAlignedBox> || std::is_same_v<Shape, Geometry::Capsule>)
 			{
@@ -303,7 +317,8 @@ namespace spk
 				status = Status::Unsupported;
 				result = {IntersectionStatus::Miss};
 			}
-		}, proxy.shape);
+		};
+		std::visit(visitShape, proxy.shape);
 
 		if (result.status == IntersectionStatus::InvalidInput || result.status == IntersectionStatus::Indeterminate)
 		{
@@ -381,5 +396,152 @@ namespace spk
 	CollisionSystem::AllHits CollisionSystem::View::raycastAll(const Geometry::Ray &ray) const
 	{
 		return raycastAll(ray, Filter{});
+	}
+	CollisionSystem::RaycastResult CollisionSystem::View::raycastAny(const Geometry::Ray &ray, const Filter &filter) const
+	{
+		RaycastResult result;
+		if (!_proxyContainer)
+		{
+			return {Status::Indeterminate};
+		}
+		for (const auto &proxy : *_proxyContainer)
+		{
+			if (!_accept(proxy, filter))
+			{
+				continue;
+			}
+			const auto candidate = _raycast(proxy, ray);
+			if (candidate.hit)
+			{
+				// Existence does not require the hit to be the closest.
+				return {Status::Complete, candidate.hit};
+			}
+			result.status = combine(result.status, candidate.status);
+		}
+		return result;
+	}
+
+	CollisionSystem::RaycastResult CollisionSystem::View::raycastAny(const Geometry::Ray &ray) const
+	{
+		return raycastAny(ray, Filter{});
+	}
+
+	const CollisionSystem::Proxy *CollisionSystem::View::_find(Key key) const
+	{
+		if (!_proxyContainer || key.world != _world)
+		{
+			return nullptr;
+		}
+		const auto found = std::find_if(_proxyContainer->begin(), _proxyContainer->end(), [key](const Proxy &proxy) {
+			return proxy.key == key;
+		});
+		return found == _proxyContainer->end() ? nullptr : &*found;
+	}
+
+	std::optional<CollisionSystem::Region> CollisionSystem::View::_worldRegion(const Proxy &proxy)
+	{
+		if (!proxy.pose)
+		{
+			return std::nullopt;
+		}
+		const auto &pose = *proxy.pose;
+		const auto worldPoint = [&](const Vector &point) {
+			return pose.center + multiply(pose.axis[0], point.x * pose.scale) + multiply(pose.axis[1], point.y * pose.scale) + multiply(pose.axis[2], point.z * pose.scale);
+		};
+		const auto convert = [&](const auto &shape) -> std::optional<Region> {
+			using Shape = std::decay_t<decltype(shape)>;
+			if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
+			{
+				return Region{Geometry::Sphere{worldPoint(shape.center), shape.radius * pose.scale}};
+			}
+			else if constexpr (std::is_same_v<Shape, Geometry::Capsule>)
+			{
+				return Region{Geometry::Capsule{{worldPoint(shape.spine.start), worldPoint(shape.spine.end)}, shape.radius * pose.scale}};
+			}
+			else if constexpr (std::is_same_v<Shape, Geometry::AxisAlignedBox>)
+			{
+				return Region{Geometry::OrientedBox{worldPoint(multiply(shape.minimum + shape.maximum, 0.5)), multiply(shape.maximum - shape.minimum, 0.5 * pose.scale), pose.axis}};
+			}
+			else
+			{
+				return std::nullopt;
+			}
+		};
+		return std::visit(convert, proxy.shape);
+	}
+
+	Geometry::Contact CollisionSystem::View::overlap(Key first, Key second) const
+	{
+		using ContactStatus = Geometry::Contact::Status;
+		const auto *a = _find(first);
+		const auto *b = _find(second);
+		if (a == nullptr || b == nullptr)
+		{
+			return {ContactStatus::InvalidInput};
+		}
+		if (a->ownerGroup == b->ownerGroup || (a->category & b->mask) == 0 || (b->category & a->mask) == 0 || a->mode == Collider::Mode::QueryOnly || b->mode == Collider::Mode::QueryOnly)
+		{
+			return {ContactStatus::Filtered};
+		}
+		if (!a->pose || !b->pose)
+		{
+			return {ContactStatus::Indeterminate};
+		}
+		const auto firstRegion = _worldRegion(*a);
+		const auto secondRegion = _worldRegion(*b);
+		if (!firstRegion || !secondRegion)
+		{
+			return {ContactStatus::Unsupported};
+		}
+		const auto query = [](const auto &firstShape, const auto &secondShape) {
+			return Geometry::ContactAlgorithm::overlap(firstShape, secondShape);
+		};
+		return std::visit(query, *firstRegion, *secondRegion);
+	}
+
+	CollisionSystem::OverlapHits CollisionSystem::View::overlap(const Region &region, const Filter &filter) const
+	{
+		using ContactStatus = Geometry::Contact::Status;
+		OverlapHits result;
+		if (!_proxyContainer)
+		{
+			return {Status::Indeterminate};
+		}
+		for (const auto &proxy : *_proxyContainer)
+		{
+			if (!_accept(proxy, filter))
+			{
+				continue;
+			}
+			if (!proxy.pose)
+			{
+				result.status = combine(result.status, Status::Indeterminate);
+				continue;
+			}
+			const auto target = _worldRegion(proxy);
+			if (!target)
+			{
+				result.status = combine(result.status, Status::Unsupported);
+				continue;
+			}
+			const auto query = [](const auto &firstShape, const auto &secondShape) {
+				return Geometry::ContactAlgorithm::overlap(firstShape, secondShape);
+			};
+			const auto contact = std::visit(query, region, *target);
+			if (contact.overlaps())
+			{
+				result.hitContainer.push_back({proxy.key, contact});
+			}
+			else if (contact.status == ContactStatus::Indeterminate || contact.status == ContactStatus::InvalidInput)
+			{
+				result.status = combine(result.status, Status::Indeterminate);
+			}
+		}
+		return result;
+	}
+
+	CollisionSystem::OverlapHits CollisionSystem::View::overlap(const Region &region) const
+	{
+		return overlap(region, Filter{});
 	}
 }

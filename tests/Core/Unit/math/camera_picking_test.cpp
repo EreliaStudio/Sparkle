@@ -15,7 +15,9 @@ TEST(CameraPickingTest, PerspectiveCenterRayRespectsClippingAndViewportOffset)
 	spk::Camera3D camera;
 	camera.setPerspective(1.0f, 1.0f, 0.5f, 20.0f);
 	camera.setPosition({1, 2, 3});
-	const spk::Rect2D viewport{{20, 40}, {101, 101}};
+	spk::Rect2D viewport;
+	viewport.anchor = {20, 40};
+	viewport.size = {101, 101};
 	const auto ray = camera.screenPointToRay({70, 90}, viewport);
 	EXPECT_NEAR(ray.origin().x, 1.0, 1e-6);
 	EXPECT_NEAR(ray.origin().y, 2.0, 1e-6);
@@ -33,7 +35,8 @@ TEST(CameraPickingTest, OrthographicRaysAreParallelWithDistinctOrigins)
 {
 	spk::Camera3D camera;
 	camera.setOrthographic(-2, 2, -1, 1, 1, 11);
-	const spk::Rect2D viewport{{0, 0}, {100, 100}};
+	spk::Rect2D viewport;
+	viewport.size = {100, 100};
 	const auto left = camera.screenPointToRay({0, 50}, viewport);
 	const auto right = camera.screenPointToRay({99, 50}, viewport);
 	EXPECT_NEAR(left.origin().x, -1.98, 1e-6);
@@ -60,7 +63,9 @@ TEST(CameraPickingTest, CapturedCameraRaySelectsNearestPhysicalCollider)
 	const spk::Camera3D captured = camera;
 	const auto view = collision.capture();
 	camera.setPosition({100, 0, 0});
-	const auto ray = captured.screenPointToRay({50, 50}, {{0, 0}, {101, 101}});
+	spk::Rect2D viewport;
+	viewport.size = {101, 101};
+	const auto ray = captured.screenPointToRay({50, 50}, viewport);
 	const auto result = view.raycast(ray);
 	ASSERT_EQ(result.status, spk::CollisionSystem::Status::Complete);
 	ASSERT_TRUE(result.hit);

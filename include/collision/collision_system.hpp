@@ -11,6 +11,7 @@
 
 #include "collision/collider.hpp"
 #include "engine/system.hpp"
+#include "geometry/contact.hpp"
 
 namespace spk
 {
@@ -54,6 +55,20 @@ namespace spk
 			std::optional<Hit> hit;
 		};
 
+		using Region = std::variant<Geometry::Sphere, Geometry::Capsule, Geometry::OrientedBox>;
+
+		struct OverlapHit
+		{
+			Key collider;
+			Geometry::Contact contact;
+		};
+
+		struct OverlapHits
+		{
+			Status status = Status::Complete;
+			std::vector<OverlapHit> hitContainer;
+		};
+
 		struct AllHits
 		{
 			Status status = Status::Complete;
@@ -73,6 +88,8 @@ namespace spk
 			Key key;
 			std::uint64_t revision;
 			std::uint32_t category;
+			std::uint32_t mask;
+			std::uint64_t ownerGroup;
 			Collider::Mode mode;
 			std::optional<Pose> pose;
 			Collider::Shape shape;
@@ -91,6 +108,8 @@ namespace spk
 
 			[[nodiscard]] static bool _accept(const Proxy &proxy, const Filter &filter);
 			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
+			[[nodiscard]] static std::optional<Region> _worldRegion(const Proxy &proxy);
+			[[nodiscard]] const Proxy *_find(Key key) const;
 
 		public:
 			[[nodiscard]] std::uint64_t stamp() const noexcept;
@@ -100,6 +119,12 @@ namespace spk
 			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray) const;
 			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray, const Filter &filter) const;
 			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray) const;
+			// A confirmed hit certifies existence even when other candidates are unresolved.
+			[[nodiscard]] RaycastResult raycastAny(const Geometry::Ray &ray, const Filter &filter) const;
+			[[nodiscard]] RaycastResult raycastAny(const Geometry::Ray &ray) const;
+			[[nodiscard]] Geometry::Contact overlap(Key first, Key second) const;
+			[[nodiscard]] OverlapHits overlap(const Region &region, const Filter &filter) const;
+			[[nodiscard]] OverlapHits overlap(const Region &region) const;
 		};
 
 	private:
@@ -121,6 +146,7 @@ namespace spk
 		// callers choose the barrier relative to world edits and motion.
 		[[nodiscard]] View capture();
 		[[nodiscard]] Collider *resolve(Key key) const noexcept;
+		[[nodiscard]] std::optional<Key> key(const Collider &collider) const noexcept;
 		[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray);
 	};
 }

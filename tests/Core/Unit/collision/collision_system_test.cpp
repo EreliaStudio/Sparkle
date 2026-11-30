@@ -146,3 +146,56 @@ TEST(CollisionSystemTest, StaticTriangleMeshRayReturnsFeatureAndPinsGeometry)
 	EXPECT_EQ(*hit.hit->triangle, 0u);
 	EXPECT_EQ(hit.hit->intersection.distance, 2.0);
 }
+
+TEST(CollisionSystemTest, PairAndRegionQueriesApplyMasksAndOwnerFiltering)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D first("First");
+	spk::Entity3D second("Second");
+	engine.addEntity(&first);
+	engine.addEntity(&second);
+	second.transform().place({1.5f, 0, 0});
+	auto &a = first.addComponent<spk::SphereCollider>();
+	a.setRadius(1);
+	auto &sensor = first.addComponent<spk::SphereCollider>();
+	sensor.setRadius(2);
+	auto &b = second.addComponent<spk::BoxCollider>();
+	b.setHalfExtents({1, 1, 1});
+	auto &system = engine.addSystem<spk::CollisionSystem>();
+	const auto view = system.capture();
+	const auto aKey = system.key(a);
+	const auto sensorKey = system.key(sensor);
+	const auto bKey = system.key(b);
+	ASSERT_TRUE(aKey);
+	ASSERT_TRUE(sensorKey);
+	ASSERT_TRUE(bKey);
+	using ContactStatus = spk::Geometry::Contact::Status;
+	const auto contact = view.overlap(*aKey, *bKey);
+	ASSERT_EQ(contact.status, ContactStatus::Penetrating);
+	EXPECT_NEAR(contact.penetration, 0.5, 1e-12);
+	EXPECT_EQ(view.overlap(*bKey, *aKey).normal, -contact.normal);
+	EXPECT_EQ(view.overlap(*aKey, *sensorKey).status, ContactStatus::Filtered);
+	const auto hits = view.overlap(spk::Geometry::Sphere{{0, 0, 0}, 1});
+	EXPECT_EQ(hits.status, Status::Complete);
+	EXPECT_EQ(hits.hitContainer.size(), 3u);
+	b.setMask(0);
+	EXPECT_EQ(system.capture().overlap(*aKey, *bKey).status, ContactStatus::Filtered);
+	EXPECT_EQ(view.overlap(*aKey, *bKey).status, ContactStatus::Penetrating);
+}
+
+TEST(CollisionSystemTest, AnyHitAndOldViewsRemainIndependentOfEngineLifetime)
+{
+	spk::CollisionSystem::View retained;
+	{
+		spk::EngineHeadless engine;
+		spk::Entity3D actor("Actor");
+		engine.addEntity(&actor);
+		(void)actor.addComponent<spk::CapsuleCollider>();
+		auto &collision = engine.addSystem<spk::CollisionSystem>();
+		retained = collision.capture();
+	}
+	const auto hit = retained.raycastAny(Ray({-3, 0, 0}, {1, 0, 0}, 6));
+	EXPECT_EQ(hit.status, Status::Complete);
+	ASSERT_TRUE(hit.hit);
+	EXPECT_NEAR(hit.hit->intersection.distance, 2.7, 1e-12);
+}
