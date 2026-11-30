@@ -1,8 +1,10 @@
 #include "world/generator.hpp"
 #include <array>
+#include <chrono>
 #include <future>
 #include <gtest/gtest.h>
 #include <latch>
+#include <thread>
 #include <vector>
 
 namespace
@@ -14,6 +16,11 @@ namespace
 			spk::World::GenerationState generation;
 			int value = 0;
 		};
+		spk::Profiler generationProfiler;
+		spk::Profiler &profiler() noexcept
+		{
+			return generationProfiler;
+		}
 		std::mutex mutex;
 		std::map<spk::Vector2Int, Column> cache;
 		Column &column(spk::Vector2Int coordinate)
@@ -29,6 +36,10 @@ namespace
 	using Base = spk::World::Generator<int, Data>;
 	struct Recipe : Base
 	{
+		spk::Profiler &profiler() noexcept
+		{
+			return _data().profiler();
+		}
 		int _instantiateChunk(const spk::World::ChunkCoordinate &c, Data &data) override
 		{
 			return data.column({c.x, c.z}).value;
@@ -79,6 +90,33 @@ namespace
 			co_return;
 		}
 	};
+
+	TEST(GenerationDependencyTest, GlobalGenerationMeasurementIncludesSuspension)
+	{
+		using namespace std::chrono_literals;
+		Recipe recipe;
+		spk::Task<void> gate;
+		std::promise<void> entered;
+		auto ready = entered.get_future();
+		auto &producer = recipe.addPass<Column>(1);
+		producer.compute = [&](auto, auto &) -> spk::Task<void>::Routine {
+			entered.set_value();
+			co_await gate.answer();
+		};
+		spk::WorkerPool pool(1);
+		auto &measurement = recipe.profiler().timeMeasurement(Base::GenerationMeasurement);
+		auto answer = recipe.generateAsync(pool, {0, 0, 0});
+		ready.wait();
+		std::this_thread::sleep_for(10ms);
+		EXPECT_EQ(measurement.summary().nbSample, 0u);
+		gate.validate();
+		ASSERT_TRUE(answer.get());
+		EXPECT_EQ(measurement.summary().nbSample, 1u);
+		EXPECT_GE(measurement.summary().total, 10ms);
+		ASSERT_TRUE(recipe.generate({0, 1, 0}));
+		EXPECT_EQ(measurement.summary().nbSample, 2u);
+		EXPECT_EQ(producer.calls, 1);
+	}
 
 	TEST(GenerationDependencyTest, RejectsInvalidRegistrationAtomically)
 	{

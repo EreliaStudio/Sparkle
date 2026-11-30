@@ -85,6 +85,10 @@ namespace
 	{
 		for (const auto &[name, summary] : after)
 		{
+			if (name == Generator::GenerationMeasurement)
+			{
+				continue;
+			}
 			const auto previous = before.find(name);
 			const auto total = previous == before.end() ? spk::Chronometer::Duration{} : previous->second.total;
 			auto &samples = timings[name];
@@ -119,7 +123,8 @@ namespace
 				const auto first = generator.generate(coordinate);
 				cold.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 				const auto afterCold = generator.profiler().timeMeasurementSummaries();
-				ASSERT_FALSE(afterCold.empty());
+					ASSERT_TRUE(afterCold.contains("Height combination"));
+				ASSERT_EQ(afterCold.at(Generator::GenerationMeasurement).nbSample, beforeCold.at(Generator::GenerationMeasurement).nbSample + 1);
 				collectPassTimings(coldPasses, beforeCold, afterCold, cold.size() - 1);
 				ASSERT_TRUE(first);
 				EXPECT_TRUE(sample(*first) == expected);
@@ -128,6 +133,7 @@ namespace
 				const auto second = generator.generate(coordinate);
 				warm.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
 				const auto afterWarm = generator.profiler().timeMeasurementSummaries();
+				ASSERT_EQ(afterWarm.at(Generator::GenerationMeasurement).nbSample, afterCold.at(Generator::GenerationMeasurement).nbSample + 1);
 				collectPassTimings(warmPasses, afterCold, afterWarm, warm.size() - 1);
 				ASSERT_TRUE(second);
 				EXPECT_TRUE(sample(*second) == expected);

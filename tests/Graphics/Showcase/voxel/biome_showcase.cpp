@@ -320,7 +320,14 @@ namespace
 			debug.add(3, "Generation / chunk", decimal(milliseconds(_generationTime) / _generatedChunks) + " ms");
 			for (const auto &[name, summary] : _generationPasses)
 			{
-				debug.add(3, name, decimal(milliseconds(summary.total) / _generatedChunks) + " ms/chunk");
+				if (name == showcase::Generator::GenerationMeasurement)
+				{
+					debug.add(3, "Generator latency", decimal(milliseconds(summary.average)) + " ms/chunk");
+				}
+				else
+				{
+					debug.add(3, name, decimal(milliseconds(summary.total) / _generatedChunks) + " ms/chunk");
+				}
 			}
 			debug.add(3, "Meshing", decimal(milliseconds(stats.meshingTime)) + " ms");
 			debug.add(3, "Meshing / chunk", decimal(stats.millisecondsPerChunk()) + " ms");
