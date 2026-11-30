@@ -54,10 +54,10 @@ namespace
 	struct Column : Probe<Base::ColumnPass>
 	{
 		using Probe::Probe;
-		using Function = std::function<spk::Routine<void>(spk::Vector2Int, Context &)>;
+		using Function = std::function<spk::Task<void>::Routine(spk::Vector2Int, Context &)>;
 		Function compute;
 		std::atomic_int calls = 0;
-		spk::Routine<void> _applyColumn(const spk::Vector2Int &c, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &c, Context &context) override
 		{
 			++calls;
 			if (compute)
@@ -71,7 +71,7 @@ namespace
 	{
 		using Probe::Probe;
 		std::atomic_int calls = 0;
-		spk::Routine<void> apply(const spk::World::ChunkCoordinate &, Context &) override
+		spk::Task<void>::Routine apply(const spk::World::ChunkCoordinate &, Context &) override
 		{
 			++calls;
 			co_return;
@@ -99,7 +99,7 @@ namespace
 		auto &unrelated = recipe.addPass<Column>(2);
 		auto &middle = recipe.addPass<Column>(4, 1);
 		auto &spatial = recipe.addPass<Column>(8, 4);
-		spatial.compute = [](auto, auto &context) -> spk::Routine<void> {
+		spatial.compute = [](auto, auto &context) -> spk::Task<void>::Routine {
 			const std::array coordinates{spk::Vector2Int{-2, 3}, spk::Vector2Int{-2, 3}};
 			(void)co_await context.request(coordinates, 4);
 			EXPECT_THROW((void)context.request(coordinates, 2), spk::Exception);
@@ -125,7 +125,7 @@ namespace
 		std::promise<void> entered, release;
 		auto gate = release.get_future().share();
 		std::atomic_bool fail = true;
-		producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
+		producer.compute = [&](auto c, auto &context) -> spk::Task<void>::Routine {
 			if (c.x == 9 && fail.exchange(false))
 			{
 				entered.set_value();
@@ -137,7 +137,7 @@ namespace
 		};
 		auto &consumer = recipe.addPass<Column>(2, 1);
 		std::latch requested(2);
-		consumer.compute = [&](auto, auto &context) -> spk::Routine<void> {
+		consumer.compute = [&](auto, auto &context) -> spk::Task<void>::Routine {
 			auto answer = context.request(spk::Vector2Int{9, 0}, 1);
 			if (requested.try_wait() == false)
 			{
@@ -169,12 +169,12 @@ TEST(GenerationDependencyTest, ExplicitPoolMakesProgressWithOneWorkerAndOverlapp
 {
 	Recipe recipe;
 	auto &producer = recipe.addPass<Column>(1);
-	producer.compute = [](auto c, auto &context) -> spk::Routine<void> {
+	producer.compute = [](auto c, auto &context) -> spk::Task<void>::Routine {
 		context.data().column(c).value = 42;
 		co_return;
 	};
 	auto &consumer = recipe.addPass<Column>(2, 1);
-	consumer.compute = [](auto, auto &context) -> spk::Routine<void> {
+	consumer.compute = [](auto, auto &context) -> spk::Task<void>::Routine {
 		(void)co_await context.request(spk::Vector2Int{9, 0}, 1);
 	};
 	spk::WorkerPool pool(1);
@@ -195,7 +195,7 @@ TEST(GenerationDependencyTest, CancellationReleasesPendingStageAndExecution)
 	auto ready = entered.get_future();
 	auto &producer = recipe.addPass<Column>(1);
 	std::atomic_bool first = true;
-	producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
+	producer.compute = [&](auto c, auto &context) -> spk::Task<void>::Routine {
 		if (first.exchange(false))
 		{
 			entered.set_value();
@@ -226,7 +226,7 @@ TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
 	std::promise<void> entered;
 	auto ready = entered.get_future();
 	auto &producer = recipe.addPass<Column>(1);
-	producer.compute = [&](auto c, auto &context) -> spk::Routine<void> {
+	producer.compute = [&](auto c, auto &context) -> spk::Task<void>::Routine {
 		if (c.x == 9)
 		{
 			entered.set_value();
@@ -235,7 +235,7 @@ TEST(GenerationDependencyTest, FailedPassStillJoinsUnawaitedRequests)
 		context.data().column(c).value = 42;
 	};
 	auto &consumer = recipe.addPass<Column>(2, 1);
-	consumer.compute = [](auto, auto &context) -> spk::Routine<void> {
+	consumer.compute = [](auto, auto &context) -> spk::Task<void>::Routine {
 		(void)context.request(spk::Vector2Int{9, 0}, 1);
 		throw spk::Exception("Injected failure after requesting neighbor");
 		co_return;

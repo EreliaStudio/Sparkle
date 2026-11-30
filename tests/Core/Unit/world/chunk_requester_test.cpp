@@ -130,7 +130,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			if (coordinate.x == 98)
@@ -167,7 +167,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			_entered.set_value();

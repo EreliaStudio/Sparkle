@@ -89,7 +89,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;
@@ -125,7 +125,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &volume = data.chunk(coordinate).builder;

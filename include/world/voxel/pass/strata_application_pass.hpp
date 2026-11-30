@@ -23,7 +23,7 @@ namespace spk::World::Voxel
 		{
 			return 4;
 		}
-		spk::Routine<void> apply(const World::ChunkCoordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const World::ChunkCoordinate &coordinate, Context &context) override
 		{
 			compute(coordinate, context.data());
 			co_return;

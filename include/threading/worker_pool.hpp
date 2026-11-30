@@ -18,7 +18,6 @@
 
 #include <exception.hpp>
 
-#include <threading/routine.hpp>
 #include <threading/task.hpp>
 
 namespace spk
@@ -59,10 +58,11 @@ namespace spk
 			static constexpr bool routine = false;
 		};
 
-		template <typename T>
-		struct OperationTraits<Routine<T>>
+		template <typename R>
+			requires std::derived_from<R, TaskRoutineSupport::Marker>
+		struct OperationTraits<R>
 		{
-			using Result = T;
+			using Result = typename R::Result;
 			static constexpr bool routine = true;
 		};
 
@@ -70,7 +70,7 @@ namespace spk
 		using Operation = OperationTraits<std::remove_cvref_t<std::invoke_result_t<std::decay_t<F> &>>>;
 
 		template <typename T, typename F>
-		static Routine<T> _adapt(F operation)
+		static typename Task<T>::Routine _adapt(F operation)
 		{
 			if constexpr (Operation<F>::routine)
 			{
@@ -98,8 +98,8 @@ namespace spk
 		template <typename T>
 		class RoutineJob final : public Job
 		{
-			RoutineControl _control;
-			Routine<T> _routine;
+			TaskRoutineSupport::Control _control;
+			typename Task<T>::Routine _routine;
 			Task<T> _task;
 
 			bool _resume(std::function<void()> wake) override
@@ -142,7 +142,7 @@ namespace spk
 			}
 
 		public:
-			RoutineJob(Task<T> task, Routine<T> routine) :
+			RoutineJob(Task<T> task, typename Task<T>::Routine routine) :
 				_routine(std::move(routine)),
 				_task(std::move(task))
 			{
@@ -336,9 +336,11 @@ namespace spk
 			_scheduler->close();
 		}
 
-		template <typename T>
-		[[nodiscard]] typename Task<T>::Answer submit(Routine<T> routine)
+		template <typename R>
+			requires std::derived_from<R, TaskRoutineSupport::Marker>
+		[[nodiscard]] auto submit(R routine)
 		{
+			using T = typename R::Result;
 			if (!routine._handle)
 			{
 				throw Exception("Cannot submit an empty routine");
@@ -347,7 +349,7 @@ namespace spk
 		}
 
 		template <typename T>
-		[[nodiscard]] typename Task<T>::Answer submit(Task<T> task, Routine<T> routine)
+		[[nodiscard]] typename Task<T>::Answer submit(Task<T> task, typename Task<T>::Routine routine)
 		{
 			if (!routine._handle)
 			{

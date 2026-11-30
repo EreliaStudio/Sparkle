@@ -126,7 +126,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			data.value(coordinate) = 200 + coordinate.x * 11 + coordinate.y * 13 + coordinate.z * 17;
@@ -145,7 +145,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			data.value(coordinate) = data.value(coordinate) * 3 + coordinate.x - coordinate.y * 2 + coordinate.z;
@@ -605,7 +605,7 @@ TEST(HeadlessMultiObserverIntegrationTest, LocalWorkerShutdownDoesNotWaitForBloc
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			_entered.set_value();

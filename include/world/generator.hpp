@@ -27,15 +27,15 @@ namespace spk::World
 			{
 				return 0;
 			}
-			virtual Routine<void> apply(const ChunkCoordinate &coordinate, Context &context) = 0;
+			virtual Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) = 0;
 		};
 		class ColumnPass : public Pass
 		{
 		protected:
-			virtual Routine<void> _applyColumn(const Vector2Int &coordinate, Context &context) = 0;
+			virtual Task<void>::Routine _applyColumn(const Vector2Int &coordinate, Context &context) = 0;
 
 		public:
-			Routine<void> apply(const ChunkCoordinate &coordinate, Context &context) final
+			Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) final
 			{
 				const Vector2Int column{coordinate.x, coordinate.z};
 				co_await _applyColumn(column, context);
@@ -92,7 +92,7 @@ namespace spk::World
 				_dependencies(dependencies)
 			{
 			}
-			Routine<void> _finish()
+			Task<void>::Routine _finish()
 			{
 				std::exception_ptr failure;
 				for (const auto &answer : _answers)
@@ -216,7 +216,7 @@ namespace spk::World
 			}
 		}
 
-		Routine<void> _runStage(const Producer &producer, ChunkCoordinate coordinate, std::shared_ptr<Execution> execution, WorkerPool &pool)
+		Task<void>::Routine _runStage(const Producer &producer, ChunkCoordinate coordinate, std::shared_ptr<Execution> execution, WorkerPool &pool)
 		{
 			for (const auto &input : _passes)
 			{
@@ -361,7 +361,7 @@ namespace spk::World
 		}
 
 	private:
-		Routine<std::optional<TChunk>> _generate(WorkerPool &pool, ChunkCoordinate coordinate)
+		typename Task<std::optional<TChunk>>::Routine _generate(WorkerPool &pool, ChunkCoordinate coordinate)
 		{
 			auto execution = std::make_shared<Execution>(*this, coordinate);
 			try
@@ -388,7 +388,7 @@ namespace spk::World
 			}
 		}
 
-		Routine<void> _generateInto(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> &output)
+		Task<void>::Routine _generateInto(WorkerPool &pool, ChunkCoordinate coordinate, std::optional<TChunk> &output)
 		{
 			output = co_await _generate(pool, coordinate);
 		}

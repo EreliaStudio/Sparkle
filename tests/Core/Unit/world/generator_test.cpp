@@ -176,7 +176,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &chunk = data.chunk(coordinate);
@@ -222,7 +222,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
 			++calls;
 			if (failure == Failure::Sparkle)
@@ -252,7 +252,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
 			++calls;
 			co_return;
@@ -283,7 +283,7 @@ namespace
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const Coordinate &, Context &) override
+		spk::Task<void>::Routine apply(const Coordinate &, Context &) override
 		{
 			co_return;
 		}

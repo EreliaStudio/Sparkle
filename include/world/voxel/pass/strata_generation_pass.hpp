@@ -98,7 +98,7 @@ namespace spk::World::Voxel
 		{
 			return 3;
 		}
-		spk::Routine<void> _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 		{
 			compute(coordinate, context.data());
 			co_return;

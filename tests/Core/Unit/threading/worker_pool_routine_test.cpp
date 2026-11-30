@@ -9,7 +9,7 @@
 
 namespace
 {
-	spk::Routine<int> nested(spk::WorkerPool &pool, int value)
+	spk::Task<int>::Routine nested(spk::WorkerPool &pool, int value)
 	{
 		auto child = pool.submit([value] {
 			return value * 2;
@@ -17,14 +17,14 @@ namespace
 		co_return co_await child;
 	}
 
-	spk::Routine<int> external(spk::Task<int>::Answer answer, std::atomic_int &resumptions)
+	spk::Task<int>::Routine external(spk::Task<int>::Answer answer, std::atomic_int &resumptions)
 	{
 		const auto result = co_await answer;
 		++resumptions;
 		co_return result;
 	}
 
-	spk::Routine<void> grouped(spk::WorkerPool &pool, std::atomic_int &count)
+	spk::Task<void>::Routine grouped(spk::WorkerPool &pool, std::atomic_int &count)
 	{
 		spk::TaskGroup<void> group;
 		for (int i = 0; i < 10; ++i)
@@ -37,7 +37,7 @@ namespace
 		co_return;
 	}
 
-	spk::Routine<int> failed(spk::WorkerPool &pool)
+	spk::Task<int>::Routine failed(spk::WorkerPool &pool)
 	{
 		auto child = pool.submit([]() -> int {
 			throw std::runtime_error("child failed");
@@ -134,7 +134,7 @@ TEST(WorkerPoolRoutine, DestructionSettlesSuspendedAnswer)
 TEST(WorkerPoolRoutine, CallableReturningCoroutineUsesSameSubmissionPath)
 {
 	spk::WorkerPool pool(1);
-	auto answer = pool.submit([&pool, value = 21]() -> spk::Routine<int> {
+	auto answer = pool.submit([&pool, value = 21]() -> spk::Task<int>::Routine {
 		auto child = pool.submit([value] {
 			return value * 2;
 		});
@@ -146,7 +146,7 @@ TEST(WorkerPoolRoutine, CallableReturningCoroutineUsesSameSubmissionPath)
 TEST(WorkerPoolRoutine, ComposedRoutineSuspendsWithoutExtraWorker)
 {
 	spk::WorkerPool pool(1);
-	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+	auto answer = pool.submit([&pool]() -> spk::Task<int>::Routine {
 		co_return (co_await nested(pool, 20)) + 2;
 	});
 	EXPECT_EQ(answer.get(), 42);
@@ -182,7 +182,7 @@ TEST(WorkerPoolRoutine, BlockingWaitOnPendingAnswerFailsInsteadOfDeadlocking)
 TEST(WorkerPoolRoutine, TemporaryAnswersReturnOwnedValues)
 {
 	spk::WorkerPool pool(1);
-	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+	auto answer = pool.submit([&pool]() -> spk::Task<int>::Routine {
 		const auto &value = co_await pool.submit([] {
 			return 42;
 		});
@@ -194,7 +194,7 @@ TEST(WorkerPoolRoutine, TemporaryAnswersReturnOwnedValues)
 TEST(WorkerPoolRoutine, TemporaryGroupAnswerReturnsOwnedCollection)
 {
 	spk::WorkerPool pool(1);
-	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+	auto answer = pool.submit([&pool]() -> spk::Task<int>::Routine {
 		spk::TaskGroup<int> group;
 		group.add(pool.submit([] {
 			return 19;
@@ -211,7 +211,7 @@ TEST(WorkerPoolRoutine, TemporaryGroupAnswerReturnsOwnedCollection)
 TEST(WorkerPoolRoutine, MoveOnlyResultCanBeAwaitedThroughNamedAnswer)
 {
 	spk::WorkerPool pool(1);
-	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+	auto answer = pool.submit([&pool]() -> spk::Task<int>::Routine {
 		auto child = pool.submit([] {
 			return std::make_unique<int>(42);
 		});
@@ -255,4 +255,39 @@ TEST(WorkerPoolRoutine, GroupBlockingWaitIsRejectedInsideWorker)
 	EXPECT_THROW(blocked.get(), spk::Exception);
 	task.validate();
 	EXPECT_NO_THROW(answer.wait());
+}
+
+TEST(WorkerPoolRoutine, FifteenChildrenCompleteWithSingleWorker)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Task<int>::Routine {
+		spk::TaskGroup<int> group;
+		for (int i = 0; i < 15; ++i)
+		{
+			group.add(pool.submit([i] {
+				return i * 2;
+			}));
+		}
+		auto groupAnswer = std::move(group).answer();
+		const auto results = co_await groupAnswer;
+		int total = 0;
+		for (const auto &result : results)
+		{
+			total += result.get();
+		}
+		co_return total;
+	});
+	static_assert(std::same_as<decltype(answer), spk::Task<int>::Answer>);
+	EXPECT_EQ(answer.get(), 210);
+}
+
+TEST(WorkerPoolRoutine, NestedRoutineWithDifferentResultTypes)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Task<void>::Routine {
+		const int value = co_await nested(pool, 21);
+		EXPECT_EQ(value, 42);
+	});
+	static_assert(std::same_as<decltype(answer), spk::Task<void>::Answer>);
+	EXPECT_NO_THROW(answer.get());
 }

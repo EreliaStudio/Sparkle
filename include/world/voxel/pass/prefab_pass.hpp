@@ -98,7 +98,7 @@ namespace spk::World::Voxel
 		}
 
 	protected:
-		spk::Routine<void> _applyColumn(const Vector2Int &source, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const Vector2Int &source, Context &context) override
 		{
 			auto &data = context.data();
 			const auto &world = data.world();
@@ -137,7 +137,7 @@ namespace spk::World::Voxel
 		}
 
 	protected:
-		spk::Routine<void> _applyColumn(const Vector2Int &target, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const Vector2Int &target, Context &context) override
 		{
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
@@ -164,7 +164,7 @@ namespace spk::World::Voxel
 		{
 			return 32 | 8;
 		}
-		spk::Routine<void> apply(const ChunkCoordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) override
 		{
 			auto &builder = context.data().chunk(coordinate).builder;
 			const auto &data = std::as_const(context.data());

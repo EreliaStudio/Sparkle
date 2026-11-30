@@ -76,7 +76,7 @@ namespace spk::World
 		};
 
 		template <typename F>
-		static Routine<void> _run(std::shared_ptr<Reservation> reservation, std::optional<F> operation)
+		static Task<void>::Routine _run(std::shared_ptr<Reservation> reservation, std::optional<F> operation)
 		{
 			std::exception_ptr failure;
 			try

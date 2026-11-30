@@ -539,7 +539,7 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		{
 			return 4;
 		}
-		spk::Routine<void> _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			EXPECT_EQ(coordinate, (spk::Vector2Int{3, -2}));
@@ -578,7 +578,7 @@ TEST(VoxelBiomeGeneratorTest, StandardPipelineAcceptsSurfaceAndChunkPassesInOrde
 		{
 			return 8;
 		}
-		spk::Routine<void> apply(const Coordinate &coordinate, Context &context) override
+		spk::Task<void>::Routine apply(const Coordinate &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			// Appended passes execute after the built-in voxel application pass.
@@ -621,7 +621,7 @@ TEST(VoxelBiomeGeneratorTest, FailedSurfacePassDoesNotPublishPartialColumn)
 		{
 			return 2;
 		}
-		spk::Routine<void> _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &column = data.column(coordinate);
@@ -971,7 +971,7 @@ TEST(VoxelBiomeGeneratorTest, SimultaneousDuplicateCoordinatesAreRejectedWithout
 		{
 			return 0;
 		}
-		spk::Routine<void> apply(const spk::World::ChunkCoordinate &, Context &) override
+		spk::Task<void>::Routine apply(const spk::World::ChunkCoordinate &, Context &) override
 		{
 			if (!_blocked.exchange(true))
 			{
@@ -1100,7 +1100,7 @@ TEST(VoxelBiomeGeneratorTest, StrataUseFinalHeightMapAfterSurfaceEdits)
 		{
 			return 2;
 		}
-		spk::Routine<void> _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
+		spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 		{
 			auto &data = context.data();
 			auto &grid = *data.column(coordinate).heights;
