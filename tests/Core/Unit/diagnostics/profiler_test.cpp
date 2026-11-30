@@ -217,6 +217,37 @@ namespace
 		EXPECT_EQ(stats.active.average + stats.inactive.average, stats.elapsed.average);
 	}
 
+	TEST(ProfilerTest, RoutineTimeMeasurementAccumulatesMultipleExecutionSlices)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.routineTimeMeasurement("routine");
+		spk::Task<void> first;
+		spk::Task<void> second;
+		spk::WorkerPool pool(1);
+
+		auto answer = pool.submit([&]() -> spk::Task<void>::Routine {
+			spk::Profiler::RoutineTimeMeasurement::Scope scope(measurement);
+			std::this_thread::sleep_for(10ms);
+			co_await first.answer();
+			std::this_thread::sleep_for(10ms);
+			co_await second.answer();
+		});
+		pool.submit([] {
+			std::this_thread::sleep_for(20ms);
+		}).get();
+		first.validate();
+		pool.submit([] {
+			std::this_thread::sleep_for(20ms);
+		}).get();
+		second.validate();
+		answer.get();
+
+		const auto stats = measurement.stats();
+		EXPECT_EQ(stats.active.nbSample, 1);
+		EXPECT_GE(stats.active.average, 20ms);
+		EXPECT_GE(stats.inactive.average, 40ms);
+	}
+
 	TEST(ProfilerTest, RoutineTimeMeasurementSupportsOverlappingScopes)
 	{
 		spk::Profiler profiler;
