@@ -5,6 +5,7 @@
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
 #include "collision/collider.hpp"
+#include "collision/collision_system.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "concept.hpp"

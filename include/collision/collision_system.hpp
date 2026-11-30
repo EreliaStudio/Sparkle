@@ -1,0 +1,126 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <compare>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <unordered_map>
+#include <vector>
+
+#include "collision/collider.hpp"
+#include "engine/system.hpp"
+
+namespace spk
+{
+	class CollisionSystem final : public System
+	{
+	public:
+		struct Key
+		{
+			std::uint64_t world = 0;
+			std::uint64_t serial = 0;
+			auto operator<=>(const Key &) const = default;
+		};
+
+		struct Filter
+		{
+			std::uint32_t categories = 0xffffffffu;
+			bool solids = true;
+			bool triggers = true;
+			bool queryOnly = true;
+			std::optional<Key> ignoredCollider;
+		};
+
+		struct Hit
+		{
+			Key collider;
+			std::uint64_t revision;
+			Geometry::RayIntersection intersection;
+			std::optional<std::size_t> triangle;
+		};
+
+		enum class Status
+		{
+			Complete,
+			Unsupported,
+			Indeterminate
+		};
+
+		struct RaycastResult
+		{
+			Status status = Status::Complete;
+			std::optional<Hit> hit;
+		};
+
+		struct AllHits
+		{
+			Status status = Status::Complete;
+			std::vector<Hit> hitContainer;
+		};
+
+	private:
+		struct Pose
+		{
+			Geometry::Vector center;
+			std::array<Geometry::Vector, 3> axis;
+			double scale = 1.0;
+		};
+
+		struct Proxy
+		{
+			Key key;
+			std::uint64_t revision;
+			std::uint32_t category;
+			Collider::Mode mode;
+			std::optional<Pose> pose;
+			Collider::Shape shape;
+		};
+
+	public:
+		// Copies of a view retain immutable proxy and mesh data. No live ECS
+		// pointers are read during a query, including on worker threads.
+		class View
+		{
+		private:
+			friend class CollisionSystem;
+			std::shared_ptr<const std::vector<Proxy>> _proxyContainer;
+			std::uint64_t _world = 0;
+			std::uint64_t _stamp = 0;
+
+			[[nodiscard]] static bool _accept(const Proxy &proxy, const Filter &filter);
+			[[nodiscard]] static RaycastResult _raycast(const Proxy &proxy, const Geometry::Ray &ray);
+
+		public:
+			[[nodiscard]] std::uint64_t stamp() const noexcept;
+			[[nodiscard]] std::uint64_t world() const noexcept;
+			[[nodiscard]] std::size_t size() const noexcept;
+			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray, const Filter &filter) const;
+			[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray) const;
+			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray, const Filter &filter) const;
+			[[nodiscard]] AllHits raycastAll(const Geometry::Ray &ray) const;
+		};
+
+	private:
+		using ColliderRegistry = Registry<Collider, EngineHeadless *>;
+		inline static std::atomic_uint64_t _nextWorld{1};
+		std::uint64_t _world = 0;
+		std::uint64_t _nextSerial = 1;
+		std::uint64_t _stamp = 0;
+		std::unordered_map<Collider *, Key> _keyCollection;
+		ColliderRegistry::OnEditionContract _removalContract;
+
+		[[nodiscard]] static std::optional<Pose> _capturePose(const Collider &collider);
+
+	public:
+		CollisionSystem();
+		void attach(EngineHeadless *engine) override;
+
+		// Capture and resolve are owner-thread operations. Capture is explicit:
+		// callers choose the barrier relative to world edits and motion.
+		[[nodiscard]] View capture();
+		[[nodiscard]] Collider *resolve(Key key) const noexcept;
+		[[nodiscard]] RaycastResult raycast(const Geometry::Ray &ray);
+	};
+}

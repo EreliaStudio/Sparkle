@@ -1,0 +1,385 @@
+#include "collision/collision_system.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <type_traits>
+#include <utility>
+
+#include "engine/transform3d.hpp"
+#include "math/matrix.hpp"
+
+namespace spk
+{
+	namespace
+	{
+		using Vector = Geometry::Vector;
+		using Intersection = Geometry::RayIntersection;
+		using IntersectionStatus = Intersection::Status;
+
+		[[nodiscard]] bool finite(const Vector &v)
+		{
+			return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+		}
+
+		[[nodiscard]] Vector multiply(const Vector &v, double scalar)
+		{
+			return v * Vector{scalar, scalar, scalar};
+		}
+
+		[[nodiscard]] CollisionSystem::Status combine(CollisionSystem::Status a, CollisionSystem::Status b)
+		{
+			if (a == CollisionSystem::Status::Indeterminate || b == CollisionSystem::Status::Indeterminate)
+			{
+				return CollisionSystem::Status::Indeterminate;
+			}
+			if (a == CollisionSystem::Status::Unsupported || b == CollisionSystem::Status::Unsupported)
+			{
+				return CollisionSystem::Status::Unsupported;
+			}
+			return CollisionSystem::Status::Complete;
+		}
+
+		[[nodiscard]] bool closer(const CollisionSystem::Hit &a, const CollisionSystem::Hit &b)
+		{
+			if (a.intersection.distance != b.intersection.distance)
+			{
+				return a.intersection.distance < b.intersection.distance;
+			}
+			return a.collider < b.collider;
+		}
+	}
+
+	CollisionSystem::CollisionSystem() :
+		System("Collision system")
+	{
+	}
+
+	void CollisionSystem::attach(EngineHeadless *engine)
+	{
+		if (context() == engine)
+		{
+			return;
+		}
+		_removalContract.resign();
+		_keyCollection.clear();
+		_world = _nextWorld.fetch_add(1, std::memory_order_relaxed);
+		_nextSerial = 1;
+		_stamp = 0;
+		System::attach(engine);
+		if (engine != nullptr)
+		{
+			// A registry callback can run during base destruction. Never inspect
+			// the component here: only retire its identity.
+			_removalContract = ColliderRegistry::instance().subscribeToRemoval(engine, [this](EngineHeadless *const &, Collider *collider) {
+				_keyCollection.erase(collider);
+			});
+		}
+	}
+
+	std::optional<CollisionSystem::Pose> CollisionSystem::_capturePose(const Collider &collider)
+	{
+		const auto *owner = collider.owner();
+		if (owner == nullptr)
+		{
+			return std::nullopt;
+		}
+		const auto &matrix = owner->transform().modelMatrix();
+		for (std::size_t column = 0; column < 4; ++column)
+		{
+			for (std::size_t row = 0; row < 4; ++row)
+			{
+				if (!std::isfinite(matrix[column][row]))
+				{
+					return std::nullopt;
+				}
+			}
+		}
+		if (matrix[0][3] != 0.0f || matrix[1][3] != 0.0f || matrix[2][3] != 0.0f || matrix[3][3] != 1.0f)
+		{
+			return std::nullopt;
+		}
+		std::array<Vector, 3> axes;
+		std::array<double, 3> lengths;
+		for (std::size_t i = 0; i < 3; ++i)
+		{
+			const Vector axis{matrix[i][0], matrix[i][1], matrix[i][2]};
+			lengths[i] = std::hypot(axis.x, axis.y, axis.z);
+			if (lengths[i] == 0.0 || !std::isfinite(lengths[i]))
+			{
+				return std::nullopt;
+			}
+			axes[i] = axis / Vector{lengths[i], lengths[i], lengths[i]};
+		}
+		// Source matrices use float. Reject shear, reflection and nonuniform
+		// scaling rather than silently converting a sphere to a different shape.
+		constexpr double tolerance = 1e-5;
+		for (std::size_t i = 1; i < 3; ++i)
+		{
+			if (std::abs(lengths[i] - lengths[0]) > tolerance * lengths[0])
+			{
+				return std::nullopt;
+			}
+		}
+		if (std::abs(axes[0].dot(axes[1])) > tolerance || std::abs(axes[0].dot(axes[2])) > tolerance || std::abs(axes[1].dot(axes[2])) > tolerance || axes[0].cross(axes[1]).dot(axes[2]) < 1.0 - tolerance)
+		{
+			return std::nullopt;
+		}
+
+		const auto &local = collider.center();
+		const Vector center = Vector{matrix[3][0], matrix[3][1], matrix[3][2]} + multiply(axes[0], lengths[0] * local.x) + multiply(axes[1], lengths[1] * local.y) + multiply(axes[2], lengths[2] * local.z);
+		if (!finite(center))
+		{
+			return std::nullopt;
+		}
+		const auto rotation = Matrix4x4::rotation(collider.orientation());
+		std::array<Vector, 3> rotated;
+		for (std::size_t i = 0; i < 3; ++i)
+		{
+			const auto axis = multiply(axes[0], rotation[i][0]) + multiply(axes[1], rotation[i][1]) + multiply(axes[2], rotation[i][2]);
+			const double length = std::hypot(axis.x, axis.y, axis.z);
+			if (length == 0.0 || !std::isfinite(length))
+			{
+				return std::nullopt;
+			}
+			rotated[i] = axis / Vector{length, length, length};
+		}
+		// Restore an orthonormal frame after float-matrix roundoff.
+		const auto second = rotated[1] - multiply(rotated[0], rotated[1].dot(rotated[0]));
+		const double secondLength = std::hypot(second.x, second.y, second.z);
+		if (secondLength == 0.0 || !std::isfinite(secondLength))
+		{
+			return std::nullopt;
+		}
+		rotated[1] = second / Vector{secondLength, secondLength, secondLength};
+		rotated[2] = rotated[0].cross(rotated[1]);
+		return Pose{center, rotated, lengths[0]};
+	}
+
+	CollisionSystem::View CollisionSystem::capture()
+	{
+		if (engine() == nullptr)
+		{
+			throw Exception("CollisionSystem must be attached to an engine before capture");
+		}
+		const auto &registered = ColliderRegistry::instance().elements(engine());
+		std::vector<Collider *> colliderContainer(registered.begin(), registered.end());
+		std::sort(colliderContainer.begin(), colliderContainer.end(), [](const Collider *a, const Collider *b) {
+			return a->_constructionOrder < b->_constructionOrder;
+		});
+		auto proxies = std::make_shared<std::vector<Proxy>>();
+		proxies->reserve(colliderContainer.size());
+		for (auto *collider : colliderContainer)
+		{
+			const auto [it, inserted] = _keyCollection.try_emplace(collider, Key{_world, _nextSerial});
+			if (inserted)
+			{
+				++_nextSerial;
+			}
+			if (!collider->isEffectivelyActive() || collider->owner() == nullptr)
+			{
+				continue;
+			}
+			auto shape = collider->_captureShape();
+			if (const auto *mesh = std::get_if<TriangleMesh>(&shape); mesh != nullptr && mesh->empty())
+			{
+				continue;
+			}
+			proxies->push_back(Proxy{it->second, collider->revision(), collider->category(), collider->mode(), _capturePose(*collider), std::move(shape)});
+		}
+		View view;
+		view._proxyContainer = std::move(proxies);
+		view._world = _world;
+		view._stamp = ++_stamp;
+		return view;
+	}
+
+	Collider *CollisionSystem::resolve(Key key) const noexcept
+	{
+		if (key.world != _world || engine() == nullptr)
+		{
+			return nullptr;
+		}
+		for (const auto &[collider, current] : _keyCollection)
+		{
+			if (current == key)
+			{
+				return collider;
+			}
+		}
+		return nullptr;
+	}
+
+	CollisionSystem::RaycastResult CollisionSystem::raycast(const Geometry::Ray &ray)
+	{
+		return capture().raycast(ray);
+	}
+
+	std::uint64_t CollisionSystem::View::stamp() const noexcept
+	{
+		return _stamp;
+	}
+
+	std::uint64_t CollisionSystem::View::world() const noexcept
+	{
+		return _world;
+	}
+
+	std::size_t CollisionSystem::View::size() const noexcept
+	{
+		return _proxyContainer ? _proxyContainer->size() : 0;
+	}
+
+	bool CollisionSystem::View::_accept(const Proxy &proxy, const Filter &filter)
+	{
+		if ((proxy.category & filter.categories) == 0 || (filter.ignoredCollider && *filter.ignoredCollider == proxy.key))
+		{
+			return false;
+		}
+		switch (proxy.mode)
+		{
+		case Collider::Mode::Solid:
+			return filter.solids;
+		case Collider::Mode::Trigger:
+			return filter.triggers;
+		case Collider::Mode::QueryOnly:
+			return filter.queryOnly;
+		}
+		return false;
+	}
+
+	CollisionSystem::RaycastResult CollisionSystem::View::_raycast(const Proxy &proxy, const Geometry::Ray &ray)
+	{
+		if (!proxy.pose)
+		{
+			return {Status::Indeterminate};
+		}
+		const auto &pose = *proxy.pose;
+		const auto delta = ray.origin() - pose.center;
+		const Vector localOrigin{delta.dot(pose.axis[0]) / pose.scale, delta.dot(pose.axis[1]) / pose.scale, delta.dot(pose.axis[2]) / pose.scale};
+		const Vector localDirection{ray.direction().dot(pose.axis[0]), ray.direction().dot(pose.axis[1]), ray.direction().dot(pose.axis[2])};
+		const double localDistance = ray.distance() / pose.scale;
+		if (!finite(localOrigin) || !finite(localDirection) || !std::isfinite(localDistance))
+		{
+			return {Status::Indeterminate};
+		}
+		const Geometry::Ray localRay(localOrigin, localDirection, localDistance);
+		Intersection result;
+		std::optional<std::size_t> triangle;
+		Status status = Status::Complete;
+
+		std::visit([&](const auto &shape) {
+			using Shape = std::decay_t<decltype(shape)>;
+			if constexpr (std::is_same_v<Shape, Geometry::Sphere> || std::is_same_v<Shape, Geometry::AxisAlignedBox>)
+			{
+				result = Geometry::RayIntersectionAlgorithm::intersect(localRay, shape);
+			}
+			else if constexpr (std::is_same_v<Shape, TriangleMesh>)
+			{
+				result = {IntersectionStatus::Miss};
+				const auto &bounds = shape.bounds();
+				const auto broad = Geometry::RayIntersectionAlgorithm::intersect(localRay, Geometry::AxisAlignedBox{bounds.minimum, bounds.maximum});
+				if (broad.status == IntersectionStatus::Miss)
+				{
+					return;
+				}
+				const auto vertices = shape.vertices();
+				const auto indices = shape.indices();
+				for (std::size_t i = 0; i < indices.size(); i += 3)
+				{
+					const auto candidate = Geometry::RayIntersectionAlgorithm::intersect(localRay, Geometry::Triangle{vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]});
+					if (candidate.status == IntersectionStatus::Hit && (!triangle || candidate.distance < result.distance))
+					{
+						result = candidate;
+						triangle = i / 3;
+					}
+					else if (candidate.status == IntersectionStatus::Indeterminate || candidate.status == IntersectionStatus::InvalidInput)
+					{
+						status = Status::Indeterminate;
+					}
+				}
+			}
+			else
+			{
+				status = Status::Unsupported;
+				result = {IntersectionStatus::Miss};
+			}
+		}, proxy.shape);
+
+		if (result.status == IntersectionStatus::InvalidInput || result.status == IntersectionStatus::Indeterminate)
+		{
+			return {Status::Indeterminate};
+		}
+		if (result.status == IntersectionStatus::Miss)
+		{
+			return {status};
+		}
+		result.distance *= pose.scale;
+		result.point = ray.pointAt(result.distance);
+		if (!std::isfinite(result.distance) || !finite(result.point))
+		{
+			return {Status::Indeterminate};
+		}
+		if (result.normalValid)
+		{
+			result.normal = multiply(pose.axis[0], result.normal.x) + multiply(pose.axis[1], result.normal.y) + multiply(pose.axis[2], result.normal.z);
+		}
+		return {status, Hit{proxy.key, proxy.revision, result, triangle}};
+	}
+
+	CollisionSystem::RaycastResult CollisionSystem::View::raycast(const Geometry::Ray &ray, const Filter &filter) const
+	{
+		RaycastResult result;
+		if (!_proxyContainer)
+		{
+			return {Status::Indeterminate};
+		}
+		for (const auto &proxy : *_proxyContainer)
+		{
+			if (!_accept(proxy, filter))
+			{
+				continue;
+			}
+			const auto candidate = _raycast(proxy, ray);
+			result.status = combine(result.status, candidate.status);
+			if (candidate.hit && (!result.hit || closer(*candidate.hit, *result.hit)))
+			{
+				result.hit = candidate.hit;
+			}
+		}
+		return result;
+	}
+
+	CollisionSystem::RaycastResult CollisionSystem::View::raycast(const Geometry::Ray &ray) const
+	{
+		return raycast(ray, Filter{});
+	}
+
+	CollisionSystem::AllHits CollisionSystem::View::raycastAll(const Geometry::Ray &ray, const Filter &filter) const
+	{
+		AllHits result;
+		if (!_proxyContainer)
+		{
+			return {Status::Indeterminate};
+		}
+		for (const auto &proxy : *_proxyContainer)
+		{
+			if (!_accept(proxy, filter))
+			{
+				continue;
+			}
+			const auto candidate = _raycast(proxy, ray);
+			result.status = combine(result.status, candidate.status);
+			if (candidate.hit)
+			{
+				result.hitContainer.push_back(*candidate.hit);
+			}
+		}
+		std::sort(result.hitContainer.begin(), result.hitContainer.end(), closer);
+		return result;
+	}
+
+	CollisionSystem::AllHits CollisionSystem::View::raycastAll(const Geometry::Ray &ray) const
+	{
+		return raycastAll(ray, Filter{});
+	}
+}
