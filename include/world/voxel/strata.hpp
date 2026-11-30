@@ -60,6 +60,53 @@ namespace spk::World::Voxel
 					return static_cast<std::int64_t>(_surface) + 1;
 				}
 
+				// Visit non-air vertical intervals [begin, end) in local chunk coordinates.
+				template <typename TVisitor>
+				void visitRanges(std::int64_t origin, std::uint32_t height, TVisitor &&visitor) const
+				{
+					if (!_layers || _count == 0 || height == 0)
+					{
+						return;
+					}
+					const auto upperBound = [&](double boundary, std::uint32_t end) {
+						if (end == 0 || boundary < static_cast<double>(origin))
+						{
+							return 0u;
+						}
+						if (boundary >= static_cast<double>(origin + end - 1))
+						{
+							return end;
+						}
+						std::uint32_t first = 0;
+						while (first < end)
+						{
+							const auto middle = first + (end - first) / 2;
+							if (static_cast<double>(origin + middle) <= boundary)
+							{
+								first = middle + 1;
+							}
+							else
+							{
+								end = middle;
+							}
+						}
+						return first;
+					};
+					double bottom = _surface;
+					auto end = upperBound(bottom, height);
+					for (std::size_t i = 0; i < _count && end != 0; ++i)
+					{
+						const auto &layer = (*_layers)[_offset + i];
+						bottom = layer.thickness ? bottom - *layer.thickness : -std::numeric_limits<double>::infinity();
+						const auto begin = upperBound(bottom, end);
+						if (begin < end)
+						{
+							visitor(begin, end, layer.voxelID);
+						}
+						end = begin;
+					}
+				}
+
 				[[nodiscard]] std::uint32_t voxelIDAt(double height) const
 				{
 					if (!std::isfinite(height))
