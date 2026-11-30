@@ -6,6 +6,7 @@
 #include "collision/collision_system.hpp"
 #include "container/json/object.hpp"
 #include "engine/engine_headless.hpp"
+#include "motion/character_motor.hpp"
 #include "world/voxel/chunk_geometry_system.hpp"
 
 namespace
@@ -137,4 +138,30 @@ TEST(ChunkGeometrySystemTest, ExteriorCertificateRetainsPackedVolumeAndRejectsSo
 	geometry.synchronize();
 	EXPECT_TRUE(collision.capture().certifiesExterior({0.5, 0.5, 0.5}));
 	EXPECT_FALSE(old.certifiesExterior({0.5, 0.5, 0.5}));
+}
+
+TEST(ChunkGeometrySystemTest, CharacterCannotEnterUnpublishedNeighbor)
+{
+	spk::EngineHeadless engine;
+	Collection collection;
+	collection.attach(engine);
+	Chunk empty;
+	empty.setVolume(spk::Voxel::Volume::Builder({2, 2, 2}).build());
+	collection.addChunk({0, 0, 0}, empty);
+	auto &geometry = engine.addSystem<Chunk::GeometrySystem>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	geometry.bind(collection, definitions());
+	geometry.synchronize();
+	spk::CharacterMotor::Config config;
+	config.gravity = 0;
+	config.groundSnap = 0;
+	const spk::Geometry::Capsule capsule{{{1.5, 0.5, 1}, {1.5, 1.25, 1}}, 0.2};
+	const auto blocked = spk::CharacterMotor::step(collision.capture(), capsule, config, {{1, 0, 0}, false}, {}, 1);
+	EXPECT_EQ(blocked.status, spk::CharacterMotor::Status::IncompleteCoverage);
+	EXPECT_EQ(blocked.displacement, spk::Geometry::Vector{});
+	collection.addChunk({1, 0, 0}, empty);
+	geometry.synchronize();
+	const auto allowed = spk::CharacterMotor::step(collision.capture(), capsule, config, {{1, 0, 0}, false}, {}, 1);
+	ASSERT_EQ(allowed.status, spk::CharacterMotor::Status::Complete);
+	EXPECT_EQ(allowed.displacement, (spk::Geometry::Vector{1, 0, 0}));
 }

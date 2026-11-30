@@ -4,6 +4,7 @@
 
 #include "collision/collision_system.hpp"
 #include "collision/sphere_collider.hpp"
+#include "collision/trigger_tracker.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 
@@ -81,4 +82,33 @@ TEST(CollisionCoverageTest, KnownHitIsRetainedButCoverageRemainsIncomplete)
 	EXPECT_TRUE(result.hit);
 	EXPECT_EQ(result.status, spk::CollisionSystem::Status::IncompleteCoverage);
 	EXPECT_FALSE(result.coverageComplete);
+}
+
+TEST(CollisionCoverageTest, IncompleteTriggerSampleDoesNotInventExit)
+{
+	spk::EngineHeadless engine;
+	auto &source = engine.addSystem<CoverageSource>();
+	source.available = true;
+	spk::Entity3D actor("Actor");
+	spk::Entity3D sensor("Sensor");
+	engine.addEntity(&actor);
+	engine.addEntity(&sensor);
+	auto &body = actor.addComponent<spk::SphereCollider>();
+	auto &trigger = sensor.addComponent<spk::SphereCollider>();
+	trigger.setMode(spk::Collider::Mode::Trigger);
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const auto first = collision.capture();
+	const auto key = collision.key(body);
+	ASSERT_TRUE(key);
+	spk::TriggerTracker tracker;
+	ASSERT_EQ(tracker.sample(first, *key).eventContainer.size(), 1u);
+	source.available = false;
+	sensor.removeComponent(trigger);
+	const auto partial = tracker.sample(collision.capture(), *key);
+	EXPECT_EQ(partial.status, spk::CollisionSystem::Status::IncompleteCoverage);
+	EXPECT_TRUE(partial.eventContainer.empty());
+	source.available = true;
+	const auto complete = tracker.sample(collision.capture(), *key);
+	ASSERT_EQ(complete.eventContainer.size(), 1u);
+	EXPECT_EQ(complete.eventContainer.front().transition, spk::TriggerTracker::Transition::Exit);
 }

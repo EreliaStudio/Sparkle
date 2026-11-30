@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "collision/box_collider.hpp"
 #include "collision/collision_system.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -113,4 +114,35 @@ TEST(CollisionBenchmark, MeshIndexComparedWithExhaustiveReference)
 	std::cout << "visited_nodes=" << visited << " tested_triangles=" << tested << '\n';
 	report("mesh BVH", std::move(indexed));
 	report("mesh exhaustive", std::move(exhaustive));
+}
+
+TEST(CollisionBenchmark, IndependentCharacterMotorBatchScaling)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D floor("Floor");
+	engine.addEntity(&floor);
+	floor.transform().place({0, -0.5f, 0});
+	floor.addComponent<spk::BoxCollider>().setHalfExtents({256, 0.5f, 256});
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const auto scene = collision.capture();
+	for (const std::size_t count : {64u, 256u, 1024u})
+	{
+		std::vector<double> samples;
+		for (std::size_t tick = 0; tick < 32; ++tick)
+		{
+			const auto start = Clock::now();
+			for (std::size_t i = 0; i < count; ++i)
+			{
+				const double x = static_cast<double>(i % 32) * 2;
+				const double z = static_cast<double>(i / 32) * 2;
+				const spk::Geometry::Capsule capsule{{{x, 0.3001, z}, {x, 1.5001, z}}, 0.3};
+				const auto result = spk::CharacterMotor::step(scene, capsule, {}, {{1, 0, 0}, false}, {0, true}, 1.0 / 60.0);
+				ASSERT_EQ(result.status, spk::CharacterMotor::Status::Complete);
+				ASSERT_TRUE(result.state.grounded);
+			}
+			samples.push_back(micros(Clock::now() - start));
+		}
+		std::cout << "independent_motors=" << count << '\n';
+		report("motor batch", std::move(samples));
+	}
 }
