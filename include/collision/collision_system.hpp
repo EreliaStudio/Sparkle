@@ -46,6 +46,7 @@ namespace spk
 		enum class Status
 		{
 			Complete,
+			IncompleteCoverage,
 			Unsupported,
 			Indeterminate
 		};
@@ -54,9 +55,34 @@ namespace spk
 		{
 			Status status = Status::Complete;
 			std::optional<Hit> hit;
+			bool coverageComplete = true;
 		};
 
 		using Region = std::variant<Geometry::Sphere, Geometry::Capsule, Geometry::OrientedBox>;
+
+		class Coverage
+		{
+		public:
+			virtual ~Coverage() = default;
+			[[nodiscard]] virtual bool coversRay(const Geometry::Ray &ray) const = 0;
+			[[nodiscard]] virtual bool coversRegion(const Region &region) const = 0;
+		};
+
+		// Owner-thread source; nullptr means not bound. Snapshots must not
+		// retain live mutable ECS or chunk pointers.
+		class CoverageSource : public System,
+							   public Registry<CoverageSource, EngineHeadless *>::Object
+		{
+		protected:
+			explicit CoverageSource(const std::string &name) :
+				System(name)
+			{
+			}
+
+		public:
+			~CoverageSource() override = default;
+			[[nodiscard]] virtual std::shared_ptr<const Coverage> captureCoverage() const = 0;
+		};
 
 		struct OverlapHit
 		{
@@ -68,12 +94,14 @@ namespace spk
 		{
 			Status status = Status::Complete;
 			std::vector<OverlapHit> hitContainer;
+			bool coverageComplete = true;
 		};
 
 		struct AllHits
 		{
 			Status status = Status::Complete;
 			std::vector<Hit> hitContainer;
+			bool coverageComplete = true;
 		};
 
 	private:
@@ -105,6 +133,7 @@ namespace spk
 		private:
 			friend class CollisionSystem;
 			std::shared_ptr<const std::vector<Proxy>> _proxyContainer;
+			std::vector<std::shared_ptr<const Coverage>> _coverageContainer;
 			std::uint64_t _world = 0;
 			std::uint64_t _stamp = 0;
 			std::size_t _meshCookCount = 0;
@@ -114,6 +143,8 @@ namespace spk
 			[[nodiscard]] static std::optional<Region> _worldRegion(const Proxy &proxy);
 			[[nodiscard]] static Geometry::Contact _overlapMesh(const Region &region, const Proxy &mesh);
 			[[nodiscard]] const Proxy *_find(Key key) const;
+			[[nodiscard]] bool _covers(const Geometry::Ray &ray) const;
+			[[nodiscard]] bool _covers(const Region &region) const;
 
 		public:
 			[[nodiscard]] std::uint64_t stamp() const noexcept;

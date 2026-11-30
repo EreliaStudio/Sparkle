@@ -1,0 +1,84 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+
+#include "collision/collision_system.hpp"
+#include "collision/sphere_collider.hpp"
+#include "engine/engine_headless.hpp"
+#include "engine/entity3d.hpp"
+
+namespace
+{
+	class CoverageSource final : public spk::CollisionSystem::CoverageSource
+	{
+	private:
+		class Snapshot final : public spk::CollisionSystem::Coverage
+		{
+		private:
+			bool _available;
+
+		public:
+			explicit Snapshot(bool available) :
+				_available(available)
+			{
+			}
+
+			bool coversRay(const spk::Geometry::Ray &) const override
+			{
+				return _available;
+			}
+
+			bool coversRegion(const spk::CollisionSystem::Region &) const override
+			{
+				return _available;
+			}
+		};
+
+	public:
+		bool available = false;
+
+		CoverageSource() :
+			spk::CollisionSystem::CoverageSource("Test coverage")
+		{
+		}
+
+		std::shared_ptr<const spk::CollisionSystem::Coverage> captureCoverage() const override
+		{
+			return std::make_shared<const Snapshot>(available);
+		}
+	};
+}
+
+TEST(CollisionCoverageTest, UnknownCoverageIsNotAConfirmedMissAndOldViewsRetainFacts)
+{
+	spk::EngineHeadless engine;
+	auto &source = engine.addSystem<CoverageSource>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const auto old = collision.capture();
+	const spk::Geometry::Ray ray({}, {1, 0, 0}, 3);
+	EXPECT_EQ(old.raycast(ray).status, spk::CollisionSystem::Status::IncompleteCoverage);
+	EXPECT_FALSE(old.raycast(ray).coverageComplete);
+	EXPECT_FALSE(old.raycastAll(ray).coverageComplete);
+	EXPECT_FALSE(old.raycastAny(ray).coverageComplete);
+	EXPECT_FALSE(old.overlap(spk::Geometry::Sphere{{}, 1}).coverageComplete);
+	source.available = true;
+	const auto current = collision.capture();
+	EXPECT_EQ(current.raycast(ray).status, spk::CollisionSystem::Status::Complete);
+	EXPECT_TRUE(current.raycast(ray).coverageComplete);
+	EXPECT_FALSE(current.raycast(ray).hit);
+	EXPECT_FALSE(old.raycast(ray).coverageComplete);
+}
+
+TEST(CollisionCoverageTest, KnownHitIsRetainedButCoverageRemainsIncomplete)
+{
+	spk::EngineHeadless engine;
+	(void)engine.addSystem<CoverageSource>();
+	spk::Entity3D actor("Actor");
+	engine.addEntity(&actor);
+	(void)actor.addComponent<spk::SphereCollider>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const auto result = collision.capture().raycastAny(spk::Geometry::Ray({-2, 0, 0}, {1, 0, 0}, 4));
+	EXPECT_TRUE(result.hit);
+	EXPECT_EQ(result.status, spk::CollisionSystem::Status::IncompleteCoverage);
+	EXPECT_FALSE(result.coverageComplete);
+}

@@ -273,7 +273,6 @@ namespace spk::Geometry
 			return std::isfinite(best.distance) ? std::optional<PointPair>{best} : std::nullopt;
 		}
 
-
 		[[nodiscard]] bool valid(const Triangle &triangle)
 		{
 			return finite(triangle.a) && finite(triangle.b) && finite(triangle.c);

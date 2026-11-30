@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "engine/transform3d.hpp"
+#include "geometry/bounds.hpp"
 #include "math/matrix.hpp"
 
 namespace spk
@@ -31,6 +32,10 @@ namespace spk
 			if (a == CollisionSystem::Status::Indeterminate || b == CollisionSystem::Status::Indeterminate)
 			{
 				return CollisionSystem::Status::Indeterminate;
+			}
+			if (a == CollisionSystem::Status::IncompleteCoverage || b == CollisionSystem::Status::IncompleteCoverage)
+			{
+				return CollisionSystem::Status::IncompleteCoverage;
 			}
 			if (a == CollisionSystem::Status::Unsupported || b == CollisionSystem::Status::Unsupported)
 			{
@@ -213,6 +218,14 @@ namespace spk
 		}
 		View view;
 		view._proxyContainer = std::move(proxies);
+		const auto &sources = Registry<CoverageSource, EngineHeadless *>::instance().elements(engine());
+		for (const auto *source : sources)
+		{
+			if (auto coverage = source->captureCoverage())
+			{
+				view._coverageContainer.push_back(std::move(coverage));
+			}
+		}
 		view._world = _world;
 		view._stamp = ++_stamp;
 		view._meshCookCount = meshCookCount;
@@ -271,6 +284,20 @@ namespace spk
 	std::size_t CollisionSystem::View::meshCookCount() const noexcept
 	{
 		return _meshCookCount;
+	}
+
+	bool CollisionSystem::View::_covers(const Geometry::Ray &ray) const
+	{
+		return std::all_of(_coverageContainer.begin(), _coverageContainer.end(), [&](const auto &coverage) {
+			return coverage->coversRay(ray);
+		});
+	}
+
+	bool CollisionSystem::View::_covers(const Region &region) const
+	{
+		return std::all_of(_coverageContainer.begin(), _coverageContainer.end(), [&](const auto &coverage) {
+			return coverage->coversRegion(region);
+		});
 	}
 
 	bool CollisionSystem::View::_accept(const Proxy &proxy, const Filter &filter)
@@ -368,6 +395,11 @@ namespace spk
 		{
 			return {Status::Indeterminate};
 		}
+		result.coverageComplete = _covers(ray);
+		if (!result.coverageComplete)
+		{
+			result.status = Status::IncompleteCoverage;
+		}
 		for (const auto &proxy : *_proxyContainer)
 		{
 			if (!_accept(proxy, filter))
@@ -395,6 +427,11 @@ namespace spk
 		if (!_proxyContainer)
 		{
 			return {Status::Indeterminate};
+		}
+		result.coverageComplete = _covers(ray);
+		if (!result.coverageComplete)
+		{
+			result.status = Status::IncompleteCoverage;
 		}
 		for (const auto &proxy : *_proxyContainer)
 		{
@@ -424,6 +461,11 @@ namespace spk
 		{
 			return {Status::Indeterminate};
 		}
+		result.coverageComplete = _covers(ray);
+		if (!result.coverageComplete)
+		{
+			result.status = Status::IncompleteCoverage;
+		}
 		for (const auto &proxy : *_proxyContainer)
 		{
 			if (!_accept(proxy, filter))
@@ -434,7 +476,7 @@ namespace spk
 			if (candidate.hit)
 			{
 				// Existence does not require the hit to be the closest.
-				return {Status::Complete, candidate.hit};
+				return {result.coverageComplete ? Status::Complete : Status::IncompleteCoverage, candidate.hit, result.coverageComplete};
 			}
 			result.status = combine(result.status, candidate.status);
 		}
@@ -490,7 +532,6 @@ namespace spk
 		return std::visit(convert, proxy.shape);
 	}
 
-
 	Geometry::Contact CollisionSystem::View::_overlapMesh(const Region &region, const Proxy &mesh)
 	{
 		using ContactStatus = Geometry::Contact::Status;
@@ -521,59 +562,8 @@ namespace spk
 			}
 		};
 		const auto local = std::visit(toLocal, region);
-		const auto boundsOf = [](const auto &shape) -> std::optional<Geometry::AxisAlignedBox> {
-			using Shape = std::decay_t<decltype(shape)>;
-			Vector minimum;
-			Vector maximum;
-			if constexpr (std::is_same_v<Shape, Geometry::Sphere>)
-			{
-				if (!std::isfinite(shape.radius) || shape.radius <= 0.0)
-				{
-					return std::nullopt;
-				}
-				const Vector extent{shape.radius, shape.radius, shape.radius};
-				minimum = shape.center - extent;
-				maximum = shape.center + extent;
-			}
-			else if constexpr (std::is_same_v<Shape, Geometry::Capsule>)
-			{
-				if (!std::isfinite(shape.radius) || shape.radius <= 0.0)
-				{
-					return std::nullopt;
-				}
-				const Vector extent{shape.radius, shape.radius, shape.radius};
-				minimum = Vector{std::min(shape.spine.start.x, shape.spine.end.x), std::min(shape.spine.start.y, shape.spine.end.y), std::min(shape.spine.start.z, shape.spine.end.z)} - extent;
-				maximum = Vector{std::max(shape.spine.start.x, shape.spine.end.x), std::max(shape.spine.start.y, shape.spine.end.y), std::max(shape.spine.start.z, shape.spine.end.z)} + extent;
-			}
-			else
-			{
-				if (!finite(shape.halfExtents) || shape.halfExtents.x <= 0.0 || shape.halfExtents.y <= 0.0 || shape.halfExtents.z <= 0.0)
-				{
-					return std::nullopt;
-				}
-				for (const auto &axis : shape.axis)
-				{
-					if (!finite(axis) || std::abs(std::hypot(axis.x, axis.y, axis.z) - 1.0) > 1e-8)
-					{
-						return std::nullopt;
-					}
-				}
-				if (std::abs(shape.axis[0].dot(shape.axis[1])) > 1e-8 || std::abs(shape.axis[0].dot(shape.axis[2])) > 1e-8 || std::abs(shape.axis[1].dot(shape.axis[2])) > 1e-8)
-				{
-					return std::nullopt;
-				}
-				const Vector extent{
-					std::abs(shape.axis[0].x) * shape.halfExtents.x + std::abs(shape.axis[1].x) * shape.halfExtents.y + std::abs(shape.axis[2].x) * shape.halfExtents.z,
-					std::abs(shape.axis[0].y) * shape.halfExtents.x + std::abs(shape.axis[1].y) * shape.halfExtents.y + std::abs(shape.axis[2].y) * shape.halfExtents.z,
-					std::abs(shape.axis[0].z) * shape.halfExtents.x + std::abs(shape.axis[1].z) * shape.halfExtents.y + std::abs(shape.axis[2].z) * shape.halfExtents.z};
-				minimum = shape.center - extent;
-				maximum = shape.center + extent;
-			}
-			if (!finite(minimum) || !finite(maximum))
-			{
-				return std::nullopt;
-			}
-			return Geometry::AxisAlignedBox{minimum, maximum};
+		const auto boundsOf = [](const auto &shape) {
+			return Geometry::BoundsAlgorithm::bounds(shape);
 		};
 		const auto bounds = std::visit(boundsOf, local);
 		if (!bounds)
@@ -673,6 +663,18 @@ namespace spk
 		if (!_proxyContainer)
 		{
 			return {Status::Indeterminate};
+		}
+		const auto validate = [](const auto &shape) {
+			return Geometry::BoundsAlgorithm::bounds(shape).has_value();
+		};
+		if (!std::visit(validate, region))
+		{
+			return {Status::Indeterminate};
+		}
+		result.coverageComplete = _covers(region);
+		if (!result.coverageComplete)
+		{
+			result.status = Status::IncompleteCoverage;
 		}
 		for (const auto &proxy : *_proxyContainer)
 		{
