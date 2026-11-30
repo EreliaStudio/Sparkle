@@ -1,6 +1,7 @@
 #pragma once
 
 #include <coroutine>
+#include <type_traits>
 #include <functional>
 #include <optional>
 #include <utility>
@@ -10,6 +11,12 @@
 namespace spk
 {
 	class WorkerPool;
+
+	struct RoutineControl
+	{
+		std::coroutine_handle<> active;
+		std::function<void()> wake;
+	};
 
 	template <typename T>
 	struct RoutineResult
@@ -66,11 +73,82 @@ namespace spk
 			}
 		};
 
+			template <typename U>
+		class ChildAwaiter
+		{
+			Routine<U> _child;
+			RoutineControl &_control;
+
+		public:
+			ChildAwaiter(Routine<U> child, RoutineControl &control) :
+				_child(std::move(child)),
+				_control(control)
+			{
+			}
+
+			bool await_ready() const noexcept
+			{
+				return false;
+			}
+
+			std::coroutine_handle<> await_suspend(std::coroutine_handle<> parent)
+			{
+				if (!_child._handle)
+				{
+					throw Exception("Cannot await an empty routine");
+				}
+				auto &promise = _child._handle.promise();
+				promise.control = &_control;
+				promise.continuation = parent;
+				_control.active = _child._handle;
+				return _child._handle;
+			}
+
+			U await_resume()
+			{
+				auto &promise = _child._handle.promise();
+				if (promise.failure)
+				{
+					std::rethrow_exception(promise.failure);
+				}
+				if constexpr (!std::is_void_v<U>)
+				{
+					return std::move(*promise.result);
+				}
+			}
+		};
+
 	public:
+		using Result = T;
+
 		struct promise_type : RoutineResult<T>
 		{
-			std::function<void()> wake;
+			RoutineControl *control = nullptr;
+			std::coroutine_handle<> continuation;
 			std::exception_ptr failure;
+
+			struct FinalAwaiter
+			{
+				bool await_ready() const noexcept
+				{
+					return false;
+				}
+
+				std::coroutine_handle<> await_suspend(std::coroutine_handle<promise_type> handle) const noexcept
+				{
+					auto &promise = handle.promise();
+					if (promise.continuation)
+					{
+						promise.control->active = promise.continuation;
+						return promise.continuation;
+					}
+					return std::noop_coroutine();
+				}
+
+				void await_resume() const noexcept
+				{
+				}
+			};
 
 			Routine get_return_object()
 			{
@@ -82,7 +160,7 @@ namespace spk
 				return {};
 			}
 
-			std::suspend_always final_suspend() noexcept
+			FinalAwaiter final_suspend() noexcept
 			{
 				return {};
 			}
@@ -92,15 +170,23 @@ namespace spk
 				failure = std::current_exception();
 			}
 
+			template <typename U>
+			auto await_transform(Routine<U> child)
+			{
+				return ChildAwaiter<U>(std::move(child), *control);
+			}
+
 			template <typename TAnswer>
 			auto await_transform(TAnswer answer)
 			{
-				return Awaiter<TAnswer>(std::move(answer), wake);
+				return Awaiter<TAnswer>(std::move(answer), control->wake);
 			}
 		};
 
 	private:
 		friend class WorkerPool;
+		template <typename>
+		friend class Routine;
 		using Handle = std::coroutine_handle<promise_type>;
 		Handle _handle;
 

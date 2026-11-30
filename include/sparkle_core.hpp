@@ -89,6 +89,7 @@
 #include "system/argument_parser.hpp"
 #include "system/services.hpp"
 #include "system/translator.hpp"
+#include "threading/routine.hpp"
 #include "threading/task.hpp"
 #include "threading/task_group.hpp"
 #include "threading/worker_pool.hpp"

@@ -122,3 +122,34 @@ TEST(WorkerPoolRoutine, DestructionSettlesSuspendedAnswer)
 	task.validate(3);
 	EXPECT_EQ(resumptions, 0);
 }
+
+TEST(WorkerPoolRoutine, CallableReturningCoroutineUsesSameSubmissionPath)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool, value = 21]() -> spk::Routine<int> {
+		auto child = pool.submit([value] {
+			return value * 2;
+		});
+		co_return co_await child;
+	});
+	EXPECT_EQ(answer.get(), 42);
+}
+
+TEST(WorkerPoolRoutine, ComposedRoutineSuspendsWithoutExtraWorker)
+{
+	spk::WorkerPool pool(1);
+	auto answer = pool.submit([&pool]() -> spk::Routine<int> {
+		co_return (co_await nested(pool, 20)) + 2;
+	});
+	EXPECT_EQ(answer.get(), 42);
+}
+
+TEST(WorkerPoolRoutine, PreparedTaskSupportsSuspension)
+{
+	spk::WorkerPool pool(1);
+	spk::Task<int> task;
+	auto answer = task.answer();
+	auto submitted = pool.submit(std::move(task), nested(pool, 21));
+	EXPECT_EQ(answer.get(), 42);
+	EXPECT_EQ(submitted.get(), 42);
+}

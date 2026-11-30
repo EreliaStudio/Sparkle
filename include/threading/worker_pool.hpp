@@ -3,6 +3,7 @@
 #include <concepts>
 #include <condition_variable>
 #include <cstdint>
+#include <iterator>
 #include <list>
 #include <mutex>
 #include <cstddef>
@@ -28,19 +29,8 @@ namespace spk
 		class Job
 		{
 		private:
-			virtual void _execute() noexcept = 0;
-			virtual bool _resume(std::function<void()>)
-			{
-				_execute();
-				return true;
-			}
-			virtual bool _isRoutine() const noexcept
-			{
-				return false;
-			}
-			virtual void _cancel(std::exception_ptr) noexcept
-			{
-			}
+			virtual bool _resume(std::function<void()> wake) = 0;
+			virtual void _cancel(std::exception_ptr error) noexcept = 0;
 
 			enum class Phase
 			{
@@ -62,94 +52,61 @@ namespace spk
 		};
 
 	private:
-		template <typename TResult>
-			requires(std::movable<TResult> || std::is_void_v<TResult>)
-		class TaskJob final : public Job, private Task<TResult>
+		template <typename T>
+		struct OperationTraits
 		{
-		private:
-			std::move_only_function<TResult()> _operation;
-
-			void _execute() noexcept override
-			{
-				try
-				{
-					if constexpr (std::is_void_v<TResult>)
-					{
-						_operation();
-						this->validate();
-					}
-					else
-					{
-						this->validate(_operation());
-					}
-				} catch (...)
-				{
-					try
-					{
-						this->fail(std::current_exception());
-					} catch (...)
-					{
-						std::terminate();
-					}
-				}
-			}
-
-		public:
-			template <typename TOperation>
-				requires std::invocable<std::decay_t<TOperation> &> &&
-						 std::convertible_to<
-							 std::invoke_result_t<std::decay_t<TOperation> &>,
-							 TResult>
-			explicit TaskJob(TOperation &&operation) :
-				_operation(std::forward<TOperation>(operation))
-			{
-			}
-
-			template <typename TOperation>
-				requires std::invocable<std::decay_t<TOperation> &> &&
-							 std::convertible_to<
-								 std::invoke_result_t<std::decay_t<TOperation> &>,
-								 TResult>
-			TaskJob(
-				Task<TResult> &&task,
-				TOperation &&operation) :
-				Task<TResult>(std::move(task)),
-				_operation(std::forward<TOperation>(operation))
-			{
-			}
-
-			[[nodiscard]] typename Task<TResult>::Answer answer() const
-			{
-				return Task<TResult>::answer();
-			}
+			using Result = T;
+			static constexpr bool routine = false;
 		};
 
-		template <typename TOperation>
-		using OperationResult = std::remove_cvref_t<
-			std::invoke_result_t<
-				std::decay_t<TOperation> &>>;
+		template <typename T>
+		struct OperationTraits<Routine<T>>
+		{
+			using Result = T;
+			static constexpr bool routine = true;
+		};
+
+		template <typename F>
+		using Operation = OperationTraits<std::remove_cvref_t<std::invoke_result_t<std::decay_t<F> &>>>;
+
+		template <typename T, typename F>
+		static Routine<T> _adapt(F operation)
+		{
+			if constexpr (Operation<F>::routine)
+			{
+				if constexpr (std::is_void_v<T>)
+				{
+					co_await std::invoke(operation);
+					co_return;
+				}
+				else
+				{
+					co_return co_await std::invoke(operation);
+				}
+			}
+			else if constexpr (std::is_void_v<T>)
+			{
+				std::invoke(operation);
+				co_return;
+			}
+			else
+			{
+				co_return std::invoke(operation);
+			}
+		}
 
 		template <typename T>
 		class RoutineJob final : public Job
 		{
+			RoutineControl _control;
 			Routine<T> _routine;
 			Task<T> _task;
-
-			void _execute() noexcept override
-			{
-				std::terminate();
-			}
-
-			bool _isRoutine() const noexcept override
-			{
-				return true;
-			}
 
 			bool _resume(std::function<void()> wake) override
 			{
 				auto handle = _routine._handle;
-				handle.promise().wake = std::move(wake);
-				handle.resume();
+				_control.wake = std::move(wake);
+				_control.active.resume();
 				if (!handle.done())
 				{
 					return false;
@@ -185,9 +142,12 @@ namespace spk
 			}
 
 		public:
-			explicit RoutineJob(Routine<T> routine) :
-				_routine(std::move(routine))
+			RoutineJob(Task<T> task, Routine<T> routine) :
+				_routine(std::move(routine)),
+				_task(std::move(task))
 			{
+				_control.active = _routine._handle;
+				_routine._handle.promise().control = &_control;
 			}
 
 			auto answer() const
@@ -299,7 +259,7 @@ namespace spk
 					bool done = true;
 					try
 					{
-						done = job->_resume(job->_isRoutine() ? callback(job) : std::function<void()>{});
+						done = job->_resume(callback(job));
 					} catch (...)
 					{
 						job->_cancel(std::current_exception());
@@ -325,6 +285,7 @@ namespace spk
 			}
 		};
 
+		inline static thread_local const Scheduler *_currentScheduler = nullptr;
 		std::shared_ptr<Scheduler> _scheduler = std::make_shared<Scheduler>();
 		std::vector<std::jthread> _workers;
 
@@ -353,7 +314,9 @@ namespace spk
 			{
 				_workers.emplace_back(
 					[scheduler = _scheduler](std::stop_token stopToken) {
+						_currentScheduler = scheduler.get();
 						scheduler->run(stopToken);
+						_currentScheduler = nullptr;
 					});
 			}
 		}
@@ -381,49 +344,40 @@ namespace spk
 			{
 				throw Exception("Cannot submit an empty routine");
 			}
-			auto job = std::make_shared<RoutineJob<T>>(std::move(routine));
+			return submit(Task<T>{}, std::move(routine));
+		}
+
+		template <typename T>
+		[[nodiscard]] typename Task<T>::Answer submit(Task<T> task, Routine<T> routine)
+		{
+			if (!routine._handle)
+			{
+				throw Exception("Cannot submit an empty routine");
+			}
+			auto job = std::make_shared<RoutineJob<T>>(std::move(task), std::move(routine));
 			auto answer = job->answer();
 			_scheduler->publish(std::move(job));
 			return answer;
 		}
 
-		template <typename TResult, typename TOperation>
-			requires(std::movable<TResult> || std::is_void_v<TResult>) &&
-					std::invocable<std::decay_t<TOperation> &> &&
-					std::convertible_to<
-						std::invoke_result_t<std::decay_t<TOperation> &>,
-						TResult>
-		[[nodiscard]] typename Task<TResult>::Answer submit(
-			Task<TResult> &&task,
-			TOperation &&operation)
+		template <typename T, typename F>
+			requires std::invocable<std::decay_t<F> &> && std::convertible_to<typename Operation<F>::Result, T>
+		[[nodiscard]] typename Task<T>::Answer submit(Task<T> &&task, F &&operation)
 		{
-			auto job =
-				std::make_shared<TaskJob<TResult>>(
-					std::move(task),
-					std::forward<TOperation>(operation));
-			auto answer = job->answer();
-
-			_scheduler->publish(std::move(job));
-
-			return answer;
+			return submit(std::move(task), _adapt<T>(std::forward<F>(operation)));
 		}
 
-		template <typename TOperation>
-			requires std::invocable<std::decay_t<TOperation> &> &&
-					 (std::movable<OperationResult<TOperation>> || std::is_void_v<OperationResult<TOperation>>)
-		[[nodiscard]] auto submit(TOperation &&operation)
+		template <typename F>
+			requires std::invocable<std::decay_t<F> &>
+		[[nodiscard]] auto submit(F &&operation)
 		{
-			using TResult =
-				OperationResult<TOperation>;
+			using T = typename Operation<F>::Result;
+			return submit(_adapt<T>(std::forward<F>(operation)));
+		}
 
-			auto task =
-				std::make_shared<TaskJob<TResult>>(
-					std::forward<TOperation>(operation));
-			auto answer = task->answer();
-
-			_scheduler->publish(std::move(task));
-
-			return answer;
+		[[nodiscard]] bool isWorkerThread() const noexcept
+		{
+			return _currentScheduler == _scheduler.get();
 		}
 
 		[[nodiscard]] std::size_t workerCount() const noexcept
