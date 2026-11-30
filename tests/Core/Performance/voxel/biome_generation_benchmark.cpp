@@ -77,8 +77,11 @@ namespace
 
 	using PassTimings = std::map<std::string, std::vector<double>>;
 
-	void collectPassTimings(PassTimings &timings, const spk::Profiler::TimeMeasurementSummaries &before,
-		const spk::Profiler::TimeMeasurementSummaries &after, std::size_t sampleIndex)
+	void collectPassTimings(
+		PassTimings &timings,
+		const spk::Profiler::TimeMeasurementSummaries &before,
+		const spk::Profiler::TimeMeasurementSummaries &after,
+		std::size_t sampleIndex)
 	{
 		for (const auto &[name, summary] : after)
 		{
@@ -252,11 +255,13 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 		}
 		spk::WorkerPool pool(count);
 		std::vector<double> timings;
+		PassTimings passTimings;
 		for (int repeat = 0; repeat < 3; ++repeat)
 		{
 			generator.flush();
 			std::vector<spk::Task<std::optional<Chunk>>::Answer> answers;
 			answers.reserve(coordinates.size());
+			const auto before = generator.profiler().timeMeasurementSummaries();
 			const auto start = Clock::now();
 			for (const auto &coordinate : coordinates)
 			{
@@ -267,6 +272,7 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 				answer.wait();
 			}
 			timings.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+			collectPassTimings(passTimings, before, generator.profiler().timeMeasurementSummaries(), timings.size() - 1);
 			for (std::size_t i = 0; i < answers.size(); ++i)
 			{
 				const auto &result = answers[i].get();
@@ -282,6 +288,11 @@ TEST(VoxelGenerationBenchmark, ParallelWorkerScaling)
 			}
 		}
 		const auto mean = std::accumulate(timings.begin(), timings.end(), 0.0) / timings.size();
+		for (const auto &[name, samples] : passTimings)
+		{
+			const auto work = std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size();
+			std::cout << "[WorkerScaling] workers=" << count << " | pass=" << name << " | accumulated active=" << work << " ms/batch\\n";
+		}
 		if (count == 1)
 		{
 			baseline = mean;

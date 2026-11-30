@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -146,6 +147,7 @@ namespace
 	{
 		spk::Profiler profiler;
 		auto &measurement = profiler.timeMeasurement("manual");
+		const auto start = spk::Chronometer::Clock::now();
 		{
 			spk::Profiler::TimeMeasurement::Scope scope(measurement);
 			std::this_thread::sleep_for(2ms);
@@ -161,6 +163,7 @@ namespace
 		}
 		EXPECT_EQ(measurement.summary().nbSample, 1u);
 		EXPECT_GE(measurement.summary().total, 4ms);
+		EXPECT_GE(spk::Chronometer::Clock::now() - start - measurement.summary().total, 30ms);
 	}
 
 	TEST(ProfilerTest, TimeMeasurementConcurrentScopesAndSnapshots)
@@ -198,9 +201,25 @@ namespace
 		pool.submit([&] {
 			EXPECT_FALSE(measurement.isRunning());
 			EXPECT_EQ(measurement.summary().nbSample, 0u);
-		}).get();
+			})
+			.get();
 		gate.validate();
 		answer.get();
+		EXPECT_EQ(measurement.summary().nbSample, 1u);
+	}
+
+	TEST(ProfilerTest, TimeMeasurementScopePublishesWhenUnwinding)
+	{
+		spk::Profiler profiler;
+		auto &measurement = profiler.timeMeasurement("exception");
+		EXPECT_THROW(
+			{
+				spk::Profiler::TimeMeasurement::Scope scope(measurement);
+				scope.pause();
+				throw std::runtime_error("failed");
+			},
+			std::runtime_error);
+		EXPECT_FALSE(measurement.isRunning());
 		EXPECT_EQ(measurement.summary().nbSample, 1u);
 	}
 
