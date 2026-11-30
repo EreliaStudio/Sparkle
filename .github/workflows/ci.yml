@@ -213,7 +213,8 @@ jobs:
           $zstd = (Get-Command zstd.exe -ErrorAction Stop).Source
           $tarArchive = Join-Path $env:RUNNER_TEMP "llvm-asan-$version.tar"
           Write-Host "Decompressing $archive with $zstd"
-          & $zstd -d -f $archive -o $tarArchive
+          # LLVM uses a 1 GiB Zstandard window; the CLI defaults to 128 MiB.
+          & $zstd -d --long=30 -f $archive -o $tarArchive
           if ($LASTEXITCODE -ne 0) { throw 'LLVM Zstandard decompression failed' }
           Write-Host "Extracting $tarArchive"
           & "$env:SystemRoot/System32/tar.exe" -xf $tarArchive -C $destination
