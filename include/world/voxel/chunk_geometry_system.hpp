@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <limits>
@@ -236,6 +237,9 @@ namespace spk::World::Voxel
 		std::map<Coordinate, Tracked> _trackedCollection;
 		std::set<Coordinate> _dirtyContainer;
 		std::uint64_t _revision = 0;
+		inline static std::atomic_uint64_t _nextIdentity{1};
+		const std::uint64_t _identity = _nextIdentity.fetch_add(1, std::memory_order_relaxed);
+		std::uint64_t _epoch = 0;
 		spk::Voxel::Occlusion::Cache _occlusionCache;
 		Statistics _lastStatistics;
 
@@ -292,6 +296,7 @@ namespace spk::World::Voxel
 
 		void _mark(const Coordinate &coordinate)
 		{
+			++_epoch;
 			_invalidate(coordinate);
 			constexpr auto min = std::numeric_limits<std::int32_t>::min();
 			constexpr auto max = std::numeric_limits<std::int32_t>::max();
@@ -323,6 +328,7 @@ namespace spk::World::Voxel
 
 		void _abandon()
 		{
+			++_epoch;
 			_edition.resign();
 			_removal.resign();
 			_collectionDestruction.resign();
@@ -406,6 +412,7 @@ namespace spk::World::Voxel
 					throw spk::Exception("Voxel collection already has a geometry system");
 				}
 			}
+			++_epoch;
 			_policy.emplace(definitions);
 			_collection = &collection;
 			_products = products;
@@ -441,6 +448,16 @@ namespace spk::World::Voxel
 				}
 			}
 			_abandon();
+		}
+
+		[[nodiscard]] std::uint64_t identity() const noexcept
+		{
+			return _identity;
+		}
+
+		[[nodiscard]] std::uint64_t epoch() const noexcept
+		{
+			return _epoch;
 		}
 
 		[[nodiscard]] const Collection *collection() const noexcept
@@ -518,6 +535,7 @@ namespace spk::World::Voxel
 				statistics.bakeTime += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start);
 				++statistics.chunks;
 				next.revision = ++_revision;
+				++_epoch;
 				tracked.collider->setCenter({});
 				tracked.collider->setOrientation(Quaternion::identity());
 				tracked.collider->setMode(spk::Collider::Mode::Solid);
