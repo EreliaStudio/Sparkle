@@ -70,6 +70,8 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "file_utils.hpp"
+#include "geometry/intersection.hpp"
+#include "geometry/ray.hpp"
 #include "geometry/triangle_mesh.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
