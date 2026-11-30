@@ -180,11 +180,7 @@ namespace spk::Geometry
 			{
 				return {Status::Indeterminate};
 			}
-			if (distance > radius)
-			{
-				return {Status::Separated};
-			}
-			Contact result{distance == radius ? Status::Touching : Status::Penetrating};
+			Contact result{distance > radius ? Status::Separated : (distance == radius ? Status::Touching : Status::Penetrating)};
 			if (distance == 0.0)
 			{
 				// Coincident closest points establish overlap but do not
@@ -194,8 +190,10 @@ namespace spk::Geometry
 			result.normal = delta / Vector{distance, distance, distance};
 			result.firstPoint = first - multiply(result.normal, firstRadius);
 			result.secondPoint = second + multiply(result.normal, secondRadius);
-			result.penetration = radius - distance;
-			result.penetrationValid = true;
+			result.penetration = std::max(0.0, radius - distance);
+			result.penetrationValid = distance <= radius;
+			result.separation = std::max(0.0, distance - radius);
+			result.separationValid = distance >= radius;
 			result.normalValid = true;
 			result.witnessValid = finite(result.firstPoint) && finite(result.secondPoint);
 			return result;

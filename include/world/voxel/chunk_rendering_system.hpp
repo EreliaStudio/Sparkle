@@ -226,7 +226,7 @@ namespace spk::World::Voxel
 			for (auto *source : sources)
 			{
 				auto *candidate = dynamic_cast<typename ChunkType::GeometrySystem *>(source);
-				if (candidate != nullptr && candidate->collection() == _collection && candidate->products() == ChunkType::GeometrySystem::Products::PhysicalAndVisual)
+				if (candidate != nullptr && candidate->collection() == _collection && candidate->matchesDefinitions(*_definitions) && candidate->products() == ChunkType::GeometrySystem::Products::PhysicalAndVisual)
 				{
 					publicationSystem = candidate;
 					break;

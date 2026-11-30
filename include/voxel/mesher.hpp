@@ -48,6 +48,10 @@ namespace spk::Voxel
 		public:
 			explicit PhysicalPolicy(const Definition::Registry &registry);
 			[[nodiscard]] bool sharesShadow() const noexcept;
+			[[nodiscard]] bool matches(const Definition::Registry &registry) const noexcept
+			{
+				return _source.sharesStorage(registry);
+			}
 		};
 
 		struct Products

@@ -95,6 +95,11 @@ namespace spk::Voxel
 
 		// Physical projection preserves packed IDs and replaces nonblocking
 		// definitions with air, and blocking surface opacities with one.
+		[[nodiscard]] bool sharesStorage(const Registry &other) const noexcept
+		{
+			return _data == other._data;
+		}
+
 		[[nodiscard]] bool shadowMatchesPhysical() const noexcept;
 		[[nodiscard]] Registry physicalSurfaceRegistry() const;
 	};

@@ -371,6 +371,11 @@ namespace spk::World::Voxel
 			return _collection;
 		}
 
+		[[nodiscard]] bool matchesDefinitions(const spk::Voxel::Definition::Registry &definitions) const noexcept
+		{
+			return _policy && _policy->matches(definitions);
+		}
+
 		[[nodiscard]] Products products() const noexcept
 		{
 			return _products;

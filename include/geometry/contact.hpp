@@ -39,6 +39,8 @@ namespace spk::Geometry
 		bool complete = true;
 		std::optional<std::size_t> firstFeature;
 		std::optional<std::size_t> secondFeature;
+		double separation = 0.0;
+		bool separationValid = false;
 
 		[[nodiscard]] bool overlaps() const noexcept
 		{
