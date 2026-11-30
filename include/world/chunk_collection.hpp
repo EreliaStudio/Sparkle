@@ -107,6 +107,7 @@ namespace spk::World
 		Entity3D _root;
 		Container _chunks;
 		EditionProvider _editionProvider;
+		EditionProvider _removalProvider;
 
 	public:
 		explicit ChunkCollection(const std::string &name = "Chunk collection") :
@@ -165,6 +166,24 @@ namespace spk::World
 			return _editionProvider.subscribe(std::move(callback));
 		}
 
+		// Separate removal signal preserves the existing edition contract.
+		[[nodiscard]] EditionContract subscribeToChunkRemoval(EditionCallback callback)
+		{
+			return _removalProvider.subscribe(std::move(callback));
+		}
+
+		[[nodiscard]] ChunkEntry *tryGetEntry(const ChunkCoordinate &coordinate) noexcept
+		{
+			const auto found = _chunks.find(coordinate);
+			return found == _chunks.end() ? nullptr : &found->second;
+		}
+
+		[[nodiscard]] const ChunkEntry *tryGetEntry(const ChunkCoordinate &coordinate) const noexcept
+		{
+			const auto found = _chunks.find(coordinate);
+			return found == _chunks.end() ? nullptr : &found->second;
+		}
+
 		void addChunk(const ChunkCoordinate &coordinate, TChunk chunk)
 		{
 			if (auto it = _chunks.find(coordinate); it != _chunks.end())
@@ -192,7 +211,12 @@ namespace spk::World
 		[[nodiscard]] bool removeChunk(const ChunkCoordinate &coordinate)
 		{
 			auto entry = _chunks.extract(coordinate);
-			return !entry.empty();
+			if (entry.empty())
+			{
+				return false;
+			}
+			_removalProvider.trigger(coordinate);
+			return true;
 		}
 
 		void clear()

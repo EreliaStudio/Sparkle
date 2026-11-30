@@ -122,3 +122,4 @@
 #include "world/local_chunk_requester.hpp"
 #include "world/world_observer.hpp"
 #include "world/world_streaming_system.hpp"
+#include "world/voxel/chunk_geometry_system.hpp"

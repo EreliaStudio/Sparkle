@@ -1,0 +1,119 @@
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <utility>
+
+#include "collision/collision_system.hpp"
+#include "container/json/object.hpp"
+#include "engine/engine_headless.hpp"
+#include "world/voxel/chunk_geometry_system.hpp"
+
+namespace
+{
+	using Chunk = spk::World::Voxel::Chunk<2, 2, 2>;
+	using Collection = spk::World::ChunkCollection<Chunk>;
+	using Status = spk::CollisionSystem::Status;
+
+	spk::Voxel::Definition::Registry definitions()
+	{
+		spk::Voxel::Shape::Builder shapeBuilder;
+		shapeBuilder.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
+		const auto shape = shapeBuilder.build();
+		spk::Voxel::Definition::SlotMapping slots;
+		for (const auto &slot : shape.slots())
+		{
+			slots.emplace(slot.name, spk::Voxel::Definition::Slot{slot.name});
+		}
+		spk::Voxel::Definition::Registry::Builder builder;
+		builder.add(1, spk::Voxel::Definition(shape, std::move(slots)));
+		return builder.build();
+	}
+
+	Chunk occupied()
+	{
+		Chunk chunk;
+		spk::Voxel::Volume::Builder builder({2, 2, 2});
+		builder.set({0, 0, 0}, 1);
+		chunk.setVolume(builder.build());
+		return chunk;
+	}
+}
+
+TEST(ChunkGeometrySystemTest, HeadlessPublicationEditAndUnloadRetainOldView)
+{
+	spk::EngineHeadless engine;
+	Collection collection;
+	collection.attach(engine);
+	collection.addChunk({0, 0, 0}, occupied());
+	auto &geometry = engine.addSystem<Chunk::GeometrySystem>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	geometry.bind(collection, definitions());
+	const spk::Geometry::Ray ray({0.25, 1.5, 0.5}, {0, -1, 0}, 1.25);
+	EXPECT_EQ(collision.capture().raycast(ray).status, Status::IncompleteCoverage);
+	geometry.synchronize();
+	const auto old = collision.capture();
+	const auto hit = old.raycast(ray);
+	ASSERT_EQ(hit.status, Status::Complete);
+	ASSERT_TRUE(hit.hit);
+	EXPECT_NEAR(hit.hit->intersection.distance, 0.5, 1e-12);
+	ASSERT_NE(geometry.tryGet({0, 0, 0}), nullptr);
+	const auto revision = geometry.tryGet({0, 0, 0})->revision;
+
+	collection.at({0, 0, 0}).setVolume(spk::Voxel::Volume::Builder({2, 2, 2}).build());
+	EXPECT_EQ(geometry.tryGet({0, 0, 0}), nullptr);
+	const auto pending = collision.capture().raycast(ray);
+	EXPECT_EQ(pending.status, Status::IncompleteCoverage);
+	EXPECT_FALSE(pending.hit);
+	geometry.synchronize();
+	const auto empty = collision.capture().raycast(ray);
+	EXPECT_EQ(empty.status, Status::Complete);
+	EXPECT_FALSE(empty.hit);
+	ASSERT_NE(geometry.tryGet({0, 0, 0}), nullptr);
+	EXPECT_GT(geometry.tryGet({0, 0, 0})->revision, revision);
+	EXPECT_TRUE(collection.removeChunk({0, 0, 0}));
+	EXPECT_EQ(collision.capture().raycast(ray).status, Status::IncompleteCoverage);
+	EXPECT_TRUE(old.raycast(ray).hit);
+	EXPECT_EQ(old.raycast(ray).status, Status::Complete);
+}
+
+TEST(ChunkGeometrySystemTest, SharedProductsAndNeighborInvalidation)
+{
+	spk::EngineHeadless engine;
+	Collection collection;
+	collection.attach(engine);
+	collection.addChunk({0, 0, 0}, occupied());
+	collection.addChunk({1, 0, 0}, occupied());
+	auto &geometry = engine.addSystem<Chunk::GeometrySystem>();
+	geometry.bind(collection, definitions(), Chunk::GeometrySystem::Products::PhysicalAndVisual);
+	geometry.synchronize();
+	const auto *publication = geometry.tryGet({0, 0, 0});
+	ASSERT_NE(publication, nullptr);
+	ASSERT_TRUE(publication->visual);
+	EXPECT_EQ(publication->physical.identifier(), publication->visual->depthMesh().identifier());
+	EXPECT_EQ(geometry.lastStatistics().sharedMeshes, 2u);
+	const auto revision = publication->revision;
+	EXPECT_TRUE(collection.removeChunk({1, 0, 0}));
+	EXPECT_EQ(geometry.tryGet({0, 0, 0}), nullptr);
+	geometry.synchronize();
+	ASSERT_NE(geometry.tryGet({0, 0, 0}), nullptr);
+	EXPECT_GT(geometry.tryGet({0, 0, 0})->revision, revision);
+}
+
+TEST(ChunkGeometrySystemTest, UnknownBoundaryAndExplicitUnbind)
+{
+	spk::EngineHeadless engine;
+	Collection collection;
+	collection.attach(engine);
+	collection.addChunk({0, 0, 0}, occupied());
+	auto &geometry = engine.addSystem<Chunk::GeometrySystem>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	geometry.bind(collection, definitions());
+	geometry.synchronize();
+	const auto crossing = collision.capture().raycast(spk::Geometry::Ray({0.25, 1.5, 0.5}, {0, 1, 0}, 2));
+	EXPECT_EQ(crossing.status, Status::IncompleteCoverage);
+	const auto &entry = collection.begin()->second;
+	EXPECT_NE(entry.entity().getComponent<spk::MeshCollider>(), nullptr);
+	geometry.unbind();
+	EXPECT_EQ(entry.entity().getComponent<spk::MeshCollider>(), nullptr);
+	EXPECT_EQ(collision.capture().raycast(spk::Geometry::Ray({0.25, 1.5, 0.5}, {0, 1, 0}, 2)).status, Status::Complete);
+}

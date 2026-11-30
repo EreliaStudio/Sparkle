@@ -18,6 +18,7 @@
 #include "voxel/renderer.hpp"
 #include "voxel/rendering_system.hpp"
 #include "world/chunk_collection.hpp"
+#include "world/voxel/chunk_geometry_system.hpp"
 #include "world/voxel/chunk_mesher.hpp"
 
 namespace spk::World::Voxel
@@ -220,6 +221,21 @@ namespace spk::World::Voxel
 				throw spk::Exception("Voxel chunk rendering collection is no longer attached to this Engine");
 			}
 			_track();
+			typename ChunkType::GeometrySystem *publicationSystem = nullptr;
+			const auto &sources = Registry<spk::CollisionSystem::CoverageSource, spk::EngineHeadless *>::instance().elements(engine());
+			for (auto *source : sources)
+			{
+				auto *candidate = dynamic_cast<typename ChunkType::GeometrySystem *>(source);
+				if (candidate != nullptr && candidate->collection() == _collection && candidate->products() == ChunkType::GeometrySystem::Products::PhysicalAndVisual)
+				{
+					publicationSystem = candidate;
+					break;
+				}
+			}
+			if (publicationSystem != nullptr)
+			{
+				publicationSystem->synchronize();
+			}
 			Statistics next;
 			const auto work = std::exchange(_dirty, {});
 			for (const Coordinate &coordinate : work)
@@ -234,7 +250,8 @@ namespace spk::World::Voxel
 				Mesher mesher(*_collection, coordinate);
 				mesher.attachCache(_occlusionCache);
 				const auto start = std::chrono::steady_clock::now();
-				spk::Voxel::Geometry geometry = mesher.bake(chunk.volume(), *_definitions);
+				const auto *published = publicationSystem == nullptr ? nullptr : publicationSystem->tryGet(coordinate);
+				spk::Voxel::Geometry geometry = published != nullptr && published->visual ? *published->visual : mesher.bake(chunk.volume(), *_definitions);
 				next.meshingTime += std::chrono::duration_cast<std::chrono::nanoseconds>(
 					std::chrono::steady_clock::now() - start);
 				++next.chunks;
