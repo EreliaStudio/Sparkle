@@ -2,6 +2,7 @@
 
 #include "diagnostics/profiler.hpp"
 #include "world/generator.hpp"
+#include "world/voxel/pass/strata_generation_pass.hpp"
 #include "world/voxel/prefab_distribution.hpp"
 #include <cmath>
 
@@ -12,14 +13,18 @@ namespace spk::World::Voxel
 	{
 		using Context = typename World::Generator<TChunk, TData>::Context;
 		static constexpr Vector2Int Footprint{TChunk::Size.x, TChunk::Size.z};
+		using StrataPass = Strata::GenerationPass<TChunk, TData, TData::InfluenceCapacity>;
 		struct Surface
 		{
-			const typename TData::Column &column;
+			Vector2Int column;
 			Vector2UInt local;
-			std::optional<std::int64_t> height() const
-			{
-				return column.strata->at(local)->firstEmptyAbove();
-			}
+		};
+		struct Pending
+		{
+			const BoundRule &entry;
+			Candidate candidate;
+			Surface surface;
+			double probability = 0.0;
 		};
 
 		static std::optional<Surface> _surface(const TData &data, ChunkWorldCoordinate p)
@@ -37,36 +42,68 @@ namespace spk::World::Voxel
 				return {};
 			}
 			const auto local = TChunk::worldToLocalCoordinate(p);
-			return Surface{data.column(column), {static_cast<unsigned>(local.x), static_cast<unsigned>(local.z)}};
+			return Surface{column, {static_cast<unsigned>(local.x), static_cast<unsigned>(local.z)}};
 		}
 
-		static void _place(typename TData::Column::PlacementContainer &output, const TData &data, const Rule &rule, const World::Biome &biome, const Candidate &candidate)
+		static double _probability(const TData &data, const Pending &pending)
 		{
-			const auto surface = _surface(data, candidate.position);
-			if (!surface)
+			const auto &grid = *data.column(pending.surface.column).influences;
+			const auto position = Vector2(pending.surface.local);
+			const auto probability = [&](const auto &cell) {
+				double result = 0;
+				for (const auto &influence : cell)
+				{
+					if (influence.biome == pending.entry.biome && influence.weight > 0.0f)
+					{
+						result += influence.weight * pending.entry.rule->probability;
+					}
+				}
+				return result;
+			};
+			if (const auto *cell = grid.alignedSample(position))
 			{
-				return;
+				return probability(*cell);
 			}
-			const auto height = surface->height();
+			return probability(grid.interpolate(position));
+		}
+
+		static void _collectTerrain(std::set<Vector2Int> &columns, const PrefabDistribution &distribution, const Pending &pending)
+		{
+			const auto &rule = *pending.entry.rule;
+			const auto &position = pending.candidate.position;
+			const auto divide = [](std::int64_t value, std::int64_t extent) {
+				return value / extent - (value % extent < 0);
+			};
+			const std::int64_t rx = rule.suitability ? rule.consultation.x : 0;
+			const std::int64_t rz = rule.suitability ? rule.consultation.y : 0;
+			const auto x0 = std::max<std::int64_t>(INT32_MIN, divide(position.x - rx, Footprint.x));
+			const auto x1 = std::min<std::int64_t>(INT32_MAX, divide(position.x + rx, Footprint.x));
+			const auto z0 = std::max<std::int64_t>(INT32_MIN, divide(position.z - rz, Footprint.y));
+			const auto z1 = std::min<std::int64_t>(INT32_MAX, divide(position.z + rz, Footprint.y));
+			for (auto x = x0; x <= x1; ++x)
+			{
+				for (auto z = z0; z <= z1; ++z)
+				{
+					const Vector2Int column{static_cast<int>(x), static_cast<int>(z)};
+					if (distribution.contains(column))
+					{
+						columns.insert(column);
+					}
+				}
+			}
+		}
+
+		static void _place(typename TData::Column::PlacementContainer &output, const TData &data, StrataPass &strata, const Pending &pending)
+		{
+			const auto &rule = *pending.entry.rule;
+			const auto &candidate = pending.candidate;
+			const auto height = strata.surfaceAt(pending.surface.column, data, pending.surface.local);
 			if (!height)
 			{
 				return;
 			}
 			auto position = candidate.position;
 			position.y = *height;
-			const auto influences = surface->column.influences->interpolate(Vector2(surface->local));
-			double probability = 0;
-			for (const auto &influence : influences)
-			{
-				if (influence.biome == &biome)
-				{
-					probability += influence.weight * rule.probability;
-				}
-			}
-			if (candidate.draw >= probability)
-			{
-				return;
-			}
 			if (rule.suitability)
 			{
 				const double factor = rule.suitability(position, [&](Vector2Int offset) -> std::optional<std::int64_t> {
@@ -74,14 +111,14 @@ namespace spk::World::Voxel
 					{
 						throw Exception("Prefab suitability requested terrain outside its consultation bounds");
 					}
-					auto sample = _surface(data, {position.x + offset.x, 0, position.z + offset.y});
-					return sample ? sample->height() : std::nullopt;
+					const auto sample = _surface(data, {position.x + offset.x, 0, position.z + offset.y});
+					return sample ? strata.surfaceAt(sample->column, data, sample->local) : std::nullopt;
 				});
 				if (!std::isfinite(factor) || factor < 0 || factor > 1)
 				{
 					throw Exception("Invalid prefab suitability probability");
 				}
-				if (candidate.draw >= probability * factor)
+				if (candidate.draw >= pending.probability * factor)
 				{
 					return;
 				}
@@ -96,7 +133,7 @@ namespace spk::World::Voxel
 		}
 		std::uint64_t dependencyMask() const override
 		{
-			return 5;
+			return 3;
 		}
 
 	protected:
@@ -111,21 +148,67 @@ namespace spk::World::Voxel
 			const auto &distribution = world.distribution;
 			if (distribution.contains(source))
 			{
-				const auto terrain = distribution.terrain(std::span(&source, 1), Footprint);
-				auto dependencies = context.request(terrain, 5);
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
-				scope.pause();
-#endif
-				(void)co_await dependencies;
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
-				scope.resume();
-#endif
+				std::vector<Pending> candidates;
+				std::set<Vector2Int> anchorCollection;
 				for (std::size_t i = 0; i < distribution.rules().size(); ++i)
 				{
 					const auto &entry = distribution.rules()[i];
 					distribution.visit(i, source, Footprint, [&](const Candidate &candidate) {
-						_place(placements, data, *entry.rule, *entry.biome, candidate);
+						if (candidate.draw >= entry.rule->probability)
+						{
+							return;
+						}
+						if (const auto surface = _surface(data, candidate.position))
+						{
+							candidates.push_back({entry, candidate, *surface});
+							anchorCollection.insert(surface->column);
+						}
 					});
+				}
+				if (!candidates.empty())
+				{
+					const ColumnContainer anchors(anchorCollection.begin(), anchorCollection.end());
+					auto biomeDependencies = context.request(anchors, 1);
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+					scope.pause();
+#endif
+					(void)co_await biomeDependencies;
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+					scope.resume();
+#endif
+					std::set<Vector2Int> terrainCollection;
+					for (auto &candidate : candidates)
+					{
+						candidate.probability = _probability(std::as_const(data), candidate);
+						if (candidate.candidate.draw < candidate.probability)
+						{
+							_collectTerrain(terrainCollection, distribution, candidate);
+						}
+					}
+					if (!terrainCollection.empty())
+					{
+						const ColumnContainer terrain(terrainCollection.begin(), terrainCollection.end());
+						auto dependencies = context.request(terrain, 2);
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+						scope.pause();
+#endif
+						(void)co_await dependencies;
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
+						scope.resume();
+#endif
+						auto *strata = context.template findPass<StrataPass>(4);
+						if (strata == nullptr)
+						{
+							throw Exception("Prefab distribution requires a voxel strata generation pass");
+						}
+						for (const auto &candidate : candidates)
+						{
+							if (candidate.candidate.draw < candidate.probability)
+							{
+								_place(placements, std::as_const(data), *strata, candidate);
+							}
+						}
+					}
 				}
 			}
 			data.column(source).placements = std::move(placements);
@@ -145,7 +228,7 @@ namespace spk::World::Voxel
 		}
 		std::uint64_t dependencyMask() const override
 		{
-			return 16 | 5;
+			return 16;
 		}
 
 	protected:
@@ -157,15 +240,6 @@ namespace spk::World::Voxel
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
 			auto sources = world.distribution.sources(target, size);
-			const auto terrain = world.distribution.terrain(sources, size);
-			auto terrainDependencies = context.request(terrain, 5);
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
-			scope.pause();
-#endif
-			(void)co_await terrainDependencies;
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
-			scope.resume();
-#endif
 			auto sourceDependencies = context.request(sources, 16);
 #ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			scope.pause();
