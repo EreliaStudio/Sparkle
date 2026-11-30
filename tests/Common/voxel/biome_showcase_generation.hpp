@@ -94,7 +94,6 @@ namespace sparkle_test::biome_showcase
 		return 8.0f * std::sin(z * 0.07f);
 	}
 
-
 	using Prefab = spk::Voxel::Prefab;
 	using Distribution = spk::World::Voxel::PrefabDistribution;
 
@@ -254,16 +253,10 @@ namespace sparkle_test::biome_showcase
 			strata().push_back(std::move(stratum));
 		}
 
-
 		void _configureScenery(Landscape type)
 		{
 			const auto add = [&](std::uint64_t index, std::vector<Distribution::Choice> choices, spk::Vector2UInt spacing, spk::Vector2UInt jitter, double probability) {
-				prefabRules().push_back({
-					.id = 100 * (static_cast<std::uint64_t>(type) + 1) + index,
-					.choices = std::move(choices),
-					.spacing = spacing,
-					.jitter = jitter,
-					.probability = probability});
+				prefabRules().push_back({.id = 100 * (static_cast<std::uint64_t>(type) + 1) + index, .choices = std::move(choices), .spacing = spacing, .jitter = jitter, .probability = probability});
 			};
 			switch (type)
 			{

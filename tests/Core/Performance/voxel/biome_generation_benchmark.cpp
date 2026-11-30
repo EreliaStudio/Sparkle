@@ -141,9 +141,7 @@ namespace
 			.offset = {neighbor ? 0 : 8, 8},
 			.probability = 1,
 			.rotations = {showcase::Distribution::Orientation::XPositive}};
-		Generator generator(definitions, showcase::Landscape::Plains, Generator::Settings{
-			.region = showcase::Distribution::Region{source, source},
-			.rule = rule});
+		Generator generator(definitions, showcase::Landscape::Plains, Generator::Settings{.region = showcase::Distribution::Region{source, source}, .rule = rule});
 		const std::array coordinates{Coordinate{0, 0, 0}};
 		// In the neighbor case there is no permitted source in the target
 		// column, so any resulting prefab voxel must originate externally.

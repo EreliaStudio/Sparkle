@@ -1,7 +1,7 @@
 #pragma once
 #include "voxel_world_fixture.hpp"
-#include <map>
 #include "world/voxel/prefab_distribution.hpp"
+#include <map>
 
 namespace sparkle_test::prefab_showcase
 {
@@ -67,80 +67,80 @@ namespace sparkle_test::prefab_showcase
 	{
 		std::map<std::string, Asset> b;
 		b.emplace("fir", build({9, 13, 9}, {4, 0, 4}, [](int x, int y, int z) {
-				  const int r = std::max(std::abs(x - 4), std::abs(z - 4));
-				  if (y < 10 && x == 4 && z == 4)
-				  {
-					  return 8;
-				  }
-				  if (y < 3)
-				  {
-					  return 0;
-				  }
-				  const int radius = y <= 6 ? 4 - (y - 3) : y <= 9 ? 3 - (y - 7)
-																   : 2 - (y - 10);
-				  return r <= radius && std::abs(x - 4) + std::abs(z - 4) <= radius + 1 ? 9 : 0;
-			  }));
+					  const int r = std::max(std::abs(x - 4), std::abs(z - 4));
+					  if (y < 10 && x == 4 && z == 4)
+					  {
+						  return 8;
+					  }
+					  if (y < 3)
+					  {
+						  return 0;
+					  }
+					  const int radius = y <= 6 ? 4 - (y - 3) : y <= 9 ? 3 - (y - 7)
+																	   : 2 - (y - 10);
+					  return r <= radius && std::abs(x - 4) + std::abs(z - 4) <= radius + 1 ? 9 : 0;
+				  }));
 		b.emplace("cairn", build({7, 8, 6}, {3, 0, 2}, [](int x, int y, int z) {
-				  const int dx = x - (y < 3 ? 3 : 4), dz = z - 2;
-				  const int radius = y < 3 ? 3 : y < 6 ? 2
-													   : 1;
-				  return dx * dx + dz * dz <= radius * radius + 1 ? (y == 7 ? 11 : 10) : 0;
-			  }));
+					  const int dx = x - (y < 3 ? 3 : 4), dz = z - 2;
+					  const int radius = y < 3 ? 3 : y < 6 ? 2
+														   : 1;
+					  return dx * dx + dz * dz <= radius * radius + 1 ? (y == 7 ? 11 : 10) : 0;
+				  }));
 		b.emplace("hall", build({23, 14, 13}, {11, 0, 6}, [](int x, int y, int z) {
-				  const auto edge = x == 1 || x == 21 || z == 1 || z == 11;
-				  if (y == 0)
-				  {
-					  return 10;
-				  }
-				  if (y <= 7 && edge)
-				  {
-					  if ((x == 1 || x == 21) && std::abs(z - 6) <= 1 && y < 5)
+					  const auto edge = x == 1 || x == 21 || z == 1 || z == 11;
+					  if (y == 0)
 					  {
-						  return 0;
+						  return 10;
 					  }
-					  if (y >= 3 && y <= 5 && x % 5 >= 2 && x % 5 <= 3 && (z == 1 || z == 11))
+					  if (y <= 7 && edge)
 					  {
-						  return 0;
+						  if ((x == 1 || x == 21) && std::abs(z - 6) <= 1 && y < 5)
+						  {
+							  return 0;
+						  }
+						  if (y >= 3 && y <= 5 && x % 5 >= 2 && x % 5 <= 3 && (z == 1 || z == 11))
+						  {
+							  return 0;
+						  }
+						  return y == 1 ? 10 : (x % 5 == 1 || y == 7 ? 8 : 11);
 					  }
-					  return y == 1 ? 10 : (x % 5 == 1 || y == 7 ? 8 : 11);
-				  }
-				  if (y == 13 - std::abs(z - 6))
-				  {
-					  return 8;
-				  }
-				  return (x == 1 || x == 21) && y >= 8 && y < 13 - std::abs(z - 6) ? 11 : 0;
-			  }));
+					  if (y == 13 - std::abs(z - 6))
+					  {
+						  return 8;
+					  }
+					  return (x == 1 || x == 21) && y >= 8 && y < 13 - std::abs(z - 6) ? 11 : 0;
+				  }));
 		b.emplace("viaduct", build({37, 10, 5}, {1, 0, 2}, [](int x, int y, int z) {
-				  const int dx = x % 12 - 6;
-				  if (y == 8)
-				  {
-					  return 11;
-				  }
-				  if (y == 9)
-				  {
-					  return (z == 0 || z == 4) && x % 3 != 2 ? 10 : 0;
-				  }
-				  if (z != 0 && z != 4)
-				  {
-					  return 0;
-				  }
-				  return dx * dx + (y - 1) * (y - 1) >= 39 ? 10 : 0;
-			  }));
+					  const int dx = x % 12 - 6;
+					  if (y == 8)
+					  {
+						  return 11;
+					  }
+					  if (y == 9)
+					  {
+						  return (z == 0 || z == 4) && x % 3 != 2 ? 10 : 0;
+					  }
+					  if (z != 0 && z != 4)
+					  {
+						  return 0;
+					  }
+					  return dx * dx + (y - 1) * (y - 1) >= 39 ? 10 : 0;
+				  }));
 		b.emplace("spire", build({7, 23, 7}, {3, 0, 3}, [](int x, int y, int z) {
-				  const int r = std::max(std::abs(x - 3), std::abs(z - 3));
-				  if (y <= 2 || y == 16)
-				  {
-					  return r <= 3 ? 10 : 0;
-				  }
-				  if (y >= 17)
-				  {
-					  return r <= std::max(0, 2 - (y - 17) / 2) ? 11 : 0;
-				  }
-				  return r <= 2 && (r <= 1 || x % 2 == 1) ? 10 : 0;
-			  }));
+					  const int r = std::max(std::abs(x - 3), std::abs(z - 3));
+					  if (y <= 2 || y == 16)
+					  {
+						  return r <= 3 ? 10 : 0;
+					  }
+					  if (y >= 17)
+					  {
+						  return r <= std::max(0, 2 - (y - 17) / 2) ? 11 : 0;
+					  }
+					  return r <= 2 && (r <= 1 || x % 2 == 1) ? 10 : 0;
+				  }));
 		b.emplace("buried", build({9, 12, 5}, {4, 5, 2}, [](int x, int y, int z) {
-				  return (x <= 1 || x >= 7 || y >= 9) && (z == 1 || z == 2 || z == 3) ? (y == 10 ? 11 : 10) : 0;
-			  }));
+					  return (x <= 1 || x >= 7 || y >= 9) && (z == 1 || z == 2 || z == 3) ? (y == 10 ? 11 : 10) : 0;
+				  }));
 		return b;
 	}
 

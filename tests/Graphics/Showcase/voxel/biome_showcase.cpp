@@ -46,7 +46,6 @@ namespace
 		bool player = false;
 	};
 
-
 	using Clock = std::chrono::steady_clock;
 
 	double milliseconds(Clock::duration duration)
@@ -167,7 +166,6 @@ namespace
 			}
 			throw std::runtime_error("No surface under showcase camera");
 		}
-
 
 		bool _clearCamera(const spk::Vector3 &position) const
 		{
