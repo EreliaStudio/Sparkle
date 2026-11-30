@@ -203,8 +203,9 @@ namespace
 
 		// The single worker can only reach this job once the first job suspends.
 		pool.submit([] {
-			std::this_thread::sleep_for(30ms);
-		}).get();
+				std::this_thread::sleep_for(30ms);
+			})
+			.get();
 		EXPECT_EQ(measurement.stats().active.nbSample, 0);
 		gate.validate();
 		answer.get();
@@ -233,12 +234,14 @@ namespace
 			co_await second.answer();
 		});
 		pool.submit([] {
-			std::this_thread::sleep_for(20ms);
-		}).get();
+				std::this_thread::sleep_for(20ms);
+			})
+			.get();
 		first.validate();
 		pool.submit([] {
-			std::this_thread::sleep_for(20ms);
-		}).get();
+				std::this_thread::sleep_for(20ms);
+			})
+			.get();
 		second.validate();
 		answer.get();
 
@@ -262,7 +265,9 @@ namespace
 				co_await gate.answer();
 			}));
 		}
-		pool.submit([] {}).get();
+		pool.submit([] {
+			})
+			.get();
 		EXPECT_EQ(measurement.stats().active.nbSample, 0);
 		gate.validate();
 		for (const auto &answer : answers)
@@ -315,8 +320,9 @@ namespace
 			co_await child();
 		});
 		pool.submit([] {
-			std::this_thread::sleep_for(30ms);
-		}).get();
+				std::this_thread::sleep_for(30ms);
+			})
+			.get();
 		gate.validate();
 		answer.get();
 
@@ -354,8 +360,9 @@ namespace
 				co_await gate.answer();
 			});
 			pool.submit([] {
-				std::this_thread::sleep_for(30ms);
-			}).get();
+					std::this_thread::sleep_for(30ms);
+				})
+				.get();
 			return result;
 		}();
 		EXPECT_THROW(answer.get(), spk::Exception);
