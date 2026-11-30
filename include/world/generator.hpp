@@ -76,6 +76,52 @@ namespace spk::World
 			}
 		};
 
+		// Joining dependencies only requires their terminal status. Preserve the
+		// original exception_ptr rather than repeatedly throwing and recapturing it
+		// in coroutine loops (notably LLVM issue #182584 on the Windows ABI).
+		class Completion
+		{
+			GenerationState::Answer _answer;
+
+		public:
+			using CompletionContract = GenerationState::Answer::CompletionContract;
+			using CompletionCallback = GenerationState::Answer::CompletionCallback;
+
+			explicit Completion(GenerationState::Answer answer) :
+				_answer(std::move(answer))
+			{
+			}
+
+			auto status() const noexcept
+			{
+				return _answer.status();
+			}
+
+			auto subscribeToCompletion(CompletionCallback callback) const
+			{
+				return _answer.subscribeToCompletion(std::move(callback));
+			}
+
+			std::exception_ptr get() const
+			{
+				return _answer.status() == Task<void>::Status::Failed ? _answer.failure() : std::exception_ptr{};
+			}
+		};
+
+		[[noreturn]] static void _throwGenerationFailure(std::exception_ptr failure)
+		{
+			try
+			{
+				std::rethrow_exception(failure);
+			} catch (const Exception &)
+			{
+				throw;
+			} catch (...)
+			{
+				throw Exception("Chunk generation failed", failure);
+			}
+		}
+
 	public:
 		class Context
 		{
@@ -92,26 +138,18 @@ namespace spk::World
 				_dependencies(dependencies)
 			{
 			}
-			Task<void>::Routine _finish()
+			Task<std::exception_ptr>::Routine _finish()
 			{
 				std::exception_ptr failure;
 				for (const auto &answer : _answers)
 				{
-					try
+					auto childFailure = co_await Completion(answer);
+					if (!failure)
 					{
-						co_await answer;
-					} catch (...)
-					{
-						if (!failure)
-						{
-							failure = std::current_exception();
-						}
+						failure = std::move(childFailure);
 					}
 				}
-				if (failure)
-				{
-					std::rethrow_exception(failure);
-				}
+				co_return failure;
 			}
 			template <typename Coordinate>
 			auto _request(std::span<const Coordinate> coordinates, Mask mask)
@@ -224,7 +262,10 @@ namespace spk::World
 				{
 					if (auto answer = _request(input, coordinate, execution, pool))
 					{
-						co_await *answer;
+						if (auto failure = co_await Completion(*answer))
+						{
+							std::rethrow_exception(failure);
+						}
 					}
 				}
 			}
@@ -237,15 +278,10 @@ namespace spk::World
 			{
 				failure = std::current_exception();
 			}
-			try
+			auto dependencyFailure = co_await context._finish();
+			if (!failure)
 			{
-				co_await context._finish();
-			} catch (...)
-			{
-				if (!failure)
-				{
-					failure = std::current_exception();
-				}
+				failure = std::move(dependencyFailure);
 			}
 			if (failure)
 			{
@@ -375,7 +411,10 @@ namespace spk::World
 				{
 					if (auto answer = _request(producer, coordinate, execution, pool))
 					{
-						co_await *answer;
+						if (auto failure = co_await Completion(*answer))
+						{
+							_throwGenerationFailure(std::move(failure));
+						}
 					}
 				}
 				co_return _instantiateChunk(coordinate, _generationData);

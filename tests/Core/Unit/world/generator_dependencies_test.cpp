@@ -159,8 +159,26 @@ namespace
 		EXPECT_THROW(recipe.flush(), spk::Exception);
 		EXPECT_THROW(recipe.addPass<Chunk>(4), spk::Exception);
 		release.set_value();
-		EXPECT_THROW((void)a.get(), spk::Exception);
-		EXPECT_THROW((void)b.get(), spk::Exception);
+		for (auto *request : {&a, &b})
+		{
+			try
+			{
+				(void)request->get();
+				FAIL() << "Expected shared generation failure";
+			} catch (const spk::Exception &error)
+			{
+				EXPECT_EQ(error.message(), "Chunk generation failed");
+				ASSERT_NE(error.cause(), nullptr);
+				try
+				{
+					std::rethrow_exception(error.cause());
+					FAIL() << "Expected original neighbor failure";
+				} catch (const std::runtime_error &cause)
+				{
+					EXPECT_STREQ(cause.what(), "neighbor failure");
+				}
+			}
+		}
 		EXPECT_EQ(producer.calls, 3);
 		ASSERT_EQ(recipe.generate({0, 0, 0}), 7);
 		EXPECT_EQ(producer.calls, 4);
