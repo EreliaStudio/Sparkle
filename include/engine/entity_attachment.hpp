@@ -18,8 +18,20 @@ namespace spk
 	private:
 		using OwnerContextualizableTrait = ContextualizableTrait<EngineHeadless *>;
 
+		friend class Entity;
+
 		Entity *_owner = nullptr;
+		Entity *_collectionOwner = nullptr;
+
+		// Context changes originate exclusively from attachment/owner transitions.
+		void changeContext(EngineHeadless *const &newContext) override final;
 		OwnerContextualizableTrait::OnContextEditionContract _onOwnerContextEditionContract;
+
+	protected:
+		[[nodiscard]] bool _isCollectionOwned() const noexcept
+		{
+			return _collectionOwner != nullptr;
+		}
 
 	public:
 		EntityAttachment(

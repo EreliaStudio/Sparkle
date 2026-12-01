@@ -59,6 +59,10 @@ namespace spk
 			return;
 		}
 
+		if (entity->context() != this || entity == &_root)
+		{
+			return;
+		}
 		entity->clearParent();
 		entity->changeContext(nullptr);
 	}

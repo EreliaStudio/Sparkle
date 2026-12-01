@@ -466,7 +466,7 @@ namespace
 		Box _bounds{{0, 0, 0}, {1, 1, 1}};
 
 	public:
-		[[nodiscard]] const Box &boundingBox() const override
+		[[nodiscard]] Box _computeBoundingBox() const override
 		{
 			return _bounds;
 		}

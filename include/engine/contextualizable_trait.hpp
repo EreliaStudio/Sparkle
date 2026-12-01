@@ -27,12 +27,14 @@ namespace spk
 		{
 		}
 
+		virtual ~ContextualizableTrait() = default;
+
 		[[nodiscard]] OnContextEditionContract subscribeToContextEdition(OnContextEditionCallback callback)
 		{
 			return _onContextEditionContractProvider.subscribe(std::move(callback));
 		}
 
-		void changeContext(const TContext &newContext)
+		virtual void changeContext(const TContext &newContext)
 		{
 			if (_context == newContext)
 			{

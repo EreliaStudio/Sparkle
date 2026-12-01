@@ -53,6 +53,7 @@ namespace spk::Geometry
 			Object(Object &&) = delete;
 			Object &operator=(Object &&) = delete;
 
+			// Live geometry; traversal uses the last indexed snapshot instead.
 			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
 			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
 			[[nodiscard]] const CategoryMask &tagMask() const noexcept;

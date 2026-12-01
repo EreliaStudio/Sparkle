@@ -2,6 +2,8 @@
 
 #include "engine/entity.hpp"
 
+#include <stdexcept>
+
 namespace spk
 {
 	EntityAttachment::EntityAttachment(
@@ -18,6 +20,14 @@ namespace spk
 	{
 	}
 
+	void EntityAttachment::changeContext(EngineHeadless *const &newContext)
+	{
+		if (newContext != context())
+		{
+			throw std::logic_error("An attachment context follows its owner");
+		}
+	}
+
 	void EntityAttachment::attach(Entity *owner)
 	{
 		if (_owner == owner)
@@ -30,14 +40,14 @@ namespace spk
 
 		if (_owner == nullptr)
 		{
-			changeContext(nullptr);
+			OwnerContextualizableTrait::changeContext(nullptr);
 			return;
 		}
 
-		changeContext(_owner->context());
+		OwnerContextualizableTrait::changeContext(_owner->context());
 		_onOwnerContextEditionContract = _owner->subscribeToContextEdition(
 			[this](EngineHeadless *const &, EngineHeadless *const &newContext) {
-				changeContext(newContext);
+				OwnerContextualizableTrait::changeContext(newContext);
 			});
 	}
 

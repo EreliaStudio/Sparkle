@@ -17,7 +17,7 @@ namespace spk
 	class NamedMaskRegistry
 	{
 	private:
-		std::mutex _mutex;
+		mutable std::mutex _mutex;
 		std::unordered_map<std::string, std::size_t> _indices;
 
 		[[nodiscard]] std::size_t _index(const std::string &name)
@@ -35,13 +35,13 @@ namespace spk
 		}
 
 	public:
-		[[nodiscard]] CategoryMask mask(const std::string &name)
+		[[nodiscard]] CategoryMask registerName(const std::string &name)
 		{
 			const std::scoped_lock lock(_mutex);
 			return CategoryMask{}.set(_index(name));
 		}
 
-		[[nodiscard]] CategoryMask mask(const std::vector<std::string> &names)
+		[[nodiscard]] CategoryMask registerNames(const std::vector<std::string> &names)
 		{
 			const std::scoped_lock lock(_mutex);
 			CategoryMask result;
@@ -50,6 +50,34 @@ namespace spk
 				result.set(_index(name));
 			}
 			return result;
+		}
+
+		// Lookup never reserves bits. Unknown names match no category.
+		[[nodiscard]] CategoryMask mask(const std::string &name) const
+		{
+			const std::scoped_lock lock(_mutex);
+			const auto it = _indices.find(name);
+			return it == _indices.end() ? CategoryMask{} : CategoryMask{}.set(it->second);
+		}
+
+		[[nodiscard]] CategoryMask mask(const std::vector<std::string> &names) const
+		{
+			const std::scoped_lock lock(_mutex);
+			CategoryMask result;
+			for (const auto &name : names)
+			{
+				if (const auto it = _indices.find(name); it != _indices.end())
+				{
+					result.set(it->second);
+				}
+			}
+			return result;
+		}
+
+		[[nodiscard]] bool contains(const std::string &name) const
+		{
+			const std::scoped_lock lock(_mutex);
+			return _indices.contains(name);
 		}
 
 		[[nodiscard]] static NamedMaskRegistry &layers()

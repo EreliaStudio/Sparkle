@@ -26,7 +26,7 @@ namespace
 		{
 		}
 
-		[[nodiscard]] const spk::Geometry::AxisAlignedBox &boundingBox() const override
+		[[nodiscard]] spk::Geometry::AxisAlignedBox _computeBoundingBox() const override
 		{
 			return _bounds;
 		}
@@ -42,17 +42,15 @@ namespace
 	{
 	private:
 		spk::Geometry::AxisAlignedBox _localBounds{{0, 0, 0}, {1, 1, 1}};
-		mutable spk::Geometry::AxisAlignedBox _worldBounds;
 
 	public:
 		mutable std::size_t reads = 0;
 
-		[[nodiscard]] const spk::Geometry::AxisAlignedBox &boundingBox() const override
+		[[nodiscard]] spk::Geometry::AxisAlignedBox _computeBoundingBox() const override
 		{
 			++reads;
 			const auto position = owner() == nullptr ? spk::Vector3{} : owner()->transform().position(spk::ReferenceFrame::World);
-			_worldBounds = {_localBounds.minimum + position, _localBounds.maximum + position};
-			return _worldBounds;
+			return {_localBounds.minimum + position, _localBounds.maximum + position};
 		}
 
 		void setLocalBounds(const spk::Geometry::AxisAlignedBox &bounds)
@@ -652,7 +650,7 @@ TEST(ColliderTest, CategoryChangesAndGeometryAreVisibleBeforeEditionNotification
 	spk::Entity3D entity("entity");
 	engine.addEntity(&entity);
 	auto &collider = entity.addComponent<WorldCollider>();
-	const auto mask = spk::NamedMaskRegistry::layers().mask("engine-collider-layer");
+	const auto mask = spk::NamedMaskRegistry::layers().registerName("engine-collider-layer");
 	const auto count = [&](float x, const spk::Geometry::BVH::Filter &filter) {
 		std::size_t hits = 0;
 		engine.queryColliders({{x, 0, 0}, {x + 1, 1, 1}}, filter, [&](const spk::Collider &) {
@@ -836,4 +834,61 @@ TEST(ColliderTest, ReparentWithinEngineRefreshesGeometryAndInheritedActivation)
 	EXPECT_EQ(engine.registeredColliderCount(), 1u);
 	EXPECT_EQ(count(0), 1u);
 	EXPECT_EQ(count(20), 0u);
+}
+
+TEST(ColliderTest, CollectionOwnedColliderCannotBeReattached)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	engine.addEntity(&first);
+	engine.addEntity(&second);
+	auto &collider = first.addComponent<WorldCollider>();
+	EXPECT_THROW(collider.attach(&second), std::logic_error);
+	EXPECT_THROW(collider.attach(nullptr), std::logic_error);
+	EXPECT_EQ(first.getComponent<spk::Collider>(), &collider);
+	EXPECT_EQ(second.getComponent<spk::Collider>(), nullptr);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+}
+
+TEST(ColliderTest, IndependentContextChangeIsRejectedThroughBase)
+{
+	spk::EngineHeadless first;
+	spk::EngineHeadless second;
+	spk::Entity3D entity("entity");
+	first.addEntity(&entity);
+	auto &collider = entity.addComponent<WorldCollider>();
+	auto &contextual = static_cast<spk::ContextualizableTrait<spk::EngineHeadless *> &>(collider);
+	EXPECT_THROW(contextual.changeContext(&second), std::logic_error);
+	EXPECT_EQ(collider.context(), &first);
+	EXPECT_EQ(first.registeredColliderCount(), 1u);
+	EXPECT_EQ(second.registeredColliderCount(), 0u);
+}
+
+TEST(ColliderTest, WrongEngineRemovalDoesNotChangeMembership)
+{
+	spk::EngineHeadless first;
+	spk::EngineHeadless second;
+	spk::Entity3D entity("entity");
+	first.addEntity(&entity);
+	entity.addComponent<WorldCollider>();
+	second.removeEntity(&entity);
+	EXPECT_EQ(entity.context(), &first);
+	EXPECT_EQ(first.registeredColliderCount(), 1u);
+	EXPECT_EQ(second.registeredColliderCount(), 0u);
+}
+
+TEST(ColliderTest, BoundingBoxCacheIsSharedByQueriesAndShapeReads)
+{
+	WorldCollider collider;
+	EXPECT_EQ(collider.reads, 0u);
+	EXPECT_EQ(collider.boundingBox(), (spk::Geometry::AxisAlignedBox{{0, 0, 0}, {1, 1, 1}}));
+	EXPECT_EQ(collider.reads, 1u);
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	EXPECT_EQ(collider.reads, 1u);
+	collider.setLocalBounds({{2, 0, 0}, {3, 1, 1}});
+	EXPECT_EQ(collider.reads, 2u);
+	EXPECT_EQ(collider.boundingBox().minimum.x, 2.0f);
+	EXPECT_EQ(collider.reads, 2u);
 }

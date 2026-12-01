@@ -40,6 +40,7 @@ namespace spk
 		_categoryEditionContract.resign();
 		_ownerDestructionContract.resign();
 		Component3D::attach(nullptr);
+		_boundingBox.reset();
 		refreshCategoryMasks();
 	}
 
@@ -58,6 +59,11 @@ namespace spk
 		if (owner == Component::owner())
 		{
 			return;
+		}
+
+		if (_isCollectionOwned())
+		{
+			throw std::logic_error("A collection-owned collider cannot be reattached");
 		}
 
 		// Validate before changing the current subscription or owner.
@@ -91,6 +97,7 @@ namespace spk
 		}
 
 		EngineHeadless *previousContext = context();
+		_boundingBox.reset();
 		Component3D::attach(owner3D);
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
@@ -109,8 +116,23 @@ namespace spk
 		}
 	}
 
+	const Geometry::AxisAlignedBox &Collider::boundingBox() const
+	{
+		if (!_boundingBox.has_value())
+		{
+			const auto bounds = _computeBoundingBox();
+			if (!bounds.isValid())
+			{
+				throw std::invalid_argument("A collider requires finite, ordered world bounds");
+			}
+			_boundingBox = bounds;
+		}
+		return *_boundingBox;
+	}
+
 	void Collider::_notifyEdition()
 	{
+		_boundingBox.reset();
 		refreshBoundingBox();
 		_onEditionContractProvider.trigger(*this);
 	}

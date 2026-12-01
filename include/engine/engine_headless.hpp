@@ -76,7 +76,10 @@ namespace spk
 			return _collisionBVH.size();
 		}
 
-		// Visitors must not mutate the engine's spatial index.
+		// Broad-phase candidates only, in unspecified order. Return false to
+		// stop traversal; the result reports completion, not a collision.
+		// Query only after originating ECS edits complete. Visitors must not
+		// mutate the spatial index. External synchronization is required.
 		template <typename TVisitor>
 		bool queryColliders(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
 		{

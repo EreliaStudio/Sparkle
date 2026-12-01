@@ -7,6 +7,15 @@
 
 namespace spk
 {
+	namespace
+	{
+		void normalizeCategories(Entity::CategoryNames &names)
+		{
+			std::ranges::sort(names);
+			names.erase(std::unique(names.begin(), names.end()), names.end());
+		}
+	}
+
 	Entity::Entity(const std::string &name, Entity *parent) :
 		NameTrait(name)
 	{
@@ -28,11 +37,12 @@ namespace spk
 
 	void Entity::setLayers(CategoryNames layers)
 	{
+		normalizeCategories(layers);
 		if (_layers == layers)
 		{
 			return;
 		}
-		const auto mask = NamedMaskRegistry::layers().mask(layers);
+		const auto mask = NamedMaskRegistry::layers().registerNames(layers);
 		_layers = std::move(layers);
 		_layerMask = mask;
 		_categoryEditionProvider.trigger(*this);
@@ -40,11 +50,12 @@ namespace spk
 
 	void Entity::setTags(CategoryNames tags)
 	{
+		normalizeCategories(tags);
 		if (_tags == tags)
 		{
 			return;
 		}
-		const auto mask = NamedMaskRegistry::tags().mask(tags);
+		const auto mask = NamedMaskRegistry::tags().registerNames(tags);
 		_tags = std::move(tags);
 		_tagMask = mask;
 		_categoryEditionProvider.trigger(*this);
@@ -56,8 +67,8 @@ namespace spk
 		{
 			return;
 		}
-		const auto mask = NamedMaskRegistry::layers().mask(layer);
-		_layers.push_back(layer);
+		const auto mask = NamedMaskRegistry::layers().registerName(layer);
+		_layers.insert(std::ranges::lower_bound(_layers, layer), layer);
 		_layerMask |= mask;
 		_categoryEditionProvider.trigger(*this);
 	}
@@ -86,8 +97,8 @@ namespace spk
 		{
 			return;
 		}
-		const auto mask = NamedMaskRegistry::tags().mask(tag);
-		_tags.push_back(tag);
+		const auto mask = NamedMaskRegistry::tags().registerName(tag);
+		_tags.insert(std::ranges::lower_bound(_tags, tag), tag);
 		_tagMask |= mask;
 		_categoryEditionProvider.trigger(*this);
 	}

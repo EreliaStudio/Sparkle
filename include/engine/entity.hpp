@@ -105,6 +105,7 @@ namespace spk
 
 			TComponentType &result = *component;
 			result.attach(this);
+			static_cast<EntityAttachment &>(result)._collectionOwner = this;
 			registerComponent(std::move(component));
 			result.setGeometry(geometry());
 
@@ -125,6 +126,7 @@ namespace spk
 
 			TBehaviourType &result = *behaviour;
 			result.attach(this);
+			static_cast<EntityAttachment &>(result)._collectionOwner = this;
 			registerBehaviour(std::move(behaviour));
 			result.setGeometry(geometry());
 
