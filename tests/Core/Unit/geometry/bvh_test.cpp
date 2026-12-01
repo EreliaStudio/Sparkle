@@ -438,3 +438,322 @@ TEST(BVHTest, NamedMasksAllocateUniqueBitsAndRejectOverflow)
 	EXPECT_TRUE(combined.all());
 	EXPECT_THROW((void)registry.mask({"overflow"}), std::length_error);
 }
+
+namespace
+{
+	using Mask = spk::CategoryMask;
+
+	Mask category(std::size_t index)
+	{
+		return Mask{}.set(index);
+	}
+
+	std::set<int> collectFiltered(const Tree &tree, const Box &bounds, const Tree::Filter &filter)
+	{
+		std::set<int> result;
+		EXPECT_TRUE(tree.query(bounds, filter, [&](const Tree::Leaf &leaf) {
+			EXPECT_TRUE(result.insert(static_cast<const TestLeaf &>(leaf).value).second);
+			return true;
+		}));
+		return result;
+	}
+}
+
+TEST(BVHTest, AbsentFiltersIncludeUncategorizedLeavesButEmptyFiltersMatchNothing)
+{
+	Tree tree;
+	TestLeaf unclassified(at(0), 1);
+	TestLeaf layered(at(0), 2);
+	TestLeaf tagged(at(0), 3);
+	TestLeaf both(at(0), 4);
+	TestLeaf distant(at(10), 5);
+	const auto layer = category(0);
+	const auto tag = category(127);
+	layered.setCategoryMasks(layer, {});
+	tagged.setCategoryMasks({}, tag);
+	both.setCategoryMasks(layer, tag);
+	distant.setCategoryMasks(layer, tag);
+	for (auto *leaf : {&unclassified, &layered, &tagged, &both, &distant})
+	{
+		tree.insert(*leaf);
+	}
+	const auto bounds = at(0);
+	const std::set<int> all{1, 2, 3, 4};
+	EXPECT_EQ(collect(tree, bounds), all);
+	EXPECT_EQ(collectFiltered(tree, bounds, {}), all);
+	EXPECT_EQ(collectFiltered(tree, bounds, {std::nullopt, std::nullopt}), all);
+	EXPECT_EQ(collectFiltered(tree, bounds, {layer, std::nullopt}), (std::set<int>{2, 4}));
+	EXPECT_EQ(collectFiltered(tree, bounds, {std::nullopt, tag}), (std::set<int>{3, 4}));
+	EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), (std::set<int>{4}));
+	EXPECT_TRUE(collectFiltered(tree, bounds, {Mask{}, std::nullopt}).empty());
+	EXPECT_TRUE(collectFiltered(tree, bounds, {std::nullopt, Mask{}}).empty());
+	EXPECT_TRUE(collectFiltered(tree, bounds, {Mask{}, Mask{}}).empty());
+	EXPECT_TRUE(collectFiltered(tree, bounds, {layer, Mask{}}).empty());
+	EXPECT_TRUE(collectFiltered(tree, bounds, {Mask{}, tag}).empty());
+}
+
+TEST(BVHTest, MultipleBitsUseAnyMatchWithinEachDimension)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(0), 2);
+	TestLeaf third(at(0), 3);
+	const auto low = category(0);
+	const auto middle = category(63) | category(64);
+	const auto high = category(127);
+	first.setCategoryMasks(low | high, middle);
+	second.setCategoryMasks(middle, high);
+	third.setCategoryMasks(high, low);
+	tree.insert(first);
+	tree.insert(second);
+	tree.insert(third);
+	EXPECT_EQ(collectFiltered(tree, at(0), {low | middle, middle | high}), (std::set<int>{1, 2}));
+	EXPECT_EQ(collectFiltered(tree, at(0), {high, low}), (std::set<int>{3}));
+	EXPECT_EQ(collectFiltered(tree, at(0), {Mask{}.set(), Mask{}.set()}), (std::set<int>{1, 2, 3}));
+	EXPECT_TRUE(collectFiltered(tree, at(0), {category(126), std::nullopt}).empty());
+}
+
+TEST(BVHTest, DeepTreePropagatesCategoryEditsWithoutReadingGeometry)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	const auto layer = category(127);
+	const auto tag = category(64);
+	const Box bounds{{-1, -1, -1}, {1024, 2, 2}};
+	for (int i = 0; i < 256; ++i)
+	{
+		leaves.push_back(std::make_unique<TestLeaf>(at(static_cast<float>(i * 3)), i));
+		tree.insert(*leaves.back());
+	}
+	ASSERT_GT(tree.height(), 1u);
+	const auto height = tree.height();
+	leaves[7]->setCategoryMasks(layer, tag);
+	leaves[220]->setCategoryMasks(layer, tag);
+	EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), (std::set<int>{7, 220}));
+	leaves[7]->setCategoryMasks({}, {});
+	EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), (std::set<int>{220}));
+	leaves[220]->setCategoryMasks(layer, {});
+	EXPECT_TRUE(collectFiltered(tree, bounds, {layer, tag}).empty());
+	EXPECT_EQ(collectFiltered(tree, bounds, {layer, std::nullopt}), (std::set<int>{220}));
+	leaves[220]->setCategoryMasks({}, {});
+	EXPECT_TRUE(collectFiltered(tree, bounds, {layer, std::nullopt}).empty());
+	EXPECT_EQ(tree.height(), height);
+	EXPECT_EQ(tree.size(), leaves.size());
+	for (const auto &leaf : leaves)
+	{
+		EXPECT_EQ(leaf->reads, 1u);
+	}
+}
+
+TEST(BVHTest, CategoryMasksSurviveOrderedInsertionsRotationsAndMoves)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	const auto layer = category(63);
+	const auto tag = category(64);
+	const Box bounds{{-10000, -1, -1}, {10000, 2, 2}};
+	std::set<int> expected;
+	for (int i = 0; i < 256; ++i)
+	{
+		leaves.push_back(std::make_unique<TestLeaf>(at(static_cast<float>(i * 3)), i));
+		if (i % 3 == 0)
+		{
+			leaves.back()->setCategoryMasks(layer, tag);
+			expected.insert(i);
+		}
+		tree.insert(*leaves.back());
+		EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), expected);
+	}
+	for (int i = 0; i < 256; ++i)
+	{
+		leaves[i]->bounds = at(static_cast<float>(-3 * (i + 1)));
+		tree.update(*leaves[i]);
+		EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), expected);
+		if (i % 3 == 0)
+		{
+			EXPECT_EQ(collectFiltered(tree, leaves[i]->bounds, {layer, tag}), (std::set<int>{i}));
+		}
+	}
+	for (int i = 0; i < 256; ++i)
+	{
+		tree.remove(*leaves[i]);
+		expected.erase(i);
+		EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), expected);
+	}
+	EXPECT_TRUE(tree.empty());
+}
+
+TEST(BVHTest, RemovingAndDestroyingLeavesClearsMasksAndRecycledBranches)
+{
+	Tree tree;
+	TestLeaf survivor(at(0), 1);
+	TestLeaf replacement(at(0), 4);
+	const auto layer = category(127);
+	const auto tag = category(0);
+	survivor.setCategoryMasks(layer, {});
+	tree.insert(survivor);
+	{
+		TestLeaf temporary(at(0), 2);
+		TestLeaf other(at(0), 3);
+		temporary.setCategoryMasks(layer, tag);
+		other.setCategoryMasks(layer, tag);
+		tree.insert(temporary);
+		tree.insert(other);
+		EXPECT_EQ(collectFiltered(tree, at(0), {layer, tag}), (std::set<int>{2, 3}));
+		tree.remove(other);
+		EXPECT_EQ(collectFiltered(tree, at(0), {layer, tag}), (std::set<int>{2}));
+	}
+	EXPECT_TRUE(collectFiltered(tree, at(0), {layer, tag}).empty());
+	EXPECT_EQ(collectFiltered(tree, at(0), {layer, std::nullopt}), (std::set<int>{1}));
+	replacement.setCategoryMasks({}, tag);
+	tree.insert(replacement);
+	EXPECT_TRUE(collectFiltered(tree, at(0), {layer, tag}).empty());
+	EXPECT_EQ(collectFiltered(tree, at(0), {std::nullopt, tag}), (std::set<int>{4}));
+	tree.remove(survivor);
+	tree.remove(replacement);
+	tree.insert(replacement);
+	EXPECT_EQ(collectFiltered(tree, at(0), {std::nullopt, tag}), (std::set<int>{4}));
+}
+
+TEST(BVHTest, DetachedLeafCanChangeCategoriesAndJoinAnotherTree)
+{
+	Tree first;
+	Tree second;
+	TestLeaf leaf(at(0), 1);
+	const auto oldMask = category(1);
+	const auto newMask = category(127);
+	leaf.setCategoryMasks(oldMask, oldMask);
+	first.insert(leaf);
+	first.remove(leaf);
+	leaf.setCategoryMasks(newMask, newMask);
+	second.insert(leaf);
+	EXPECT_TRUE(collectFiltered(first, at(0), {newMask, newMask}).empty());
+	EXPECT_TRUE(collectFiltered(second, at(0), {oldMask, oldMask}).empty());
+	EXPECT_EQ(collectFiltered(second, at(0), {newMask, newMask}), (std::set<int>{1}));
+}
+
+TEST(BVHTest, FilteredVisitorCanStopOrThrowWithoutChangingMembership)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(0), 2);
+	const auto layer = category(127);
+	first.setCategoryMasks(layer, {});
+	second.setCategoryMasks(layer, {});
+	tree.insert(first);
+	tree.insert(second);
+	const Tree::Filter filter{layer, std::nullopt};
+	int calls = 0;
+	EXPECT_FALSE(tree.query(at(0), filter, [&](const Tree::Leaf &) {
+		++calls;
+		return false;
+	}));
+	EXPECT_EQ(calls, 1);
+	EXPECT_THROW(tree.query(at(0), filter, [](const Tree::Leaf &) -> bool {
+		throw std::runtime_error("visitor failure");
+	}), std::runtime_error);
+	EXPECT_EQ(tree.size(), 2u);
+	EXPECT_EQ(collectFiltered(tree, at(0), filter), (std::set<int>{1, 2}));
+}
+
+TEST(BVHTest, RandomizedSpatialAndCategoryMutationsMatchBruteForce)
+{
+	struct Entry
+	{
+		std::unique_ptr<TestLeaf> leaf;
+		Mask layers;
+		Mask tags;
+	};
+
+	for (const auto seed : {0xB12345u, 0xC0FFEEu, 0xDEADBEEFu})
+	{
+		Tree tree;
+		std::vector<Entry> entries;
+		std::mt19937 random(seed);
+		std::uniform_int_distribution<int> coordinates(-32, 32);
+		auto randomBox = [&]() {
+			const float x = static_cast<float>(coordinates(random));
+			const float y = static_cast<float>(coordinates(random));
+			const float z = static_cast<float>(coordinates(random));
+			const float extent = static_cast<float>(random() % 8);
+			return Box{{x, y, z}, {x + extent, y + extent, z + extent}};
+		};
+		auto randomMask = [&]() {
+			Mask mask;
+			const auto count = random() % 5;
+			for (unsigned int i = 0; i < count; ++i)
+			{
+				mask.set(random() % 128);
+			}
+			return mask;
+		};
+		auto matches = [](const std::optional<Mask> &filter, const Mask &candidate) {
+			return !filter || (*filter & candidate).any();
+		};
+		int nextValue = 0;
+		for (int step = 0; step < 4000; ++step)
+		{
+			SCOPED_TRACE(seed);
+			SCOPED_TRACE(step);
+			const auto operation = random() % 8;
+			if (entries.empty() || (entries.size() < 384 && operation <= 1))
+			{
+				Entry entry{std::make_unique<TestLeaf>(randomBox(), nextValue++), randomMask(), randomMask()};
+				entry.leaf->setCategoryMasks(entry.layers, entry.tags);
+				tree.insert(*entry.leaf);
+				entries.push_back(std::move(entry));
+			}
+			else
+			{
+				const auto index = random() % entries.size();
+				auto &entry = entries[index];
+				if (operation == 2 || operation == 3)
+				{
+					entry.leaf->bounds = randomBox();
+					tree.update(*entry.leaf);
+				}
+				else if (operation == 4 || operation == 5)
+				{
+					entry.layers = randomMask();
+					entry.tags = randomMask();
+					entry.leaf->setCategoryMasks(entry.layers, entry.tags);
+				}
+				else if (operation == 6 || operation == 7)
+				{
+					if (operation == 6)
+					{
+						tree.remove(*entry.leaf);
+						EXPECT_FALSE(tree.contains(*entry.leaf));
+					}
+					entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(index));
+				}
+			}
+			ASSERT_EQ(tree.size(), entries.size());
+			const Box bounds = step % 2 == 0 ? randomBox().merged(randomBox()) : Box{{-40, -40, -40}, {40, 40, 40}};
+			const Mask layers = randomMask();
+			const Mask tags = randomMask();
+			const Tree::Filter filters[] = {{}, {layers, std::nullopt}, {std::nullopt, tags}, {layers, tags}};
+			for (const auto &filter : filters)
+			{
+				std::set<int> expected;
+				for (const auto &entry : entries)
+				{
+					ASSERT_TRUE(tree.contains(*entry.leaf));
+					EXPECT_EQ(entry.leaf->layerMask(), entry.layers);
+					EXPECT_EQ(entry.leaf->tagMask(), entry.tags);
+					if (bounds.overlaps(entry.leaf->bounds) && matches(filter.layers, entry.layers) && matches(filter.tags, entry.tags))
+					{
+						expected.insert(entry.leaf->value);
+					}
+				}
+				EXPECT_EQ(collectFiltered(tree, bounds, filter), expected);
+			}
+			if (step % 17 == 0)
+			{
+				EXPECT_EQ(collect(tree, bounds), collectFiltered(tree, bounds, {}));
+			}
+		}
+		entries.clear();
+		EXPECT_TRUE(tree.empty());
+	}
+}
