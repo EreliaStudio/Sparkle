@@ -965,3 +965,94 @@ TEST(BVHTest, InvalidLeafGeometryEditionPreservesPreviousIndex)
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{1}));
 }
+
+TEST(BVHTest, NestedReadOnlyQueriesAndEarlyExitPreserveTraversal)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	const auto layer = spk::CategoryMask{}.set(3);
+	for (int i = 0; i < 256; ++i)
+	{
+		leaves.push_back(std::make_unique<TestLeaf>(at(0), i));
+		if (i % 2 == 0)
+		{
+			leaves.back()->editCategories(layer, {});
+		}
+		tree.insert(*leaves.back());
+	}
+	std::vector<const Tree::Leaf *> order;
+	EXPECT_TRUE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		order.push_back(&leaf);
+		return true;
+	}));
+	ASSERT_EQ(order.size(), leaves.size());
+
+	std::size_t visited = 0;
+	EXPECT_FALSE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		EXPECT_EQ(&leaf, order[visited]);
+		std::size_t nestedCount = 0;
+		EXPECT_TRUE(tree.query(at(0), {layer, std::nullopt}, [&](const Tree::Leaf &candidate) {
+			EXPECT_TRUE((candidate.layerMask() & layer).any());
+			++nestedCount;
+			return true;
+		}));
+		EXPECT_EQ(nestedCount, 128u);
+		++visited;
+		return visited < 17;
+	}));
+	EXPECT_EQ(visited, 17u);
+
+	const auto throwingVisitor = [](const Tree::Leaf &) -> bool {
+		throw std::runtime_error("visitor failure");
+	};
+	EXPECT_THROW(tree.query(at(0), throwingVisitor), std::runtime_error);
+
+	std::vector<const Tree::Leaf *> repeated;
+	EXPECT_TRUE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		repeated.push_back(&leaf);
+		return true;
+	}));
+	EXPECT_EQ(repeated, order);
+}
+
+TEST(BVHTest, BranchStorageSurvivesGrowthRemovalAndReuse)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	constexpr int count = 1025;
+	const Box all{{-1, -1, -1}, {4096, 2, 2}};
+	for (int i = 0; i < count; ++i)
+	{
+		leaves.push_back(std::make_unique<TestLeaf>(at(static_cast<float>(i * 3)), i));
+		tree.insert(*leaves.back());
+	}
+	ASSERT_EQ(tree.size(), static_cast<std::size_t>(count));
+	ASSERT_EQ(collect(tree, all).size(), leaves.size());
+
+	for (int cycle = 0; cycle < 3; ++cycle)
+	{
+		for (int i = 0; i < count; i += 2)
+		{
+			tree.remove(*leaves[i]);
+		}
+		std::set<int> expected;
+		for (int i = 1; i < count; i += 2)
+		{
+			expected.insert(i);
+			EXPECT_TRUE(tree.contains(*leaves[i]));
+		}
+		EXPECT_EQ(collect(tree, all), expected);
+		for (int i = 0; i < count; i += 2)
+		{
+			tree.insert(*leaves[i]);
+		}
+		ASSERT_EQ(tree.size(), leaves.size());
+		EXPECT_EQ(collect(tree, all).size(), leaves.size());
+		for (int i = 0; i < count; ++i)
+		{
+			EXPECT_EQ(collect(tree, leaves[i]->bounds), (std::set<int>{i}));
+		}
+	}
+	leaves.clear();
+	EXPECT_TRUE(tree.empty());
+}

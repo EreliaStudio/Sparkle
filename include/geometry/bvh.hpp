@@ -1,13 +1,14 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "container/named_mask.hpp"
-#include "container/pool.hpp"
 #include "geometry/axis_aligned_box.hpp"
 
 namespace spk::Geometry
@@ -19,6 +20,7 @@ namespace spk::Geometry
 	{
 	private:
 		class Branch;
+		class BranchPack;
 
 	public:
 		class Leaf;
@@ -91,10 +93,11 @@ namespace spk::Geometry
 		private:
 			friend class BVH;
 			friend class Leaf;
+			friend class BranchPack;
 
 			Object *_left = nullptr;
 			Object *_right = nullptr;
-			std::size_t _leaseIndex = 0;
+			BranchPack *_pack = nullptr;
 
 		public:
 			Branch();
@@ -103,9 +106,25 @@ namespace spk::Geometry
 			void refresh() noexcept;
 		};
 
+		class BranchPack
+		{
+		private:
+			static constexpr std::size_t Capacity = 256;
+			std::array<Branch, Capacity> _branchContainer;
+			std::array<Branch *, Capacity> _availableBranchContainer;
+			std::size_t _availableCount = Capacity;
+
+		public:
+			BranchPack();
+
+			[[nodiscard]] bool full() const noexcept;
+			[[nodiscard]] Branch *obtain() noexcept;
+			void release(Branch &branch) noexcept;
+		};
+
 		Object *_root = nullptr;
-		Pool<Branch> _branchPool;
-		std::vector<Pool<Branch>::Lease> _branches;
+		std::vector<std::unique_ptr<BranchPack>> _branchPackContainer;
+		std::vector<BranchPack *> _availableBranchPackContainer;
 		std::size_t _size = 0;
 
 		[[nodiscard]] Branch *_allocateBranch();
@@ -157,6 +176,48 @@ namespace spk::Geometry
 		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
 		{
 			_validateBounds(bounds);
+			constexpr std::size_t traversalStackCapacity = 64;
+			const Object *current = _root;
+			if (current == nullptr)
+			{
+				return true;
+			}
+			if (current->_height > traversalStackCapacity)
+			{
+				return _queryUsingParents(bounds, filter, visitor);
+			}
+
+			std::array<const Object *, traversalStackCapacity> pending;
+			std::size_t pendingCount = 0;
+			while (true)
+			{
+				if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
+					(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
+				{
+					if (current->_height != 0)
+					{
+						const auto *branch = static_cast<const Branch *>(current);
+						pending[pendingCount++] = branch->_right;
+						current = branch->_left;
+						continue;
+					}
+					if (!std::invoke(visitor, static_cast<const Leaf &>(*current)))
+					{
+						return false;
+					}
+				}
+				if (pendingCount == 0)
+				{
+					return true;
+				}
+				current = pending[--pendingCount];
+			}
+		}
+
+	private:
+		template <typename TVisitor>
+		bool _queryUsingParents(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &visitor) const
+		{
 			const Object *current = _root;
 			const Object *previous = nullptr;
 			while (current != nullptr)

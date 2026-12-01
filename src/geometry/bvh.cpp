@@ -9,12 +9,32 @@ namespace spk::Geometry
 
 	BVH::Branch::Branch() = default;
 
-	BVH::BVH() :
-		_branchPool([]() {
-			return new Branch();
-		})
+	BVH::BranchPack::BranchPack()
 	{
+		for (std::size_t i = 0; i < Capacity; ++i)
+		{
+			auto &branch = _branchContainer[i];
+			branch._pack = this;
+			_availableBranchContainer[Capacity - 1 - i] = &branch;
+		}
 	}
+
+	bool BVH::BranchPack::full() const noexcept
+	{
+		return _availableCount == 0;
+	}
+
+	BVH::Branch *BVH::BranchPack::obtain() noexcept
+	{
+		return _availableBranchContainer[--_availableCount];
+	}
+
+	void BVH::BranchPack::release(Branch &branch) noexcept
+	{
+		_availableBranchContainer[_availableCount++] = &branch;
+	}
+
+	BVH::BVH() = default;
 
 	BVH::Leaf::~Leaf()
 	{
@@ -90,16 +110,27 @@ namespace spk::Geometry
 
 	BVH::Branch *BVH::_allocateBranch()
 	{
-		auto lease = _branchPool.obtain();
-		auto *branch = lease.get();
-		branch->_leaseIndex = _branches.size();
-		_branches.push_back(std::move(lease));
+		if (_availableBranchPackContainer.empty())
+		{
+			// Reserve a slot for every owned pack, so release never allocates.
+			if (_availableBranchPackContainer.capacity() <= _branchPackContainer.size())
+			{
+				_availableBranchPackContainer.reserve(_branchPackContainer.size() * 2 + 1);
+			}
+			_branchPackContainer.push_back(std::make_unique<BranchPack>());
+			_availableBranchPackContainer.push_back(_branchPackContainer.back().get());
+		}
+		auto *pack = _availableBranchPackContainer.back();
+		auto *branch = pack->obtain();
+		if (pack->full())
+		{
+			_availableBranchPackContainer.pop_back();
+		}
 		return branch;
 	}
 
 	void BVH::_releaseBranch(Branch &branch) noexcept
 	{
-		const auto index = branch._leaseIndex;
 		branch._parent = nullptr;
 		branch._left = nullptr;
 		branch._right = nullptr;
@@ -108,13 +139,12 @@ namespace spk::Geometry
 		branch._layerMask.reset();
 		branch._tagMask.reset();
 
-		// Moving a lease does not move its branch. Keep active leases dense.
-		if (index != _branches.size() - 1)
+		auto *pack = branch._pack;
+		if (pack->full())
 		{
-			_branches.back()->_leaseIndex = index;
-			_branches[index] = std::move(_branches.back());
+			_availableBranchPackContainer.push_back(pack);
 		}
-		_branches.pop_back();
+		pack->release(branch);
 	}
 
 	void BVH::_validateBounds(const AxisAlignedBox &bounds)
@@ -318,8 +348,7 @@ namespace spk::Geometry
 			return;
 		}
 
-		// Reuse the detached branch and its existing lease directly.
-		// Updating does not allocate or access the pool.
+		// Reuse the detached branch directly without touching the pack allocator.
 		Branch *branch = _detachLeaf(leaf);
 		leaf._indexedBounds = bounds;
 		_insertLeaf(leaf, branch);

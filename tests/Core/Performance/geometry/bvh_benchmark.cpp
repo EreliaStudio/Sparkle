@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <memory>
@@ -15,6 +17,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "geometry/bvh.hpp"
@@ -62,6 +65,20 @@ namespace
 			bounds(bounds),
 			id(id)
 		{
+		}
+
+		Leaf() :
+			Leaf(0, {})
+		{
+		}
+
+		// Only used before insertion by the allocation-layout diagnostic.
+		void initialize(std::size_t leafId, const Box &leafBounds)
+		{
+			id = leafId;
+			bounds = leafBounds;
+			_layers = Mask{}.set(id % 16);
+			_tags = Mask{}.set((id / 16) % 8 + 64);
 		}
 
 		[[nodiscard]] const Box &boundingBox() const override
@@ -184,7 +201,7 @@ namespace
 			}
 		}
 
-		void report(const std::string &name, std::size_t leaves, std::uint64_t hits = 0) const
+		void report(const std::string &name, std::size_t leaves, std::uint64_t hits = 0, bool enforceBudget = true) const
 		{
 			ASSERT_FALSE(_samples.empty());
 			std::vector<double> averages;
@@ -222,7 +239,10 @@ namespace
 			::testing::Test::RecordProperty(name + "_p95_batch_ns", std::to_string(percentile(95)));
 			::testing::Test::RecordProperty(name + "_total_ms", std::to_string(totalNs / 1e6));
 			::testing::Test::RecordProperty(name + "_candidates", std::to_string(hits));
-			expectTimeBudget(name, leaves, mean, percentile(95));
+			if (enforceBudget)
+			{
+				expectTimeBudget(name, leaves, mean, percentile(95));
+			}
 		}
 	};
 
@@ -477,6 +497,127 @@ namespace
 		ASSERT_EQ(tree.size(), count);
 		validateQuery(tree, leaves, world, {});
 	}
+	// A controlled model, not a replacement for the production BVH.
+	// All layouts use the same logical topology, bounds and traversal.
+	struct DiagnosticNode
+	{
+		const DiagnosticNode *parent = nullptr;
+		DiagnosticNode *left = nullptr;
+		DiagnosticNode *right = nullptr;
+		Box bounds;
+		Mask layers;
+		Mask tags;
+		std::size_t height = 0;
+	};
+
+	using DiagnosticNodeContainer = std::vector<DiagnosticNode *>;
+
+	DiagnosticNode *buildDiagnosticTree(
+		const DiagnosticNodeContainer &nodes,
+		std::size_t &cursor,
+		std::size_t leafCount,
+		const Box &bounds,
+		const DiagnosticNode *parent = nullptr)
+	{
+		auto *node = nodes[cursor++];
+		node->parent = parent;
+		node->bounds = bounds;
+		node->layers.set();
+		node->tags.set();
+		if (leafCount > 1)
+		{
+			const auto leftCount = leafCount / 2;
+			node->left = buildDiagnosticTree(nodes, cursor, leftCount, bounds, node);
+			node->right = buildDiagnosticTree(nodes, cursor, leafCount - leftCount, bounds, node);
+			node->height = 1 + (std::max)(node->left->height, node->right->height);
+		}
+		return node;
+	}
+
+	template <bool CheckBounds>
+	std::uint64_t traverseDiagnosticTree(const DiagnosticNode *root, const Box &bounds)
+	{
+		std::uint64_t hits = 0;
+		const DiagnosticNode *current = root;
+		const DiagnosticNode *previous = nullptr;
+		while (current != nullptr)
+		{
+			const DiagnosticNode *next = current->parent;
+			if (previous == current->parent)
+			{
+				if (!CheckBounds || current->bounds.overlaps(bounds))
+				{
+					if (current->height == 0)
+					{
+						++hits;
+					}
+					else
+					{
+						next = current->left;
+					}
+				}
+			}
+			else if (current->height != 0 && previous == current->left)
+			{
+				next = current->right;
+			}
+			previous = current;
+			current = next;
+		}
+		return hits;
+	}
+
+	struct DiagnosticCase
+	{
+		std::string name;
+		std::function<std::uint64_t(const Box &)> query;
+		Measurements measurements;
+		std::uint64_t hits = 0;
+
+		DiagnosticCase(std::string name, std::function<std::uint64_t(const Box &)> query) :
+			name(std::move(name)),
+			query(std::move(query))
+		{
+		}
+	};
+
+	void measureDiagnosticCases(std::vector<DiagnosticCase> &cases, std::size_t leafCount)
+	{
+		constexpr std::size_t QueriesPerBatch = 32;
+		constexpr std::size_t Repeats = 7;
+		std::array<Box, QueriesPerBatch> queries;
+		for (std::size_t i = 0; i < queries.size(); ++i)
+		{
+			const float margin = static_cast<float>(i) / 32.0f;
+			queries[i] = cube(-margin, -margin, -margin, 2.0f + 2.0f * margin);
+		}
+		for (auto &entry : cases)
+		{
+			// Warm up and verify the result outside the timed region.
+			for (const auto &query : queries)
+			{
+				ASSERT_EQ(entry.query(query), leafCount) << entry.name;
+			}
+		}
+		for (std::size_t repeat = 0; repeat < Repeats; ++repeat)
+		{
+			// Rotate execution order to reduce systematic cache/thermal bias.
+			for (std::size_t offset = 0; offset < cases.size(); ++offset)
+			{
+				auto &entry = cases[(repeat + offset) % cases.size()];
+				entry.measurements.batch(queries.size(), [&](std::size_t i) {
+					std::atomic_signal_fence(std::memory_order_seq_cst);
+					entry.hits += entry.query(queries[i]);
+					std::atomic_signal_fence(std::memory_order_seq_cst);
+				});
+			}
+		}
+		for (const auto &entry : cases)
+		{
+			EXPECT_EQ(entry.hits, leafCount * QueriesPerBatch * Repeats) << entry.name;
+			entry.measurements.report(entry.name, leafCount, entry.hits, false);
+		}
+	}
 }
 
 TEST(BVHBenchmark, Grid1000)
@@ -515,4 +656,120 @@ TEST(BVHBenchmark, FullyOverlapping100000)
 	measureQueries(tree, leaves, "dense_overlaps", queries);
 	measureQueries(tree, leaves, "dense_filtered", queries, {Mask{}.set(3), Mask{}.set(66)});
 	measureQueries(tree, leaves, "dense_first_overlap", queries, {}, true);
+}
+
+TEST(BVHBenchmark, TraversalLayout100000)
+{
+	constexpr std::size_t LeafCount = 100000;
+	constexpr std::size_t NodeCount = 2 * LeafCount - 1;
+	const Box bounds = cube(0, 0, 0, 2);
+
+	// Production BVH: identical insertion order and leaf geometry, changing
+	// only how the externally owned leaves are allocated. Branches still use
+	// the production allocator.
+	auto heapLeaves = makeLeaves(LeafCount, false);
+	auto packedLeaves = std::make_unique<Leaf[]>(LeafCount);
+	Tree heapTree;
+	Tree packedTree;
+	for (std::size_t i = 0; i < LeafCount; ++i)
+	{
+		heapLeaves[i]->bounds = bounds;
+		packedLeaves[i].initialize(i, bounds);
+		heapTree.insert(*heapLeaves[i]);
+		packedTree.insert(packedLeaves[i]);
+	}
+	ASSERT_EQ(heapTree.size(), LeafCount);
+	ASSERT_EQ(packedTree.size(), LeafCount);
+	ASSERT_EQ(heapTree.height(), packedTree.height());
+
+	// Synthetic model: preorder contiguous, contiguous but randomly
+	// linked, and independently allocated nodes with random logical order.
+	std::vector<DiagnosticNode> packedNodes(NodeCount);
+	std::vector<DiagnosticNode> shuffledNodes(NodeCount);
+	std::vector<std::unique_ptr<DiagnosticNode>> heapNodes;
+	heapNodes.reserve(NodeCount);
+	DiagnosticNodeContainer packedOrder, shuffledOrder, heapOrder;
+	packedOrder.reserve(NodeCount);
+	shuffledOrder.reserve(NodeCount);
+	heapOrder.reserve(NodeCount);
+	for (std::size_t i = 0; i < NodeCount; ++i)
+	{
+		packedOrder.push_back(&packedNodes[i]);
+		shuffledOrder.push_back(&shuffledNodes[i]);
+		heapNodes.push_back(std::make_unique<DiagnosticNode>());
+		heapOrder.push_back(heapNodes.back().get());
+	}
+	std::mt19937 random(Seed);
+	std::shuffle(shuffledOrder.begin(), shuffledOrder.end(), random);
+	random.seed(Seed);
+	std::shuffle(heapOrder.begin(), heapOrder.end(), random);
+
+	std::size_t cursor = 0;
+	const auto *packedRoot = buildDiagnosticTree(packedOrder, cursor, LeafCount, bounds);
+	ASSERT_EQ(cursor, NodeCount);
+	cursor = 0;
+	const auto *shuffledRoot = buildDiagnosticTree(shuffledOrder, cursor, LeafCount, bounds);
+	ASSERT_EQ(cursor, NodeCount);
+	cursor = 0;
+	const auto *heapRoot = buildDiagnosticTree(heapOrder, cursor, LeafCount, bounds);
+	ASSERT_EQ(cursor, NodeCount);
+
+	std::vector<Box> linearBounds(LeafCount, bounds);
+	std::cout << "[BVH diagnostic] layout | leaves=" << LeafCount << " | model_nodes=" << NodeCount
+			  << " | model_node_bytes=" << sizeof(DiagnosticNode) << " | production_leaf_bytes=" << sizeof(Leaf)
+			  << " | production_height=" << heapTree.height() << " | model_height=" << packedRoot->height << '\n';
+
+	const auto queryProduction = [](const Tree &tree, const Box &query) {
+		std::uint64_t hits = 0;
+		tree.query(query, [&](const Tree::Leaf &) {
+			++hits;
+			return true;
+		});
+		return hits;
+	};
+
+	const auto queryHeap = [&](const Box &query) {
+		return queryProduction(heapTree, query);
+	};
+	const auto queryPacked = [&](const Box &query) {
+		return queryProduction(packedTree, query);
+	};
+	const auto queryModelPacked = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(packedRoot, query);
+	};
+	const auto queryModelShuffled = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(shuffledRoot, query);
+	};
+	const auto queryModelHeap = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(heapRoot, query);
+	};
+	const auto queryPackedWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(packedRoot, query);
+	};
+	const auto queryShuffledWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(shuffledRoot, query);
+	};
+	const auto queryHeapWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(heapRoot, query);
+	};
+	const auto queryLinear = [&](const Box &query) {
+		std::uint64_t hits = 0;
+		for (const auto &box : linearBounds)
+		{
+			hits += box.overlaps(query);
+		}
+		return hits;
+	};
+
+	std::vector<DiagnosticCase> cases;
+	cases.emplace_back("diagnostic_production_heap_leaves", queryHeap);
+	cases.emplace_back("diagnostic_production_packed_leaves", queryPacked);
+	cases.emplace_back("diagnostic_model_packed", queryModelPacked);
+	cases.emplace_back("diagnostic_model_shuffled", queryModelShuffled);
+	cases.emplace_back("diagnostic_model_heap", queryModelHeap);
+	cases.emplace_back("diagnostic_model_packed_no_aabb", queryPackedWithoutBounds);
+	cases.emplace_back("diagnostic_model_shuffled_no_aabb", queryShuffledWithoutBounds);
+	cases.emplace_back("diagnostic_model_heap_no_aabb", queryHeapWithoutBounds);
+	cases.emplace_back("diagnostic_linear_aabb", queryLinear);
+	measureDiagnosticCases(cases, LeafCount);
 }
