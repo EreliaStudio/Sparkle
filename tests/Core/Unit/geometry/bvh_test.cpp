@@ -164,9 +164,10 @@ TEST(BVHTest, InvalidBoundsDoNotMutateTree)
 	EXPECT_THROW(tree.insert(nonFinite), std::invalid_argument);
 	valid.bounds = inverted;
 	EXPECT_THROW(tree.update(valid), std::invalid_argument);
-	EXPECT_THROW(tree.query(inverted, [](const Tree::Leaf &) {
+	const auto visitor = [](const Tree::Leaf &) {
 		return true;
-	}), std::invalid_argument);
+	};
+	EXPECT_THROW(tree.query(inverted, visitor), std::invalid_argument);
 	EXPECT_EQ(tree.size(), 1u);
 	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1}));
 	EXPECT_FALSE(tree.contains(invalid));
