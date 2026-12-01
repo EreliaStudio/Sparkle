@@ -20,23 +20,34 @@ namespace spk
 		std::mutex _mutex;
 		std::unordered_map<std::string, std::size_t> _indices;
 
+		[[nodiscard]] std::size_t _index(const std::string &name)
+		{
+			auto it = _indices.find(name);
+			if (it == _indices.end())
+			{
+				if (_indices.size() == CategoryMask{}.size())
+				{
+					throw std::length_error("Named mask capacity exceeded");
+				}
+				it = _indices.emplace(name, _indices.size()).first;
+			}
+			return it->second;
+		}
+
 	public:
+		[[nodiscard]] CategoryMask mask(const std::string &name)
+		{
+			const std::scoped_lock lock(_mutex);
+			return CategoryMask{}.set(_index(name));
+		}
+
 		[[nodiscard]] CategoryMask mask(const std::vector<std::string> &names)
 		{
 			const std::scoped_lock lock(_mutex);
 			CategoryMask result;
 			for (const auto &name : names)
 			{
-				auto it = _indices.find(name);
-				if (it == _indices.end())
-				{
-					if (_indices.size() == result.size())
-					{
-						throw std::length_error("Named mask capacity exceeded");
-					}
-					it = _indices.emplace(name, _indices.size()).first;
-				}
-				result.set(it->second);
+				result.set(_index(name));
 			}
 			return result;
 		}

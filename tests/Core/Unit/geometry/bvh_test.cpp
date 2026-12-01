@@ -436,7 +436,7 @@ TEST(BVHTest, NamedMasksAllocateUniqueBitsAndRejectOverflow)
 		combined |= mask;
 	}
 	EXPECT_TRUE(combined.all());
-	EXPECT_THROW((void)registry.mask({"overflow"}), std::length_error);
+	EXPECT_THROW((void)registry.mask("overflow"), std::length_error);
 }
 
 namespace
@@ -649,9 +649,10 @@ TEST(BVHTest, FilteredVisitorCanStopOrThrowWithoutChangingMembership)
 		return false;
 	}));
 	EXPECT_EQ(calls, 1);
-	EXPECT_THROW(tree.query(at(0), filter, [](const Tree::Leaf &) -> bool {
+	const auto throwingVisitor = [](const Tree::Leaf &) -> bool {
 		throw std::runtime_error("visitor failure");
-	}), std::runtime_error);
+	};
+	EXPECT_THROW(tree.query(at(0), filter, throwingVisitor), std::runtime_error);
 	EXPECT_EQ(tree.size(), 2u);
 	EXPECT_EQ(collectFiltered(tree, at(0), filter), (std::set<int>{1, 2}));
 }

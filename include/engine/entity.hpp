@@ -70,6 +70,14 @@ namespace spk
 
 		void setLayers(CategoryNames layers);
 		void setTags(CategoryNames tags);
+
+		void addLayer(const std::string &layer);
+		void removeLayer(const std::string &layer);
+		[[nodiscard]] bool hasLayer(const std::string &layer) const;
+		void addTag(const std::string &tag);
+		void removeTag(const std::string &tag);
+		[[nodiscard]] bool hasTag(const std::string &tag) const;
+
 		[[nodiscard]] const CategoryNames &layers() const noexcept
 		{
 			return _layers;

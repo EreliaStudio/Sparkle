@@ -4,9 +4,9 @@
 #include <cmath>
 #include <utility>
 
+#include "core/context/render_context.hpp"
 #include "engine/entity.hpp"
 #include "engine/entity_attachment.hpp"
-#include "core/context/render_context.hpp"
 #include "exception.hpp"
 #include "rendering/engine/engine.hpp"
 
