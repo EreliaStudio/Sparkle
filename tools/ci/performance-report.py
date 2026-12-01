@@ -2,11 +2,20 @@
 
 import argparse
 import json
-import platform
 import os
 import pathlib
+import platform
 import shutil
 import xml.etree.ElementTree as ET
+
+
+def cpu_model():
+    cpuinfo = pathlib.Path("/proc/cpuinfo")
+    if cpuinfo.is_file():
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("model name"):
+                return line.partition(":")[2].strip()
+    return os.environ.get("PROCESSOR_IDENTIFIER") or platform.processor() or "unknown"
 
 
 def main():
@@ -18,6 +27,7 @@ def main():
     log = args.build / "Testing" / "Temporary" / "LastTest.log"
     junit = args.build / args.junit
     measurements = []
+    suite_status = {"test_cases": 0, "failures": None, "skipped": None}
     report = [
         "# Performance validation",
         "",
@@ -31,6 +41,7 @@ def main():
         cases = root.findall(".//testcase")
         failures = sum(case.find("failure") is not None or case.find("error") is not None for case in cases)
         skipped = sum(case.find("skipped") is not None for case in cases)
+        suite_status = {"test_cases": len(cases), "failures": failures, "skipped": skipped}
         report += [
             f"Test cases: {len(cases)}; failures: {failures}; skipped: {skipped}.",
             "",
@@ -83,7 +94,9 @@ def main():
         "runner_os": os.environ.get("RUNNER_OS", platform.system()),
         "runner_arch": os.environ.get("RUNNER_ARCH", platform.machine()),
         "runner_image": os.environ.get("ImageVersion", "unknown"),
-        "processor": platform.processor(),
+        "processor": cpu_model(),
+        "suite_status": suite_status,
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "logical_cpu_count": os.cpu_count(),
         "seed": 0x5A17B1,
         "measurements": measurements,

@@ -27,3 +27,15 @@ do not infer improvements from a different host or failed run.
   Peak is live tracked requested bytes during each phase. No hard latency or memory budget is set yet.
 - Use the existing functional and sanitizer tests for correctness. The memory executable checks that
   all tracked heap allocations have been released on tree destruction.
+
+## Comparing two runs
+
+```sh
+python tools/ci/compare-bvh-baselines.py reference/bvh-baseline.json candidate/bvh-baseline.json
+```
+
+The comparison prints changes per operation and flags missing scenarios, changed workloads and mismatched
+environments. A positive percentage means the candidate value increased; it is not always an improvement
+(e.g. lower latency is preferable, higher throughput is preferable). Use `--allow-environment-mismatch`
+only for exploratory cross-machine comparisons, never for a definitive performance claim. The JSON also
+records test status; incomplete or failing suites are not accepted as a baseline.

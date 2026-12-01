@@ -177,6 +177,70 @@ void operator delete[](void *address, std::size_t, std::align_val_t) noexcept
 	release(address);
 }
 
+void *operator new(std::size_t size, const std::nothrow_t &) noexcept
+{
+	try
+	{
+		return ::operator new(size);
+	} catch (...)
+	{
+		return nullptr;
+	}
+}
+
+void *operator new[](std::size_t size, const std::nothrow_t &) noexcept
+{
+	try
+	{
+		return ::operator new[](size);
+	} catch (...)
+	{
+		return nullptr;
+	}
+}
+
+void *operator new(std::size_t size, std::align_val_t alignment, const std::nothrow_t &) noexcept
+{
+	try
+	{
+		return ::operator new(size, alignment);
+	} catch (...)
+	{
+		return nullptr;
+	}
+}
+
+void *operator new[](std::size_t size, std::align_val_t alignment, const std::nothrow_t &) noexcept
+{
+	try
+	{
+		return ::operator new[](size, alignment);
+	} catch (...)
+	{
+		return nullptr;
+	}
+}
+
+void operator delete(void *address, const std::nothrow_t &) noexcept
+{
+	release(address);
+}
+
+void operator delete[](void *address, const std::nothrow_t &) noexcept
+{
+	release(address);
+}
+
+void operator delete(void *address, std::align_val_t, const std::nothrow_t &) noexcept
+{
+	release(address);
+}
+
+void operator delete[](void *address, std::align_val_t, const std::nothrow_t &) noexcept
+{
+	release(address);
+}
+
 namespace
 {
 	using Tree = spk::Geometry::BVH;

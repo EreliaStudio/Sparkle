@@ -275,10 +275,11 @@ namespace
 				return averages[(averages.size() * p + 99) / 100 - 1];
 			};
 			const double mean = totalNs / static_cast<double>(operations);
+			const double batchMean = std::accumulate(averages.begin(), averages.end(), 0.0) / averages.size();
 			double variance = 0.0;
 			for (const double value : averages)
 			{
-				variance += (value - mean) * (value - mean);
+				variance += (value - batchMean) * (value - batchMean);
 			}
 			const double deviation = std::sqrt(variance / averages.size());
 			std::cout << std::fixed << std::setprecision(3)
