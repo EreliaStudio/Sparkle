@@ -43,7 +43,7 @@ namespace spk::Geometry
 			std::size_t _height = 0;
 
 		protected:
-			Object() = default;
+			Object();
 
 		public:
 			virtual ~Object() = default;
@@ -90,6 +90,7 @@ namespace spk::Geometry
 			std::size_t _leaseIndex = 0;
 
 		public:
+			Branch();
 			[[nodiscard]] const AxisAlignedBox &boundingBox() const override;
 
 			void refresh() noexcept;
@@ -114,7 +115,7 @@ namespace spk::Geometry
 		static void _clearMembership(Object *object) noexcept;
 
 	public:
-		BVH() = default;
+		BVH();
 		~BVH();
 
 		BVH(const BVH &) = delete;

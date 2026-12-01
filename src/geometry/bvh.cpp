@@ -5,6 +5,17 @@
 
 namespace spk::Geometry
 {
+	BVH::Object::Object() = default;
+
+	BVH::Branch::Branch() = default;
+
+	BVH::BVH() :
+		_branchPool([]() {
+			return new Branch();
+		})
+	{
+	}
+
 	BVH::Leaf::~Leaf()
 	{
 		if (_tree != nullptr)

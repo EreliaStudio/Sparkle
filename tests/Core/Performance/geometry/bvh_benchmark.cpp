@@ -8,6 +8,7 @@
 #include <iostream>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -163,8 +164,11 @@ namespace
 			}
 			else
 			{
-				bounds = cube(static_cast<float>(i % 100) * 2.0f, static_cast<float>((i / 100) % 100) * 2.0f,
-					static_cast<float>(i / 10000) * 2.0f, 2.25f);
+				bounds = cube(
+					static_cast<float>(i % 100) * 2.0f,
+					static_cast<float>((i / 100) % 100) * 2.0f,
+					static_cast<float>(i / 10000) * 2.0f,
+					2.25f);
 			}
 			leaves.push_back(std::make_unique<Leaf>(i, bounds));
 		}
@@ -208,8 +212,13 @@ namespace
 		EXPECT_EQ(actual, bruteForce(leaves, bounds, filter));
 	}
 
-	void measureQueries(const Tree &tree, const Leaves &leaves, const std::string &name,
-		const std::vector<Box> &queries, const Tree::Filter &filter = {}, bool stopAtFirst = false)
+	void measureQueries(
+		const Tree &tree,
+		const Leaves &leaves,
+		const std::string &name,
+		const std::vector<Box> &queries,
+		const Tree::Filter &filter = {},
+		bool stopAtFirst = false)
 	{
 		ASSERT_FALSE(queries.empty());
 		// Exhaustive comparisons are deliberately outside the measured workload.
@@ -379,7 +388,6 @@ namespace
 		ASSERT_EQ(tree.size(), count);
 		validateQuery(tree, leaves, world, {});
 	}
-
 }
 
 TEST(BVHBenchmark, Grid1000)
