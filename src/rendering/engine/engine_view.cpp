@@ -132,7 +132,15 @@ namespace spk
 		{
 			return true;
 		}
-		return (NamedMaskRegistry::layers().mask(*layers) & NamedMaskRegistry::layers().mask(candidate)).any();
+		if (layerMask)
+		{
+			return (*layerMask & NamedMaskRegistry::layers().mask(candidate)).any();
+		}
+		// Manually constructed contexts can contain names without registered bits.
+		// Compare those names directly instead of registering them during a query.
+		return std::ranges::any_of(candidate, [this](const std::string &name) {
+			return std::ranges::find(*layers, name) != layers->end();
+		});
 	}
 
 	bool EngineView::CaptureContext::isLayerMaskCompatible(const CategoryMask &candidate) const
@@ -305,7 +313,7 @@ namespace spk
 
 	void EngineView::setLayers(Layers layers)
 	{
-		const auto mask = NamedMaskRegistry::layers().mask(layers);
+		const auto mask = NamedMaskRegistry::layers().registerNames(layers);
 		_layers = std::move(layers);
 		_layerMask = mask;
 	}

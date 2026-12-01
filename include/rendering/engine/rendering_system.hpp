@@ -37,7 +37,7 @@ namespace spk
 
 		void setLayers(EngineView::Layers layers)
 		{
-			const auto mask = NamedMaskRegistry::layers().mask(layers);
+			const auto mask = NamedMaskRegistry::layers().registerNames(layers);
 			_layers = std::move(layers);
 			_layerMask = mask;
 		}
