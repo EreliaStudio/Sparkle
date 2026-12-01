@@ -780,3 +780,60 @@ TEST(ColliderTest, DestroyingParentDetachesSurvivingChildHierarchy)
 	engine.addEntity(&child);
 	EXPECT_EQ(engine.registeredColliderCount(), 1u);
 }
+
+TEST(ColliderTest, IndependentEnginesContainOnlyTheirOwnColliders)
+{
+	spk::EngineHeadless first;
+	spk::EngineHeadless second;
+	spk::Entity3D left("left");
+	spk::Entity3D right("right");
+	first.addEntity(&left);
+	second.addEntity(&right);
+	auto &leftCollider = left.addComponent<WorldCollider>();
+	auto &rightCollider = right.addComponent<WorldCollider>();
+	const spk::Geometry::AxisAlignedBox bounds{{0, 0, 0}, {1, 1, 1}};
+	const auto verify = [&](const spk::EngineHeadless &engine, const spk::Collider &expected) {
+		std::size_t hits = 0;
+		EXPECT_EQ(engine.registeredColliderCount(), 1u);
+		EXPECT_TRUE(engine.queryColliders(bounds, [&](const spk::Collider &candidate) {
+			EXPECT_EQ(&candidate, &expected);
+			++hits;
+			return true;
+		}));
+		EXPECT_EQ(hits, 1u);
+	};
+	verify(first, leftCollider);
+	verify(second, rightCollider);
+}
+
+TEST(ColliderTest, ReparentWithinEngineRefreshesGeometryAndInheritedActivation)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	spk::Entity3D child("child", &first);
+	engine.addEntity(&first);
+	engine.addEntity(&second);
+	second.transform().place({20, 0, 0});
+	second.deactivate();
+	child.addComponent<WorldCollider>();
+	const auto count = [&](float x) {
+		std::size_t hits = 0;
+		engine.queryColliders({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &) {
+			++hits;
+			return true;
+		});
+		return hits;
+	};
+	EXPECT_EQ(count(0), 1u);
+	child.setParent(second);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	EXPECT_EQ(count(0), 0u);
+	EXPECT_EQ(count(20), 0u);
+	second.activate();
+	EXPECT_EQ(count(20), 1u);
+	child.setParent(first);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	EXPECT_EQ(count(0), 1u);
+	EXPECT_EQ(count(20), 0u);
+}

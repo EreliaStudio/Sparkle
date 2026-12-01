@@ -45,7 +45,14 @@ string(JOIN ":" memorySuites
     "NetworkMemorySafetyTest.*"
     "PublishableMemorySafetyTest.*"
 )
-set(lifecycleCases "NetworkConcurrencyTest.ClientDestructor*")
+string(JOIN ":" lifecycleCases
+    "NetworkConcurrencyTest.ClientDestructor*"
+    "ColliderTest.OwnerDestroyedBeforeExternalCollider"
+    "ColliderTest.EngineAndOwnerDestructionDetachSurvivingCollider"
+    "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
+    "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
+    "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
+)
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
 set(randomizedScheduler "NetworkStressTest.SeededSchedulerAccountsForRandomPagesAndPriorities")
