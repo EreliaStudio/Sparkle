@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <bitset>
 #include <cstddef>
 #include <mutex>
@@ -44,6 +45,19 @@ namespace spk
 		[[nodiscard]] CategoryMask registerNames(const std::vector<std::string> &names)
 		{
 			const std::scoped_lock lock(_mutex);
+			// Reject capacity overflow before reserving any new bit.
+			std::size_t missing = 0;
+			for (auto it = names.begin(); it != names.end(); ++it)
+			{
+				if (!_indices.contains(*it) && std::find(names.begin(), it, *it) == it)
+				{
+					++missing;
+				}
+			}
+			if (missing > CategoryMask{}.size() - _indices.size())
+			{
+				throw std::length_error("Named mask capacity exceeded");
+			}
 			CategoryMask result;
 			for (const auto &name : names)
 			{

@@ -45,7 +45,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::layers().registerNames(layers);
 		_layers = std::move(layers);
 		_layerMask = mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	void Entity::setTags(CategoryNames tags)
@@ -58,7 +58,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::tags().registerNames(tags);
 		_tags = std::move(tags);
 		_tagMask = mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	void Entity::addLayer(const std::string &layer)
@@ -70,7 +70,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::layers().registerName(layer);
 		_layers.insert(std::ranges::lower_bound(_layers, layer), layer);
 		_layerMask |= mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	void Entity::removeLayer(const std::string &layer)
@@ -83,7 +83,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::layers().mask(name);
 		std::erase(_layers, name);
 		_layerMask &= ~mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	bool Entity::hasLayer(const std::string &layer) const
@@ -100,7 +100,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::tags().registerName(tag);
 		_tags.insert(std::ranges::lower_bound(_tags, tag), tag);
 		_tagMask |= mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	void Entity::removeTag(const std::string &tag)
@@ -113,7 +113,7 @@ namespace spk
 		const auto mask = NamedMaskRegistry::tags().mask(name);
 		std::erase(_tags, name);
 		_tagMask &= ~mask;
-		_categoryEditionProvider.trigger(*this);
+		_categoryEditionProvider.triggerAll(*this);
 	}
 
 	bool Entity::hasTag(const std::string &tag) const
@@ -135,11 +135,11 @@ namespace spk
 			return;
 		}
 
-		changeContext(parent->context());
 		_parentContextEditionContract = parent->subscribeToContextEdition(
 			[this](EngineHeadless *const &, EngineHeadless *const &newContext) {
 				changeContext(newContext);
 			});
+		changeContext(parent->context());
 	}
 
 	bool Entity::_canUpdate() const

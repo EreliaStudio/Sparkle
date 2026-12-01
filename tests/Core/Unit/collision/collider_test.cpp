@@ -892,3 +892,54 @@ TEST(ColliderTest, BoundingBoxCacheIsSharedByQueriesAndShapeReads)
 	EXPECT_EQ(collider.boundingBox().minimum.x, 2.0f);
 	EXPECT_EQ(collider.reads, 2u);
 }
+
+TEST(ColliderTest, ThrowingContextObserverDoesNotInterruptMembership)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("entity");
+	auto failing = entity.subscribeToContextEdition([](spk::EngineHeadless *const &, spk::EngineHeadless *const &) {
+		throw std::runtime_error("observer");
+	});
+	auto &collider = entity.addComponent<WorldCollider>();
+	EXPECT_THROW(engine.addEntity(&entity), std::runtime_error);
+	EXPECT_EQ(entity.context(), &engine);
+	EXPECT_EQ(collider.context(), &engine);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	failing.resign();
+	engine.removeEntity(&entity);
+	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+}
+
+TEST(ColliderTest, ThrowingTransformObserverDoesNotInterruptSiblingOrDescendantUpdates)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D parent("parent");
+	spk::Entity3D child("child", &parent);
+	engine.addEntity(&parent);
+	auto failing = parent.transform().subscribeToEdition([](const spk::Transform3D &) {
+		throw std::runtime_error("observer");
+	});
+	parent.addComponent<WorldCollider>();
+	parent.addComponent<WorldCollider>();
+	child.addComponent<WorldCollider>();
+	EXPECT_THROW(parent.transform().place({10, 0, 0}), std::runtime_error);
+	std::size_t hits = 0;
+	engine.queryColliders({{10, 0, 0}, {11, 1, 1}}, [&](const spk::Collider &) {
+		++hits;
+		return true;
+	});
+	EXPECT_EQ(hits, 3u);
+}
+
+TEST(ColliderTest, InvalidBoundsLeaveIndexAndValidEditionRestoresMembership)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("entity");
+	engine.addEntity(&entity);
+	auto &collider = entity.addComponent<WorldCollider>();
+	EXPECT_THROW(collider.setLocalBounds({{3, 0, 0}, {1, 1, 1}}), std::invalid_argument);
+	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_EQ(collider.context(), &engine);
+	collider.setLocalBounds({{2, 0, 0}, {3, 1, 1}});
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+}

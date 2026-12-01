@@ -86,7 +86,7 @@ namespace spk
 			}
 			try
 			{
-				_destructionProvider.trigger();
+				_destructionProvider.triggerAll();
 			} catch (...)
 			{
 				// Destructors must not propagate subscriber exceptions.

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -8,7 +9,7 @@
 
 namespace
 {
-	TEST(ContextualizableTraitTest, StandardUsageObservesOldAndNewContextsBeforeStorageChanges)
+	TEST(ContextualizableTraitTest, StandardUsageObservesOldAndNewContextsAfterStorageChanges)
 	{
 		spk::ContextualizableTrait<int> value(10);
 		int observedOld = 0;
@@ -29,7 +30,7 @@ namespace
 		EXPECT_EQ(callbackCount, 1u);
 		EXPECT_EQ(observedOld, 10);
 		EXPECT_EQ(observedNew, 42);
-		EXPECT_EQ(contextVisibleInsideCallback, 10);
+		EXPECT_EQ(contextVisibleInsideCallback, 42);
 		EXPECT_EQ(value.context(), 42);
 	}
 
@@ -127,4 +128,19 @@ namespace
 		EXPECT_EQ(callbackCount, 1u);
 		EXPECT_EQ(value.context(), 3);
 	}
+}
+
+TEST(ContextualizableTraitTest, ThrowingObserverDoesNotInterruptCommittedEdition)
+{
+	spk::ContextualizableTrait<int> value(10);
+	auto failing = value.subscribeToContextEdition([](const int &, const int &) {
+		throw std::runtime_error("observer");
+	});
+	int observed = 0;
+	auto surviving = value.subscribeToContextEdition([&](const int &, const int &next) {
+		observed = next;
+	});
+	EXPECT_THROW(value.changeContext(20), std::runtime_error);
+	EXPECT_EQ(value.context(), 20);
+	EXPECT_EQ(observed, 20);
 }

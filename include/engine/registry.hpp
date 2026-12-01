@@ -2,8 +2,10 @@
 
 #include "design_pattern/trait/query_source_trait.hpp"
 #include "engine/contextualizable_trait.hpp"
+#include "exception.hpp"
 
 #include <concepts>
+#include <exception>
 #include <unordered_map>
 #include <utility>
 
@@ -39,8 +41,28 @@ namespace spk
 				_contextEditionContract = contextual->subscribeToContextEdition(
 					[object](const TContext &oldContext, const TContext &newContext) {
 						Registry &registry = Registry::instance();
-						registry.remove(oldContext, object);
-						registry.add(newContext, object);
+						std::exception_ptr failure;
+						try
+						{
+							registry.remove(oldContext, object);
+						} catch (...)
+						{
+							failure = std::current_exception();
+						}
+						try
+						{
+							registry.add(newContext, object);
+						} catch (...)
+						{
+							if (!failure)
+							{
+								failure = std::current_exception();
+							}
+						}
+						if (failure)
+						{
+							std::rethrow_exception(failure);
+						}
 					});
 			}
 
@@ -48,7 +70,13 @@ namespace spk
 			{
 				TType *object = static_cast<TType *>(this);
 				ContextualType *contextual = static_cast<ContextualType *>(object);
-				Registry::instance().remove(contextual->context(), object);
+				try
+				{
+					Registry::instance().remove(contextual->context(), object);
+				} catch (...)
+				{
+					logException(std::current_exception(), "Registry removal observer failed during destruction");
+				}
 			}
 
 			Object(const Object &) = delete;
@@ -70,6 +98,32 @@ namespace spk
 
 		Registry() = default;
 
+		void _notify(OnEditionContractProvider &provider, const TContext &context, TType *element)
+		{
+			std::exception_ptr failure;
+			try
+			{
+				provider.triggerAll(context, element);
+			} catch (...)
+			{
+				failure = std::current_exception();
+			}
+			try
+			{
+				this->notifyEdition(context);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
+			if (failure)
+			{
+				std::rethrow_exception(failure);
+			}
+		}
+
 		bool add(const TContext &context, TType *element)
 		{
 			Entry &entry = _entries[context];
@@ -77,8 +131,7 @@ namespace spk
 
 			if (inserted)
 			{
-				entry.onAdditionContractProvider.trigger(context, element);
-				this->notifyEdition(context);
+				_notify(entry.onAdditionContractProvider, context, element);
 			}
 
 			return inserted;
@@ -97,8 +150,7 @@ namespace spk
 
 			if (removed)
 			{
-				it->second.onRemovalContractProvider.trigger(context, element);
-				this->notifyEdition(context);
+				_notify(it->second.onRemovalContractProvider, context, element);
 			}
 
 			return removed;

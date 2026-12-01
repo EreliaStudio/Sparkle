@@ -20,7 +20,7 @@ namespace spk
 	{
 	}
 
-	void EntityAttachment::changeContext(EngineHeadless *const &newContext)
+	void EntityAttachment::_validateContextChange(EngineHeadless *const &newContext) const
 	{
 		if (newContext != context())
 		{
@@ -35,20 +35,28 @@ namespace spk
 			return;
 		}
 
-		_onOwnerContextEditionContract.resign();
-		_owner = owner;
-
-		if (_owner == nullptr)
+		if (_collectionOwner != nullptr)
 		{
-			OwnerContextualizableTrait::changeContext(nullptr);
-			return;
+			throw std::logic_error("A collection-owned attachment cannot be reattached");
 		}
 
-		OwnerContextualizableTrait::changeContext(_owner->context());
-		_onOwnerContextEditionContract = _owner->subscribeToContextEdition(
-			[this](EngineHeadless *const &, EngineHeadless *const &newContext) {
-				OwnerContextualizableTrait::changeContext(newContext);
-			});
+		OwnerContextualizableTrait::OnContextEditionContract nextContract;
+		if (owner != nullptr)
+		{
+			nextContract = owner->subscribeToContextEdition(
+				[this](EngineHeadless *const &, EngineHeadless *const &newContext) {
+					OwnerContextualizableTrait::_changeContext(newContext);
+				});
+		}
+		_owner = owner;
+		_onOwnerContextEditionContract = std::move(nextContract);
+		OwnerContextualizableTrait::_changeContext(_owner == nullptr ? nullptr : _owner->context());
+	}
+
+	void EntityAttachment::_detachFromDestroyedOwner()
+	{
+		_collectionOwner = nullptr;
+		EntityAttachment::attach(nullptr);
 	}
 
 	Entity *EntityAttachment::owner()

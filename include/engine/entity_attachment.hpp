@@ -24,10 +24,13 @@ namespace spk
 		Entity *_collectionOwner = nullptr;
 
 		// Context changes originate exclusively from attachment/owner transitions.
-		void changeContext(EngineHeadless *const &newContext) override final;
+		using OwnerContextualizableTrait::changeContext;
+		void _validateContextChange(EngineHeadless *const &newContext) const override final;
 		OwnerContextualizableTrait::OnContextEditionContract _onOwnerContextEditionContract;
 
 	protected:
+		void _detachFromDestroyedOwner();
+
 		[[nodiscard]] bool _isCollectionOwned() const noexcept
 		{
 			return _collectionOwner != nullptr;

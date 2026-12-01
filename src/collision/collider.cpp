@@ -2,6 +2,7 @@
 
 #include "engine/engine_headless.hpp"
 
+#include <exception>
 #include <stdexcept>
 #include <utility>
 
@@ -19,8 +20,8 @@ namespace spk
 
 	void Collider::_onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext)
 	{
-		// Context events run before context() is assigned. Never dereference
-		// the old context: intrusive membership is the source of truth.
+		// The context is committed. Never dereference the old engine:
+		// intrusive membership is the source of truth.
 		if (oldContext != nullptr || newContext != nullptr)
 		{
 			detachFromBVH();
@@ -39,8 +40,15 @@ namespace spk
 		_transformEditionContract.resign();
 		_categoryEditionContract.resign();
 		_ownerDestructionContract.resign();
-		Component3D::attach(nullptr);
 		_boundingBox.reset();
+		try
+		{
+			_detachFromDestroyedOwner();
+		} catch (...)
+		{
+			refreshCategoryMasks();
+			throw;
+		}
 		refreshCategoryMasks();
 	}
 
@@ -85,7 +93,7 @@ namespace spk
 				if (&entity == this->owner())
 				{
 					refreshCategoryMasks();
-					_onEditionContractProvider.trigger(*this);
+					_onEditionContractProvider.triggerAll(*this);
 				}
 			});
 			nextContract = owner3D->transform().subscribeToEdition([this](const Transform3D &transform) {
@@ -98,17 +106,33 @@ namespace spk
 
 		EngineHeadless *previousContext = context();
 		_boundingBox.reset();
-		Component3D::attach(owner3D);
+		std::exception_ptr failure;
+		try
+		{
+			Component3D::attach(owner3D);
+		} catch (...)
+		{
+			if (Component::owner() != owner3D)
+			{
+				throw;
+			}
+			failure = std::current_exception();
+		}
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
 		_ownerDestructionContract = std::move(nextDestructionContract);
 		refreshCategoryMasks();
 
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
+
 		// Registration already sampled the new owner geometry. Same-context
 		// reattachment instead keeps the existing leaf and refreshes it.
 		if (context() != nullptr && previousContext != context())
 		{
-			_onEditionContractProvider.trigger(*this);
+			_onEditionContractProvider.triggerAll(*this);
 		}
 		else
 		{
@@ -133,8 +157,25 @@ namespace spk
 	void Collider::_notifyEdition()
 	{
 		_boundingBox.reset();
-		refreshBoundingBox();
-		_onEditionContractProvider.trigger(*this);
+		try
+		{
+			// Invalid geometry is not a valid broad-phase candidate. A later
+			// valid edition restores automatic engine membership.
+			if (context() != nullptr && !context()->_collisionBVH.contains(*this))
+			{
+				detachFromBVH();
+				context()->_collisionBVH.insert(*this);
+			}
+			else
+			{
+				refreshBoundingBox();
+			}
+		} catch (...)
+		{
+			detachFromBVH();
+			throw;
+		}
+		_onEditionContractProvider.triggerAll(*this);
 	}
 
 	Collider::OnEditionContract Collider::subscribeToEdition(OnEditionCallback callback)
