@@ -95,7 +95,7 @@ namespace
 	using ProbeBehaviour = RenderingProbe<spk::RenderingBehaviour3D>;
 	using ProbeSystem = RenderingProbe<spk::RenderingSystem>;
 
-	class MutatingSystem final : public spk::RenderingSystem
+	class MutatingSystem : public spk::RenderingSystem
 	{
 	public:
 		std::function<void()> callback;
@@ -114,6 +114,12 @@ namespace
 				callback();
 			}
 		}
+	};
+
+	class ReplaceableSystem final : public MutatingSystem
+	{
+	public:
+		using MutatingSystem::MutatingSystem;
 	};
 }
 
@@ -203,8 +209,8 @@ TEST(RenderingEngineTest, SystemTraversalRemainsStableDuringMutation)
 {
 	spk::Engine engine;
 	auto &controller = engine.addSystem<MutatingSystem>("controller");
-	auto &removed = engine.addSystem<MutatingSystem>("removed");
-	MutatingSystem *added = nullptr;
+	auto &removed = engine.addSystem<ReplaceableSystem>("removed");
+	ReplaceableSystem *added = nullptr;
 	bool mutated = false;
 
 	controller.callback = [&]() {
@@ -215,7 +221,7 @@ TEST(RenderingEngineTest, SystemTraversalRemainsStableDuringMutation)
 
 		mutated = true;
 		engine.removeSystem(removed);
-		added = &engine.addSystem<MutatingSystem>("added");
+		added = &engine.addSystem<ReplaceableSystem>("added");
 	};
 
 	spk::UpdateContext updateContext{};

@@ -48,6 +48,7 @@ namespace spk
 
 		static void _clearWorldCachesRecursively(Entity &entity);
 		void _clearDescendantWorldCaches();
+		void _notifyDescendantEditions();
 		void _notifyEdition();
 
 	public:

@@ -2,8 +2,10 @@
 
 #include "engine/entity3d.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace spk
 {
@@ -163,11 +165,42 @@ namespace spk
 		}
 	}
 
+	void Transform3D::_notifyDescendantEditions()
+	{
+		Entity *currentOwner = Component::owner();
+		if (currentOwner == nullptr)
+		{
+			return;
+		}
+
+		const std::vector<Entity *> children(currentOwner->children().begin(), currentOwner->children().end());
+		for (Entity *child : children)
+		{
+			if (child == nullptr || std::ranges::find(currentOwner->children(), child) == currentOwner->children().end())
+			{
+				continue;
+			}
+
+			Transform3D *transform = child->getComponent<Transform3D>();
+			if (transform == nullptr || transform->_parentTransform() != this)
+			{
+				continue;
+			}
+
+			transform->_onEditionContractProvider.trigger(*transform);
+			if (std::ranges::find(currentOwner->children(), child) != currentOwner->children().end() && child->getComponent<Transform3D>() == transform)
+			{
+				transform->_notifyDescendantEditions();
+			}
+		}
+	}
+
 	void Transform3D::_notifyEdition()
 	{
 		_clearAllCaches();
 		_clearDescendantWorldCaches();
 		_onEditionContractProvider.trigger(*this);
+		_notifyDescendantEditions();
 	}
 
 	Transform3D::OnEditionContract Transform3D::subscribeToEdition(OnEditionCallback callback)

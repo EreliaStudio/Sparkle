@@ -101,8 +101,8 @@ TEST(CoreEngineTest, SystemTraversalRemainsStableDuringMutation)
 {
 	spk::EngineHeadless engine;
 	auto &controller = engine.addSystem<CallbackSystem>();
-	auto &removed = engine.addSystem<CallbackSystem>();
-	CallbackSystem *added = nullptr;
+	auto &removed = engine.addSystem<CountingSystem>();
+	CountingSystem *added = nullptr;
 	bool mutated = false;
 
 	controller.callback = [&]() {
@@ -113,7 +113,7 @@ TEST(CoreEngineTest, SystemTraversalRemainsStableDuringMutation)
 
 		mutated = true;
 		engine.removeSystem(removed);
-		added = &engine.addSystem<CallbackSystem>();
+		added = &engine.addSystem<CountingSystem>();
 	};
 
 	spk::UpdateContext context{};
