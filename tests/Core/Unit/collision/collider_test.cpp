@@ -269,7 +269,8 @@ TEST(ColliderTest, DestroyingColliderInvalidatesContract)
 {
 	spk::Entity3D entity("entity");
 	auto &collider = entity.addComponent<TestCollider>();
-	auto contract = collider.subscribeToEdition([](const spk::Collider &) {});
+	auto contract = collider.subscribeToEdition([](const spk::Collider &) {
+	});
 	entity.removeComponent(collider);
 	EXPECT_FALSE(contract.isValid());
 	EXPECT_EQ(entity.getComponent<spk::Collider>(), nullptr);

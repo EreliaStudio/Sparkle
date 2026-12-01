@@ -4,8 +4,8 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <vector>
 #include <utility>
+#include <vector>
 
 namespace spk
 {
