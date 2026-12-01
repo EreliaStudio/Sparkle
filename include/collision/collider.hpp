@@ -25,6 +25,9 @@ namespace spk
 	protected:
 		explicit Collider(const std::string &name = "Unnamed collider");
 
+		[[nodiscard]] CategoryMask getLayerMask() const noexcept override final;
+		[[nodiscard]] CategoryMask getTagMask() const noexcept override final;
+
 		void _notifyEdition();
 
 	public:

@@ -67,10 +67,14 @@ namespace spk::Geometry
 		protected:
 			Leaf() = default;
 
+			[[nodiscard]] virtual CategoryMask getLayerMask() const noexcept = 0;
+			[[nodiscard]] virtual CategoryMask getTagMask() const noexcept = 0;
+
+			// Call after changing the source categories, even when detached.
+			void refreshCategoryMasks() noexcept;
+
 		public:
 			~Leaf() override;
-
-			void setCategoryMasks(CategoryMask layers, CategoryMask tags) noexcept;
 		};
 
 	private:
@@ -122,8 +126,9 @@ namespace spk::Geometry
 		[[nodiscard]] std::size_t height() const noexcept;
 		[[nodiscard]] bool contains(const Leaf &leaf) const noexcept;
 
-		// Insertion samples the leaf's bounding box once. After changing
-		// that box, call update before querying the tree.
+		// Insertion samples the leaf's bounding box and category masks once.
+		// After changing the box, call update before querying the tree.
+		// Category changes are refreshed separately by the leaf.
 		void insert(Leaf &leaf);
 		void remove(Leaf &leaf);
 		void update(Leaf &leaf);

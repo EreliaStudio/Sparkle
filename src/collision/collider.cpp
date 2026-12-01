@@ -12,6 +12,16 @@ namespace spk
 
 	Collider::~Collider() = default;
 
+	CategoryMask Collider::getLayerMask() const noexcept
+	{
+		return owner() == nullptr ? CategoryMask{} : owner()->layerMask();
+	}
+
+	CategoryMask Collider::getTagMask() const noexcept
+	{
+		return owner() == nullptr ? CategoryMask{} : owner()->tagMask();
+	}
+
 	void Collider::attach(Entity *owner)
 	{
 		if (owner == this->owner())
@@ -33,7 +43,7 @@ namespace spk
 			nextCategoryContract = owner3D->subscribeToCategoryEdition([this](const Entity &entity) {
 				if (&entity == this->owner())
 				{
-					setCategoryMasks(entity.layerMask(), entity.tagMask());
+					refreshCategoryMasks();
 					_notifyEdition();
 				}
 			});
@@ -48,7 +58,7 @@ namespace spk
 		Component3D::attach(owner3D);
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
-		setCategoryMasks(owner3D == nullptr ? CategoryMask{} : owner3D->layerMask(), owner3D == nullptr ? CategoryMask{} : owner3D->tagMask());
+		refreshCategoryMasks();
 		_notifyEdition();
 	}
 

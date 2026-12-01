@@ -18,7 +18,32 @@ namespace
 
 	class TestLeaf final : public Tree::Leaf
 	{
+	protected:
+		[[nodiscard]] spk::CategoryMask getLayerMask() const noexcept override
+		{
+			++layerReads;
+			return sourceLayers;
+		}
+
+		[[nodiscard]] spk::CategoryMask getTagMask() const noexcept override
+		{
+			++tagReads;
+			return sourceTags;
+		}
+
 	public:
+		spk::CategoryMask sourceLayers;
+		spk::CategoryMask sourceTags;
+		mutable std::size_t layerReads = 0;
+		mutable std::size_t tagReads = 0;
+
+		void editCategories(spk::CategoryMask layers, spk::CategoryMask tags)
+		{
+			sourceLayers = layers;
+			sourceTags = tags;
+			refreshCategoryMasks();
+		}
+
 		Box bounds;
 		int value;
 		mutable std::size_t reads = 0;
@@ -396,8 +421,8 @@ TEST(BVHTest, FilterMatchesBothCategoriesOnSameLeafAndRefitsOnEdition)
 	TestLeaf second(at(0), 2);
 	const spk::CategoryMask layer = spk::CategoryMask{}.set(127);
 	const spk::CategoryMask tag = spk::CategoryMask{}.set(64);
-	first.setCategoryMasks(layer, {});
-	second.setCategoryMasks({}, tag);
+	first.editCategories(layer, {});
+	second.editCategories({}, tag);
 	tree.insert(first);
 	tree.insert(second);
 	auto count = [&](const Tree::Filter &filter) {
@@ -412,10 +437,10 @@ TEST(BVHTest, FilterMatchesBothCategoriesOnSameLeafAndRefitsOnEdition)
 	EXPECT_EQ(count({std::nullopt, tag}), 1);
 	EXPECT_EQ(count({layer, tag}), 0);
 	EXPECT_EQ(count({spk::CategoryMask{}, std::nullopt}), 0);
-	first.setCategoryMasks(layer, tag);
+	first.editCategories(layer, tag);
 	EXPECT_EQ(count({layer, tag}), 1);
 	EXPECT_EQ(first.reads, 1u);
-	first.setCategoryMasks({}, {});
+	first.editCategories({}, {});
 	EXPECT_EQ(count({layer, tag}), 0);
 	tree.remove(second);
 	EXPECT_EQ(count({std::nullopt, tag}), 0);
@@ -469,10 +494,10 @@ TEST(BVHTest, AbsentFiltersIncludeUncategorizedLeavesButEmptyFiltersMatchNothing
 	TestLeaf distant(at(10), 5);
 	const auto layer = category(0);
 	const auto tag = category(127);
-	layered.setCategoryMasks(layer, {});
-	tagged.setCategoryMasks({}, tag);
-	both.setCategoryMasks(layer, tag);
-	distant.setCategoryMasks(layer, tag);
+	layered.editCategories(layer, {});
+	tagged.editCategories({}, tag);
+	both.editCategories(layer, tag);
+	distant.editCategories(layer, tag);
 	for (auto *leaf : {&unclassified, &layered, &tagged, &both, &distant})
 	{
 		tree.insert(*leaf);
@@ -501,9 +526,9 @@ TEST(BVHTest, MultipleBitsUseAnyMatchWithinEachDimension)
 	const auto low = category(0);
 	const auto middle = category(63) | category(64);
 	const auto high = category(127);
-	first.setCategoryMasks(low | high, middle);
-	second.setCategoryMasks(middle, high);
-	third.setCategoryMasks(high, low);
+	first.editCategories(low | high, middle);
+	second.editCategories(middle, high);
+	third.editCategories(high, low);
 	tree.insert(first);
 	tree.insert(second);
 	tree.insert(third);
@@ -527,15 +552,15 @@ TEST(BVHTest, DeepTreePropagatesCategoryEditsWithoutReadingGeometry)
 	}
 	ASSERT_GT(tree.height(), 1u);
 	const auto height = tree.height();
-	leaves[7]->setCategoryMasks(layer, tag);
-	leaves[220]->setCategoryMasks(layer, tag);
+	leaves[7]->editCategories(layer, tag);
+	leaves[220]->editCategories(layer, tag);
 	EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), (std::set<int>{7, 220}));
-	leaves[7]->setCategoryMasks({}, {});
+	leaves[7]->editCategories({}, {});
 	EXPECT_EQ(collectFiltered(tree, bounds, {layer, tag}), (std::set<int>{220}));
-	leaves[220]->setCategoryMasks(layer, {});
+	leaves[220]->editCategories(layer, {});
 	EXPECT_TRUE(collectFiltered(tree, bounds, {layer, tag}).empty());
 	EXPECT_EQ(collectFiltered(tree, bounds, {layer, std::nullopt}), (std::set<int>{220}));
-	leaves[220]->setCategoryMasks({}, {});
+	leaves[220]->editCategories({}, {});
 	EXPECT_TRUE(collectFiltered(tree, bounds, {layer, std::nullopt}).empty());
 	EXPECT_EQ(tree.height(), height);
 	EXPECT_EQ(tree.size(), leaves.size());
@@ -558,7 +583,7 @@ TEST(BVHTest, CategoryMasksSurviveOrderedInsertionsRotationsAndMoves)
 		leaves.push_back(std::make_unique<TestLeaf>(at(static_cast<float>(i * 3)), i));
 		if (i % 3 == 0)
 		{
-			leaves.back()->setCategoryMasks(layer, tag);
+			leaves.back()->editCategories(layer, tag);
 			expected.insert(i);
 		}
 		tree.insert(*leaves.back());
@@ -590,13 +615,13 @@ TEST(BVHTest, RemovingAndDestroyingLeavesClearsMasksAndRecycledBranches)
 	TestLeaf replacement(at(0), 4);
 	const auto layer = category(127);
 	const auto tag = category(0);
-	survivor.setCategoryMasks(layer, {});
+	survivor.editCategories(layer, {});
 	tree.insert(survivor);
 	{
 		TestLeaf temporary(at(0), 2);
 		TestLeaf other(at(0), 3);
-		temporary.setCategoryMasks(layer, tag);
-		other.setCategoryMasks(layer, tag);
+		temporary.editCategories(layer, tag);
+		other.editCategories(layer, tag);
 		tree.insert(temporary);
 		tree.insert(other);
 		EXPECT_EQ(collectFiltered(tree, at(0), {layer, tag}), (std::set<int>{2, 3}));
@@ -605,7 +630,7 @@ TEST(BVHTest, RemovingAndDestroyingLeavesClearsMasksAndRecycledBranches)
 	}
 	EXPECT_TRUE(collectFiltered(tree, at(0), {layer, tag}).empty());
 	EXPECT_EQ(collectFiltered(tree, at(0), {layer, std::nullopt}), (std::set<int>{1}));
-	replacement.setCategoryMasks({}, tag);
+	replacement.editCategories({}, tag);
 	tree.insert(replacement);
 	EXPECT_TRUE(collectFiltered(tree, at(0), {layer, tag}).empty());
 	EXPECT_EQ(collectFiltered(tree, at(0), {std::nullopt, tag}), (std::set<int>{4}));
@@ -622,10 +647,10 @@ TEST(BVHTest, DetachedLeafCanChangeCategoriesAndJoinAnotherTree)
 	TestLeaf leaf(at(0), 1);
 	const auto oldMask = category(1);
 	const auto newMask = category(127);
-	leaf.setCategoryMasks(oldMask, oldMask);
+	leaf.editCategories(oldMask, oldMask);
 	first.insert(leaf);
 	first.remove(leaf);
-	leaf.setCategoryMasks(newMask, newMask);
+	leaf.editCategories(newMask, newMask);
 	second.insert(leaf);
 	EXPECT_TRUE(collectFiltered(first, at(0), {newMask, newMask}).empty());
 	EXPECT_TRUE(collectFiltered(second, at(0), {oldMask, oldMask}).empty());
@@ -638,8 +663,8 @@ TEST(BVHTest, FilteredVisitorCanStopOrThrowWithoutChangingMembership)
 	TestLeaf first(at(0), 1);
 	TestLeaf second(at(0), 2);
 	const auto layer = category(127);
-	first.setCategoryMasks(layer, {});
-	second.setCategoryMasks(layer, {});
+	first.editCategories(layer, {});
+	second.editCategories(layer, {});
 	tree.insert(first);
 	tree.insert(second);
 	const Tree::Filter filter{layer, std::nullopt};
@@ -700,7 +725,7 @@ TEST(BVHTest, RandomizedSpatialAndCategoryMutationsMatchBruteForce)
 			if (entries.empty() || (entries.size() < 384 && operation <= 1))
 			{
 				Entry entry{std::make_unique<TestLeaf>(randomBox(), nextValue++), randomMask(), randomMask()};
-				entry.leaf->setCategoryMasks(entry.layers, entry.tags);
+				entry.leaf->editCategories(entry.layers, entry.tags);
 				tree.insert(*entry.leaf);
 				entries.push_back(std::move(entry));
 			}
@@ -717,7 +742,7 @@ TEST(BVHTest, RandomizedSpatialAndCategoryMutationsMatchBruteForce)
 				{
 					entry.layers = randomMask();
 					entry.tags = randomMask();
-					entry.leaf->setCategoryMasks(entry.layers, entry.tags);
+					entry.leaf->editCategories(entry.layers, entry.tags);
 				}
 				else if (operation == 6 || operation == 7)
 				{
@@ -767,12 +792,74 @@ TEST(BVHTest, ObjectExposesLeafCategoryMasksByConstReference)
 	EXPECT_TRUE(object.tagMask().none());
 	const auto layers = Mask{}.set(63);
 	const auto tags = Mask{}.set(127);
-	leaf.setCategoryMasks(layers, tags);
+	leaf.editCategories(layers, tags);
 	EXPECT_EQ(object.layerMask(), layers);
 	EXPECT_EQ(object.tagMask(), tags);
 	EXPECT_EQ(&object.layerMask(), &leaf.layerMask());
 	EXPECT_EQ(&object.tagMask(), &leaf.tagMask());
-	leaf.setCategoryMasks({}, {});
+	leaf.editCategories({}, {});
 	EXPECT_TRUE(object.layerMask().none());
 	EXPECT_TRUE(object.tagMask().none());
+}
+
+TEST(BVHTest, InsertionSamplesCategorySourcesWithoutPriorRefresh)
+{
+	Tree tree;
+	TestLeaf leaf(at(0), 1);
+	leaf.sourceLayers = category(63);
+	leaf.sourceTags = category(127);
+	EXPECT_TRUE(leaf.layerMask().none());
+	EXPECT_TRUE(leaf.tagMask().none());
+	tree.insert(leaf);
+	EXPECT_EQ(leaf.layerMask(), leaf.sourceLayers);
+	EXPECT_EQ(leaf.tagMask(), leaf.sourceTags);
+	EXPECT_EQ(leaf.layerReads, 1u);
+	EXPECT_EQ(leaf.tagReads, 1u);
+	EXPECT_EQ(collectFiltered(tree, at(0), {leaf.sourceLayers, leaf.sourceTags}), (std::set<int>{1}));
+	tree.remove(leaf);
+	leaf.sourceLayers = category(0);
+	leaf.sourceTags = category(64);
+	tree.insert(leaf);
+	EXPECT_EQ(leaf.layerMask(), leaf.sourceLayers);
+	EXPECT_EQ(leaf.tagMask(), leaf.sourceTags);
+	EXPECT_EQ(leaf.layerReads, 2u);
+	EXPECT_EQ(leaf.tagReads, 2u);
+	EXPECT_EQ(collectFiltered(tree, at(0), {leaf.sourceLayers, leaf.sourceTags}), (std::set<int>{1}));
+}
+
+TEST(BVHTest, QueriesAndGeometryUpdatesUseCachedCategoryMasks)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(0), 2);
+	const auto layer = category(1);
+	const auto tag = category(127);
+	first.sourceLayers = layer;
+	first.sourceTags = tag;
+	second.sourceLayers = layer;
+	tree.insert(first);
+	tree.insert(second);
+	first.sourceLayers = category(2);
+	first.sourceTags = category(64);
+	for (int i = 0; i < 10; ++i)
+	{
+		EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1, 2}));
+		EXPECT_EQ(collectFiltered(tree, at(0), {layer, tag}), (std::set<int>{1}));
+		EXPECT_TRUE(collectFiltered(tree, at(0), {first.sourceLayers, first.sourceTags}).empty());
+	}
+	first.bounds = at(5);
+	tree.update(first);
+	EXPECT_EQ(collectFiltered(tree, at(5), {layer, tag}), (std::set<int>{1}));
+	EXPECT_EQ(first.layerReads, 1u);
+	EXPECT_EQ(first.tagReads, 1u);
+	EXPECT_EQ(second.layerReads, 1u);
+	EXPECT_EQ(second.tagReads, 1u);
+	first.editCategories(first.sourceLayers, first.sourceTags);
+	EXPECT_EQ(collectFiltered(tree, at(5), {first.sourceLayers, first.sourceTags}), (std::set<int>{1}));
+	EXPECT_TRUE(collectFiltered(tree, at(5), {layer, tag}).empty());
+	EXPECT_EQ(first.layerReads, 2u);
+	EXPECT_EQ(first.tagReads, 2u);
+	EXPECT_EQ(first.reads, 2u);
+	EXPECT_EQ(second.layerReads, 1u);
+	EXPECT_EQ(second.tagReads, 1u);
 }

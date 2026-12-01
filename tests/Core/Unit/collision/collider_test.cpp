@@ -337,3 +337,35 @@ TEST(ColliderTest, CategoryEditionsFollowOwnerAndUpdateIndexedLeaf)
 	collider.attach(nullptr);
 	EXPECT_TRUE(collider.tagMask().none());
 }
+
+TEST(ColliderTest, IndividualOwnerCategoryEditsRefreshAllAttachedColliders)
+{
+	spk::Entity3D entity("entity");
+	auto &first = entity.addComponent<TestCollider>();
+	auto &second = entity.addComponent<TestCollider>();
+	spk::Geometry::BVH tree;
+	tree.insert(first);
+	tree.insert(second);
+	entity.addLayer("collision-shared-layer");
+	entity.addTag("collision-shared-tag");
+	EXPECT_EQ(first.layerMask(), entity.layerMask());
+	EXPECT_EQ(first.tagMask(), entity.tagMask());
+	EXPECT_EQ(second.layerMask(), entity.layerMask());
+	EXPECT_EQ(second.tagMask(), entity.tagMask());
+	const spk::Geometry::BVH::Filter filter{entity.layerMask(), entity.tagMask()};
+	const auto count = [&]() {
+		int hits = 0;
+		tree.query(first.boundingBox(), filter, [&](const spk::Geometry::BVH::Leaf &) {
+			++hits;
+			return true;
+		});
+		return hits;
+	};
+	EXPECT_EQ(count(), 2);
+	entity.removeTag("collision-shared-tag");
+	EXPECT_EQ(count(), 0);
+	entity.addTag("collision-shared-tag");
+	EXPECT_EQ(count(), 2);
+	entity.removeLayer("collision-shared-layer");
+	EXPECT_EQ(count(), 0);
+}

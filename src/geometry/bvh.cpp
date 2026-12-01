@@ -13,8 +13,10 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::Leaf::setCategoryMasks(CategoryMask layers, CategoryMask tags) noexcept
+	void BVH::Leaf::refreshCategoryMasks() noexcept
 	{
+		const auto layers = getLayerMask();
+		const auto tags = getTagMask();
 		if (_layerMask == layers && _tagMask == tags)
 		{
 			return;
@@ -260,6 +262,7 @@ namespace spk::Geometry
 
 		// Allocate before modifying membership or topology.
 		Branch *branch = _root == nullptr ? nullptr : _allocateBranch();
+		leaf.refreshCategoryMasks();
 		leaf._indexedBounds = bounds;
 		leaf._tree = this;
 		_insertLeaf(leaf, branch);
