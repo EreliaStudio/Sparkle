@@ -3,6 +3,7 @@
 #include "engine/entity3d.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -173,6 +174,7 @@ namespace spk
 			return;
 		}
 
+		std::exception_ptr failure;
 		const std::vector<Entity *> children(currentOwner->children().begin(), currentOwner->children().end());
 		for (Entity *child : children)
 		{
@@ -187,11 +189,33 @@ namespace spk
 				continue;
 			}
 
-			transform->_onEditionContractProvider.trigger(*transform);
+			try
+			{
+				transform->_onEditionContractProvider.triggerAll(*transform);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
 			if (std::ranges::find(currentOwner->children(), child) != currentOwner->children().end() && child->getComponent<Transform3D>() == transform)
 			{
-				transform->_notifyDescendantEditions();
+				try
+				{
+					transform->_notifyDescendantEditions();
+				} catch (...)
+				{
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
+				}
 			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
 		}
 	}
 
@@ -199,8 +223,28 @@ namespace spk
 	{
 		_clearAllCaches();
 		_clearDescendantWorldCaches();
-		_onEditionContractProvider.trigger(*this);
-		_notifyDescendantEditions();
+		std::exception_ptr failure;
+		try
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		} catch (...)
+		{
+			failure = std::current_exception();
+		}
+		try
+		{
+			_notifyDescendantEditions();
+		} catch (...)
+		{
+			if (!failure)
+			{
+				failure = std::current_exception();
+			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
 	}
 
 	Transform3D::OnEditionContract Transform3D::subscribeToEdition(OnEditionCallback callback)

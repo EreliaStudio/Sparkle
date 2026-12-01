@@ -45,7 +45,14 @@ string(JOIN ":" memorySuites
     "NetworkMemorySafetyTest.*"
     "PublishableMemorySafetyTest.*"
 )
-set(lifecycleCases "NetworkConcurrencyTest.ClientDestructor*")
+string(JOIN ":" lifecycleCases
+    "NetworkConcurrencyTest.ClientDestructor*"
+    "ColliderTest.OwnerDestroyedBeforeExternalCollider"
+    "ColliderTest.EngineAndOwnerDestructionDetachSurvivingCollider"
+    "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
+    "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
+    "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
+)
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
 set(randomizedScheduler "NetworkStressTest.SeededSchedulerAccountsForRandomPagesAndPriorities")
@@ -66,7 +73,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
@@ -96,4 +103,4 @@ set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 # Existing CI explicitly builds SparkleCoreTestSuite.
 add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)
 sparkle_discover_category(SparkleBVHMemoryBenchmark Core
-    "BVHMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
+    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)

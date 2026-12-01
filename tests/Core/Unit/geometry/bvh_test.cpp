@@ -460,14 +460,15 @@ TEST(BVHTest, NamedMasksAllocateUniqueBitsAndRejectOverflow)
 	for (int i = 0; i < 128; ++i)
 	{
 		const std::vector<std::string> names{std::to_string(i)};
-		const auto mask = registry.mask(names);
+		const auto mask = registry.registerNames(names);
 		EXPECT_EQ(mask.count(), 1u);
 		EXPECT_TRUE((combined & mask).none());
 		EXPECT_EQ(registry.mask(names), mask);
 		combined |= mask;
 	}
 	EXPECT_TRUE(combined.all());
-	EXPECT_THROW((void)registry.mask("overflow"), std::length_error);
+	EXPECT_TRUE(registry.mask("overflow").none());
+	EXPECT_THROW((void)registry.registerName("overflow"), std::length_error);
 }
 
 namespace

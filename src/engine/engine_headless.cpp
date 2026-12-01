@@ -1,6 +1,7 @@
 #include "engine/engine_headless.hpp"
 
 #include "core/context/update_context.hpp"
+#include "exception.hpp"
 #include "light/contributor.hpp"
 
 #include <mutex>
@@ -25,13 +26,25 @@ namespace spk
 	{
 		while (!_root.children().empty())
 		{
-			_root.children().back()->clearParent();
+			try
+			{
+				_root.children().back()->clearParent();
+			} catch (...)
+			{
+				logException(std::current_exception(), "Entity detachment observer failed during engine destruction");
+			}
 		}
 
 		Registry<Entity, EngineHeadless *> &entityRegistry = Registry<Entity, EngineHeadless *>::instance();
 		while (!entityRegistry.elements(this).empty())
 		{
-			(*entityRegistry.elements(this).begin())->changeContext(nullptr);
+			try
+			{
+				(*entityRegistry.elements(this).begin())->changeContext(nullptr);
+			} catch (...)
+			{
+				logException(std::current_exception(), "Context observer failed during engine destruction");
+			}
 		}
 
 		while (!systems().empty())
@@ -47,8 +60,12 @@ namespace spk
 			return;
 		}
 
-		entity->changeContext(this);
+		if (entity == &_root)
+		{
+			return;
+		}
 		entity->setParent(_root);
+		entity->changeContext(this);
 		entity->setGeometry(_geometry);
 	}
 
@@ -59,6 +76,10 @@ namespace spk
 			return;
 		}
 
+		if (entity->context() != this || entity == &_root)
+		{
+			return;
+		}
 		entity->clearParent();
 		entity->changeContext(nullptr);
 	}

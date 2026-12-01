@@ -475,3 +475,20 @@ TEST(ContractProviderTest, CrossThreadMutationWaitsForActiveDispatch)
 		lateCalls.load(std::memory_order_relaxed),
 		1);
 }
+
+TEST(ContractProviderTest, TriggerAllNotifiesRemainingSubscribersAndRethrowsFirstFailure)
+{
+	spk::ContractProvider<int> provider;
+	auto first = provider.subscribe([](int) {
+		throw std::runtime_error("observer");
+	});
+	int observed = 0;
+	auto second = provider.subscribe([&](int value) {
+		observed = value;
+	});
+	EXPECT_THROW(provider.triggerAll(7), std::runtime_error);
+	EXPECT_EQ(observed, 7);
+	first.resign();
+	EXPECT_NO_THROW(provider.triggerAll(8));
+	EXPECT_EQ(observed, 8);
+}

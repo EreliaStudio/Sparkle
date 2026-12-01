@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+#include "collision/collider.hpp"
+#include "engine/engine_headless.hpp"
 #include "geometry/bvh.hpp"
 
 namespace
@@ -454,4 +456,62 @@ TEST(BVHMemoryBenchmark, Grid10000)
 TEST(BVHMemoryBenchmark, Grid100000)
 {
 	measureMemory(100000);
+}
+
+namespace
+{
+	class LifecycleCollider final : public spk::Collider
+	{
+	private:
+		Box _bounds{{0, 0, 0}, {1, 1, 1}};
+
+	public:
+		[[nodiscard]] Box _computeBoundingBox() const override
+		{
+			return _bounds;
+		}
+	};
+}
+
+TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndAllocationFreeQueries)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D parent("parent");
+	constexpr std::size_t count = 512;
+	std::vector<std::unique_ptr<spk::Entity3D>> entities;
+	entities.reserve(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		auto entity = std::make_unique<spk::Entity3D>("child", &parent);
+		entity->addComponent<LifecycleCollider>();
+		entities.push_back(std::move(entity));
+	}
+	{
+		Tracking tracking;
+		engine.addEntity(&parent);
+	}
+	EXPECT_EQ(engine.registeredColliderCount(), count);
+	// Initial generous budgets for ECS registry/contract allocation as well
+	// as BVH storage. Existing isolated BVH budgets remain unchanged.
+	EXPECT_LT(counters.allocations, count * 100u);
+	EXPECT_LT(counters.peak, count * 8192u);
+	std::cout << "[Collider lifecycle memory] registration | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
+	std::size_t hits = 0;
+	{
+		Tracking tracking;
+		engine.queryColliders({{0, 0, 0}, {1, 1, 1}}, [&](const spk::Collider &) {
+			++hits;
+			return true;
+		});
+	}
+	EXPECT_EQ(hits, count);
+	EXPECT_EQ(counters.allocations, 0u);
+	{
+		Tracking tracking;
+		engine.removeEntity(&parent);
+	}
+	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_LT(counters.allocations, count * 100u);
+	EXPECT_LT(counters.peak, count * 8192u);
+	std::cout << "[Collider lifecycle memory] removal | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 }

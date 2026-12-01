@@ -9,21 +9,21 @@
 TEST(NamedMaskRegistryTest, SingleAndMultipleNamesShareTheSameMapping)
 {
 	spk::NamedMaskRegistry registry;
-	const auto first = registry.mask("first");
-	const auto second = registry.mask("second");
+	const auto first = registry.registerName("first");
+	const auto second = registry.registerName("second");
 	EXPECT_EQ(first.count(), 1u);
 	EXPECT_EQ(second.count(), 1u);
 	EXPECT_TRUE((first & second).none());
 	EXPECT_EQ(registry.mask(std::vector<std::string>{"first", "second", "first"}), first | second);
 	EXPECT_TRUE(registry.mask(std::vector<std::string>{}).none());
-	EXPECT_EQ(registry.mask("first"), first);
+	EXPECT_EQ(registry.registerName("first"), first);
 }
 
 TEST(NamedMaskRegistryTest, IndependentRegistriesMayReuseTheSameBits)
 {
 	spk::NamedMaskRegistry layers;
 	spk::NamedMaskRegistry tags;
-	EXPECT_EQ(layers.mask("terrain"), tags.mask("enemy"));
+	EXPECT_EQ(layers.registerName("terrain"), tags.registerName("enemy"));
 	EXPECT_NE(&spk::NamedMaskRegistry::layers(), &spk::NamedMaskRegistry::tags());
 }
 
@@ -38,7 +38,7 @@ TEST(EntityCategoryTest, IndividualEditsUpdateNamesAndMasks)
 	EXPECT_TRUE(entity.hasLayer("category-test-world"));
 	EXPECT_TRUE(entity.hasTag("category-test-world"));
 	EXPECT_FALSE(entity.hasTag("category-test-actor"));
-	EXPECT_EQ(entity.layers(), (spk::Entity::CategoryNames{"category-test-world", "category-test-actor"}));
+	EXPECT_EQ(entity.layers(), (spk::Entity::CategoryNames{"category-test-actor", "category-test-world"}));
 	EXPECT_EQ(entity.tags(), (spk::Entity::CategoryNames{"category-test-world"}));
 	EXPECT_EQ(entity.layerMask(), spk::NamedMaskRegistry::layers().mask(entity.layers()));
 	EXPECT_EQ(entity.tagMask(), spk::NamedMaskRegistry::tags().mask(entity.tags()));
@@ -93,4 +93,35 @@ TEST(EntityCategoryTest, SharedNamesHaveStableMasksAcrossEntities)
 	first.removeTag("category-test-shared");
 	EXPECT_TRUE(second.hasLayer("category-test-shared"));
 	EXPECT_TRUE(second.hasTag("category-test-shared"));
+}
+
+TEST(NamedMaskRegistryTest, UnknownLookupsDoNotConsumeCapacity)
+{
+	spk::NamedMaskRegistry registry;
+	for (int i = 0; i < 256; ++i)
+	{
+		EXPECT_TRUE(registry.mask(std::to_string(i)).none());
+	}
+	EXPECT_FALSE(registry.contains("missing"));
+	const auto known = registry.registerName("known");
+	EXPECT_EQ(registry.mask(std::vector<std::string>{"missing", "known"}), known);
+	EXPECT_TRUE(registry.contains("known"));
+}
+
+TEST(EntityCategoryTest, BulkEditsUseCanonicalSetSemantics)
+{
+	spk::Entity entity("entity");
+	int editions = 0;
+	auto contract = entity.subscribeToCategoryEdition([&](const spk::Entity &) {
+		++editions;
+	});
+	entity.setLayers({"set-z", "set-a", "set-z"});
+	entity.setLayers({"set-a", "set-z"});
+	entity.addLayer("set-z");
+	EXPECT_EQ(entity.layers(), (spk::Entity::CategoryNames{"set-a", "set-z"}));
+	EXPECT_EQ(entity.layerMask().count(), 2u);
+	entity.setTags({"set-z", "set-a", "set-a"});
+	entity.setTags({"set-a", "set-z"});
+	EXPECT_EQ(entity.tags(), (spk::Entity::CategoryNames{"set-a", "set-z"}));
+	EXPECT_EQ(editions, 2);
 }

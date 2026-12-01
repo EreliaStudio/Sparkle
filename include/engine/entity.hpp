@@ -104,13 +104,17 @@ namespace spk
 				std::make_unique<TComponentType>(std::forward<TArgs>(args)...);
 
 			TComponentType &result = *component;
+			// Attachment/context callbacks run during the operation; the
+			// collection addition notification is the publication boundary.
 			result.attach(this);
+			static_cast<EntityAttachment &>(result)._collectionOwner = this;
 			registerComponent(std::move(component));
 			result.setGeometry(geometry());
 
 			return result;
 		}
 
+		// Removal subscribers observe the still-live component before destruction.
 		void removeComponent(Component &component)
 		{
 			unregisterComponent(component);
@@ -125,6 +129,7 @@ namespace spk
 
 			TBehaviourType &result = *behaviour;
 			result.attach(this);
+			static_cast<EntityAttachment &>(result)._collectionOwner = this;
 			registerBehaviour(std::move(behaviour));
 			result.setGeometry(geometry());
 

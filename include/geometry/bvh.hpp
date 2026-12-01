@@ -53,6 +53,7 @@ namespace spk::Geometry
 			Object(Object &&) = delete;
 			Object &operator=(Object &&) = delete;
 
+			// Live geometry; traversal uses the last indexed snapshot instead.
 			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
 			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
 			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
@@ -76,6 +77,9 @@ namespace spk::Geometry
 
 			// Call after a geometry edition. Detached leaves need no update.
 			void refreshBoundingBox();
+
+			// Release intrusive membership without sampling virtual geometry.
+			void detachFromBVH() noexcept;
 
 		public:
 			~Leaf() override;

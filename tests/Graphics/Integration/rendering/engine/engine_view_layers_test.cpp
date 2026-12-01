@@ -225,3 +225,32 @@ TEST(EngineViewLayersTest, EntityCategoryEditsAffectAllAttachedContributors)
 	EXPECT_EQ(first.contributions, 1u);
 	EXPECT_EQ(second.contributions, 1u);
 }
+
+TEST(EngineViewLayersTest, ViewAndSystemFiltersCanBeDeclaredBeforeEntityCategories)
+{
+	Fixture fixture;
+	auto &view = fixture.addView("view");
+	auto &system = fixture.engine.addSystem<SystemProbe>();
+	const Layers names{"late-entity-render-layer"};
+	view.setLayers(names);
+	system.setLayers(names);
+	auto &probe = fixture.record("visible");
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_EQ(probe.contributions, 0u);
+	EXPECT_EQ(system.contributions, 1u);
+	probe.owner()->setLayers(names);
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_EQ(probe.contributions, 1u);
+	EXPECT_EQ(system.contributions, 2u);
+}
+
+TEST(EngineViewLayersTest, ManualCaptureContextNameComparisonDoesNotRegisterCategories)
+{
+	Context context;
+	context.layers = Layers{"unregistered-capture-layer"};
+	EXPECT_FALSE(spk::NamedMaskRegistry::layers().contains("unregistered-capture-layer"));
+	EXPECT_TRUE(context.isLayerCompatible({"unregistered-capture-layer"}));
+	EXPECT_FALSE(context.isLayerCompatible({"different-capture-layer"}));
+	EXPECT_FALSE(spk::NamedMaskRegistry::layers().contains("unregistered-capture-layer"));
+	EXPECT_FALSE(spk::NamedMaskRegistry::layers().contains("different-capture-layer"));
+}
