@@ -28,7 +28,6 @@ namespace spk::ShadowMap
 	private:
 		MeshFilter _meshFilter;
 		Mode _shadowMode = Mode::None;
-		Layers _layers;
 		OnEditionContractProvider _onEditionContractProvider;
 		MeshFilter::OnEditionContract _meshFilterEditionContract;
 
@@ -44,7 +43,7 @@ namespace spk::ShadowMap
 		[[nodiscard]] Mode shadowMode() const noexcept;
 		void setShadowMode(Mode mode);
 		[[nodiscard]] const Layers &layers() const noexcept;
-		void setLayers(Layers layers);
+		[[nodiscard]] CategoryMask effectiveLayerMask() const noexcept;
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
 		// Convenience forwarding: every successful call generates one notification.

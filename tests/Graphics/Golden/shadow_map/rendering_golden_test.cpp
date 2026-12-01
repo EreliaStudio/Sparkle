@@ -1415,3 +1415,43 @@ TEST(ShadowRenderingTest, PackedDepthRebuildIsDeterministic)
 	gl.requireNoErrors();
 	gl.reset();
 }
+
+TEST(ShadowRenderingTest, EntityLayerChangesRemoveAndRestoreShadowCasters)
+{
+	Scene scene;
+	scene.view.setLayers({"shadow-layer-test"});
+	scene.voxels.setLayers({"shadow-layer-test"});
+	scene.shadows.setLayers({"shadow-layer-test"});
+	auto &caster = scene.add(scene.cube, 0, {0, 0, 0}, spk::ShadowMap::Mode::Static);
+	caster.addLayer("shadow-layer-test");
+	auto &sun = scene.addLight<spk::Light::Directional>({0, 10, 5}, {0, 0, 0}, {1, 1, 1}, 2.0f);
+	sun.setShadowResolution(256);
+	auto &gl = sparkle_test::OpenGLTestContext::instance();
+	gl.reset(scene.imageSize);
+	const auto execute = [&]() {
+		scene.capture()->execute(gl.renderContext());
+		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	};
+	const auto countCasters = [&sun](const auto &result) {
+		const auto &entry = result->entries.at(sun.registrationOrder());
+		std::size_t count = 0;
+		for (std::size_t i = 0; i < entry.cascadeCount; ++i)
+		{
+			count += entry.cascadeStatistics[i].staticCasters;
+		}
+		return count;
+	};
+	const auto first = execute();
+	ASSERT_NE(first, nullptr);
+	EXPECT_GT(countCasters(first), 0u);
+	caster.removeLayer("shadow-layer-test");
+	const auto second = execute();
+	ASSERT_NE(second, nullptr);
+	EXPECT_EQ(countCasters(second), 0u);
+	caster.addLayer("shadow-layer-test");
+	const auto third = execute();
+	ASSERT_NE(third, nullptr);
+	EXPECT_GT(countCasters(third), 0u);
+	gl.requireNoErrors();
+	gl.reset();
+}

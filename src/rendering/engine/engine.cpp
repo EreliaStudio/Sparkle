@@ -514,7 +514,7 @@ namespace spk
 		builder.renderPass(EngineView::WBOITPassKey).emplace<EngineViewPassCommand>(targets->transparent, Phase::WBOIT, context.backgroundColor);
 		builder.renderPass(EngineView::CompositionPassKey).emplace<EngineViewPassCommand>(composed.handle(), Phase::Composition, context.backgroundColor);
 		_visitObjects([&](EngineView::Contributor &contributor) {
-			if (contributor.canContribute() && context.isLayerCompatible(contributor.layers()))
+			if (contributor.canContribute() && context.isLayerMaskCompatible(contributor.effectiveLayerMask()))
 			{
 				try
 				{
@@ -526,7 +526,7 @@ namespace spk
 			}
 		});
 		_visitObjects([&](EngineView::Contributor &contributor) {
-			if (contributor.canContribute() && context.isLayerCompatible(contributor.layers()))
+			if (contributor.canContribute() && context.isLayerMaskCompatible(contributor.effectiveLayerMask()))
 			{
 				try
 				{

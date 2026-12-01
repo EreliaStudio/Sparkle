@@ -66,7 +66,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
@@ -86,3 +86,14 @@ sparkle_discover_category(SparkleCoreTestSuite Core
 sparkle_discover_category(SparkleCoreTestSuite Core
     "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}:${routineSuites}:${routineStressSuites}" "Core;Fast")
 
+# Separate executable: allocation interception must never affect timing or regular TUs.
+add_executable(SparkleBVHMemoryBenchmark
+    BenchmarkInstrumentation/bvh_memory_benchmark.cpp
+)
+target_compile_features(SparkleBVHMemoryBenchmark PRIVATE cxx_std_23)
+target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::core GTest::gtest_main)
+set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
+# Existing CI explicitly builds SparkleCoreTestSuite.
+add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)
+sparkle_discover_category(SparkleBVHMemoryBenchmark Core
+    "BVHMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)

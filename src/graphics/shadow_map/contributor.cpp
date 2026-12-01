@@ -45,17 +45,13 @@ namespace spk::ShadowMap
 
 	const Contributor::Layers &Contributor::layers() const noexcept
 	{
-		return _layers;
+		static const Layers empty;
+		return owner() == nullptr ? empty : owner()->layers();
 	}
 
-	void Contributor::setLayers(Layers layers)
+	CategoryMask Contributor::effectiveLayerMask() const noexcept
 	{
-		if (_layers == layers)
-		{
-			return;
-		}
-		_layers.swap(layers);
-		_notifyEdition();
+		return owner() == nullptr ? CategoryMask{} : owner()->layerMask();
 	}
 
 	Contributor::OnEditionContract Contributor::subscribeToEdition(OnEditionCallback callback)

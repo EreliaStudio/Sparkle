@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "core/context/render_context.hpp"
+#include "engine/entity.hpp"
+#include "engine/entity_attachment.hpp"
 #include "exception.hpp"
 #include "rendering/engine/engine.hpp"
 
@@ -130,19 +132,42 @@ namespace spk
 		{
 			return true;
 		}
-		return std::ranges::any_of(candidate, [this](const std::string &layer) {
-			return std::ranges::find(*layers, layer) != layers->end();
-		});
+		return (NamedMaskRegistry::layers().mask(*layers) & NamedMaskRegistry::layers().mask(candidate)).any();
 	}
 
-	void EngineView::Contributor::setLayers(Layers layers)
+	bool EngineView::CaptureContext::isLayerMaskCompatible(const CategoryMask &candidate) const
 	{
-		_layers = std::move(layers);
+		if (!layers)
+		{
+			return true;
+		}
+		const auto mask = layerMask ? *layerMask : NamedMaskRegistry::layers().mask(*layers);
+		return (mask & candidate).any();
 	}
 
 	const EngineView::Layers &EngineView::Contributor::layers() const noexcept
 	{
-		return _layers;
+		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
+		{
+			return entity->layers();
+		}
+		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
+		if (attachment != nullptr && attachment->owner() != nullptr)
+		{
+			return attachment->owner()->layers();
+		}
+		static const Layers empty;
+		return empty;
+	}
+
+	CategoryMask EngineView::Contributor::effectiveLayerMask() const noexcept
+	{
+		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
+		{
+			return entity->layerMask();
+		}
+		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
+		return attachment != nullptr && attachment->owner() != nullptr ? attachment->owner()->layerMask() : CategoryMask{};
 	}
 
 	bool EngineView::Contributor::canContribute() const
@@ -181,6 +206,7 @@ namespace spk
 		context.lightChannel = _lightChannel;
 		context.resolution = _resolution;
 		context.layers = _layers;
+		context.layerMask = _layerMask;
 		context.backgroundColor = _backgroundColor;
 		context.ambientRGB = _ambientLight.contribution();
 		context.exposure = _exposure;
@@ -279,12 +305,15 @@ namespace spk
 
 	void EngineView::setLayers(Layers layers)
 	{
+		const auto mask = NamedMaskRegistry::layers().mask(layers);
 		_layers = std::move(layers);
+		_layerMask = mask;
 	}
 
 	void EngineView::clearLayerFilter() noexcept
 	{
 		_layers.reset();
+		_layerMask.reset();
 	}
 
 	const std::optional<EngineView::Layers> &EngineView::layers() const noexcept

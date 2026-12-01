@@ -1339,7 +1339,7 @@ void main()
 		for (const ShadowMap::Contributor *contributor : Registry<ShadowMap::Contributor, EngineHeadless *>::instance().elements(engine()))
 		{
 			if (contributor == nullptr || !contributor->isEffectivelyActive() || contributor->owner() == nullptr ||
-				contributor->shadowMode() == Mode::None || !context.isLayerCompatible(contributor->layers()))
+				contributor->shadowMode() == Mode::None || !context.isLayerMaskCompatible(contributor->effectiveLayerMask()))
 			{
 				continue;
 			}

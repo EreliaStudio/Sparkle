@@ -26,6 +26,95 @@ namespace spk
 		terminateLifeCycle();
 	}
 
+	void Entity::setLayers(CategoryNames layers)
+	{
+		if (_layers == layers)
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::layers().mask(layers);
+		_layers = std::move(layers);
+		_layerMask = mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	void Entity::setTags(CategoryNames tags)
+	{
+		if (_tags == tags)
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::tags().mask(tags);
+		_tags = std::move(tags);
+		_tagMask = mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	void Entity::addLayer(const std::string &layer)
+	{
+		if (hasLayer(layer))
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::layers().mask(layer);
+		_layers.push_back(layer);
+		_layerMask |= mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	void Entity::removeLayer(const std::string &layer)
+	{
+		if (!hasLayer(layer))
+		{
+			return;
+		}
+		const std::string name = layer;
+		const auto mask = NamedMaskRegistry::layers().mask(name);
+		std::erase(_layers, name);
+		_layerMask &= ~mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	bool Entity::hasLayer(const std::string &layer) const
+	{
+		return std::ranges::find(_layers, layer) != _layers.end();
+	}
+
+	void Entity::addTag(const std::string &tag)
+	{
+		if (hasTag(tag))
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::tags().mask(tag);
+		_tags.push_back(tag);
+		_tagMask |= mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	void Entity::removeTag(const std::string &tag)
+	{
+		if (!hasTag(tag))
+		{
+			return;
+		}
+		const std::string name = tag;
+		const auto mask = NamedMaskRegistry::tags().mask(name);
+		std::erase(_tags, name);
+		_tagMask &= ~mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	bool Entity::hasTag(const std::string &tag) const
+	{
+		return std::ranges::find(_tags, tag) != _tags.end();
+	}
+
+	Entity::OnCategoryEditionContract Entity::subscribeToCategoryEdition(OnCategoryEditionCallback callback)
+	{
+		return _categoryEditionProvider.subscribe(std::move(callback));
+	}
+
 	void Entity::_followParentContext(Entity *parent)
 	{
 		_parentContextEditionContract.resign();

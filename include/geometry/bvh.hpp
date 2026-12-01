@@ -1,0 +1,189 @@
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "container/named_mask.hpp"
+#include "container/pool.hpp"
+#include "geometry/axis_aligned_box.hpp"
+
+namespace spk::Geometry
+{
+	// Intrusive dynamic hierarchy. Leaves are externally owned and may
+	// belong to at most one BVH. Mutation and traversal require external
+	// synchronization; visitors must not mutate the tree.
+	class BVH
+	{
+	private:
+		class Branch;
+
+	public:
+		class Leaf;
+
+		struct Filter
+		{
+			std::optional<CategoryMask> layers;
+			std::optional<CategoryMask> tags;
+		};
+
+		class Object
+		{
+		private:
+			friend class BVH;
+			friend class Branch;
+			friend class Leaf;
+
+			Branch *_parent = nullptr;
+			AxisAlignedBox _indexedBounds;
+			CategoryMask _layerMask;
+			CategoryMask _tagMask;
+			std::size_t _height = 0;
+
+		protected:
+			Object();
+
+		public:
+			virtual ~Object() = default;
+
+			Object(const Object &) = delete;
+			Object &operator=(const Object &) = delete;
+			Object(Object &&) = delete;
+			Object &operator=(Object &&) = delete;
+
+			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
+			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
+			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
+		};
+
+		class Leaf : public Object
+		{
+		private:
+			friend class BVH;
+
+			BVH *_tree = nullptr;
+
+		protected:
+			Leaf() = default;
+
+			[[nodiscard]] virtual CategoryMask getLayerMask() const noexcept = 0;
+			[[nodiscard]] virtual CategoryMask getTagMask() const noexcept = 0;
+
+			// Call after changing the source categories, even when detached.
+			void refreshCategoryMasks() noexcept;
+
+			// Call after a geometry edition. Detached leaves need no update.
+			void refreshBoundingBox();
+
+		public:
+			~Leaf() override;
+		};
+
+	private:
+		class Branch final : public Object
+		{
+		private:
+			friend class BVH;
+			friend class Leaf;
+
+			Object *_left = nullptr;
+			Object *_right = nullptr;
+			std::size_t _leaseIndex = 0;
+
+		public:
+			Branch();
+			[[nodiscard]] const AxisAlignedBox &boundingBox() const override;
+
+			void refresh() noexcept;
+		};
+
+		Object *_root = nullptr;
+		Pool<Branch> _branchPool;
+		std::vector<Pool<Branch>::Lease> _branches;
+		std::size_t _size = 0;
+
+		[[nodiscard]] Branch *_allocateBranch();
+		void _releaseBranch(Branch &branch) noexcept;
+
+		static void _validateBounds(const AxisAlignedBox &bounds);
+		void _requireMembership(const Leaf &leaf) const;
+		void _replaceChild(Branch *parent, Object &oldChild, Object &newChild) noexcept;
+		[[nodiscard]] Branch *_rotate(Branch &branch, Branch &heavy, Object &light) noexcept;
+		void _refit(Branch *branch) noexcept;
+		void _insertLeaf(Leaf &leaf, Branch *branch) noexcept;
+		[[nodiscard]] Branch *_detachLeaf(Leaf &leaf) noexcept;
+		void _remove(Leaf &leaf) noexcept;
+		static void _clearMembership(Object *object) noexcept;
+
+	public:
+		BVH();
+		~BVH();
+
+		BVH(const BVH &) = delete;
+		BVH &operator=(const BVH &) = delete;
+		BVH(BVH &&) = delete;
+		BVH &operator=(BVH &&) = delete;
+
+		[[nodiscard]] bool empty() const noexcept;
+		[[nodiscard]] std::size_t size() const noexcept;
+		[[nodiscard]] std::size_t height() const noexcept;
+		[[nodiscard]] bool contains(const Leaf &leaf) const noexcept;
+
+		// Insertion samples the leaf's bounding box and category masks once.
+		// After changing the box, the leaf must refreshBoundingBox() or
+		// the caller must update it before querying the tree.
+		// Category changes are refreshed separately by the leaf.
+		void insert(Leaf &leaf);
+		void remove(Leaf &leaf);
+		void update(Leaf &leaf);
+
+		// Visits overlapping leaves using cached bounds, without allocation.
+		// Return false from the visitor to terminate traversal.
+		template <typename TVisitor>
+		bool query(const AxisAlignedBox &bounds, TVisitor &&visitor) const
+		{
+			return query(bounds, Filter{}, std::forward<TVisitor>(visitor));
+		}
+
+		// Each configured filter requires at least one shared bit.
+		// Both configured dimensions must match the same leaf.
+		template <typename TVisitor>
+		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
+		{
+			_validateBounds(bounds);
+			const Object *current = _root;
+			const Object *previous = nullptr;
+			while (current != nullptr)
+			{
+				const Object *next = current->_parent;
+				if (previous == current->_parent)
+				{
+					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
+						(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
+					{
+						if (current->_height == 0)
+						{
+							if (!std::invoke(visitor, static_cast<const Leaf &>(*current)))
+							{
+								return false;
+							}
+						}
+						else
+						{
+							next = static_cast<const Branch *>(current)->_left;
+						}
+					}
+				}
+				else if (current->_height != 0 && previous == static_cast<const Branch *>(current)->_left)
+				{
+					next = static_cast<const Branch *>(current)->_right;
+				}
+				previous = current;
+				current = next;
+			}
+			return true;
+		}
+	};
+}
