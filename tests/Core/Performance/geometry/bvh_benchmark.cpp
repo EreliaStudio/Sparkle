@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -11,144 +13,11 @@
 #include <numeric>
 #include <optional>
 #include <random>
-#include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "geometry/bvh.hpp"
-
-namespace spk::Geometry
-{
-	// Offline inspection only: no instrumentation is executed by production queries.
-	struct BVHBenchmarkAccess
-	{
-		struct Topology
-		{
-			std::size_t branches = 0;
-			std::size_t leaves = 0;
-			std::size_t depthSum = 0;
-			std::size_t maximumDepth = 0;
-			std::size_t maximumImbalance = 0;
-			double area = 0.0;
-		};
-
-		struct Traversal
-		{
-			std::uint64_t nodes = 0;
-			std::uint64_t branches = 0;
-			std::uint64_t leaves = 0;
-			std::uint64_t layerRejected = 0;
-			std::uint64_t tagRejected = 0;
-			std::uint64_t boundsRejected = 0;
-			std::uint64_t hits = 0;
-		};
-
-		static void inspect(const BVH::Object *object, std::size_t depth, Topology &stats)
-		{
-			if (object == nullptr)
-			{
-				return;
-			}
-			stats.area += object->_indexedBounds.surfaceArea();
-			if (object->_height == 0)
-			{
-				++stats.leaves;
-				stats.depthSum += depth;
-				stats.maximumDepth = (std::max)(stats.maximumDepth, depth);
-				return;
-			}
-			++stats.branches;
-			const auto &branch = static_cast<const BVH::Branch &>(*object);
-			const auto a = branch._left->_height;
-			const auto b = branch._right->_height;
-			stats.maximumImbalance = (std::max)(stats.maximumImbalance, a > b ? a - b : b - a);
-			inspect(branch._left, depth + 1, stats);
-			inspect(branch._right, depth + 1, stats);
-		}
-
-		static void reportTopology(const BVH &tree, const std::string &scenario, const std::string &phase)
-		{
-			Topology stats;
-			inspect(tree._root, 0, stats);
-			const double rootArea = tree._root == nullptr ? 0.0 : tree._root->_indexedBounds.surfaceArea();
-			const auto freeBranches = tree._branchPool.available();
-			EXPECT_EQ(stats.leaves, tree.size());
-			EXPECT_EQ(stats.branches, tree._branches.size());
-			EXPECT_EQ(stats.maximumDepth, tree.height());
-			std::cout << "[BVH topology] " << phase << " | scenario=" << scenario
-					  << " | leaves=" << stats.leaves << " | active_branches=" << stats.branches
-					  << " | cached_branches=" << freeBranches << " | height=" << tree.height()
-					  << " | average_depth=" << (stats.leaves == 0 ? 0.0 : static_cast<double>(stats.depthSum) / stats.leaves)
-					  << " | max_child_height_difference=" << stats.maximumImbalance
-					  << " | surface_area_ratio=" << (rootArea == 0.0 ? 0.0 : stats.area / rootArea)
-					  << " | branch_bytes=" << sizeof(BVH::Branch) << " | lease_bytes=" << sizeof(Pool<BVH::Branch>::Lease)
-					  << " | active_lease_capacity=" << tree._branches.capacity() << '\n';
-		}
-
-		static bool visit(const BVH::Object *object, const AxisAlignedBox &bounds, const BVH::Filter &filter, bool stop, Traversal &stats)
-		{
-			if (object == nullptr)
-			{
-				return true;
-			}
-			++stats.nodes;
-			if (object->_height == 0)
-			{
-				++stats.leaves;
-			}
-			else
-			{
-				++stats.branches;
-			}
-			if (filter.layers && (object->_layerMask & *filter.layers).none())
-			{
-				++stats.layerRejected;
-				return true;
-			}
-			if (filter.tags && (object->_tagMask & *filter.tags).none())
-			{
-				++stats.tagRejected;
-				return true;
-			}
-			if (!object->_indexedBounds.overlaps(bounds))
-			{
-				++stats.boundsRejected;
-				return true;
-			}
-			if (object->_height == 0)
-			{
-				++stats.hits;
-				return !stop;
-			}
-			const auto &branch = static_cast<const BVH::Branch &>(*object);
-			return visit(branch._left, bounds, filter, stop, stats) && visit(branch._right, bounds, filter, stop, stats);
-		}
-
-		static void reportTraversal(
-			const BVH &tree,
-			const std::string &scenario,
-			const std::string &phase,
-			const std::vector<AxisAlignedBox> &queries,
-			const BVH::Filter &filter,
-			bool stop)
-		{
-			Traversal stats;
-			std::size_t samples = 0;
-			const auto stride = (std::max)(std::size_t{1}, queries.size() / 64);
-			for (std::size_t i = 0; i < queries.size(); i += stride)
-			{
-				visit(tree._root, queries[i], filter, stop, stats);
-				++samples;
-			}
-			std::cout << "[BVH traversal] " << phase << " | scenario=" << scenario
-					  << " | leaves=" << tree.size() << " | sampled_queries=" << samples
-					  << " | reference_nodes=" << stats.nodes << " | reference_branches=" << stats.branches
-					  << " | reference_leaves=" << stats.leaves << " | layer_rejected=" << stats.layerRejected
-					  << " | tag_rejected=" << stats.tagRejected << " | bounds_rejected=" << stats.boundsRejected
-					  << " | candidates=" << stats.hits << '\n';
-		}
-	};
-}
 
 namespace
 {
@@ -210,6 +79,74 @@ namespace
 
 	using Leaves = std::vector<std::unique_ptr<Leaf>>;
 
+	// Initial Release measurements on Linux and Windows (CI 46655879340).
+	// These are regression ceilings, not exact timings. Leave headroom for
+	// runner variability and tighten when a faster implementation is validated.
+	struct TimeBudget
+	{
+		std::string_view operation;
+		double ns1000;
+		double ns10000;
+		double ns100000;
+		double nsClustered;
+	};
+
+	constexpr std::array TimeBudgets{
+		TimeBudget{"cold_insert", 900, 1400, 2200, 2200},
+		TimeBudget{"recycled_insert", 800, 1100, 2000, 2000},
+		TimeBudget{"streaming_insert", 800, 1100, 1800, 1800},
+		TimeBudget{"streaming_remove", 400, 700, 1500, 1500},
+		TimeBudget{"remove_all", 350, 600, 1400, 1400},
+		TimeBudget{"unchanged_update", 40, 70, 180, 180},
+		TimeBudget{"small_moves", 900, 1400, 2800, 2800},
+		TimeBudget{"large_moves", 900, 1400, 2500, 2500},
+		TimeBudget{"category_updates", 300, 300, 800, 800},
+		TimeBudget{"local_overlaps", 2500, 6000, 55000, 100000},
+		TimeBudget{"local_filtered", 500, 2200, 20000, 2500},
+		TimeBudget{"first_overlap", 300, 800, 1800, 1800},
+		TimeBudget{"spatial_miss", 30, 30, 30, 30},
+		TimeBudget{"category_miss", 30, 30, 30, 30},
+		TimeBudget{"full_scan", 30000, 800000, 35000000, 35000000},
+		TimeBudget{"full_scan_filtered", 2500, 60000, 3500000, 250000},
+		TimeBudget{"unique_overlap_pairs", 1800, 3500, 22000, 100000},
+		TimeBudget{"dense_overlaps", 0, 0, 16000000, 16000000},
+		TimeBudget{"dense_filtered", 0, 0, 1600000, 1600000},
+		TimeBudget{"dense_first_overlap", 0, 0, 350, 350}
+	};
+
+	void expectTimeBudget(const std::string &name, std::size_t leaves, double mean, double p95)
+	{
+		const auto found = std::find_if(TimeBudgets.begin(), TimeBudgets.end(), [&](const TimeBudget &budget) {
+			return budget.operation == name;
+		});
+		ASSERT_NE(found, TimeBudgets.end()) << name;
+		double limit = found->ns100000;
+		if (scenario() == "Clustered100000")
+		{
+			limit = found->nsClustered;
+		}
+		else if (leaves == 1000)
+		{
+			limit = found->ns1000;
+		}
+		else if (leaves == 10000)
+		{
+			limit = found->ns10000;
+		}
+		ASSERT_GT(limit, 0.0) << name;
+		EXPECT_LE(mean, limit) << name << " mean ns/op, " << leaves << " leaves";
+		EXPECT_LE(p95, 2.0 * limit) << name << " p95 batch ns/op, " << leaves << " leaves";
+	}
+
+	void expectBalanced(const Tree &tree)
+	{
+		const auto leaves = tree.size();
+		const auto height = leaves == 0 ? 0u : 2u * std::bit_width(leaves - 1);
+		EXPECT_LE(tree.height(), height);
+		std::cout << "[BVH benchmark] topology | scenario=" << scenario() << " | leaves=" << leaves
+				  << " | height=" << tree.height() << " | max_height=" << height << '\n';
+	}
+
 	struct Sample
 	{
 		double nanoseconds;
@@ -260,16 +197,6 @@ namespace
 				totalNs += sample.nanoseconds;
 				operations += sample.operations;
 			}
-			std::ostringstream raw;
-			raw << std::setprecision(12);
-			for (const auto &sample : _samples)
-			{
-				if (raw.tellp() != std::streampos(0))
-				{
-					raw << ',';
-				}
-				raw << sample.operations << ':' << sample.nanoseconds;
-			}
 			std::sort(averages.begin(), averages.end());
 			const auto percentile = [&](std::size_t p) {
 				return averages[(averages.size() * p + 99) / 100 - 1];
@@ -289,12 +216,13 @@ namespace
 					  << " | p95_batch_ns/op=" << percentile(95) << " | p99_batch_ns/op=" << percentile(99)
 					  << " | max_batch_ns/op=" << averages.back()
 					  << " | total_ms=" << totalNs / 1e6 << " | ops/s=" << (mean > 0.0 ? 1e9 / mean : 0.0)
-					  << " | candidates=" << hits << " | raw_batches_count_ns=" << raw.str() << '\n';
+					  << " | candidates=" << hits << '\n';
 			::testing::Test::RecordProperty(name + "_operations", std::to_string(operations));
 			::testing::Test::RecordProperty(name + "_mean_ns", std::to_string(mean));
 			::testing::Test::RecordProperty(name + "_p95_batch_ns", std::to_string(percentile(95)));
 			::testing::Test::RecordProperty(name + "_total_ms", std::to_string(totalNs / 1e6));
 			::testing::Test::RecordProperty(name + "_candidates", std::to_string(hits));
+			expectTimeBudget(name, leaves, mean, percentile(95));
 		}
 	};
 
@@ -404,7 +332,7 @@ namespace
 			});
 		}
 		measurements.report(name, leaves.size(), hits);
-		spk::Geometry::BVHBenchmarkAccess::reportTraversal(tree, scenario(), name, queries, filter, stopAtFirst);
+
 	}
 
 	void measureScene(std::size_t count, bool clustered)
@@ -423,7 +351,7 @@ namespace
 		coldInsert.report("cold_insert", count);
 		ASSERT_EQ(tree.size(), count);
 		::testing::Test::RecordProperty("initial_height", std::to_string(tree.height()));
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "cold_insert");
+		expectBalanced(tree);
 
 		std::vector<Box> local, misses;
 		local.reserve(QuerySamples);
@@ -482,7 +410,7 @@ namespace
 			});
 		}
 		smallMoves.report("small_moves", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "small_moves");
+		expectBalanced(tree);
 		ASSERT_EQ(tree.size(), count);
 		for (std::size_t i = 0; i < count; i += (std::max)(std::size_t{1}, count / 16))
 		{
@@ -498,7 +426,7 @@ namespace
 			tree.update(leaf);
 		});
 		teleports.report("large_moves", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "large_moves");
+		expectBalanced(tree);
 		for (std::size_t i = 0; i < count; i += (std::max)(std::size_t{1}, count / 16))
 		{
 			validateQuery(tree, leaves, leaves[i]->bounds, {});
@@ -509,7 +437,7 @@ namespace
 			leaves[order[i]]->changeCategories();
 		});
 		categories.report("category_updates", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "category_updates");
+		expectBalanced(tree);
 		validateQuery(tree, leaves, world, filter);
 
 		// Simulate streaming: remove and reinsert 10% while the rest stays indexed.
@@ -529,7 +457,7 @@ namespace
 		}
 		churnRemove.report("streaming_remove", count);
 		churnInsert.report("streaming_insert", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "streaming_insert");
+		expectBalanced(tree);
 		validateQuery(tree, leaves, world, {});
 		validateQuery(tree, leaves, world, filter);
 
@@ -538,7 +466,7 @@ namespace
 			tree.remove(*leaves[order[i]]);
 		});
 		remove.report("remove_all", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "remove_all");
+		expectBalanced(tree);
 		ASSERT_TRUE(tree.empty());
 
 		Measurements warmInsert;
@@ -546,7 +474,7 @@ namespace
 			tree.insert(*leaves[order[i]]);
 		});
 		warmInsert.report("recycled_insert", count);
-		spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "recycled_insert");
+		expectBalanced(tree);
 		ASSERT_EQ(tree.size(), count);
 		validateQuery(tree, leaves, world, {});
 	}
@@ -583,7 +511,7 @@ TEST(BVHBenchmark, FullyOverlapping100000)
 		tree.insert(*leaf);
 	}
 	ASSERT_EQ(tree.size(), leaves.size());
-	spk::Geometry::BVHBenchmarkAccess::reportTopology(tree, scenario(), "dense_insert");
+	expectBalanced(tree);
 	const std::vector<Box> queries(32, bounds);
 	measureQueries(tree, leaves, "dense_overlaps", queries);
 	measureQueries(tree, leaves, "dense_filtered", queries, {Mask{}.set(3), Mask{}.set(66)});
