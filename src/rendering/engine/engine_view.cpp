@@ -145,39 +145,19 @@ namespace spk
 		return (mask & candidate).any();
 	}
 
-	void EngineView::Contributor::setLayers(Layers layers)
-	{
-		if (auto *entity = dynamic_cast<Entity *>(this); entity != nullptr)
-		{
-			entity->setLayers(std::move(layers));
-			return;
-		}
-		const auto mask = NamedMaskRegistry::layers().mask(layers);
-		_layers = std::move(layers);
-		_layerOverride = mask;
-	}
-
-	void EngineView::Contributor::clearLayerOverride() noexcept
-	{
-		_layers.clear();
-		_layerOverride.reset();
-	}
-
 	const EngineView::Layers &EngineView::Contributor::layers() const noexcept
 	{
 		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
 		{
 			return entity->layers();
 		}
-		if (!_layerOverride)
+		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
+		if (attachment != nullptr && attachment->owner() != nullptr)
 		{
-			const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
-			if (attachment != nullptr && attachment->owner() != nullptr)
-			{
-				return attachment->owner()->layers();
-			}
+			return attachment->owner()->layers();
 		}
-		return _layers;
+		static const Layers empty;
+		return empty;
 	}
 
 	CategoryMask EngineView::Contributor::effectiveLayerMask() const noexcept
@@ -185,10 +165,6 @@ namespace spk
 		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
 		{
 			return entity->layerMask();
-		}
-		if (_layerOverride)
-		{
-			return *_layerOverride;
 		}
 		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
 		return attachment != nullptr && attachment->owner() != nullptr ? attachment->owner()->layerMask() : CategoryMask{};

@@ -320,7 +320,7 @@ TEST(SkyboxTest, FiltersWorkIndependentlyForSeveralEngineViews)
 {
 	const auto atlas = loadAtlas();
 	Scene scene;
-	scene.skybox.setLayers({"sky"});
+	scene.skyEntity.setLayers({"sky"});
 	scene.view->setLayers({"other"});
 	auto &second = scene.engine.addView("second", &scene.camera, ImageSize);
 	second.setLayers({"other"});
@@ -470,7 +470,7 @@ TEST(SkyboxGPU, EarlierProducerViewCanSupplyAllSixMaterials)
 	producer.setBackgroundColor({0.6f, 0.2f, 0.1f});
 	producer.setLayers({"producer"});
 	scene.view->setLayers({"consumer"});
-	scene.skybox.setLayers({"consumer"});
+	scene.skyEntity.setLayers({"consumer"});
 	for (std::size_t i = 0; i < spk::Skybox::FaceCount; ++i)
 	{
 		scene.skybox.setMaterial(static_cast<Face>(i), material(producer.texture(), atlas.sprite(i)));

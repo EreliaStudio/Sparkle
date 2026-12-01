@@ -48,7 +48,7 @@ TEST(EngineViewLayersTest, ExplicitEmptyFilterRejectsEverything)
 	Fixture fixture;
 	auto &view = fixture.addView("view");
 	auto &probe = fixture.record("invisible");
-	probe.setLayers({"A"});
+	probe.owner()->setLayers({"A"});
 	view.setLayers({});
 	fixture.engine.refreshRenderSnapshot();
 	fixture.executeLatest();
@@ -63,7 +63,7 @@ TEST(EngineViewLayersTest, MatchingSingleLayerAdmitsContributor)
 	Fixture fixture;
 	auto &view = fixture.addView("view");
 	auto &probe = fixture.record("visible");
-	probe.setLayers({"foreground"});
+	probe.owner()->setLayers({"foreground"});
 	view.setLayers({"foreground"});
 	fixture.engine.refreshRenderSnapshot();
 	fixture.executeLatest();
@@ -75,7 +75,7 @@ TEST(EngineViewLayersTest, DisjointLayersRejectContributor)
 	Fixture fixture;
 	auto &view = fixture.addView("view");
 	auto &probe = fixture.record("invisible");
-	probe.setLayers({"foreground"});
+	probe.owner()->setLayers({"foreground"});
 	view.setLayers({"background"});
 	fixture.engine.refreshRenderSnapshot();
 	EXPECT_EQ(probe.contributions, 0u);
@@ -86,7 +86,7 @@ TEST(EngineViewLayersTest, MultipleLayersUseNonemptyIntersection)
 	Fixture fixture;
 	auto &view = fixture.addView("view");
 	auto &probe = fixture.record("visible");
-	probe.setLayers({"sky", "terrain", "characters"});
+	probe.owner()->setLayers({"sky", "terrain", "characters"});
 	view.setLayers({"hud", "characters"});
 	fixture.engine.refreshRenderSnapshot();
 	EXPECT_EQ(probe.contributions, 1u);
@@ -107,7 +107,7 @@ TEST(EngineViewLayersTest, LayerFilterCanBeReplacedBetweenCaptures)
 	Fixture fixture;
 	auto &view = fixture.addView("view");
 	auto &probe = fixture.record("visible");
-	probe.setLayers({"A"});
+	probe.owner()->setLayers({"A"});
 	view.setLayers({"B"});
 	fixture.engine.refreshRenderSnapshot();
 	EXPECT_EQ(probe.contributions, 0u);
@@ -136,7 +136,7 @@ TEST(EngineViewLayersTest, TwoViewsHaveIndependentFilters)
 	auto &a = fixture.addView("a");
 	auto &b = fixture.addView("b");
 	auto &probe = fixture.record("selected");
-	probe.setLayers({"alpha"});
+	probe.owner()->setLayers({"alpha"});
 	a.setLayers({"alpha"});
 	b.setLayers({"beta"});
 	fixture.engine.refreshRenderSnapshot();
@@ -164,7 +164,7 @@ TEST(EngineViewLayersTest, CaptureHelperUsesFrozenFilterNotMutatedView)
 	auto &view = fixture.addView("view");
 	view.setLayers({"A"});
 	auto &probe = fixture.engine.root().addBehaviour<sparkle_test::engine_view::Probe>();
-	probe.setLayers({"A"});
+	probe.owner()->setLayers({"A"});
 	bool captured = false;
 	probe.callback = [&](spk::RenderSnapshot::Builder &, const Context &context) {
 		captured = true;
@@ -204,4 +204,24 @@ TEST(EngineViewLayersTest, RenderingSystemMayFilterInternalLayersExplicitly)
 	fixture.engine.refreshRenderSnapshot();
 	EXPECT_EQ(probe.contributions, 1u);
 	EXPECT_TRUE(selected);
+}
+
+TEST(EngineViewLayersTest, EntityCategoryEditsAffectAllAttachedContributors)
+{
+	Fixture fixture;
+	auto &view = fixture.addView("view");
+	auto &first = fixture.record("first");
+	auto &second = fixture.record("second");
+	view.setLayers({"shared-view-layer"});
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_EQ(first.contributions, 0u);
+	EXPECT_EQ(second.contributions, 0u);
+	fixture.engine.root().addLayer("shared-view-layer");
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_EQ(first.contributions, 1u);
+	EXPECT_EQ(second.contributions, 1u);
+	fixture.engine.root().removeLayer("shared-view-layer");
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_EQ(first.contributions, 1u);
+	EXPECT_EQ(second.contributions, 1u);
 }

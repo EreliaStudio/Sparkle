@@ -144,33 +144,24 @@ TEST(ShadowMapContributorTest, ParentAndChildShadowModesNeverInherit)
 	EXPECT_EQ(c.shadowMode(), Mode::None);
 }
 
-TEST(ShadowMapContributorTest, LayersAreSeparateFromVisualComponentsAndNotifyOnChange)
+TEST(ShadowMapContributorTest, VisualAndShadowComponentsUseTheSameEntityLayers)
 {
 	spk::Entity3D entity("caster");
 	auto &visual = entity.addComponent<spk::RenderingComponent3D>();
 	auto &shadow = entity.addComponent<Contributor>();
-	visual.setLayers({"visual"});
-	int count = 0;
-	auto contract = shadow.subscribeToEdition([&](const Contributor &source) {
-		EXPECT_EQ(&source, &shadow);
-		++count;
-	});
-	shadow.setLayers({"shadow"});
-	shadow.setLayers({"shadow"});
-	EXPECT_EQ(count, 1);
-	EXPECT_EQ(shadow.layers(), (Contributor::Layers{"shadow"}));
-	EXPECT_EQ(visual.layers(), (spk::EngineView::Layers{"visual"}));
+	entity.addLayer("shared-render-layer");
+	EXPECT_EQ(visual.layers(), entity.layers());
+	EXPECT_EQ(shadow.layers(), entity.layers());
+	EXPECT_EQ(visual.effectiveLayerMask(), entity.layerMask());
+	EXPECT_EQ(shadow.effectiveLayerMask(), entity.layerMask());
 
 	spk::EngineView::CaptureContext view;
-	EXPECT_TRUE(view.isLayerCompatible(shadow.layers()));
-	view.layers = spk::EngineView::Layers{"visual"};
-	EXPECT_FALSE(view.isLayerCompatible(shadow.layers()));
-	view.layers = spk::EngineView::Layers{"shadow"};
-	EXPECT_TRUE(view.isLayerCompatible(shadow.layers()));
-	shadow.setLayers({});
-	EXPECT_EQ(count, 2);
-	EXPECT_FALSE(view.isLayerCompatible(shadow.layers()));
-	EXPECT_TRUE(contract.isValid());
+	view.layers = spk::EngineView::Layers{"shared-render-layer"};
+	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_TRUE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
+	entity.removeLayer("shared-render-layer");
+	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_FALSE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
 }
 
 TEST(ShadowMapContributorTest, TransformNotificationsRemainObservableForFutureShadowSystem)
@@ -191,29 +182,26 @@ TEST(ShadowMapContributorTest, TransformNotificationsRemainObservableForFutureSh
 	EXPECT_TRUE(contract.isValid());
 }
 
-TEST(ShadowMapContributorTest, EntityLayersAreInheritedUnlessExplicitlyOverridden)
+TEST(ShadowMapContributorTest, ReattachmentChangesEffectiveLayersAndDetachClearsThem)
 {
-	spk::Entity3D entity("caster");
-	auto &visual = entity.addComponent<spk::RenderingComponent3D>();
-	auto &shadow = entity.addComponent<Contributor>();
-	spk::EngineView::CaptureContext view;
-	entity.setLayers({"inherited-render-test"});
-	view.layers = spk::EngineView::Layers{"inherited-render-test"};
-	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
-	EXPECT_TRUE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
-	entity.setLayers({"changed-render-test"});
-	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
-	EXPECT_FALSE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
-	visual.setLayers({"inherited-render-test"});
-	shadow.setLayers({"inherited-render-test"});
-	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
-	EXPECT_TRUE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
-	visual.clearLayerOverride();
-	shadow.clearLayerOverride();
-	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
-	EXPECT_FALSE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
-	view.layers = spk::EngineView::Layers{};
-	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
-	view.layers.reset();
-	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	first.addLayer("first-render-layer");
+	second.addLayer("second-render-layer");
+	spk::RenderingComponent3D visual("visual");
+	Contributor shadow;
+	visual.attach(&first);
+	shadow.attach(&first);
+	EXPECT_EQ(visual.effectiveLayerMask(), first.layerMask());
+	EXPECT_EQ(shadow.effectiveLayerMask(), first.layerMask());
+	visual.attach(&second);
+	shadow.attach(&second);
+	EXPECT_EQ(visual.effectiveLayerMask(), second.layerMask());
+	EXPECT_EQ(shadow.effectiveLayerMask(), second.layerMask());
+	visual.attach(nullptr);
+	shadow.attach(nullptr);
+	EXPECT_TRUE(visual.layers().empty());
+	EXPECT_TRUE(shadow.layers().empty());
+	EXPECT_TRUE(visual.effectiveLayerMask().none());
+	EXPECT_TRUE(shadow.effectiveLayerMask().none());
 }

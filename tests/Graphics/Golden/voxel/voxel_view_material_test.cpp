@@ -174,7 +174,7 @@ namespace
 			auto &renderer = entity->addComponent<spk::Voxel::Renderer>();
 			renderer.bind(geometry(shape));
 			renderer.bind(palette);
-			renderer.setLayers({layer});
+			entity->setLayers({layer});
 			engine.addEntity(entity.get());
 			entities.emplace_back(std::move(entity));
 			return renderer;

@@ -131,10 +131,6 @@ namespace spk
 
 		class Contributor : public EventDispatcher, public UpdatableByDeviceTrait
 		{
-		private:
-			Layers _layers;
-			std::optional<CategoryMask> _layerOverride;
-
 		protected:
 			[[nodiscard]] bool _isAcceptingEvent() const override
 			{
@@ -151,10 +147,8 @@ namespace spk
 		public:
 			virtual ~Contributor() = default;
 
-			void setLayers(Layers layers);
-			[[nodiscard]] const Layers &layers() const noexcept;
-			[[nodiscard]] CategoryMask effectiveLayerMask() const noexcept;
-			void clearLayerOverride() noexcept;
+			[[nodiscard]] virtual const Layers &layers() const noexcept;
+			[[nodiscard]] virtual CategoryMask effectiveLayerMask() const noexcept;
 			[[nodiscard]] bool canContribute() const;
 			// Prepare shared scene state before any contributor captures draw commands.
 			virtual void prepareViewRenderSnapshot(const CaptureContext &)
