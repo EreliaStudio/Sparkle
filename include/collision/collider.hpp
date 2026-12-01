@@ -28,6 +28,8 @@ namespace spk
 		[[nodiscard]] CategoryMask getLayerMask() const noexcept override final;
 		[[nodiscard]] CategoryMask getTagMask() const noexcept override final;
 
+		// Geometry must reflect the edition before notification: boundingBox()
+		// is sampled for the spatial index before subscribers are called.
 		void _notifyEdition();
 
 	public:

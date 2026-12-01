@@ -74,6 +74,9 @@ namespace spk::Geometry
 			// Call after changing the source categories, even when detached.
 			void refreshCategoryMasks() noexcept;
 
+			// Call after a geometry edition. Detached leaves need no update.
+			void refreshBoundingBox();
+
 		public:
 			~Leaf() override;
 		};
@@ -129,7 +132,8 @@ namespace spk::Geometry
 		[[nodiscard]] bool contains(const Leaf &leaf) const noexcept;
 
 		// Insertion samples the leaf's bounding box and category masks once.
-		// After changing the box, call update before querying the tree.
+		// After changing the box, the leaf must refreshBoundingBox() or
+		// the caller must update it before querying the tree.
 		// Category changes are refreshed separately by the leaf.
 		void insert(Leaf &leaf);
 		void remove(Leaf &leaf);

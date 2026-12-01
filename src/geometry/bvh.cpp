@@ -24,6 +24,14 @@ namespace spk::Geometry
 		}
 	}
 
+	void BVH::Leaf::refreshBoundingBox()
+	{
+		if (_tree != nullptr)
+		{
+			_tree->update(*this);
+		}
+	}
+
 	void BVH::Leaf::refreshCategoryMasks() noexcept
 	{
 		const auto layers = getLayerMask();

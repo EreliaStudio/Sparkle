@@ -44,6 +44,12 @@ namespace
 			refreshCategoryMasks();
 		}
 
+		void editBounds(const Box &next)
+		{
+			bounds = next;
+			refreshBoundingBox();
+		}
+
 		Box bounds;
 		int value;
 		mutable std::size_t reads = 0;
@@ -904,4 +910,57 @@ TEST(BVHTest, BranchPoolSupportsRepeatedGrowthShrinkAndReinsertion)
 		EXPECT_TRUE(collect(tree, bounds).empty());
 		leaves.clear();
 	}
+}
+
+TEST(BVHTest, LeafGeometryEditionRefreshesOnlyItsOwningTree)
+{
+	Tree first;
+	Tree second;
+	TestLeaf leaf(at(0), 1);
+	TestLeaf neighbor(at(20), 2);
+	first.insert(neighbor);
+	first.insert(leaf);
+	leaf.editBounds(at(10));
+	EXPECT_TRUE(collect(first, at(0)).empty());
+	EXPECT_EQ(collect(first, at(10)), (std::set<int>{1}));
+	EXPECT_EQ(collect(first, at(20)), (std::set<int>{2}));
+	EXPECT_TRUE(collect(second, at(10)).empty());
+	EXPECT_EQ(leaf.reads, 2u);
+	EXPECT_EQ(neighbor.reads, 1u);
+	first.remove(leaf);
+	leaf.editBounds(at(30));
+	EXPECT_EQ(leaf.reads, 2u);
+	second.insert(leaf);
+	leaf.editBounds(at(40));
+	EXPECT_TRUE(collect(second, at(30)).empty());
+	EXPECT_EQ(collect(second, at(40)), (std::set<int>{1}));
+	EXPECT_EQ(leaf.reads, 4u);
+}
+
+TEST(BVHTest, LeafGeometryEditionAfterTreeDestructionDoesNotSampleBounds)
+{
+	TestLeaf leaf(at(0), 1);
+	{
+		Tree tree;
+		tree.insert(leaf);
+	}
+	leaf.editBounds(at(10));
+	EXPECT_EQ(leaf.reads, 1u);
+	Tree next;
+	next.insert(leaf);
+	EXPECT_EQ(collect(next, at(10)), (std::set<int>{1}));
+}
+
+TEST(BVHTest, InvalidLeafGeometryEditionPreservesPreviousIndex)
+{
+	Tree tree;
+	TestLeaf leaf(at(0), 1);
+	tree.insert(leaf);
+	const Box invalid{{2, 0, 0}, {1, 1, 1}};
+	EXPECT_THROW(leaf.editBounds(invalid), std::invalid_argument);
+	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1}));
+	EXPECT_TRUE(tree.contains(leaf));
+	leaf.editBounds(at(10));
+	EXPECT_TRUE(collect(tree, at(0)).empty());
+	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{1}));
 }

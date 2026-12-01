@@ -35,6 +35,41 @@ namespace
 		}
 	};
 
+	// World bounds are calculated from the current transform at sampling time.
+	class WorldCollider final : public spk::Collider
+	{
+	private:
+		spk::Geometry::AxisAlignedBox _localBounds{{0, 0, 0}, {1, 1, 1}};
+		mutable spk::Geometry::AxisAlignedBox _worldBounds;
+
+	public:
+		mutable std::size_t reads = 0;
+
+		[[nodiscard]] const spk::Geometry::AxisAlignedBox &boundingBox() const override
+		{
+			++reads;
+			const auto position = owner() == nullptr ? spk::Vector3{} : owner()->transform().position(spk::ReferenceFrame::World);
+			_worldBounds = {_localBounds.minimum + position, _localBounds.maximum + position};
+			return _worldBounds;
+		}
+
+		void setLocalBounds(const spk::Geometry::AxisAlignedBox &bounds)
+		{
+			_localBounds = bounds;
+			_notifyEdition();
+		}
+	};
+
+	std::size_t countCollider(const spk::Geometry::BVH &tree, const spk::Geometry::AxisAlignedBox &bounds, const spk::Collider &collider)
+	{
+		std::size_t count = 0;
+		tree.query(bounds, [&](const spk::Geometry::BVH::Leaf &leaf) {
+			count += &leaf == static_cast<const spk::Geometry::BVH::Leaf *>(&collider);
+			return true;
+		});
+		return count;
+	}
+
 	static_assert(std::is_abstract_v<spk::Collider>);
 	static_assert(std::is_base_of_v<spk::Component3D, spk::Collider>);
 	static_assert(std::is_base_of_v<spk::Geometry::BVH::Leaf, spk::Collider>);
@@ -368,4 +403,81 @@ TEST(ColliderTest, IndividualOwnerCategoryEditsRefreshAllAttachedColliders)
 	EXPECT_EQ(count(), 2);
 	entity.removeLayer("collision-shared-layer");
 	EXPECT_EQ(count(), 0);
+}
+
+TEST(ColliderTest, TransformEditionUpdatesIndexBeforeNotifyingSubscribers)
+{
+	spk::Entity3D entity("entity");
+	auto &collider = entity.addComponent<WorldCollider>();
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	const spk::Geometry::AxisAlignedBox previous{{0, 0, 0}, {1, 1, 1}};
+	const spk::Geometry::AxisAlignedBox next{{10, 0, 0}, {11, 1, 1}};
+	ASSERT_EQ(countCollider(tree, previous, collider), 1u);
+	std::size_t editions = 0;
+	auto contract = collider.subscribeToEdition([&](const spk::Collider &) {
+		++editions;
+		EXPECT_EQ(countCollider(tree, previous, collider), 0u);
+		EXPECT_EQ(countCollider(tree, next, collider), 1u);
+	});
+	entity.transform().place({10, 0, 0});
+	EXPECT_EQ(editions, 1u);
+	EXPECT_EQ(collider.reads, 2u);
+	EXPECT_TRUE(tree.contains(collider));
+}
+
+TEST(ColliderTest, AncestorAndLocalGeometryEditionsRefreshIndexedBounds)
+{
+	spk::Entity3D parent("parent");
+	spk::Entity3D child("child", &parent);
+	auto &collider = child.addComponent<WorldCollider>();
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	parent.transform().place({10, 0, 0});
+	EXPECT_EQ(countCollider(tree, {{0, 0, 0}, {1, 1, 1}}, collider), 0u);
+	EXPECT_EQ(countCollider(tree, {{10, 0, 0}, {11, 1, 1}}, collider), 1u);
+	collider.setLocalBounds({{5, 0, 0}, {6, 1, 1}});
+	EXPECT_EQ(countCollider(tree, {{10, 0, 0}, {11, 1, 1}}, collider), 0u);
+	EXPECT_EQ(countCollider(tree, {{15, 0, 0}, {16, 1, 1}}, collider), 1u);
+	EXPECT_EQ(collider.reads, 3u);
+}
+
+TEST(ColliderTest, ReattachmentRefreshesBoundsAndReplacesTransformSubscription)
+{
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	second.transform().place({20, 0, 0});
+	WorldCollider collider;
+	collider.attach(&first);
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	collider.attach(&second);
+	EXPECT_EQ(countCollider(tree, {{0, 0, 0}, {1, 1, 1}}, collider), 0u);
+	EXPECT_EQ(countCollider(tree, {{20, 0, 0}, {21, 1, 1}}, collider), 1u);
+	first.transform().place({30, 0, 0});
+	EXPECT_EQ(collider.reads, 2u);
+	collider.attach(nullptr);
+	EXPECT_EQ(countCollider(tree, {{20, 0, 0}, {21, 1, 1}}, collider), 0u);
+	EXPECT_EQ(countCollider(tree, {{0, 0, 0}, {1, 1, 1}}, collider), 1u);
+	second.transform().place({40, 0, 0});
+	EXPECT_EQ(collider.reads, 3u);
+}
+
+TEST(ColliderTest, CategoryEditionsDoNotSampleBoundingBox)
+{
+	spk::Entity3D entity("entity");
+	auto &collider = entity.addComponent<WorldCollider>();
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	std::size_t editions = 0;
+	auto contract = collider.subscribeToEdition([&](const spk::Collider &) {
+		++editions;
+	});
+	entity.addLayer("geometry-independent-layer");
+	entity.addTag("geometry-independent-tag");
+	entity.removeLayer("geometry-independent-layer");
+	EXPECT_EQ(editions, 3u);
+	EXPECT_EQ(collider.reads, 1u);
+	EXPECT_EQ(collider.layerMask(), entity.layerMask());
+	EXPECT_EQ(collider.tagMask(), entity.tagMask());
 }

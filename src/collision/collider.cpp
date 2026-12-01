@@ -44,7 +44,7 @@ namespace spk
 				if (&entity == this->owner())
 				{
 					refreshCategoryMasks();
-					_notifyEdition();
+					_onEditionContractProvider.trigger(*this);
 				}
 			});
 			nextContract = owner3D->transform().subscribeToEdition([this](const Transform3D &transform) {
@@ -64,6 +64,7 @@ namespace spk
 
 	void Collider::_notifyEdition()
 	{
+		refreshBoundingBox();
 		_onEditionContractProvider.trigger(*this);
 	}
 
