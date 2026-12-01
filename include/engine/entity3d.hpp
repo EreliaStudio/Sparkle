@@ -1,5 +1,6 @@
 #pragma once
 
+#include "design_pattern/contract_provider.hpp"
 #include "engine/entity.hpp"
 
 namespace spk
@@ -12,6 +13,9 @@ namespace spk
 	private:
 		Transform3D &_transform;
 		InherenceTrait<Entity>::OnParentEditionContract _onParentEditionContract;
+		ContractProvider<const Transform3D &>::Contract _onParentTransformEditionContract;
+
+		void _followParentTransform();
 
 	public:
 		Entity3D(const std::string &name, Entity *parent = nullptr);

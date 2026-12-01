@@ -10,8 +10,28 @@ namespace spk
 	{
 		_onParentEditionContract = subscribeToParentEdition(
 			[this](const Entity *) {
+				_followParentTransform();
 				_transform._notifyEdition();
 			});
+		_followParentTransform();
+	}
+
+	void Entity3D::_followParentTransform()
+	{
+		_onParentTransformEditionContract.resign();
+		auto *parentEntity = parent();
+		if (parentEntity == nullptr)
+		{
+			return;
+		}
+		if (auto *parentTransform = parentEntity->getComponent<Transform3D>(); parentTransform != nullptr)
+		{
+			_onParentTransformEditionContract = parentTransform->subscribeToEdition([this](const Transform3D &) {
+				// The ancestor invalidates the descendant world caches before
+				// dispatching its edition. Propagate the notification only.
+				_transform._onEditionContractProvider.trigger(_transform);
+			});
+		}
 	}
 
 	Transform3D &Entity3D::transform()

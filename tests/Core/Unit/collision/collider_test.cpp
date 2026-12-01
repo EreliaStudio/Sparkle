@@ -123,3 +123,14 @@ TEST(ColliderTest, TransformEditionSubscriptionFollowsAttachment)
 	second.transform().move({1, 0, 0});
 	EXPECT_EQ(editions, 0u);
 }
+
+TEST(ColliderTest, AncestorMovementNotifiesColliderWithoutUpdate)
+{
+	spk::Entity3D parent("Parent");
+	spk::Entity3D child("Child", &parent);
+	auto &collider = child.addBehaviour<spk::SphereCollider>();
+	const auto revision = collider.revision();
+	parent.transform().move({3, 0, 0});
+	EXPECT_EQ(collider.revision(), revision + 1);
+	EXPECT_EQ(child.transform().position(spk::ReferenceFrame::World), spk::Vector3(3, 0, 0));
+}

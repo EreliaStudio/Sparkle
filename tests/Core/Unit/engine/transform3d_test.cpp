@@ -160,3 +160,26 @@ TEST(Transform3DTest, ZeroScaledAxisRejectsInverseButLeavesOtherCachedValuesUsab
 	EXPECT_NO_THROW((void)entity.transform().localModelMatrix());
 	EXPECT_NO_THROW((void)entity.transform().modelMatrix());
 }
+
+TEST(Transform3DTest, WorldEditionPropagatesToDescendantsAndFollowsReparenting)
+{
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	spk::Entity3D child("child", &first);
+	spk::Entity3D grandchild("grandchild", &child);
+	std::size_t calls = 0;
+	auto contract = grandchild.transform().subscribeToEdition([&](const spk::Transform3D &edited) {
+		EXPECT_EQ(&edited, &grandchild.transform());
+		EXPECT_EQ(edited.position(spk::ReferenceFrame::World), (child.transform().position(spk::ReferenceFrame::World) + edited.position()));
+		++calls;
+	});
+	first.transform().move({3, 0, 0});
+	EXPECT_EQ(calls, 1u);
+	child.setParent(second);
+	EXPECT_EQ(calls, 2u);
+	first.transform().move({1, 0, 0});
+	EXPECT_EQ(calls, 2u);
+	second.transform().move({2, 0, 0});
+	EXPECT_EQ(calls, 3u);
+	EXPECT_EQ(grandchild.transform().position(spk::ReferenceFrame::World), spk::Vector3(2, 0, 0));
+}
