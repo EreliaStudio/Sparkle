@@ -67,6 +67,19 @@ namespace spk
 			bool coverageComplete = true;
 		};
 
+		enum class Visibility
+		{
+			Clear,
+			Blocked,
+			Unknown
+		};
+
+		struct VisibilityResult
+		{
+			Visibility visibility = Visibility::Unknown;
+			RaycastResult query;
+		};
+
 		using Region = std::variant<Geometry::Sphere, Geometry::Capsule, Geometry::OrientedBox>;
 
 		class Coverage
@@ -192,6 +205,10 @@ namespace spk
 			// A confirmed hit certifies existence even when other candidates are unresolved.
 			[[nodiscard]] RaycastResult raycastAny(const Geometry::Ray &ray, const Filter &filter) const;
 			[[nodiscard]] RaycastResult raycastAny(const Geometry::Ray &ray) const;
+			// Closed segment; exclude endpoint colliders explicitly with the filter.
+			// A known obstruction is conclusive even if coverage is incomplete.
+			[[nodiscard]] VisibilityResult lineOfSight(const Geometry::Segment &segment, const Filter &filter) const;
+			[[nodiscard]] VisibilityResult lineOfSight(const Geometry::Segment &segment) const;
 			[[nodiscard]] Geometry::Contact overlap(Key first, Key second) const;
 			[[nodiscard]] OverlapHits overlap(const Region &region, const Filter &filter) const;
 			[[nodiscard]] OverlapHits overlap(const Region &region) const;

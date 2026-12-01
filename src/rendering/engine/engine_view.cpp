@@ -10,6 +10,11 @@
 
 namespace spk
 {
+	CollisionSystem::RaycastResult EngineView::PickingFrame::pick(const Vector2Int &pixel, const Rect2D &displayedViewport, const CollisionSystem::Filter &filter) const
+	{
+		return collision.raycast(camera.screenPointToRay(pixel, displayedViewport), filter);
+	}
+
 	std::shared_ptr<EngineView::Output::Targets> EngineView::Output::acquireTargets(Vector2UInt resolution)
 	{
 		std::lock_guard lock(_mutex);
@@ -41,7 +46,7 @@ namespace spk
 		_frames.erase(surface);
 	}
 
-	void EngineView::Output::publish(Window::Surface &surface, Texture::Handle texture)
+	void EngineView::Output::publish(Window::Surface &surface, Texture::Handle texture, std::shared_ptr<const PickingFrame> picking)
 	{
 		if (!texture)
 		{
@@ -59,10 +64,10 @@ namespace spk
 				}
 			});
 		}
-		frame.texture = std::move(texture);
+		frame.frame = {std::move(texture), std::move(picking)};
 	}
 
-	Texture::Handle EngineView::Output::latest(Window::Surface &surface) const
+	EngineView::Output::PublishedFrame EngineView::Output::latestFrame(Window::Surface &surface) const
 	{
 		std::lock_guard lock(_mutex);
 		if (_detached && _policy == DetachedOutputPolicy::Invalid)
@@ -71,14 +76,19 @@ namespace spk
 		}
 		if (_detached && _policy == DetachedOutputPolicy::DefaultTexture)
 		{
-			return _fallback;
+			return {_fallback, {}};
 		}
 		const auto it = _frames.find(&surface);
 		if (_detached && _policy == DetachedOutputPolicy::KeepLastFrame && it == _frames.end())
 		{
 			throw spk::Exception("EngineView: no last valid frame on this Surface");
 		}
-		return it == _frames.end() ? Texture::Handle{} : it->second.texture;
+		return it == _frames.end() ? PublishedFrame{} : it->second.frame;
+	}
+
+	Texture::Handle EngineView::Output::latest(Window::Surface &surface) const
+	{
+		return latestFrame(surface).texture;
 	}
 
 	void EngineView::Output::setDetached(bool detached, DetachedOutputPolicy policy, Texture::Handle fallback)
@@ -188,6 +198,7 @@ namespace spk
 		context.detachedOutputPolicy = _detachedOutputPolicy;
 		context.fallbackTexture = _fallbackTexture;
 		context.cameraSnapshot = _camera->captureCamera();
+		context.pickingEnabled = _pickingEnabled;
 		context.projectionMatrix = context.cameraSnapshot.projectionMatrix();
 		context.viewMatrix = context.cameraSnapshot.viewMatrix();
 		context.inverseViewMatrix = Matrix4x4::translation(context.cameraSnapshot.position()) * Matrix4x4::rotation(context.cameraSnapshot.rotation());
@@ -359,6 +370,16 @@ namespace spk
 	float EngineView::exposure() const noexcept
 	{
 		return _exposure;
+	}
+
+	void EngineView::setPickingEnabled(bool enabled) noexcept
+	{
+		_pickingEnabled = enabled;
+	}
+
+	bool EngineView::pickingEnabled() const noexcept
+	{
+		return _pickingEnabled;
 	}
 
 	void EngineView::setTargetFPS(float fps)

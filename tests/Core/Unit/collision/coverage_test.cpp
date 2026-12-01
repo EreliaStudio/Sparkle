@@ -112,3 +112,30 @@ TEST(CollisionCoverageTest, IncompleteTriggerSampleDoesNotInventExit)
 	ASSERT_EQ(complete.eventContainer.size(), 1u);
 	EXPECT_EQ(complete.eventContainer.front().transition, spk::TriggerTracker::Transition::Exit);
 }
+
+TEST(CollisionCoverageTest, LineOfSightDistinguishesClearBlockedAndUnknown)
+{
+	using Visibility = spk::CollisionSystem::Visibility;
+	spk::EngineHeadless engine;
+	auto &source = engine.addSystem<CoverageSource>();
+	spk::Entity3D actor("Actor");
+	engine.addEntity(&actor);
+	auto &body = actor.addComponent<spk::SphereCollider>();
+	auto &collision = engine.addSystem<spk::CollisionSystem>();
+	const spk::Geometry::Segment segment{{-2, 0, 0}, {2, 0, 0}};
+	const auto blocked = collision.capture().lineOfSight(segment);
+	EXPECT_EQ(blocked.visibility, Visibility::Blocked);
+	EXPECT_FALSE(blocked.query.coverageComplete);
+	body.setMode(spk::Collider::Mode::Trigger);
+	EXPECT_EQ(collision.capture().lineOfSight(segment).visibility, Visibility::Unknown);
+	source.available = true;
+	const auto clear = collision.capture();
+	EXPECT_EQ(clear.lineOfSight(segment).visibility, Visibility::Clear);
+	EXPECT_EQ(clear.lineOfSight(segment, {}).visibility, Visibility::Blocked);
+	body.setMode(spk::Collider::Mode::Solid);
+	const auto solid = collision.capture();
+	spk::CollisionSystem::Filter filter;
+	filter.ignoredCollider = collision.key(body);
+	EXPECT_EQ(solid.lineOfSight(segment, filter).visibility, Visibility::Clear);
+	EXPECT_EQ(solid.lineOfSight({{-2, 0, 0}, {-1, 0, 0}}).visibility, Visibility::Clear);
+}

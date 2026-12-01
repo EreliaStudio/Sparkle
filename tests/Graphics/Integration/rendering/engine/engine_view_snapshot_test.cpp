@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/transform3d.hpp"
 #include "engine_view_test_utils.hpp"
@@ -230,4 +231,69 @@ TEST(EngineViewSnapshotTest, CameraReattachmentResumesSceneContributions)
 	view.setCamera(&fixture.camera);
 	fixture.engine.refreshRenderSnapshot();
 	EXPECT_EQ(probe.contributions, 1u);
+}
+
+TEST(EngineViewSnapshotTest, PickingRetainsCameraAndCollisionCaptureAfterSceneEdits)
+{
+	Fixture fixture;
+	auto &view = fixture.addView("picking");
+	view.setPickingEnabled(true);
+	(void)fixture.engine.addSystem<spk::CollisionSystem>();
+	spk::Entity3D actor("Actor");
+	fixture.engine.addEntity(&actor);
+	actor.transform().place({0, 0, -4});
+	(void)actor.addComponent<spk::SphereCollider>();
+	std::shared_ptr<const spk::EngineView::PickingFrame> frame;
+	auto &probe = fixture.engine.root().addBehaviour<sparkle_test::engine_view::Probe>();
+	probe.callback = [&](spk::RenderSnapshot::Builder &, const Context &ctx) {
+		frame = ctx.pickingFrame;
+	};
+	fixture.engine.refreshRenderSnapshot();
+	ASSERT_TRUE(frame);
+	const auto previous = frame;
+	EXPECT_EQ(previous->viewIdentity, view.identity());
+	EXPECT_EQ(previous->resolution, view.resolution());
+	EXPECT_EQ(previous->collision.size(), 1u);
+	const auto originalStamp = previous->collision.stamp();
+	actor.transform().place({100, 0, -4});
+	fixture.cameraEntity.transform().move({4, 0, 0});
+	fixture.engine.refreshRenderSnapshot();
+	ASSERT_TRUE(frame);
+	EXPECT_NE(frame->captureOrdinal, previous->captureOrdinal);
+	EXPECT_NE(frame->collision.stamp(), originalStamp);
+	EXPECT_NE(frame->camera.position(), previous->camera.position());
+	EXPECT_EQ(previous->collision.stamp(), originalStamp);
+	const auto hit = previous->collision.raycast(spk::Geometry::Ray({}, {0, 0, -1}, 10));
+	EXPECT_TRUE(hit.hit);
+	EXPECT_FALSE(frame->collision.raycast(spk::Geometry::Ray({}, {0, 0, -1}, 10)).hit);
+
+	view.setPickingEnabled(false);
+	fixture.engine.refreshRenderSnapshot();
+	EXPECT_FALSE(frame);
+	fixture.engine.removeEntity(&actor);
+}
+
+TEST(EngineViewSnapshotTest, PickingPublicationPairsTextureWithItsHistoricalFrame)
+{
+	Fixture fixture;
+	auto &view = fixture.addView("picking");
+	const auto output = view.output();
+	spk::Window::Surface surface{"picking-publication-test"};
+	const auto texture = spk::Framebuffer::RenderAttachment::create2D({128, 96}, spk::Texture::Format::SRGB8_ALPHA8).texture();
+	auto frame = std::make_shared<spk::EngineView::PickingFrame>();
+	frame->viewIdentity = view.identity();
+	frame->captureOrdinal = 1;
+	output->publish(surface, texture, frame);
+	const auto published = output->latestFrame(surface);
+	EXPECT_TRUE(published.texture.valid());
+	EXPECT_EQ(published.picking, frame);
+	view.setDetachedOutputPolicy(spk::EngineView::DetachedOutputPolicy::KeepLastFrame);
+	view.detachCamera();
+	EXPECT_EQ(output->latestFrame(surface).picking, frame);
+	view.setDetachedOutputPolicy(spk::EngineView::DetachedOutputPolicy::DefaultTexture);
+	EXPECT_FALSE(output->latestFrame(surface).picking);
+	view.setCamera(&fixture.camera);
+	output->publish(surface, texture);
+	EXPECT_FALSE(output->latestFrame(surface).picking);
+	EXPECT_EQ(published.picking, frame);
 }

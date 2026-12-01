@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "collision/collision_system.hpp"
 #include "core/event/event_dispatcher.hpp"
 #include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
@@ -43,9 +44,28 @@ namespace spk
 			DefaultTexture
 		};
 
+		// Captured on the owner thread together with the view camera.
+		// Physical picking is independent of visual layer filtering.
+		struct PickingFrame
+		{
+			std::uint64_t viewIdentity;
+			std::uint64_t captureOrdinal;
+			Vector2UInt resolution;
+			Camera3D camera;
+			CollisionSystem::View collision;
+
+			[[nodiscard]] CollisionSystem::RaycastResult pick(const Vector2Int &pixel, const Rect2D &displayedViewport, const CollisionSystem::Filter &filter = {}) const;
+		};
+
 		class Output final : public std::enable_shared_from_this<Output>
 		{
 		public:
+			struct PublishedFrame
+			{
+				Texture::Handle texture;
+				std::shared_ptr<const PickingFrame> picking;
+			};
+
 			struct Targets
 			{
 				Vector2UInt resolution;
@@ -60,7 +80,7 @@ namespace spk
 		private:
 			struct SurfaceFrame
 			{
-				Texture::Handle texture;
+				PublishedFrame frame;
 				Window::Surface::DestructionContract destruction;
 			};
 
@@ -75,7 +95,8 @@ namespace spk
 
 		public:
 			[[nodiscard]] std::shared_ptr<Targets> acquireTargets(Vector2UInt resolution);
-			void publish(Window::Surface &surface, Texture::Handle texture);
+			void publish(Window::Surface &surface, Texture::Handle texture, std::shared_ptr<const PickingFrame> picking = {});
+			[[nodiscard]] PublishedFrame latestFrame(Window::Surface &surface) const;
 			[[nodiscard]] Texture::Handle latest(Window::Surface &surface) const;
 			void setDetached(bool detached, DetachedOutputPolicy policy, Texture::Handle fallback);
 		};
@@ -111,6 +132,8 @@ namespace spk
 			std::shared_ptr<ShadowMap::PointBudget> pointShadowBudget;
 			Vector2UInt resolution{};
 			Camera3D cameraSnapshot;
+			bool pickingEnabled = false;
+			std::shared_ptr<const PickingFrame> pickingFrame;
 			Matrix4x4 projectionMatrix{};
 			Matrix4x4 viewMatrix{};
 			Matrix4x4 inverseViewMatrix{};
@@ -185,6 +208,7 @@ namespace spk
 		Texture _texture{_output};
 		float _exposure = 1.0f;
 		float _targetFPS = 60.0f;
+		bool _pickingEnabled = false;
 
 		EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order);
 		[[nodiscard]] CaptureContext _capture() const;
@@ -223,6 +247,9 @@ namespace spk
 		[[nodiscard]] const AmbientLight &ambientLight() const noexcept;
 		void setExposure(float exposure);
 		[[nodiscard]] float exposure() const noexcept;
+		// Opt in to collision captures; ordinary rendering has no added query cost.
+		void setPickingEnabled(bool enabled) noexcept;
+		[[nodiscard]] bool pickingEnabled() const noexcept;
 		void setTargetFPS(float fps);
 		[[nodiscard]] float targetFPS() const noexcept;
 	};

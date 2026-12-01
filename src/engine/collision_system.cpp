@@ -742,6 +742,21 @@ namespace spk
 		return raycastAny(ray, Filter{});
 	}
 
+	CollisionSystem::VisibilityResult CollisionSystem::View::lineOfSight(const Geometry::Segment &segment, const Filter &filter) const
+	{
+		auto result = raycastAny(segment.ray(), filter);
+		const auto visibility = result.hit ? Visibility::Blocked : (result.status == Status::Complete ? Visibility::Clear : Visibility::Unknown);
+		return {visibility, std::move(result)};
+	}
+
+	CollisionSystem::VisibilityResult CollisionSystem::View::lineOfSight(const Geometry::Segment &segment) const
+	{
+		Filter filter;
+		filter.triggers = false;
+		filter.queryOnly = false;
+		return lineOfSight(segment, filter);
+	}
+
 	const CollisionSystem::Proxy *CollisionSystem::View::_find(Key key) const
 	{
 		if (!_proxyContainer || key.world != _world)

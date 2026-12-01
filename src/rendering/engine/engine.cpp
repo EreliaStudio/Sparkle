@@ -383,8 +383,24 @@ namespace spk
 				}
 			}
 		}
+		std::optional<CollisionSystem::View> collisionView;
 		for (auto &capture : captures)
 		{
+			if (capture.context.pickingEnabled)
+			{
+				if (!collisionView)
+				{
+					if (auto *collision = getSystem<CollisionSystem>())
+					{
+						collisionView = collision->capture();
+					}
+				}
+				if (collisionView)
+				{
+					auto &context = capture.context;
+					context.pickingFrame = std::make_shared<const EngineView::PickingFrame>(EngineView::PickingFrame{context.identity, context.captureOrdinal, context.resolution, context.cameraSnapshot, *collisionView});
+				}
+			}
 			if (capture.context.lightChannel->isClosed())
 			{
 				continue;
@@ -547,7 +563,8 @@ namespace spk
 			finalImage.texture(),
 			context.cameraSnapshot,
 			context.lightChannel,
-			context.lightSelection);
+			context.lightSelection,
+			context.pickingFrame);
 	}
 
 	bool Engine::_commitSnapshot(const std::vector<ViewCapture> &views, RenderSnapshot snapshot)

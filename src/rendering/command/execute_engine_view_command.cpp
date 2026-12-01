@@ -17,14 +17,16 @@ namespace spk
 		Texture::Handle finalTexture,
 		const Camera3D &camera,
 		std::shared_ptr<Light::Channel> lightChannel,
-		std::shared_ptr<const Light::Selection> lightSelection) :
+		std::shared_ptr<const Light::Selection> lightSelection,
+		std::shared_ptr<const EngineView::PickingFrame> pickingFrame) :
 		_snapshot(std::move(snapshot)),
 		_publisher(std::move(publisher)),
 		_targets(std::move(targets)),
 		_finalTexture(std::move(finalTexture)),
 		_camera(camera),
 		_lightChannel(std::move(lightChannel)),
-		_lightSelection(std::move(lightSelection))
+		_lightSelection(std::move(lightSelection)),
+		_pickingFrame(std::move(pickingFrame))
 	{
 		if (!_snapshot || !_publisher || !_targets || !_finalTexture || !_lightChannel || !_lightSelection)
 		{
@@ -45,6 +47,6 @@ namespace spk
 		{
 			throw std::runtime_error("EngineView rendering failed before publishing its final image");
 		}
-		_publisher->publish(*context.targetSurface, _finalTexture);
+		_publisher->publish(*context.targetSurface, _finalTexture, _pickingFrame);
 	}
 }

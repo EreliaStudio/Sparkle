@@ -20,6 +20,7 @@ namespace spk
 		CameraUniformRenderCommand _camera;
 		std::shared_ptr<Light::Channel> _lightChannel;
 		std::shared_ptr<const Light::Selection> _lightSelection;
+		std::shared_ptr<const EngineView::PickingFrame> _pickingFrame;
 
 	public:
 		ExecuteEngineViewCommand(
@@ -29,7 +30,8 @@ namespace spk
 			Texture::Handle finalTexture,
 			const Camera3D &camera,
 			std::shared_ptr<Light::Channel> lightChannel,
-			std::shared_ptr<const Light::Selection> lightSelection);
+			std::shared_ptr<const Light::Selection> lightSelection,
+			std::shared_ptr<const EngineView::PickingFrame> pickingFrame = {});
 
 		void execute(RenderContext &context) const override;
 	};
