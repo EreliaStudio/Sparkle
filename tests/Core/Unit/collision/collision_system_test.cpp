@@ -27,9 +27,9 @@ TEST(CollisionSystemTest, ClosestAndAllHitsUseWorldDistanceAndStableKeys)
 	engine.addEntity(&far);
 	near.transform().place({0, 0, 3});
 	far.transform().place({0, 0, 6});
-	auto &first = near.addComponent<spk::SphereCollider>();
+	auto &first = near.addBehaviour<spk::SphereCollider>();
 	first.setRadius(1);
-	auto &second = far.addComponent<spk::BoxCollider>();
+	auto &second = far.addBehaviour<spk::BoxCollider>();
 	second.setHalfExtents({1, 1, 1});
 
 	auto &system = engine.addSystem<spk::CollisionSystem>();
@@ -51,7 +51,7 @@ TEST(CollisionSystemTest, RetainedViewSurvivesRemovalAndNewRegistration)
 	spk::EngineHeadless engine;
 	spk::Entity3D actor("Actor");
 	engine.addEntity(&actor);
-	auto &first = actor.addComponent<spk::SphereCollider>();
+	auto &first = actor.addBehaviour<spk::SphereCollider>();
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const Ray ray({-3, 0, 0}, {1, 0, 0}, 6);
 	const auto old = system.capture();
@@ -59,9 +59,9 @@ TEST(CollisionSystemTest, RetainedViewSurvivesRemovalAndNewRegistration)
 	ASSERT_TRUE(oldHit.hit);
 	const auto oldKey = oldHit.hit->collider;
 
-	actor.removeComponent(first);
+	actor.removeBehaviour(first);
 	EXPECT_EQ(system.resolve(oldKey), nullptr);
-	auto &replacement = actor.addComponent<spk::SphereCollider>();
+	auto &replacement = actor.addBehaviour<spk::SphereCollider>();
 	replacement.setRadius(1);
 	const auto current = system.capture().raycast(ray);
 	ASSERT_TRUE(current.hit);
@@ -85,7 +85,7 @@ TEST(CollisionSystemTest, ParentTransformAndActivationAreCaptured)
 	parent.transform().place({0, 0, 4});
 	parent.transform().rescale({2, 2, 2});
 	child.transform().place({0, 0, 1});
-	auto &collider = child.addComponent<spk::SphereCollider>();
+	auto &collider = child.addBehaviour<spk::SphereCollider>();
 	collider.setRadius(1);
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const Ray ray({}, {0, 0, 1}, 20);
@@ -104,10 +104,10 @@ TEST(CollisionSystemTest, FiltersSelectColliderCategoriesAndModes)
 	spk::EngineHeadless engine;
 	spk::Entity3D actor("Actor");
 	engine.addEntity(&actor);
-	auto &sensor = actor.addComponent<spk::SphereCollider>();
+	auto &sensor = actor.addBehaviour<spk::SphereCollider>();
 	sensor.setMode(spk::Collider::Mode::Trigger);
 	sensor.setCategory(2);
-	auto &body = actor.addComponent<spk::CapsuleCollider>();
+	auto &body = actor.addBehaviour<spk::CapsuleCollider>();
 	body.setCategory(4);
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const Ray ray({-3, 0, 0}, {1, 0, 0}, 6);
@@ -127,7 +127,7 @@ TEST(CollisionSystemTest, StaticTriangleMeshRayReturnsFeatureAndPinsGeometry)
 	spk::EngineHeadless engine;
 	spk::Entity3D wall("Wall");
 	engine.addEntity(&wall);
-	auto &collider = wall.addComponent<spk::MeshCollider>();
+	auto &collider = wall.addBehaviour<spk::MeshCollider>();
 	spk::TriangleMesh::Builder builder;
 	(void)builder.addVertex({0, 0, 0});
 	(void)builder.addVertex({2, 0, 0});
@@ -155,11 +155,11 @@ TEST(CollisionSystemTest, PairAndRegionQueriesApplyMasksAndOwnerFiltering)
 	engine.addEntity(&first);
 	engine.addEntity(&second);
 	second.transform().place({1.5f, 0, 0});
-	auto &a = first.addComponent<spk::SphereCollider>();
+	auto &a = first.addBehaviour<spk::SphereCollider>();
 	a.setRadius(1);
-	auto &sensor = first.addComponent<spk::SphereCollider>();
+	auto &sensor = first.addBehaviour<spk::SphereCollider>();
 	sensor.setRadius(2);
-	auto &b = second.addComponent<spk::BoxCollider>();
+	auto &b = second.addBehaviour<spk::BoxCollider>();
 	b.setHalfExtents({1, 1, 1});
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const auto view = system.capture();
@@ -190,7 +190,7 @@ TEST(CollisionSystemTest, AnyHitAndOldViewsRemainIndependentOfEngineLifetime)
 		spk::EngineHeadless engine;
 		spk::Entity3D actor("Actor");
 		engine.addEntity(&actor);
-		(void)actor.addComponent<spk::CapsuleCollider>();
+		(void)actor.addBehaviour<spk::CapsuleCollider>();
 		auto &collision = engine.addSystem<spk::CollisionSystem>();
 		retained = collision.capture();
 	}
@@ -213,8 +213,8 @@ TEST(CollisionSystemTest, SharedMeshIndexIsCookedOnceAndRetainedAcrossCaptures)
 	(void)builder.addVertex({0, 2, 0});
 	builder.addTriangle(0, 1, 2);
 	const auto mesh = std::move(builder).build();
-	auto &a = first.addComponent<spk::MeshCollider>();
-	auto &b = second.addComponent<spk::MeshCollider>();
+	auto &a = first.addBehaviour<spk::MeshCollider>();
+	auto &b = second.addBehaviour<spk::MeshCollider>();
 	a.bind(mesh);
 	b.bind(mesh);
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
@@ -242,9 +242,9 @@ TEST(CollisionSystemTest, MeshOverlapReportsSurfaceFeatureAndSymmetricContact)
 	(void)builder.addVertex({2, 0, 0});
 	(void)builder.addVertex({0, 2, 0});
 	builder.addTriangle(0, 1, 2);
-	auto &mesh = wall.addComponent<spk::MeshCollider>();
+	auto &mesh = wall.addBehaviour<spk::MeshCollider>();
 	mesh.bind(std::move(builder).build());
-	auto &sphere = actor.addComponent<spk::SphereCollider>();
+	auto &sphere = actor.addBehaviour<spk::SphereCollider>();
 	sphere.setRadius(0.5);
 	auto &system = engine.addSystem<spk::CollisionSystem>();
 	const auto view = system.capture();

@@ -10,20 +10,20 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 
-TEST(ColliderTest, MultipleDerivedComponentsUseEngineScopedRegistry)
+TEST(ColliderTest, MultipleDerivedBehavioursUseEngineScopedRegistry)
 {
 	spk::EngineHeadless first;
 	spk::EngineHeadless second;
 	spk::Entity3D entity("Actor");
 	first.addEntity(&entity);
-	auto &sphere = entity.addComponent<spk::SphereCollider>();
-	auto &capsule = entity.addComponent<spk::CapsuleCollider>();
+	auto &sphere = entity.addBehaviour<spk::SphereCollider>();
+	auto &capsule = entity.addBehaviour<spk::CapsuleCollider>();
 	auto &registry = spk::Registry<spk::Collider, spk::EngineHeadless *>::instance();
 	EXPECT_EQ(registry.elements(&first).size(), 2u);
 	EXPECT_TRUE(registry.elements(&first).contains(&sphere));
 	EXPECT_TRUE(registry.elements(&first).contains(&capsule));
 	EXPECT_TRUE(registry.elements(&second).empty());
-	entity.removeComponent(sphere);
+	entity.removeBehaviour(sphere);
 	EXPECT_EQ(registry.elements(&first).size(), 1u);
 	first.removeEntity(&entity);
 	second.addEntity(&entity);
@@ -79,7 +79,7 @@ TEST(ColliderTest, InheritedActivationAndEditionNotification)
 {
 	spk::Entity3D parent("Parent");
 	spk::Entity3D child("Child", &parent);
-	auto &collider = child.addComponent<spk::SphereCollider>();
+	auto &collider = child.addBehaviour<spk::SphereCollider>();
 	unsigned edits = 0;
 	auto contract = collider.subscribeToEdition([&](const spk::Collider &) {
 		++edits;
@@ -95,4 +95,31 @@ TEST(ColliderTest, InheritedActivationAndEditionNotification)
 	parent.activate();
 	collider.deactivate();
 	EXPECT_FALSE(collider.isEffectivelyActive());
+}
+
+TEST(ColliderTest, TransformEditionSubscriptionFollowsAttachment)
+{
+	spk::Entity3D first("First");
+	spk::Entity3D second("Second");
+	spk::SphereCollider collider;
+	unsigned editions = 0;
+	auto contract = collider.subscribeToEdition([&](const spk::Collider &) {
+		++editions;
+	});
+	first.transform().move({1, 0, 0});
+	EXPECT_EQ(editions, 0u);
+	collider.attach(&first);
+	editions = 0;
+	first.transform().move({1, 0, 0});
+	EXPECT_EQ(editions, 1u);
+	collider.attach(&second);
+	editions = 0;
+	first.transform().move({1, 0, 0});
+	EXPECT_EQ(editions, 0u);
+	second.transform().move({1, 0, 0});
+	EXPECT_EQ(editions, 1u);
+	collider.attach(nullptr);
+	editions = 0;
+	second.transform().move({1, 0, 0});
+	EXPECT_EQ(editions, 0u);
 }

@@ -55,8 +55,8 @@ TEST(CameraPickingTest, CapturedCameraRaySelectsNearestPhysicalCollider)
 	engine.addEntity(&far);
 	near.transform().place({0, 0, -4});
 	far.transform().place({0, 0, -8});
-	auto &first = near.addComponent<spk::SphereCollider>();
-	(void)far.addComponent<spk::SphereCollider>();
+	auto &first = near.addBehaviour<spk::SphereCollider>();
+	(void)far.addBehaviour<spk::SphereCollider>();
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	spk::Camera3D camera;
 	camera.setPerspective(1.0f, 1.0f, 1.0f, 20.0f);

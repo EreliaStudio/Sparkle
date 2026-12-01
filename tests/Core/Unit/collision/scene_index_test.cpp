@@ -29,13 +29,13 @@ TEST(SceneIndexTest, SeededRayRegionAndCastQueriesMatchLinearReference)
 		switch (i % 3)
 		{
 		case 0:
-			(void)entity->addComponent<SphereCollider>();
+			(void)entity->addBehaviour<SphereCollider>();
 			break;
 		case 1:
-			(void)entity->addComponent<BoxCollider>();
+			(void)entity->addBehaviour<BoxCollider>();
 			break;
 		default:
-			(void)entity->addComponent<CapsuleCollider>();
+			(void)entity->addBehaviour<CapsuleCollider>();
 			break;
 		}
 		objects.push_back(std::move(entity));
@@ -105,7 +105,7 @@ TEST(SceneIndexTest, MeshBoundsAndOldViewsRemainValidAfterMovement)
 	(void)builder.addVertex({2, 0, 0});
 	(void)builder.addVertex({0, 0, 2});
 	builder.addTriangle(0, 1, 2);
-	surface.addComponent<spk::MeshCollider>().bind(std::move(builder).build());
+	surface.addBehaviour<spk::MeshCollider>().bind(std::move(builder).build());
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto old = collision.capture(spk::CollisionSystem::IndexPolicy::Indexed);
 	const spk::Geometry::Ray ray({0.25, 2, 0.25}, {0, -1, 0}, 4);

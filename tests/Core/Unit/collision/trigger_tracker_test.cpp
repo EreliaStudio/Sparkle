@@ -14,8 +14,8 @@ TEST(TriggerTrackerTest, EnterStayExitAndRemovalUseCommittedViews)
 	spk::Entity3D sensor("Sensor");
 	engine.addEntity(&actor);
 	engine.addEntity(&sensor);
-	auto &body = actor.addComponent<spk::SphereCollider>();
-	auto &trigger = sensor.addComponent<spk::SphereCollider>();
+	auto &body = actor.addBehaviour<spk::SphereCollider>();
+	auto &trigger = sensor.addBehaviour<spk::SphereCollider>();
 	trigger.setMode(spk::Collider::Mode::Trigger);
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto initial = collision.capture();
@@ -39,7 +39,7 @@ TEST(TriggerTrackerTest, EnterStayExitAndRemovalUseCommittedViews)
 	EXPECT_TRUE(tracker.sample(collision.capture(), *bodyKey).eventContainer.empty());
 	sensor.transform().place({0, 0, 0});
 	ASSERT_EQ(tracker.sample(collision.capture(), *bodyKey).eventContainer.size(), 1u);
-	sensor.removeComponent(trigger);
+	sensor.removeBehaviour(trigger);
 	const auto removed = tracker.sample(collision.capture(), *bodyKey);
 	ASSERT_EQ(removed.eventContainer.size(), 1u);
 	EXPECT_EQ(removed.eventContainer.front().transition, Transition::Exit);

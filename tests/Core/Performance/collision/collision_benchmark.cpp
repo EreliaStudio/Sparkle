@@ -48,7 +48,7 @@ TEST(CollisionBenchmark, FlatSceneRaycastScaling)
 			auto entity = std::make_unique<spk::Entity3D>("Target");
 			engine.addEntity(entity.get());
 			entity->transform().place({static_cast<float>(i % 256) * 3, 0, static_cast<float>(i / 256) * 3});
-			(void)entity->addComponent<spk::SphereCollider>();
+			(void)entity->addBehaviour<spk::SphereCollider>();
 			objects.push_back(std::move(entity));
 		}
 		auto &collision = engine.addSystem<spk::CollisionSystem>();
@@ -125,7 +125,7 @@ TEST(CollisionBenchmark, IndependentCharacterMotorBatchScaling)
 	spk::Entity3D floor("Floor");
 	engine.addEntity(&floor);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({256, 0.5f, 256});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({256, 0.5f, 256});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto scene = collision.capture();
 	for (const std::size_t count : {64u, 256u, 1024u})

@@ -113,9 +113,9 @@ TEST(ChunkGeometrySystemTest, UnknownBoundaryAndExplicitUnbind)
 	const auto crossing = collision.capture().raycast(spk::Geometry::Ray({0.25, 1.5, 0.5}, {0, 1, 0}, 2));
 	EXPECT_EQ(crossing.status, Status::IncompleteCoverage);
 	const auto &entry = collection.begin()->second;
-	EXPECT_NE(entry.entity().getComponent<spk::MeshCollider>(), nullptr);
+	EXPECT_NE(entry.entity().getBehaviour<spk::MeshCollider>(), nullptr);
 	geometry.unbind();
-	EXPECT_EQ(entry.entity().getComponent<spk::MeshCollider>(), nullptr);
+	EXPECT_EQ(entry.entity().getBehaviour<spk::MeshCollider>(), nullptr);
 	EXPECT_EQ(collision.capture().raycast(spk::Geometry::Ray({0.25, 1.5, 0.5}, {0, 1, 0}, 2)).status, Status::Complete);
 }
 

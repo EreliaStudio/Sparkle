@@ -23,7 +23,7 @@ TEST(CharacterMotorTest, FallsAndGroundsWithoutGraphics)
 	spk::Entity3D floor("Floor");
 	engine.addEntity(&floor);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({10, 0.5f, 10});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({10, 0.5f, 10});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto view = collision.capture();
 	Motor::State state;
@@ -49,7 +49,7 @@ TEST(CharacterMotorTest, SlidesAlongWallAndCannotTunnel)
 	spk::EngineHeadless engine;
 	spk::Entity3D wall("Wall");
 	engine.addEntity(&wall);
-	wall.addComponent<spk::BoxCollider>().setHalfExtents({0.01f, 5, 50});
+	wall.addBehaviour<spk::BoxCollider>().setHalfExtents({0.01f, 5, 50});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	Motor::Config config;
 	config.gravity = 0;
@@ -66,7 +66,7 @@ TEST(CharacterMotorTest, InitialPenetrationAndInvalidPoseAreNotCommitted)
 	spk::EngineHeadless engine;
 	spk::Entity3D obstacle("Obstacle");
 	engine.addEntity(&obstacle);
-	obstacle.addComponent<spk::BoxCollider>().setHalfExtents({4, 4, 4});
+	obstacle.addBehaviour<spk::BoxCollider>().setHalfExtents({4, 4, 4});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto view = collision.capture();
 	const auto result = Motor::step(view, actor(0, 0, 0), {}, {{10, 0, 0}, false}, {}, 0.1);
@@ -86,11 +86,11 @@ TEST(CharacterMotorTest, LowStepAndCeilingAreValidatedByContinuousCasts)
 	engine.addEntity(&stair);
 	engine.addEntity(&ceiling);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({10, 0.5f, 10});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({10, 0.5f, 10});
 	stair.transform().place({1, 0.1f, 0});
-	stair.addComponent<spk::BoxCollider>().setHalfExtents({0.5f, 0.1f, 2});
+	stair.addBehaviour<spk::BoxCollider>().setHalfExtents({0.5f, 0.1f, 2});
 	ceiling.transform().place({-3, 2.2f, 0});
-	ceiling.addComponent<spk::BoxCollider>().setHalfExtents({1, 0.1f, 2});
+	ceiling.addBehaviour<spk::BoxCollider>().setHalfExtents({1, 0.1f, 2});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto view = collision.capture();
 	Motor::Config config;
@@ -115,7 +115,7 @@ TEST(CharacterMotorTest, ShallowConvexPenetrationHasBoundedRecovery)
 	spk::Entity3D floor("Floor");
 	engine.addEntity(&floor);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({5, 0.5f, 5});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({5, 0.5f, 5});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto view = collision.capture();
 	const auto result = Motor::step(view, actor(0, -0.02, 0), {}, {}, {}, 1.0 / 60.0);

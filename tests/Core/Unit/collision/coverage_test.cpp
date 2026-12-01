@@ -76,7 +76,7 @@ TEST(CollisionCoverageTest, KnownHitIsRetainedButCoverageRemainsIncomplete)
 	(void)engine.addSystem<CoverageSource>();
 	spk::Entity3D actor("Actor");
 	engine.addEntity(&actor);
-	(void)actor.addComponent<spk::SphereCollider>();
+	(void)actor.addBehaviour<spk::SphereCollider>();
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto result = collision.capture().raycastAny(spk::Geometry::Ray({-2, 0, 0}, {1, 0, 0}, 4));
 	EXPECT_TRUE(result.hit);
@@ -93,8 +93,8 @@ TEST(CollisionCoverageTest, IncompleteTriggerSampleDoesNotInventExit)
 	spk::Entity3D sensor("Sensor");
 	engine.addEntity(&actor);
 	engine.addEntity(&sensor);
-	auto &body = actor.addComponent<spk::SphereCollider>();
-	auto &trigger = sensor.addComponent<spk::SphereCollider>();
+	auto &body = actor.addBehaviour<spk::SphereCollider>();
+	auto &trigger = sensor.addBehaviour<spk::SphereCollider>();
 	trigger.setMode(spk::Collider::Mode::Trigger);
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto first = collision.capture();
@@ -103,7 +103,7 @@ TEST(CollisionCoverageTest, IncompleteTriggerSampleDoesNotInventExit)
 	spk::TriggerTracker tracker;
 	ASSERT_EQ(tracker.sample(first, *key).eventContainer.size(), 1u);
 	source.available = false;
-	sensor.removeComponent(trigger);
+	sensor.removeBehaviour(trigger);
 	const auto partial = tracker.sample(collision.capture(), *key);
 	EXPECT_EQ(partial.status, spk::CollisionSystem::Status::IncompleteCoverage);
 	EXPECT_TRUE(partial.eventContainer.empty());
@@ -120,7 +120,7 @@ TEST(CollisionCoverageTest, LineOfSightDistinguishesClearBlockedAndUnknown)
 	auto &source = engine.addSystem<CoverageSource>();
 	spk::Entity3D actor("Actor");
 	engine.addEntity(&actor);
-	auto &body = actor.addComponent<spk::SphereCollider>();
+	auto &body = actor.addBehaviour<spk::SphereCollider>();
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const spk::Geometry::Segment segment{{-2, 0, 0}, {2, 0, 0}};
 	const auto blocked = collision.capture().lineOfSight(segment);

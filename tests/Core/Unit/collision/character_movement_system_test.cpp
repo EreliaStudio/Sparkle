@@ -15,9 +15,9 @@ TEST(CharacterMovementSystemTest, FixedTicksGroundMoveJumpAndRejectInvalidTelepo
 	engine.addEntity(&floor);
 	engine.addEntity(&player);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({20, 0.5f, 20});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({20, 0.5f, 20});
 	player.transform().place({0, 3, 0});
-	(void)player.addComponent<spk::CapsuleCollider>();
+	(void)player.addBehaviour<spk::CapsuleCollider>();
 	auto &controller = player.addComponent<spk::CharacterController>();
 	(void)engine.addSystem<spk::CollisionSystem>();
 	auto &movement = engine.addSystem<spk::CharacterMovementSystem>();
@@ -47,11 +47,11 @@ TEST(CharacterMovementSystemTest, MissingColliderIsNotDereferenced)
 	spk::EngineHeadless engine;
 	spk::Entity3D player("Player");
 	engine.addEntity(&player);
-	auto &capsule = player.addComponent<spk::CapsuleCollider>();
+	auto &capsule = player.addBehaviour<spk::CapsuleCollider>();
 	auto &controller = player.addComponent<spk::CharacterController>();
 	(void)engine.addSystem<spk::CollisionSystem>();
 	auto &movement = engine.addSystem<spk::CharacterMovementSystem>();
-	player.removeComponent(capsule);
+	player.removeBehaviour(capsule);
 	movement.tick();
 	EXPECT_EQ(controller.lastResult().status, spk::CharacterMotor::Status::InvalidInput);
 }
@@ -64,9 +64,9 @@ TEST(CharacterMovementSystemTest, FollowsNavigationRouteAndStopsAtGoal)
 	engine.addEntity(&floor);
 	engine.addEntity(&npc);
 	floor.transform().place({0, -0.5f, 0});
-	floor.addComponent<spk::BoxCollider>().setHalfExtents({20, 0.5f, 20});
+	floor.addBehaviour<spk::BoxCollider>().setHalfExtents({20, 0.5f, 20});
 	npc.transform().place({0, 0.9001f, 0});
-	(void)npc.addComponent<spk::CapsuleCollider>();
+	(void)npc.addBehaviour<spk::CapsuleCollider>();
 	auto &controller = npc.addComponent<spk::CharacterController>();
 	(void)engine.addSystem<spk::CollisionSystem>();
 	auto &movement = engine.addSystem<spk::CharacterMovementSystem>();

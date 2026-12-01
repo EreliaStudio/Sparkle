@@ -242,7 +242,7 @@ TEST(EngineViewSnapshotTest, PickingRetainsCameraAndCollisionCaptureAfterSceneEd
 	spk::Entity3D actor("Actor");
 	fixture.engine.addEntity(&actor);
 	actor.transform().place({0, 0, -4});
-	(void)actor.addComponent<spk::SphereCollider>();
+	(void)actor.addBehaviour<spk::SphereCollider>();
 	std::shared_ptr<const spk::EngineView::PickingFrame> frame;
 	auto &probe = fixture.engine.root().addBehaviour<sparkle_test::engine_view::Probe>();
 	probe.callback = [&](spk::RenderSnapshot::Builder &, const Context &ctx) {

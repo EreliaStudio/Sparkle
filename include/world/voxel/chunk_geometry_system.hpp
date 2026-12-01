@@ -224,7 +224,7 @@ namespace spk::World::Voxel
 			Entity3D *entity = nullptr;
 			spk::MeshCollider *collider = nullptr;
 			LifeCycle::DestructionContract destruction;
-			ComponentCollection::OnComponentEditionContract componentRemoval;
+			BehaviourCollection::OnBehaviourEditionContract behaviourRemoval;
 			std::optional<Publication> publication;
 		};
 
@@ -358,8 +358,8 @@ namespace spk::World::Voxel
 			}
 			if (tracked.collider == nullptr)
 			{
-				tracked.collider = &entity.addComponent<spk::MeshCollider>("Voxel physical mesh");
-				tracked.componentRemoval = entity.subscribeToComponentRemoval([this, coordinate](Component &removed) {
+				tracked.collider = &entity.addBehaviour<spk::MeshCollider>("Voxel physical mesh");
+				tracked.behaviourRemoval = entity.subscribeToBehaviourRemoval([this, coordinate](Behaviour &removed) {
 					if (auto found = _trackedCollection.find(coordinate); found != _trackedCollection.end() && found->second.collider == &removed)
 					{
 						found->second.collider = nullptr;
@@ -441,10 +441,10 @@ namespace spk::World::Voxel
 			for (auto &[coordinate, tracked] : _trackedCollection)
 			{
 				(void)coordinate;
-				tracked.componentRemoval.resign();
+				tracked.behaviourRemoval.resign();
 				if (tracked.collider != nullptr && tracked.entity != nullptr && tracked.destruction.isValid())
 				{
-					tracked.entity->removeComponent(*tracked.collider);
+					tracked.entity->removeBehaviour(*tracked.collider);
 				}
 			}
 			_abandon();

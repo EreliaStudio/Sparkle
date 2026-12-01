@@ -16,9 +16,9 @@ TEST(CollisionCastTest, EarliestSolidHitExcludesOwnEntity)
 	engine.addEntity(&actor);
 	engine.addEntity(&wall);
 	actor.transform().place({-5, 0, 0});
-	auto &body = actor.addComponent<spk::CapsuleCollider>();
-	(void)actor.addComponent<spk::BoxCollider>();
-	auto &box = wall.addComponent<spk::BoxCollider>();
+	auto &body = actor.addBehaviour<spk::CapsuleCollider>();
+	(void)actor.addBehaviour<spk::BoxCollider>();
+	auto &box = wall.addBehaviour<spk::BoxCollider>();
 	box.setHalfExtents({0.01f, 4, 4});
 	auto &collision = engine.addSystem<spk::CollisionSystem>();
 	const auto view = collision.capture();
@@ -45,7 +45,7 @@ TEST(CollisionCastTest, MeshSweepReportsTriangleAndWorldNormal)
 	engine.addEntity(&wall);
 	wall.transform().rescale({2, 2, 2});
 	wall.transform().place({1, 0, 0});
-	auto &mesh = wall.addComponent<spk::MeshCollider>();
+	auto &mesh = wall.addBehaviour<spk::MeshCollider>();
 	spk::TriangleMesh::Builder builder;
 	(void)builder.addVertex({0, -3, -3});
 	(void)builder.addVertex({0, 5, -3});

@@ -101,7 +101,7 @@ namespace spk
 			const auto solidCapsule = [](CapsuleCollider *capsule) {
 				return capsule->isEffectivelyActive() && capsule->mode() == Collider::Mode::Solid;
 			};
-			const auto capsules = owner.getComponents<CapsuleCollider>(solidCapsule);
+			const auto capsules = owner.getBehaviours<CapsuleCollider>(solidCapsule);
 			if (controllers.size() != 1 || capsules.size() != 1 || owner.transform().modelMatrix() != owner.transform().localModelMatrix())
 			{
 				controller->_lastResult = {Status::InvalidInput, {}, controller->_state};

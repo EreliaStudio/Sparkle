@@ -9,7 +9,8 @@
 #include <variant>
 
 #include "design_pattern/contract_provider.hpp"
-#include "engine/component3d.hpp"
+#include "engine/behaviour3d.hpp"
+#include "engine/transform3d.hpp"
 #include "engine/registry.hpp"
 #include "exception.hpp"
 #include "geometry/intersection.hpp"
@@ -20,7 +21,7 @@ namespace spk
 {
 	class CollisionSystem;
 
-	class Collider : public Component3D,
+	class Collider : public Behaviour3D,
 					 public Registry<Collider, EngineHeadless *>::Object
 	{
 	public:
@@ -49,10 +50,11 @@ namespace spk
 		Mode _mode = Mode::Solid;
 		std::uint64_t _revision = 0;
 		OnEditionContractProvider _onEdition;
+		Transform3D::OnEditionContract _transformEditionContract;
 
 	protected:
 		explicit Collider(const std::string &name) :
-			Component3D(name)
+			Behaviour3D(name)
 		{
 		}
 
@@ -74,6 +76,24 @@ namespace spk
 
 	public:
 		~Collider() override = default;
+
+		void attach(Entity *entity) override
+		{
+			if (entity == owner())
+			{
+				return;
+			}
+			// Validate the new owner before releasing the previous subscription.
+			Behaviour3D::attach(entity);
+			_transformEditionContract.resign();
+			if (auto *attached = owner(); attached != nullptr)
+			{
+				_transformEditionContract = attached->transform().subscribeToEdition([this](const Transform3D &) {
+					_notifyEdition();
+				});
+			}
+			_notifyEdition();
+		}
 
 		[[nodiscard]] const Vector3 &center() const noexcept
 		{
