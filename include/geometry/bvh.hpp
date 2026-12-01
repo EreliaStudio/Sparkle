@@ -12,12 +12,15 @@
 
 namespace spk::Geometry
 {
+	struct BVHBenchmarkAccess;
+
 	// Intrusive dynamic hierarchy. Leaves are externally owned and may
 	// belong to at most one BVH. Mutation and traversal require external
 	// synchronization; visitors must not mutate the tree.
 	class BVH
 	{
 	private:
+		friend struct BVHBenchmarkAccess;
 		class Branch;
 
 	public:
@@ -32,6 +35,7 @@ namespace spk::Geometry
 		class Object
 		{
 		private:
+			friend struct BVHBenchmarkAccess;
 			friend class BVH;
 			friend class Branch;
 			friend class Leaf;
@@ -82,6 +86,7 @@ namespace spk::Geometry
 		class Branch final : public Object
 		{
 		private:
+			friend struct BVHBenchmarkAccess;
 			friend class BVH;
 			friend class Leaf;
 

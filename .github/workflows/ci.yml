@@ -163,10 +163,16 @@ jobs:
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatRandomized$'
           --repeat until-fail:5 --output-on-failure --no-tests=error --timeout 120
       - name: Run Core benchmark
+        id: core-benchmark
         if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^Benchmark$'
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit benchmark-results.xml
+      - name: Publish Core benchmark baseline
+        if: always() && !cancelled() && steps.core-benchmark.outcome != 'skipped' && matrix.configuration == 'Release'
+        run: >-
+          python tools/ci/performance-report.py
+          --build build/standard-test/tests/Core --configuration Release --junit benchmark-results.xml
       - name: Upload Core test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -175,6 +181,9 @@ jobs:
           path: |
             build/standard-test/tests/Core/Testing
             build/standard-test/tests/Core/*results.xml
+            build/standard-test/tests/Core/bvh-baseline.json
+            build/standard-test/tests/Core/performance-report.md
+            build/standard-test/tests/Core/performance.log
 
   address-sanitizer:
     name: Test / Core / ${{ matrix.os == 'windows-2022' && 'ASan / Windows' || 'ASan+LSan / Linux' }}
@@ -355,6 +364,7 @@ jobs:
             build/standard-test/Testing
             build/standard-test/*results.xml
             build/standard-test/performance-report.md
+            build/standard-test/bvh-baseline.json
             build/standard-test/performance.log
             build/standard-test/tests/Graphics/results
             build/standard-test/build-origin.json
