@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -157,6 +158,48 @@ namespace spk::Geometry
 		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
 		{
 			_validateBounds(bounds);
+			constexpr std::size_t traversalStackCapacity = 64;
+			const Object *current = _root;
+			if (current == nullptr)
+			{
+				return true;
+			}
+			if (current->_height > traversalStackCapacity)
+			{
+				return _queryUsingParents(bounds, filter, visitor);
+			}
+
+			std::array<const Object *, traversalStackCapacity> pending;
+			std::size_t pendingCount = 0;
+			while (true)
+			{
+				if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
+					(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
+				{
+					if (current->_height != 0)
+					{
+						const auto *branch = static_cast<const Branch *>(current);
+						pending[pendingCount++] = branch->_right;
+						current = branch->_left;
+						continue;
+					}
+					if (!std::invoke(visitor, static_cast<const Leaf &>(*current)))
+					{
+						return false;
+					}
+				}
+				if (pendingCount == 0)
+				{
+					return true;
+				}
+				current = pending[--pendingCount];
+			}
+		}
+
+	private:
+		template <typename TVisitor>
+		bool _queryUsingParents(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &visitor) const
+		{
 			const Object *current = _root;
 			const Object *previous = nullptr;
 			while (current != nullptr)
