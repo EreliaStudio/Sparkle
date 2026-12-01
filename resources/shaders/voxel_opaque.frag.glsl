@@ -1,6 +1,5 @@
 #version 460 core
 
-#ifndef SPK_PRIMITIVE_SOLID
 struct MaterialSection
 {
 	vec2 anchor;
@@ -16,8 +15,6 @@ layout(std430) readonly buffer MaterialRemap
 {
 	uint paletteIndices[];
 };
-
-#endif
 
 struct LightData
 {
@@ -51,18 +48,12 @@ layout(std430) readonly buffer ForwardShadows
 	ShadowData shadows[];
 };
 
-#ifdef SPK_PRIMITIVE_SOLID
-uniform vec3 uColor;
-#else
 uniform sampler2D uAlbedo;
-#endif
 uniform sampler2DShadow uShadowMaps[16];
 uniform samplerCubeShadow uPointShadowMaps[8];
 
-#ifndef SPK_PRIMITIVE_SOLID
 layout(location = 0) in vec2 vertexUV;
 layout(location = 1) flat in uint materialIndex;
-#endif
 layout(location = 2) in vec3 worldNormal;
 layout(location = 3) in vec3 worldPosition;
 #ifdef SPK_VOXEL_TRANSLUCENT
@@ -304,13 +295,9 @@ float shadowVisibility(uint i, vec3 position, vec3 normal)
 
 void main()
 {
-	#ifdef SPK_PRIMITIVE_SOLID
-	vec4 albedo = vec4(uColor, 1.0);
-	#else
 	MaterialSection section = sections[paletteIndices[materialIndex]];
 	vec2 uv = section.anchor + vertexUV * section.size;
 	vec4 albedo = texture(uAlbedo, uv);
-	#endif
 #ifdef SPK_VOXEL_TRANSLUCENT
 	float alpha = albedo.a * slotOpacities[materialIndex];
 #else

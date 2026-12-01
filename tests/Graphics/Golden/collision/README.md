@@ -1,6 +1,6 @@
 # Collider preview golden GIFs
 
-The Graphics Golden suite uses the real Core primitive colliders, EngineHeadless queryColliders and their world transforms. The mesh is built from the same shape parameters using the public Graphics Primitive3D mesh builders and Renderer. The fixture uses an EngineView, ambient and directional lighting, and the production ShadowMap::RenderingSystem with explicit static/dynamic shadow contributors. A ground plane receives shadows.
+The Graphics Golden suite uses the real Core primitive colliders, EngineHeadless queryColliders and their world transforms. The mesh is built from the same shape parameters using the Core Primitive3D mesh builders (Mesh3D: positions, normals, indices) and the generic Graphics ColorMesh3DRenderer. The fixture uses an EngineView, ambient and directional lighting, and the production ShadowMap::RenderingSystem with explicit static/dynamic shadow contributors. A ground plane receives shadows.
 
 Fixed bodies remain gray. Moving bodies are blue without another AABB candidate, orange for an AABB candidate, red reserved for exact collision once the production narrow-phase API exists. Self candidates are excluded. Each frame checks the engine candidate set against an exhaustive AABB scan; scenarios assert whether a candidate occurs during the loop. There is intentionally no substitute exact collision algorithm in the test fixture.
 

@@ -10,10 +10,10 @@
 
 namespace
 {
-	using spk::TextureMesh3D;
+	using spk::Mesh3D;
 	using spk::Vector3;
 
-	void expectMesh(const TextureMesh3D &mesh, const Vector3 &minimum, const Vector3 &maximum)
+	void expectMesh(const Mesh3D &mesh, const Vector3 &minimum, const Vector3 &maximum)
 	{
 		const auto vertices = mesh.vertices();
 		const auto indices = mesh.indices();

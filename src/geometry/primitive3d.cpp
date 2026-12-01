@@ -38,7 +38,7 @@ namespace spk::Primitive3D
 			validateDimension(size.z);
 		}
 
-		void triangle(TextureMesh3D::Builder &mesh, const Texture3DVertex &a, const Texture3DVertex &b, const Texture3DVertex &c)
+		void triangle(Mesh3D::Builder &mesh, const Mesh3DVertex &a, const Mesh3DVertex &b, const Mesh3DVertex &c)
 		{
 			const auto first = mesh.addVertex(a);
 			const auto second = mesh.addVertex(b);
@@ -54,15 +54,15 @@ namespace spk::Primitive3D
 			float verticalNormal;
 		};
 
-		[[nodiscard]] Texture3DVertex vertex(const Vector3 &center, const Ring &ring, int segment)
+		[[nodiscard]] Mesh3DVertex vertex(const Vector3 &center, const Ring &ring, int segment)
 		{
 			const float angle = 2 * Pi * static_cast<float>(segment % Segments) / Segments;
 			const float x = std::cos(angle);
 			const float z = std::sin(angle);
-			return {center + Vector3{ring.radius * x, ring.y, ring.radius * z}, {ring.radialNormal * x, ring.verticalNormal, ring.radialNormal * z}, {}};
+			return {center + Vector3{ring.radius * x, ring.y, ring.radius * z}, {ring.radialNormal * x, ring.verticalNormal, ring.radialNormal * z}};
 		}
 
-		void connect(TextureMesh3D::Builder &mesh, const Vector3 &center, const Ring &low, const Ring &high)
+		void connect(Mesh3D::Builder &mesh, const Vector3 &center, const Ring &low, const Ring &high)
 		{
 			for (int i = 0; i < Segments; ++i)
 			{
@@ -81,11 +81,11 @@ namespace spk::Primitive3D
 			}
 		}
 
-		void cap(TextureMesh3D::Builder &mesh, const Vector3 &center, float radius, float y, bool top)
+		void cap(Mesh3D::Builder &mesh, const Vector3 &center, float radius, float y, bool top)
 		{
 			const float sign = top ? 1.0f : -1.0f;
 			const Ring ring{radius, y, 0, sign};
-			const Texture3DVertex middle{center + Vector3{0, y, 0}, {0, sign, 0}, {}};
+			const Mesh3DVertex middle{center + Vector3{0, y, 0}, {0, sign, 0}};
 			for (int i = 0; i < Segments; ++i)
 			{
 				const auto a = vertex(center, ring, i);
@@ -101,7 +101,7 @@ namespace spk::Primitive3D
 			}
 		}
 
-		[[nodiscard]] TextureMesh3D capsuleGeometry(const Vector3 &center, float radius, float halfSegmentLength)
+		[[nodiscard]] Mesh3D capsuleGeometry(const Vector3 &center, float radius, float halfSegmentLength)
 		{
 			validateCenter(center);
 			validateDimension(radius);
@@ -124,7 +124,7 @@ namespace spk::Primitive3D
 			}
 			rings.push_back({0, halfSegmentLength + radius, 0, 1});
 
-			TextureMesh3D::Builder mesh;
+			Mesh3D::Builder mesh;
 			for (std::size_t i = 1; i < rings.size(); ++i)
 			{
 				connect(mesh, center, rings[i - 1], rings[i]);
@@ -133,16 +133,16 @@ namespace spk::Primitive3D
 		}
 	}
 
-	TextureMesh3D boxMesh(const Vector3 &center, const Vector3 &size)
+	Mesh3D boxMesh(const Vector3 &center, const Vector3 &size)
 	{
 		validateCenter(center);
 		validateSize(size);
-		TextureMesh3D::Builder mesh;
+		Mesh3D::Builder mesh;
 		const auto point = [&](float x, float y, float z) -> Vector3 {
 			return center + Vector3{x * size.x * 0.5f, y * size.y * 0.5f, z * size.z * 0.5f};
 		};
 		const auto face = [&](Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
-			mesh.addShape({a, normal, {}}, {b, normal, {}}, {c, normal, {}}, {d, normal, {}});
+			mesh.addShape({a, normal}, {b, normal}, {c, normal}, {d, normal});
 		};
 		face({0, 0, 1}, point(-1, 1, 1), point(-1, -1, 1), point(1, -1, 1), point(1, 1, 1));
 		face({0, 0, -1}, point(1, 1, -1), point(1, -1, -1), point(-1, -1, -1), point(-1, 1, -1));
@@ -153,34 +153,34 @@ namespace spk::Primitive3D
 		return std::move(mesh).build();
 	}
 
-	TextureMesh3D cubeMesh(const Vector3 &center, float side)
+	Mesh3D cubeMesh(const Vector3 &center, float side)
 	{
 		return boxMesh(center, {side, side, side});
 	}
 
-	TextureMesh3D sphereMesh(const Vector3 &center, float radius)
+	Mesh3D sphereMesh(const Vector3 &center, float radius)
 	{
 		return capsuleGeometry(center, radius, 0);
 	}
 
-	TextureMesh3D capsuleMesh(const Vector3 &center, float radius, float halfSegmentLength)
+	Mesh3D capsuleMesh(const Vector3 &center, float radius, float halfSegmentLength)
 	{
 		return capsuleGeometry(center, radius, halfSegmentLength);
 	}
 
-	TextureMesh3D cylinderMesh(const Vector3 &center, float radius, float height)
+	Mesh3D cylinderMesh(const Vector3 &center, float radius, float height)
 	{
 		validateCenter(center);
 		validateDimension(radius);
 		validateDimension(height);
-		TextureMesh3D::Builder mesh;
+		Mesh3D::Builder mesh;
 		connect(mesh, center, {radius, -height * 0.5f, 1, 0}, {radius, height * 0.5f, 1, 0});
 		cap(mesh, center, radius, -height * 0.5f, false);
 		cap(mesh, center, radius, height * 0.5f, true);
 		return std::move(mesh).build();
 	}
 
-	TextureMesh3D coneMesh(const Vector3 &center, float radius, float height)
+	Mesh3D coneMesh(const Vector3 &center, float radius, float height)
 	{
 		validateCenter(center);
 		validateDimension(radius);
@@ -188,13 +188,13 @@ namespace spk::Primitive3D
 		const double length = std::hypot(static_cast<double>(radius), static_cast<double>(height));
 		const float radial = static_cast<float>(height / length);
 		const float vertical = static_cast<float>(radius / length);
-		TextureMesh3D::Builder mesh;
+		Mesh3D::Builder mesh;
 		connect(mesh, center, {radius, -height * 0.5f, radial, vertical}, {0, height * 0.5f, radial, vertical});
 		cap(mesh, center, radius, -height * 0.5f, false);
 		return std::move(mesh).build();
 	}
 
-	TextureMesh3D pyramidMesh(const Vector3 &center, const Vector3 &size)
+	Mesh3D pyramidMesh(const Vector3 &center, const Vector3 &size)
 	{
 		validateCenter(center);
 		validateSize(size);
@@ -205,15 +205,15 @@ namespace spk::Primitive3D
 			center + Vector3{half.x, -half.y, half.z},
 			center + Vector3{-half.x, -half.y, half.z}};
 		const auto apex = center + Vector3{0, half.y, 0};
-		TextureMesh3D::Builder mesh;
+		Mesh3D::Builder mesh;
 		const Vector3 bottom{0, -1, 0};
-		mesh.addShape({corners[0], bottom, {}}, {corners[1], bottom, {}}, {corners[2], bottom, {}}, {corners[3], bottom, {}});
+		mesh.addShape({corners[0], bottom}, {corners[1], bottom}, {corners[2], bottom}, {corners[3], bottom});
 		for (std::size_t i = 0; i < corners.size(); ++i)
 		{
 			const auto &a = corners[i];
 			const auto &b = corners[(i + 1) % corners.size()];
 			const auto normal = (apex - a).cross(b - a).normalized();
-			triangle(mesh, {a, normal, {}}, {apex, normal, {}}, {b, normal, {}});
+			triangle(mesh, {a, normal}, {apex, normal}, {b, normal});
 		}
 		return std::move(mesh).build();
 	}

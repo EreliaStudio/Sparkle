@@ -18,10 +18,10 @@
 #include "geometry/shadow_mesh.hpp"
 #include "light/directional.hpp"
 #include "primitive3d/mesh.hpp"
-#include "primitive3d/renderer.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
 #include "shadow_map/contributor.hpp"
 #include "shadow_map/rendering_system.hpp"
@@ -31,7 +31,7 @@
 
 namespace
 {
-	using spk::TextureMesh3D;
+	using spk::Mesh3D;
 	using spk::Vector3;
 	constexpr spk::Vector2UInt ImageSize{320, 240};
 	constexpr const char *Category = "rendering/collision";
@@ -80,7 +80,7 @@ namespace
 		BodySpec spec;
 		std::unique_ptr<spk::Entity3D> entity;
 		spk::Collider *collider;
-		spk::Primitive3D::Renderer *renderer;
+		spk::ColorMesh3DRenderer *renderer;
 	};
 
 	[[nodiscard]] Body createBody(const BodySpec &spec)
@@ -90,7 +90,7 @@ namespace
 		entity->transform().setEulerRotation(spec.rotation);
 		entity->transform().rescale(spec.scale);
 		spk::Collider *collider = nullptr;
-		TextureMesh3D mesh;
+		Mesh3D mesh;
 		switch (spec.shape)
 		{
 		case Shape::Box:
@@ -122,10 +122,10 @@ namespace
 			break;
 		}
 		}
-		auto &renderer = entity->addComponent<spk::Primitive3D::Renderer>();
+		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
 		renderer.bind(mesh);
 		auto &shadow = entity->addComponent<spk::ShadowMap::Contributor>();
-		shadow.bind(spk::ShadowMap::Mesh::from(mesh, [](const spk::Texture3DVertex &vertex) {
+		shadow.bind(spk::ShadowMap::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
 			return vertex.position;
 		}));
 		shadow.setShadowMode(spec.moving ? spk::ShadowMap::Mode::Dynamic : spk::ShadowMap::Mode::Static);
@@ -173,8 +173,8 @@ namespace
 			_view->ambientLight().setColor({1, 1, 1});
 			_view->ambientLight().setIntensity(0.42f);
 
-			auto &floor = _floorEntity.addComponent<spk::Primitive3D::BoxRenderer>();
-			floor.setGeometry({0, FloorHeight - 0.05f, 0}, {18, 0.1f, 14});
+			auto &floor = _floorEntity.addComponent<spk::ColorMesh3DRenderer>();
+			floor.bind(spk::Primitive3D::boxMesh({0, FloorHeight - 0.05f, 0}, {18, 0.1f, 14}));
 			floor.setColor({0.32f, 0.35f, 0.39f});
 			_engine.addEntity(&_floorEntity);
 
