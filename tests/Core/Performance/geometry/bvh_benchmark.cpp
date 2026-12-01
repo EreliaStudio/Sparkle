@@ -17,6 +17,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "geometry/bvh.hpp"
@@ -572,6 +573,12 @@ namespace
 		std::function<std::uint64_t(const Box &)> query;
 		Measurements measurements;
 		std::uint64_t hits = 0;
+
+		DiagnosticCase(std::string name, std::function<std::uint64_t(const Box &)> query) :
+			name(std::move(name)),
+			query(std::move(query))
+		{
+		}
 	};
 
 	void measureDiagnosticCases(std::vector<DiagnosticCase> &cases, std::size_t leafCount)
@@ -721,38 +728,48 @@ TEST(BVHBenchmark, TraversalLayout100000)
 		return hits;
 	};
 
+	const auto queryHeap = [&](const Box &query) {
+		return queryProduction(heapTree, query);
+	};
+	const auto queryPacked = [&](const Box &query) {
+		return queryProduction(packedTree, query);
+	};
+	const auto queryModelPacked = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(packedRoot, query);
+	};
+	const auto queryModelShuffled = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(shuffledRoot, query);
+	};
+	const auto queryModelHeap = [&](const Box &query) {
+		return traverseDiagnosticTree<true>(heapRoot, query);
+	};
+	const auto queryPackedWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(packedRoot, query);
+	};
+	const auto queryShuffledWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(shuffledRoot, query);
+	};
+	const auto queryHeapWithoutBounds = [&](const Box &query) {
+		return traverseDiagnosticTree<false>(heapRoot, query);
+	};
+	const auto queryLinear = [&](const Box &query) {
+		std::uint64_t hits = 0;
+		for (const auto &box : linearBounds)
+		{
+			hits += box.overlaps(query);
+		}
+		return hits;
+	};
+
 	std::vector<DiagnosticCase> cases;
-	cases.push_back({"diagnostic_production_heap_leaves", [&](const Box &query) {
-						 return queryProduction(heapTree, query);
-					 }});
-	cases.push_back({"diagnostic_production_packed_leaves", [&](const Box &query) {
-						 return queryProduction(packedTree, query);
-					 }});
-	cases.push_back({"diagnostic_model_packed", [&](const Box &query) {
-						 return traverseDiagnosticTree<true>(packedRoot, query);
-					 }});
-	cases.push_back({"diagnostic_model_shuffled", [&](const Box &query) {
-						 return traverseDiagnosticTree<true>(shuffledRoot, query);
-					 }});
-	cases.push_back({"diagnostic_model_heap", [&](const Box &query) {
-						 return traverseDiagnosticTree<true>(heapRoot, query);
-					 }});
-	cases.push_back({"diagnostic_model_packed_no_aabb", [&](const Box &query) {
-						 return traverseDiagnosticTree<false>(packedRoot, query);
-					 }});
-	cases.push_back({"diagnostic_model_shuffled_no_aabb", [&](const Box &query) {
-						 return traverseDiagnosticTree<false>(shuffledRoot, query);
-					 }});
-	cases.push_back({"diagnostic_model_heap_no_aabb", [&](const Box &query) {
-						 return traverseDiagnosticTree<false>(heapRoot, query);
-					 }});
-	cases.push_back({"diagnostic_linear_aabb", [&](const Box &query) {
-						 std::uint64_t hits = 0;
-						 for (const auto &box : linearBounds)
-						 {
-							 hits += box.overlaps(query);
-						 }
-						 return hits;
-					 }});
+	cases.emplace_back("diagnostic_production_heap_leaves", queryHeap);
+	cases.emplace_back("diagnostic_production_packed_leaves", queryPacked);
+	cases.emplace_back("diagnostic_model_packed", queryModelPacked);
+	cases.emplace_back("diagnostic_model_shuffled", queryModelShuffled);
+	cases.emplace_back("diagnostic_model_heap", queryModelHeap);
+	cases.emplace_back("diagnostic_model_packed_no_aabb", queryPackedWithoutBounds);
+	cases.emplace_back("diagnostic_model_shuffled_no_aabb", queryShuffledWithoutBounds);
+	cases.emplace_back("diagnostic_model_heap_no_aabb", queryHeapWithoutBounds);
+	cases.emplace_back("diagnostic_linear_aabb", queryLinear);
 	measureDiagnosticCases(cases, LeafCount);
 }
