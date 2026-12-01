@@ -96,6 +96,7 @@
 #include "motion/character_controller.hpp"
 #include "motion/character_motor.hpp"
 #include "motion/character_movement_system.hpp"
+#include "navigation/route_follower.hpp"
 #include "navigation/walking_graph.hpp"
 #include "network/network.hpp"
 #include "query/exclude.hpp"

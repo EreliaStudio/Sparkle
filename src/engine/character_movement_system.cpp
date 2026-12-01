@@ -135,7 +135,14 @@ namespace spk
 			}
 			else
 			{
-				proposal = CharacterMotor::step(scene, capsule, controller->_config, controller->_intent, controller->_state, _fixedDelta, filter);
+				auto intent = controller->_intent;
+				if (controller->_routeFollower.status() != Navigation::RouteFollower::Status::Idle)
+				{
+					const auto &bottom = capsule.spine.start.y <= capsule.spine.end.y ? capsule.spine.start : capsule.spine.end;
+					const Vector foot = bottom - Vector{0.0, capsule.radius, 0.0};
+					intent.planarVelocity = controller->_routeFollower.update(controller->_navigationGraph, foot, controller->_state.grounded, _fixedDelta);
+				}
+				proposal = CharacterMotor::step(scene, capsule, controller->_config, intent, controller->_state, _fixedDelta, filter);
 			}
 			controller->_intent.jump = false;
 			if (proposal.status != Status::Complete)

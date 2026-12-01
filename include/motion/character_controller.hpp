@@ -7,6 +7,7 @@
 
 #include "engine/component3d.hpp"
 #include "motion/character_motor.hpp"
+#include "navigation/route_follower.hpp"
 
 namespace spk
 {
@@ -24,6 +25,8 @@ namespace spk
 		CharacterMotor::State _state;
 		CharacterMotor::Result _lastResult;
 		std::optional<Vector3> _teleport;
+		Navigation::WalkingGraph _navigationGraph;
+		Navigation::RouteFollower _routeFollower;
 
 	public:
 		explicit CharacterController(const std::string &name = "Character controller") :
@@ -53,11 +56,32 @@ namespace spk
 
 		void setDesiredVelocity(const Geometry::Vector &velocity)
 		{
+			_routeFollower.clear();
 			_intent.planarVelocity = velocity;
+		}
+
+		// Publish a replacement graph (or an empty graph on invalidation).
+		// An existing route will stop on the next fixed tick if stale.
+		void setNavigationGraph(const Navigation::WalkingGraph &graph)
+		{
+			_navigationGraph = graph;
+		}
+
+		void followRoute(const Navigation::WalkingGraph &graph, const Navigation::WalkingGraph::Route &route, const Navigation::RouteFollower::Config &config = {})
+		{
+			_navigationGraph = graph;
+			_intent = {};
+			_routeFollower.setRoute(graph, route, config);
+		}
+
+		[[nodiscard]] Navigation::RouteFollower::Status navigationStatus() const noexcept
+		{
+			return _routeFollower.status();
 		}
 
 		void requestJump() noexcept
 		{
+			_routeFollower.clear();
 			_intent.jump = true;
 		}
 
@@ -65,6 +89,7 @@ namespace spk
 		// validation preserves the current transform and motor state.
 		void requestTeleport(const Vector3 &position)
 		{
+			_routeFollower.clear();
 			_teleport = position;
 		}
 	};
