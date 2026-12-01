@@ -863,3 +863,45 @@ TEST(BVHTest, QueriesAndGeometryUpdatesUseCachedCategoryMasks)
 	EXPECT_EQ(second.layerReads, 1u);
 	EXPECT_EQ(second.tagReads, 1u);
 }
+
+TEST(BVHTest, BranchPoolSupportsRepeatedGrowthShrinkAndReinsertion)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	const auto layers = category(63);
+	const auto tags = category(127);
+	const Box bounds{{-1000, -1000, -1000}, {1000, 1000, 1000}};
+	for (int round = 0; round < 8; ++round)
+	{
+		std::set<int> expected;
+		for (int i = 0; i < 128; ++i)
+		{
+			auto leaf = std::make_unique<TestLeaf>(at(static_cast<float>(i)), i);
+			leaf->editCategories(layers, tags);
+			tree.insert(*leaf);
+			leaves.push_back(std::move(leaf));
+			expected.insert(i);
+		}
+		EXPECT_EQ(tree.size(), expected.size());
+		EXPECT_EQ(collectFiltered(tree, bounds, {layers, tags}), expected);
+		for (int i = 0; i < 128; i += 2)
+		{
+			leaves[i].reset();
+			expected.erase(i);
+		}
+		EXPECT_EQ(collectFiltered(tree, bounds, {layers, tags}), expected);
+		for (int i = 1; i < 128; i += 2)
+		{
+			leaves[i]->bounds = at(static_cast<float>(-i));
+			tree.update(*leaves[i]);
+		}
+		EXPECT_EQ(collectFiltered(tree, bounds, {layers, tags}), expected);
+		for (int i = 1; i < 128; i += 2)
+		{
+			tree.remove(*leaves[i]);
+		}
+		EXPECT_TRUE(tree.empty());
+		EXPECT_TRUE(collect(tree, bounds).empty());
+		leaves.clear();
+	}
+}

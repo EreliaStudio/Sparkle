@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstddef>
-#include <deque>
 #include <functional>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "container/named_mask.hpp"
+#include "container/pool.hpp"
 #include "geometry/axis_aligned_box.hpp"
 
 namespace spk::Geometry
@@ -86,7 +87,7 @@ namespace spk::Geometry
 
 			Object *_left = nullptr;
 			Object *_right = nullptr;
-			Branch *_nextFree = nullptr;
+			std::size_t _leaseIndex = 0;
 
 		public:
 			[[nodiscard]] const AxisAlignedBox &boundingBox() const override;
@@ -95,8 +96,8 @@ namespace spk::Geometry
 		};
 
 		Object *_root = nullptr;
-		std::deque<Branch> _branches;
-		Branch *_freeBranch = nullptr;
+		Pool<Branch> _branchPool;
+		std::vector<Pool<Branch>::Lease> _branches;
 		std::size_t _size = 0;
 
 		[[nodiscard]] Branch *_allocateBranch();
@@ -108,7 +109,7 @@ namespace spk::Geometry
 		[[nodiscard]] Branch *_rotate(Branch &branch, Branch &heavy, Object &light) noexcept;
 		void _refit(Branch *branch) noexcept;
 		void _insertLeaf(Leaf &leaf, Branch *branch) noexcept;
-		void _detachLeaf(Leaf &leaf) noexcept;
+		[[nodiscard]] Branch *_detachLeaf(Leaf &leaf) noexcept;
 		void _remove(Leaf &leaf) noexcept;
 		static void _clearMembership(Object *object) noexcept;
 

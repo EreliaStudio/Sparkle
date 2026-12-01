@@ -66,25 +66,31 @@ namespace spk::Geometry
 
 	BVH::Branch *BVH::_allocateBranch()
 	{
-		if (_freeBranch == nullptr)
-		{
-			_branches.emplace_back();
-			return &_branches.back();
-		}
-		Branch *branch = _freeBranch;
-		_freeBranch = branch->_nextFree;
-		branch->_nextFree = nullptr;
+		auto lease = _branchPool.obtain();
+		auto *branch = lease.get();
+		branch->_leaseIndex = _branches.size();
+		_branches.push_back(std::move(lease));
 		return branch;
 	}
 
 	void BVH::_releaseBranch(Branch &branch) noexcept
 	{
+		const auto index = branch._leaseIndex;
 		branch._parent = nullptr;
 		branch._left = nullptr;
 		branch._right = nullptr;
 		branch._height = 0;
-		branch._nextFree = _freeBranch;
-		_freeBranch = &branch;
+		branch._indexedBounds = {};
+		branch._layerMask.reset();
+		branch._tagMask.reset();
+
+		// Moving a lease does not move its branch. Keep active leases dense.
+		if (index != _branches.size() - 1)
+		{
+			_branches.back()->_leaseIndex = index;
+			_branches[index] = std::move(_branches.back());
+		}
+		_branches.pop_back();
 	}
 
 	void BVH::_validateBounds(const AxisAlignedBox &bounds)
@@ -189,12 +195,12 @@ namespace spk::Geometry
 		_refit(branch);
 	}
 
-	void BVH::_detachLeaf(Leaf &leaf) noexcept
+	BVH::Branch *BVH::_detachLeaf(Leaf &leaf) noexcept
 	{
 		if (_root == &leaf)
 		{
 			_root = nullptr;
-			return;
+			return nullptr;
 		}
 
 		Branch *parent = leaf._parent;
@@ -202,13 +208,16 @@ namespace spk::Geometry
 		Object *sibling = parent->_left == &leaf ? parent->_right : parent->_left;
 		_replaceChild(grandparent, *parent, *sibling);
 		leaf._parent = nullptr;
-		_releaseBranch(*parent);
 		_refit(grandparent);
+		return parent;
 	}
 
 	void BVH::_remove(Leaf &leaf) noexcept
 	{
-		_detachLeaf(leaf);
+		if (auto *branch = _detachLeaf(leaf); branch != nullptr)
+		{
+			_releaseBranch(*branch);
+		}
 		leaf._tree = nullptr;
 		--_size;
 	}
@@ -285,10 +294,9 @@ namespace spk::Geometry
 			return;
 		}
 
-		// Detaching releases a branch for immediate reuse, so updating
-		// existing membership cannot allocate.
-		_detachLeaf(leaf);
-		Branch *branch = _root == nullptr ? nullptr : _allocateBranch();
+		// Reuse the detached branch and its existing lease directly.
+		// Updating does not allocate or access the pool.
+		Branch *branch = _detachLeaf(leaf);
 		leaf._indexedBounds = bounds;
 		_insertLeaf(leaf, branch);
 	}
