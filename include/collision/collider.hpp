@@ -5,10 +5,12 @@
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/transform3d.hpp"
+#include "geometry/bvh.hpp"
 
 namespace spk
 {
-	class Collider : public Component3D
+	class Collider : public Component3D,
+					 public Geometry::BVH::Leaf
 	{
 	public:
 		using OnEditionContractProvider = ContractProvider<const Collider &>;
@@ -25,8 +27,7 @@ namespace spk
 		void _notifyEdition();
 
 	public:
-		// Abstract until the geometry contract is introduced.
-		~Collider() override = 0;
+		~Collider() override;
 
 		void attach(Entity *owner) override;
 

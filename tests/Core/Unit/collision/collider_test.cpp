@@ -15,10 +15,18 @@ namespace
 	// A test-only implementation; no concrete collider is shipped by Core.
 	class TestCollider final : public spk::Collider
 	{
+	private:
+		spk::Geometry::AxisAlignedBox _bounds;
+
 	public:
 		explicit TestCollider(const std::string &name = "Test collider") :
 			Collider(name)
 		{
+		}
+
+		[[nodiscard]] const spk::Geometry::AxisAlignedBox &boundingBox() const override
+		{
+			return _bounds;
 		}
 
 		void edit()
@@ -29,6 +37,7 @@ namespace
 
 	static_assert(std::is_abstract_v<spk::Collider>);
 	static_assert(std::is_base_of_v<spk::Component3D, spk::Collider>);
+	static_assert(std::is_base_of_v<spk::Geometry::BVH::Leaf, spk::Collider>);
 	static_assert(!std::is_base_of_v<spk::UpdatableTrait, spk::Collider>);
 	static_assert(std::has_virtual_destructor_v<spk::Collider>);
 }

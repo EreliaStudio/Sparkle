@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
 #include <random>
 #include <set>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include "geometry/bvh.hpp"
@@ -14,7 +14,38 @@
 namespace
 {
 	using Box = spk::Geometry::AxisAlignedBox;
-	using Tree = spk::Geometry::BVH<int>;
+	using Tree = spk::Geometry::BVH;
+
+	class TestLeaf final : public Tree::Leaf
+	{
+	public:
+		Box bounds;
+		int value;
+		mutable std::size_t reads = 0;
+		bool fail = false;
+
+		TestLeaf(const Box &bounds, int value) :
+			bounds(bounds),
+			value(value)
+		{
+		}
+
+		[[nodiscard]] const Box &boundingBox() const override
+		{
+			++reads;
+			if (fail)
+			{
+				throw std::runtime_error("bounding box unavailable");
+			}
+			return bounds;
+		}
+	};
+
+	static_assert(std::is_abstract_v<Tree::Object>);
+	static_assert(std::is_abstract_v<Tree::Leaf>);
+	static_assert(std::is_base_of_v<Tree::Object, Tree::Leaf>);
+	static_assert(!std::is_copy_constructible_v<TestLeaf>);
+	static_assert(!std::is_move_constructible_v<TestLeaf>);
 
 	Box at(float x, float y = 0, float z = 0)
 	{
@@ -24,8 +55,8 @@ namespace
 	std::set<int> collect(const Tree &tree, const Box &bounds)
 	{
 		std::set<int> result;
-		EXPECT_TRUE(tree.query(bounds, [&](int value) {
-			EXPECT_TRUE(result.insert(value).second);
+		EXPECT_TRUE(tree.query(bounds, [&](const Tree::Leaf &leaf) {
+			EXPECT_TRUE(result.insert(static_cast<const TestLeaf &>(leaf).value).second);
 			return true;
 		}));
 		return result;
@@ -35,175 +66,252 @@ namespace
 TEST(BVHTest, EmptyTreeDoesNotVisitAnything)
 {
 	Tree tree;
+	TestLeaf leaf(at(0), 1);
 	EXPECT_TRUE(tree.empty());
 	EXPECT_EQ(tree.size(), 0u);
 	EXPECT_EQ(tree.height(), 0u);
-	EXPECT_FALSE(tree.contains({}));
+	EXPECT_FALSE(tree.contains(leaf));
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 }
 
 TEST(BVHTest, SingleLeafSupportsQueriesAndRemoval)
 {
 	Tree tree;
-	const auto handle = tree.insert(at(0), 42);
-	EXPECT_TRUE(tree.contains(handle));
+	TestLeaf leaf(at(0), 42);
+	tree.insert(leaf);
+	EXPECT_TRUE(tree.contains(leaf));
 	EXPECT_EQ(tree.size(), 1u);
 	EXPECT_EQ(tree.height(), 0u);
-	EXPECT_EQ(tree.value(handle), 42);
-	EXPECT_EQ(tree.bounds(handle), at(0));
 	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{42}));
 	EXPECT_TRUE(collect(tree, at(3)).empty());
-	tree.remove(handle);
+	tree.remove(leaf);
 	EXPECT_TRUE(tree.empty());
-	EXPECT_FALSE(tree.contains(handle));
+	EXPECT_FALSE(tree.contains(leaf));
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 }
 
 TEST(BVHTest, ClosedOverlapIncludesTouchingLeaves)
 {
 	Tree tree;
-	const auto first = tree.insert(at(0), 1);
-	const auto second = tree.insert(at(2), 2);
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(2), 2);
+	tree.insert(first);
+	tree.insert(second);
 	EXPECT_EQ(collect(tree, at(1)), (std::set<int>{1, 2}));
-	EXPECT_TRUE(tree.contains(first));
-	EXPECT_TRUE(tree.contains(second));
 }
 
-TEST(BVHTest, UpdatePreservesHandleAndValue)
+TEST(BVHTest, UpdatePreservesLeafIdentityAndMembership)
 {
 	Tree tree;
-	const auto moved = tree.insert(at(0), 1);
-	const auto other = tree.insert(at(5), 2);
-	tree.update(moved, at(10));
+	TestLeaf moved(at(0), 1);
+	TestLeaf other(at(5), 2);
+	tree.insert(moved);
+	tree.insert(other);
+	moved.bounds = at(10);
+	tree.update(moved);
 	EXPECT_TRUE(tree.contains(moved));
 	EXPECT_TRUE(tree.contains(other));
-	EXPECT_EQ(tree.value(moved), 1);
-	EXPECT_EQ(tree.bounds(moved), at(10));
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{1}));
 	EXPECT_EQ(collect(tree, at(5)), (std::set<int>{2}));
-	tree.update(moved, at(10));
+	tree.update(moved);
 	EXPECT_EQ(tree.size(), 2u);
+	EXPECT_EQ(other.reads, 1u);
 }
 
-TEST(BVHTest, SingleLeafUpdateKeepsHandle)
+TEST(BVHTest, SingleLeafUpdateKeepsMembership)
 {
 	Tree tree;
-	const auto handle = tree.insert(at(0), 1);
-	tree.update(handle, at(-10));
-	EXPECT_TRUE(tree.contains(handle));
+	TestLeaf leaf(at(0), 1);
+	tree.insert(leaf);
+	leaf.bounds = at(-10);
+	tree.update(leaf);
+	EXPECT_TRUE(tree.contains(leaf));
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 	EXPECT_EQ(collect(tree, at(-10)), (std::set<int>{1}));
 }
 
-TEST(BVHTest, StaleHandleCannotAccessRecycledLeaf)
+TEST(BVHTest, RejectsDuplicateAndForeignMembership)
 {
-	Tree tree;
-	const auto old = tree.insert(at(0), 1);
-	tree.remove(old);
-	const auto replacement = tree.insert(at(0), 2);
-	EXPECT_EQ(old.index, replacement.index);
-	EXPECT_NE(old.generation, replacement.generation);
-	EXPECT_FALSE(tree.contains(old));
-	EXPECT_THROW(tree.remove(old), std::invalid_argument);
-	EXPECT_THROW(tree.update(old, at(5)), std::invalid_argument);
-	EXPECT_THROW(static_cast<void>(tree.value(old)), std::invalid_argument);
-	EXPECT_THROW(static_cast<void>(tree.bounds(old)), std::invalid_argument);
-	EXPECT_EQ(tree.value(replacement), 2);
+	Tree first;
+	Tree second;
+	TestLeaf leaf(at(0), 1);
+	EXPECT_THROW(first.remove(leaf), std::invalid_argument);
+	EXPECT_THROW(first.update(leaf), std::invalid_argument);
+	first.insert(leaf);
+	EXPECT_THROW(first.insert(leaf), std::invalid_argument);
+	EXPECT_THROW(second.insert(leaf), std::invalid_argument);
+	EXPECT_THROW(second.remove(leaf), std::invalid_argument);
+	EXPECT_THROW(second.update(leaf), std::invalid_argument);
+	EXPECT_TRUE(first.contains(leaf));
+	EXPECT_FALSE(second.contains(leaf));
+	EXPECT_TRUE(second.empty());
+	first.remove(leaf);
+	second.insert(leaf);
+	EXPECT_FALSE(first.contains(leaf));
+	EXPECT_TRUE(second.contains(leaf));
 }
 
 TEST(BVHTest, InvalidBoundsDoNotMutateTree)
 {
 	Tree tree;
-	const auto valid = tree.insert(at(0), 1);
+	TestLeaf valid(at(0), 1);
 	const Box inverted{{1, 0, 0}, {0, 1, 1}};
-	const Box nonFinite{{0, 0, 0}, {(std::numeric_limits<float>::infinity)(), 1, 1}};
-	EXPECT_THROW(static_cast<void>(tree.insert(inverted, 2)), std::invalid_argument);
-	EXPECT_THROW(static_cast<void>(tree.insert(nonFinite, 2)), std::invalid_argument);
-	EXPECT_THROW(tree.update(valid, inverted), std::invalid_argument);
-	EXPECT_THROW(tree.query(inverted, [](int) {
+	TestLeaf invalid(inverted, 2);
+	TestLeaf nonFinite({{0, 0, 0}, {(std::numeric_limits<float>::infinity)(), 1, 1}}, 3);
+	tree.insert(valid);
+	EXPECT_THROW(tree.insert(invalid), std::invalid_argument);
+	EXPECT_THROW(tree.insert(nonFinite), std::invalid_argument);
+	valid.bounds = inverted;
+	EXPECT_THROW(tree.update(valid), std::invalid_argument);
+	EXPECT_THROW(tree.query(inverted, [](const Tree::Leaf &) {
 		return true;
 	}), std::invalid_argument);
 	EXPECT_EQ(tree.size(), 1u);
-	EXPECT_EQ(tree.bounds(valid), at(0));
+	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1}));
+	EXPECT_FALSE(tree.contains(invalid));
+}
+
+TEST(BVHTest, ThrowingBoundingBoxPreservesPreviousMembership)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(5), 2);
+	tree.insert(first);
+	second.fail = true;
+	EXPECT_THROW(tree.insert(second), std::runtime_error);
+	EXPECT_FALSE(tree.contains(second));
+	first.fail = true;
+	EXPECT_THROW(tree.update(first), std::runtime_error);
+	EXPECT_TRUE(tree.contains(first));
+	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1}));
+	EXPECT_NO_THROW(tree.remove(first));
+	EXPECT_TRUE(tree.empty());
 }
 
 TEST(BVHTest, VisitorCanStopAfterFirstCandidate)
 {
 	Tree tree;
-	const auto first = tree.insert(at(0), 1);
-	const auto second = tree.insert(at(0), 2);
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(0), 2);
+	tree.insert(first);
+	tree.insert(second);
 	int calls = 0;
-	EXPECT_FALSE(tree.query(at(0), [&](int) {
+	EXPECT_FALSE(tree.query(at(0), [&](const Tree::Leaf &) {
 		++calls;
 		return false;
 	}));
 	EXPECT_EQ(calls, 1);
-	EXPECT_TRUE(tree.contains(first));
-	EXPECT_TRUE(tree.contains(second));
 	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1, 2}));
 }
 
-TEST(BVHTest, IdenticalPayloadsStillHaveDistinctLeaves)
+TEST(BVHTest, QueryReturnsOriginalLeafObjects)
 {
 	Tree tree;
-	const auto first = tree.insert(at(0), 7);
-	const auto second = tree.insert(at(0), 7);
-	EXPECT_NE(first, second);
-	int calls = 0;
-	EXPECT_TRUE(tree.query(at(0), [&](int value) {
-		EXPECT_EQ(value, 7);
-		++calls;
+	TestLeaf first(at(0), 7);
+	TestLeaf second(at(0), 7);
+	tree.insert(first);
+	tree.insert(second);
+	std::set<const Tree::Leaf *> actual;
+	EXPECT_TRUE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		actual.insert(&leaf);
 		return true;
 	}));
-	EXPECT_EQ(calls, 2);
-	tree.remove(first);
-	EXPECT_TRUE(tree.contains(second));
+	EXPECT_EQ(actual, (std::set<const Tree::Leaf *>{&first, &second}));
+}
+
+TEST(BVHTest, LeafBoundsAreSampledOnlyOnInsertAndUpdate)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(5), 2);
+	tree.insert(first);
+	tree.insert(second);
+	EXPECT_EQ(first.reads, 1u);
+	EXPECT_EQ(second.reads, 1u);
+	first.bounds = at(10);
+	EXPECT_EQ(collect(tree, at(0)), (std::set<int>{1}));
+	EXPECT_TRUE(collect(tree, at(10)).empty());
+	EXPECT_EQ(first.reads, 1u);
+	tree.update(first);
+	EXPECT_EQ(first.reads, 2u);
+	EXPECT_EQ(second.reads, 1u);
+	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{1}));
+}
+
+TEST(BVHTest, LeafDestructionAutomaticallyRemovesMembership)
+{
+	Tree tree;
+	TestLeaf survivor(at(10), 2);
+	tree.insert(survivor);
+	{
+		TestLeaf temporary(at(0), 1);
+		tree.insert(temporary);
+		EXPECT_EQ(tree.size(), 2u);
+		temporary.fail = true;
+	}
 	EXPECT_EQ(tree.size(), 1u);
+	EXPECT_TRUE(collect(tree, at(0)).empty());
+	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{2}));
 }
 
-TEST(BVHTest, MoveOnlyPayloadRemainsAvailableAfterUpdate)
-{
-	spk::Geometry::BVH<std::unique_ptr<int>> tree;
-	const auto handle = tree.insert(at(0), std::make_unique<int>(9));
-	tree.update(handle, at(5));
-	EXPECT_EQ(*tree.value(handle), 9);
-	int calls = 0;
-	EXPECT_TRUE(tree.query(at(5), [&](const std::unique_ptr<int> &value) {
-		EXPECT_EQ(*value, 9);
-		++calls;
-		return true;
-	}));
-	EXPECT_EQ(calls, 1);
-	tree.remove(handle);
-	EXPECT_TRUE(tree.empty());
-}
-
-TEST(BVHTest, OrderedInsertionRemainsBalancedAndHandlesStayValid)
+TEST(BVHTest, DestructionOfOnlyLeafEmptiesTree)
 {
 	Tree tree;
-	std::vector<Tree::Handle> handles;
+	{
+		TestLeaf temporary(at(0), 1);
+		tree.insert(temporary);
+	}
+	EXPECT_TRUE(tree.empty());
+	EXPECT_TRUE(collect(tree, at(0)).empty());
+}
+
+TEST(BVHTest, TreeDestructionReleasesSurvivingLeaves)
+{
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(5), 2);
+	{
+		Tree tree;
+		tree.insert(first);
+		tree.insert(second);
+		first.fail = true;
+		second.fail = true;
+	}
+	first.fail = false;
+	second.fail = false;
+	Tree replacement;
+	EXPECT_NO_THROW(replacement.insert(first));
+	EXPECT_NO_THROW(replacement.insert(second));
+	EXPECT_EQ(collect(replacement, at(0)), (std::set<int>{1}));
+	EXPECT_EQ(collect(replacement, at(5)), (std::set<int>{2}));
+}
+
+TEST(BVHTest, OrderedInsertionRemainsBalancedAndLeavesStayValid)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
 	constexpr int count = 2048;
 	for (int i = 0; i < count; ++i)
 	{
-		handles.push_back(tree.insert(at(static_cast<float>(i * 3)), i));
+		leaves.push_back(std::make_unique<TestLeaf>(at(static_cast<float>(i * 3)), i));
+		tree.insert(*leaves.back());
 	}
 	EXPECT_LE(tree.height(), 2u * static_cast<std::size_t>(std::ceil(std::log2(count))));
 	for (int i = 0; i < count; ++i)
 	{
-		ASSERT_TRUE(tree.contains(handles[i]));
-		EXPECT_EQ(tree.value(handles[i]), i);
+		ASSERT_TRUE(tree.contains(*leaves[i]));
 		EXPECT_EQ(collect(tree, at(static_cast<float>(i * 3))), (std::set<int>{i}));
+		EXPECT_EQ(leaves[i]->reads, 1u);
 	}
 	for (int i = 0; i < count; i += 2)
 	{
-		tree.remove(handles[i]);
+		tree.remove(*leaves[i]);
 	}
 	EXPECT_EQ(tree.size(), static_cast<std::size_t>(count / 2));
 	for (int i = 1; i < count; i += 2)
 	{
-		EXPECT_TRUE(tree.contains(handles[i]));
-		tree.remove(handles[i]);
+		EXPECT_TRUE(tree.contains(*leaves[i]));
+		tree.remove(*leaves[i]);
 	}
 	EXPECT_TRUE(tree.empty());
 }
@@ -211,31 +319,22 @@ TEST(BVHTest, OrderedInsertionRemainsBalancedAndHandlesStayValid)
 TEST(BVHTest, IdenticalBoundsDoNotDegenerateIntoAChain)
 {
 	Tree tree;
-	std::vector<Tree::Handle> handles;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
 	for (int i = 0; i < 1024; ++i)
 	{
-		handles.push_back(tree.insert(at(0), i));
+		leaves.push_back(std::make_unique<TestLeaf>(at(0), i));
+		tree.insert(*leaves.back());
 	}
 	EXPECT_LE(tree.height(), 20u);
 	EXPECT_EQ(collect(tree, at(0)).size(), 1024u);
-	for (const auto handle : handles)
-	{
-		tree.remove(handle);
-	}
+	leaves.clear();
 	EXPECT_TRUE(tree.empty());
 }
 
 TEST(BVHTest, SeededMixedOperationsMatchBruteForce)
 {
-	struct Entry
-	{
-		Tree::Handle handle;
-		Box bounds;
-		int value;
-	};
-
 	Tree tree;
-	std::vector<Entry> entries;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
 	std::mt19937 random(0xB12345u);
 	std::uniform_int_distribution<int> coordinates(-100, 100);
 	auto randomBox = [&]() {
@@ -245,51 +344,46 @@ TEST(BVHTest, SeededMixedOperationsMatchBruteForce)
 	for (int step = 0; step < 3000; ++step)
 	{
 		const auto operation = random() % 3;
-		if (entries.empty() || operation == 0)
+		if (leaves.empty() || operation == 0)
 		{
-			const Box bounds = randomBox();
-			entries.push_back({tree.insert(bounds, nextValue), bounds, nextValue});
-			++nextValue;
+			leaves.push_back(std::make_unique<TestLeaf>(randomBox(), nextValue++));
+			tree.insert(*leaves.back());
 		}
 		else
 		{
-			const auto index = random() % entries.size();
-			Entry &entry = entries[index];
+			const auto index = random() % leaves.size();
+			TestLeaf &leaf = *leaves[index];
 			if (operation == 1)
 			{
-				entry.bounds = randomBox();
-				tree.update(entry.handle, entry.bounds);
-				ASSERT_TRUE(tree.contains(entry.handle));
+				leaf.bounds = randomBox();
+				tree.update(leaf);
+				ASSERT_TRUE(tree.contains(leaf));
 			}
 			else
 			{
-				const auto stale = entry.handle;
-				tree.remove(stale);
-				EXPECT_FALSE(tree.contains(stale));
-				entries[index] = entries.back();
-				entries.pop_back();
+				tree.remove(leaf);
+				EXPECT_FALSE(tree.contains(leaf));
+				if (index != leaves.size() - 1)
+				{
+					leaves[index] = std::move(leaves.back());
+				}
+				leaves.pop_back();
 			}
 		}
 
-		EXPECT_EQ(tree.size(), entries.size());
-		const Box start = randomBox();
-		const Box query = start.merged(randomBox());
+		EXPECT_EQ(tree.size(), leaves.size());
+		const Box query = randomBox().merged(randomBox());
 		std::set<int> expected;
-		for (const Entry &entry : entries)
+		for (const auto &leaf : leaves)
 		{
-			ASSERT_TRUE(tree.contains(entry.handle));
-			EXPECT_EQ(tree.bounds(entry.handle), entry.bounds);
-			EXPECT_EQ(tree.value(entry.handle), entry.value);
-			if (query.overlaps(entry.bounds))
+			ASSERT_TRUE(tree.contains(*leaf));
+			if (query.overlaps(leaf->bounds))
 			{
-				expected.insert(entry.value);
+				expected.insert(leaf->value);
 			}
 		}
 		EXPECT_EQ(collect(tree, query), expected);
 	}
-	for (const Entry &entry : entries)
-	{
-		tree.remove(entry.handle);
-	}
+	leaves.clear();
 	EXPECT_TRUE(tree.empty());
 }
