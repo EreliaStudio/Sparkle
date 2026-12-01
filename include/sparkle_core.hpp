@@ -71,6 +71,8 @@
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "file_utils.hpp"
+#include "geometry/axis_aligned_box.hpp"
+#include "geometry/bvh.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
