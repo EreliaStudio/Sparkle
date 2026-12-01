@@ -94,7 +94,7 @@ namespace spk::Voxel
 		std::unordered_map<BucketKey, std::size_t, BucketHash> indices;
 		for (const Renderer *renderer : spk::Registry<Renderer, spk::EngineHeadless *>::instance().elements(engine()))
 		{
-			if (!renderer->canContribute() || !context.isLayerCompatible(renderer->layers()) ||
+			if (!renderer->canContribute() || !context.isLayerMaskCompatible(renderer->effectiveLayerMask()) ||
 				renderer->owner() == nullptr || renderer->geometry() == nullptr || renderer->palette() == nullptr)
 			{
 				continue;

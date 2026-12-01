@@ -26,6 +26,35 @@ namespace spk
 		terminateLifeCycle();
 	}
 
+	void Entity::setLayers(CategoryNames layers)
+	{
+		if (_layers == layers)
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::layers().mask(layers);
+		_layers = std::move(layers);
+		_layerMask = mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	void Entity::setTags(CategoryNames tags)
+	{
+		if (_tags == tags)
+		{
+			return;
+		}
+		const auto mask = NamedMaskRegistry::tags().mask(tags);
+		_tags = std::move(tags);
+		_tagMask = mask;
+		_categoryEditionProvider.trigger(*this);
+	}
+
+	Entity::OnCategoryEditionContract Entity::subscribeToCategoryEdition(OnCategoryEditionCallback callback)
+	{
+		return _categoryEditionProvider.subscribe(std::move(callback));
+	}
+
 	void Entity::_followParentContext(Entity *parent)
 	{
 		_parentContextEditionContract.resign();

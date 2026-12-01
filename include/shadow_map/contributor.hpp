@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@ namespace spk::ShadowMap
 		MeshFilter _meshFilter;
 		Mode _shadowMode = Mode::None;
 		Layers _layers;
+		std::optional<CategoryMask> _layerOverride;
 		OnEditionContractProvider _onEditionContractProvider;
 		MeshFilter::OnEditionContract _meshFilterEditionContract;
 
@@ -45,6 +47,8 @@ namespace spk::ShadowMap
 		void setShadowMode(Mode mode);
 		[[nodiscard]] const Layers &layers() const noexcept;
 		void setLayers(Layers layers);
+		void clearLayerOverride();
+		[[nodiscard]] CategoryMask effectiveLayerMask() const noexcept;
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
 		// Convenience forwarding: every successful call generates one notification.

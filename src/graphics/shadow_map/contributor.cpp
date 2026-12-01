@@ -45,17 +45,38 @@ namespace spk::ShadowMap
 
 	const Contributor::Layers &Contributor::layers() const noexcept
 	{
-		return _layers;
+		return !_layerOverride && owner() != nullptr ? owner()->layers() : _layers;
 	}
 
 	void Contributor::setLayers(Layers layers)
 	{
-		if (_layers == layers)
+		if (_layerOverride && _layers == layers)
 		{
 			return;
 		}
+		const auto mask = NamedMaskRegistry::layers().mask(layers);
 		_layers.swap(layers);
+		_layerOverride = mask;
 		_notifyEdition();
+	}
+
+	void Contributor::clearLayerOverride()
+	{
+		if (_layerOverride)
+		{
+			_layerOverride.reset();
+			_layers.clear();
+			_notifyEdition();
+		}
+	}
+
+	CategoryMask Contributor::effectiveLayerMask() const noexcept
+	{
+		if (_layerOverride)
+		{
+			return *_layerOverride;
+		}
+		return owner() == nullptr ? CategoryMask{} : owner()->layerMask();
 	}
 
 	Contributor::OnEditionContract Contributor::subscribeToEdition(OnEditionCallback callback)

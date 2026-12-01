@@ -388,3 +388,53 @@ TEST(BVHTest, SeededMixedOperationsMatchBruteForce)
 	leaves.clear();
 	EXPECT_TRUE(tree.empty());
 }
+
+TEST(BVHTest, FilterMatchesBothCategoriesOnSameLeafAndRefitsOnEdition)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(0), 2);
+	const spk::CategoryMask layer = spk::CategoryMask{}.set(127);
+	const spk::CategoryMask tag = spk::CategoryMask{}.set(64);
+	first.setCategoryMasks(layer, {});
+	second.setCategoryMasks({}, tag);
+	tree.insert(first);
+	tree.insert(second);
+	auto count = [&](const Tree::Filter &filter) {
+		int result = 0;
+		EXPECT_TRUE(tree.query(at(0), filter, [&](const Tree::Leaf &) {
+			++result;
+			return true;
+		}));
+		return result;
+	};
+	EXPECT_EQ(count({layer, std::nullopt}), 1);
+	EXPECT_EQ(count({std::nullopt, tag}), 1);
+	EXPECT_EQ(count({layer, tag}), 0);
+	EXPECT_EQ(count({spk::CategoryMask{}, std::nullopt}), 0);
+	first.setCategoryMasks(layer, tag);
+	EXPECT_EQ(count({layer, tag}), 1);
+	EXPECT_EQ(first.reads, 1u);
+	first.setCategoryMasks({}, {});
+	EXPECT_EQ(count({layer, tag}), 0);
+	tree.remove(second);
+	EXPECT_EQ(count({std::nullopt, tag}), 0);
+	EXPECT_EQ(count({}), 1);
+}
+
+TEST(BVHTest, NamedMasksAllocateUniqueBitsAndRejectOverflow)
+{
+	spk::NamedMaskRegistry registry;
+	spk::CategoryMask combined;
+	for (int i = 0; i < 128; ++i)
+	{
+		const std::vector<std::string> names{std::to_string(i)};
+		const auto mask = registry.mask(names);
+		EXPECT_EQ(mask.count(), 1u);
+		EXPECT_TRUE((combined & mask).none());
+		EXPECT_EQ(registry.mask(names), mask);
+		combined |= mask;
+	}
+	EXPECT_TRUE(combined.all());
+	EXPECT_THROW((void)registry.mask({"overflow"}), std::length_error);
+}

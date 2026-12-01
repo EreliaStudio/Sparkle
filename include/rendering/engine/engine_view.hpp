@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "container/named_mask.hpp"
 #include "core/event/event_dispatcher.hpp"
 #include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
@@ -116,6 +117,7 @@ namespace spk
 			Matrix4x4 inverseViewMatrix{};
 			Matrix4x4 viewProjectionMatrix{};
 			std::optional<Layers> layers;
+			std::optional<CategoryMask> layerMask;
 			RGB backgroundColor{};
 			RGB ambientRGB{};
 			float exposure = 1.0f;
@@ -124,12 +126,14 @@ namespace spk
 			Texture::Handle fallbackTexture;
 
 			[[nodiscard]] bool isLayerCompatible(const Layers &candidate) const;
+			[[nodiscard]] bool isLayerMaskCompatible(const CategoryMask &candidate) const;
 		};
 
 		class Contributor : public EventDispatcher, public UpdatableByDeviceTrait
 		{
 		private:
 			Layers _layers;
+			std::optional<CategoryMask> _layerOverride;
 
 		protected:
 			[[nodiscard]] bool _isAcceptingEvent() const override
@@ -149,6 +153,8 @@ namespace spk
 
 			void setLayers(Layers layers);
 			[[nodiscard]] const Layers &layers() const noexcept;
+			[[nodiscard]] CategoryMask effectiveLayerMask() const noexcept;
+			void clearLayerOverride() noexcept;
 			[[nodiscard]] bool canContribute() const;
 			// Prepare shared scene state before any contributor captures draw commands.
 			virtual void prepareViewRenderSnapshot(const CaptureContext &)
@@ -176,6 +182,7 @@ namespace spk
 		Vector2UInt _resolution;
 		std::optional<Order> _order;
 		std::optional<Layers> _layers;
+		std::optional<CategoryMask> _layerMask;
 		DetachedOutputPolicy _detachedOutputPolicy = DetachedOutputPolicy::Invalid;
 		Texture::Handle _fallbackTexture;
 		RGB _backgroundColor{};

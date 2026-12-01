@@ -13,6 +13,37 @@ namespace spk::Geometry
 		}
 	}
 
+	void BVH::Leaf::setCategoryMasks(CategoryMask layers, CategoryMask tags) noexcept
+	{
+		if (_layerMask == layers && _tagMask == tags)
+		{
+			return;
+		}
+		_layerMask = layers;
+		_tagMask = tags;
+		for (Branch *parent = _parent; parent != nullptr; parent = parent->_parent)
+		{
+			const auto nextLayers = parent->_left->_layerMask | parent->_right->_layerMask;
+			const auto nextTags = parent->_left->_tagMask | parent->_right->_tagMask;
+			if (parent->_layerMask == nextLayers && parent->_tagMask == nextTags)
+			{
+				break;
+			}
+			parent->_layerMask = nextLayers;
+			parent->_tagMask = nextTags;
+		}
+	}
+
+	const CategoryMask &BVH::Leaf::layerMask() const noexcept
+	{
+		return _layerMask;
+	}
+
+	const CategoryMask &BVH::Leaf::tagMask() const noexcept
+	{
+		return _tagMask;
+	}
+
 	const AxisAlignedBox &BVH::Branch::boundingBox() const
 	{
 		return _indexedBounds;
@@ -21,6 +52,8 @@ namespace spk::Geometry
 	void BVH::Branch::refresh() noexcept
 	{
 		_indexedBounds = _left->_indexedBounds.merged(_right->_indexedBounds);
+		_layerMask = _left->_layerMask | _right->_layerMask;
+		_tagMask = _left->_tagMask | _right->_tagMask;
 		_height = 1 + (std::max)(_left->_height, _right->_height);
 	}
 

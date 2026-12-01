@@ -309,3 +309,31 @@ TEST(ColliderTest, EffectiveActivationUsesInheritedComponentRules)
 	collider.deactivate();
 	EXPECT_FALSE(collider.isEffectivelyActive());
 }
+
+TEST(ColliderTest, CategoryEditionsFollowOwnerAndUpdateIndexedLeaf)
+{
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	first.setLayers({"collision-test-layer"});
+	second.setTags({"collision-test-tag"});
+	TestCollider collider;
+	collider.attach(&first);
+	spk::Geometry::BVH tree;
+	tree.insert(collider);
+	EXPECT_EQ(collider.layerMask(), first.layerMask());
+	EXPECT_TRUE(collider.tagMask().none());
+	first.setTags({"collision-test-tag"});
+	EXPECT_EQ(collider.tagMask(), second.tagMask());
+	int hits = 0;
+	tree.query(collider.boundingBox(), {first.layerMask(), second.tagMask()}, [&](const spk::Geometry::BVH::Leaf &) {
+		++hits;
+		return true;
+	});
+	EXPECT_EQ(hits, 1);
+	collider.attach(&second);
+	EXPECT_TRUE(collider.layerMask().none());
+	first.setLayers({"collision-test-other"});
+	EXPECT_TRUE(collider.layerMask().none());
+	collider.attach(nullptr);
+	EXPECT_TRUE(collider.tagMask().none());
+}

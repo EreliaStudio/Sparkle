@@ -20,6 +20,7 @@ namespace spk
 	private:
 		OnEditionContractProvider _onEditionContractProvider;
 		Transform3D::OnEditionContract _transformEditionContract;
+		Entity::OnCategoryEditionContract _categoryEditionContract;
 
 	protected:
 		explicit Collider(const std::string &name = "Unnamed collider");

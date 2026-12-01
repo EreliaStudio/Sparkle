@@ -27,8 +27,16 @@ namespace spk
 		}
 
 		Transform3D::OnEditionContract nextContract;
+		Entity::OnCategoryEditionContract nextCategoryContract;
 		if (owner3D != nullptr)
 		{
+			nextCategoryContract = owner3D->subscribeToCategoryEdition([this](const Entity &entity) {
+				if (&entity == this->owner())
+				{
+					setCategoryMasks(entity.layerMask(), entity.tagMask());
+					_notifyEdition();
+				}
+			});
 			nextContract = owner3D->transform().subscribeToEdition([this](const Transform3D &transform) {
 				if (transform.owner() == this->owner())
 				{
@@ -39,6 +47,8 @@ namespace spk
 
 		Component3D::attach(owner3D);
 		_transformEditionContract = std::move(nextContract);
+		_categoryEditionContract = std::move(nextCategoryContract);
+		setCategoryMasks(owner3D == nullptr ? CategoryMask{} : owner3D->layerMask(), owner3D == nullptr ? CategoryMask{} : owner3D->tagMask());
 		_notifyEdition();
 	}
 

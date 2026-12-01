@@ -3,6 +3,10 @@
 #include <cstddef>
 #include <deque>
 #include <functional>
+#include <optional>
+#include <utility>
+
+#include "container/named_mask.hpp"
 
 #include "geometry/axis_aligned_box.hpp"
 
@@ -17,14 +21,26 @@ namespace spk::Geometry
 		class Branch;
 
 	public:
+		class Leaf;
+
+	public:
+		struct Filter
+		{
+			std::optional<CategoryMask> layers;
+			std::optional<CategoryMask> tags;
+		};
+
 		class Object
 		{
 		private:
 			friend class BVH;
 			friend class Branch;
+			friend class Leaf;
 
 			Branch *_parent = nullptr;
 			AxisAlignedBox _indexedBounds;
+			CategoryMask _layerMask;
+			CategoryMask _tagMask;
 			std::size_t _height = 0;
 
 		protected:
@@ -53,6 +69,10 @@ namespace spk::Geometry
 
 		public:
 			~Leaf() override;
+
+			void setCategoryMasks(CategoryMask layers, CategoryMask tags) noexcept;
+			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
+			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
 		};
 
 	private:
@@ -60,6 +80,7 @@ namespace spk::Geometry
 		{
 		private:
 			friend class BVH;
+			friend class Leaf;
 
 			Object *_left = nullptr;
 			Object *_right = nullptr;
@@ -114,6 +135,14 @@ namespace spk::Geometry
 		template <typename TVisitor>
 		bool query(const AxisAlignedBox &bounds, TVisitor &&visitor) const
 		{
+			return query(bounds, Filter{}, std::forward<TVisitor>(visitor));
+		}
+
+		// Each configured filter requires at least one shared bit.
+		// Both configured dimensions must match the same leaf.
+		template <typename TVisitor>
+		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
+		{
 			_validateBounds(bounds);
 			const Object *current = _root;
 			const Object *previous = nullptr;
@@ -122,7 +151,8 @@ namespace spk::Geometry
 				const Object *next = current->_parent;
 				if (previous == current->_parent)
 				{
-					if (current->_indexedBounds.overlaps(bounds))
+					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
+						(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
 					{
 						if (current->_height == 0)
 						{
