@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <stdexcept>
+
+#include "geometry/axis_aligned_box.hpp"
+#include "math/matrix.hpp"
+
+namespace spk::PrimitiveBounds
+{
+	[[nodiscard]] inline bool finite(const Vector3 &value) noexcept
+	{
+		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+	}
+
+	[[nodiscard]] inline float outward(double value, bool upper)
+	{
+		constexpr double limit = (std::numeric_limits<float>::max)();
+		if (!std::isfinite(value) || value < -limit || value > limit)
+		{
+			throw std::invalid_argument("Primitive collider bounds exceed the finite world coordinate range");
+		}
+		const float rounded = static_cast<float>(value);
+		if ((upper && rounded < value) || (!upper && rounded > value))
+		{
+			return std::nextafter(rounded, upper ? std::numeric_limits<float>::infinity() : -std::numeric_limits<float>::infinity());
+		}
+		return rounded;
+	}
+
+	template <typename TExtent>
+	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Matrix4x4 &matrix, const Vector3 &center, TExtent &&extent)
+	{
+		const auto coordinate = [&](std::size_t row, bool upper) {
+			const double transformedCenter = static_cast<double>(matrix[0][row]) * center.x +
+											 static_cast<double>(matrix[1][row]) * center.y +
+											 static_cast<double>(matrix[2][row]) * center.z +
+											 matrix[3][row];
+			const double halfExtent = extent(row);
+			return outward(transformedCenter + (upper ? halfExtent : -halfExtent), upper);
+		};
+		return {
+			{coordinate(0, false), coordinate(1, false), coordinate(2, false)},
+			{coordinate(0, true), coordinate(1, true), coordinate(2, true)}};
+	}
+}
