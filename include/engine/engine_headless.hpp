@@ -1,13 +1,16 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <typeinfo>
 #include <utility>
 
+#include "collision/collider.hpp"
 #include "engine/entity.hpp"
 #include "engine/system_collection.hpp"
 #include "math/rect2d.hpp"
@@ -26,6 +29,10 @@ namespace spk
 		using SystemCollection::registerSystem;
 		using SystemCollection::unregisterSystem;
 
+		friend class Collider;
+
+		// Outlives the root and its attachments during destruction.
+		Geometry::BVH _collisionBVH;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
@@ -62,6 +69,28 @@ namespace spk
 		}
 
 		void removeSystem(System &system);
+
+		// Includes inactive colliders. Queries expose only effectively active ones.
+		[[nodiscard]] std::size_t registeredColliderCount() const noexcept
+		{
+			return _collisionBVH.size();
+		}
+
+		// Visitors must not mutate the engine's spatial index.
+		template <typename TVisitor>
+		bool queryColliders(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
+		{
+			return queryColliders(bounds, Geometry::BVH::Filter{}, std::forward<TVisitor>(visitor));
+		}
+
+		template <typename TVisitor>
+		bool queryColliders(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
+		{
+			return _collisionBVH.query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
+				const auto &collider = static_cast<const Collider &>(leaf);
+				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
+			});
+		}
 
 		[[nodiscard]] Entity &root() noexcept;
 		[[nodiscard]] const Entity &root() const noexcept;

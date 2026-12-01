@@ -18,6 +18,11 @@ namespace spk::Geometry
 
 	BVH::Leaf::~Leaf()
 	{
+		detachFromBVH();
+	}
+
+	void BVH::Leaf::detachFromBVH() noexcept
+	{
 		if (_tree != nullptr)
 		{
 			_tree->_remove(*this);

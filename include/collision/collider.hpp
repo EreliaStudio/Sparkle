@@ -21,6 +21,11 @@ namespace spk
 		OnEditionContractProvider _onEditionContractProvider;
 		Transform3D::OnEditionContract _transformEditionContract;
 		Entity::OnCategoryEditionContract _categoryEditionContract;
+		LifeCycle::DestructionContract _ownerDestructionContract;
+		OnContextEditionContract _contextEditionContract;
+
+		void _onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext);
+		void _onOwnerDestruction();
 
 	protected:
 		explicit Collider(const std::string &name = "Unnamed collider");

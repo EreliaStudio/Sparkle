@@ -77,6 +77,9 @@ namespace spk::Geometry
 			// Call after a geometry edition. Detached leaves need no update.
 			void refreshBoundingBox();
 
+			// Release intrusive membership without sampling virtual geometry.
+			void detachFromBVH() noexcept;
+
 		public:
 			~Leaf() override;
 		};

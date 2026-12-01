@@ -1,5 +1,7 @@
 #include "collision/collider.hpp"
 
+#include "engine/engine_headless.hpp"
+
 #include <stdexcept>
 #include <utility>
 
@@ -8,9 +10,38 @@ namespace spk
 	Collider::Collider(const std::string &name) :
 		Component3D(name)
 	{
+		_contextEditionContract = subscribeToContextEdition([this](EngineHeadless *const &oldContext, EngineHeadless *const &newContext) {
+			_onContextEdition(oldContext, newContext);
+		});
 	}
 
 	Collider::~Collider() = default;
+
+	void Collider::_onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext)
+	{
+		// Context events run before context() is assigned. Never dereference
+		// the old context: intrusive membership is the source of truth.
+		if (oldContext != nullptr || newContext != nullptr)
+		{
+			detachFromBVH();
+		}
+		if (newContext != nullptr && Component::owner() != nullptr)
+		{
+			newContext->_collisionBVH.insert(*this);
+		}
+	}
+
+	void Collider::_onOwnerDestruction()
+	{
+		// The owner may already be in its Entity base destructor. Do not
+		// downcast it, sample geometry, or publish a geometry edition.
+		detachFromBVH();
+		_transformEditionContract.resign();
+		_categoryEditionContract.resign();
+		_ownerDestructionContract.resign();
+		Component3D::attach(nullptr);
+		refreshCategoryMasks();
+	}
 
 	CategoryMask Collider::getLayerMask() const noexcept
 	{
@@ -24,7 +55,7 @@ namespace spk
 
 	void Collider::attach(Entity *owner)
 	{
-		if (owner == this->owner())
+		if (owner == Component::owner())
 		{
 			return;
 		}
@@ -38,8 +69,12 @@ namespace spk
 
 		Transform3D::OnEditionContract nextContract;
 		Entity::OnCategoryEditionContract nextCategoryContract;
+		LifeCycle::DestructionContract nextDestructionContract;
 		if (owner3D != nullptr)
 		{
+			nextDestructionContract = owner3D->subscribeToDestruction([this]() {
+				_onOwnerDestruction();
+			});
 			nextCategoryContract = owner3D->subscribeToCategoryEdition([this](const Entity &entity) {
 				if (&entity == this->owner())
 				{
@@ -55,11 +90,23 @@ namespace spk
 			});
 		}
 
+		EngineHeadless *previousContext = context();
 		Component3D::attach(owner3D);
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
+		_ownerDestructionContract = std::move(nextDestructionContract);
 		refreshCategoryMasks();
-		_notifyEdition();
+
+		// Registration already sampled the new owner geometry. Same-context
+		// reattachment instead keeps the existing leaf and refreshes it.
+		if (context() != nullptr && previousContext != context())
+		{
+			_onEditionContractProvider.trigger(*this);
+		}
+		else
+		{
+			_notifyEdition();
+		}
 	}
 
 	void Collider::_notifyEdition()
