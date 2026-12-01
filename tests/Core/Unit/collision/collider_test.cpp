@@ -2,9 +2,9 @@
 
 #include <memory>
 #include <optional>
-#include <vector>
 #include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #include "collision/collider.hpp"
 #include "design_pattern/trait/updatable_trait.hpp"
@@ -743,4 +743,40 @@ TEST(ColliderTest, RepeatedContextCyclesWithLargePopulation)
 		second.removeEntity(&parent);
 		EXPECT_EQ(second.registeredColliderCount(), 0u);
 	}
+}
+
+TEST(ColliderTest, EngineDestroyedBeforeEntityAndOwnedCollider)
+{
+	spk::Entity3D entity("entity");
+	auto &collider = entity.addComponent<WorldCollider>();
+	{
+		spk::EngineHeadless engine;
+		engine.addEntity(&entity);
+		EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	}
+	EXPECT_EQ(entity.context(), nullptr);
+	EXPECT_EQ(collider.context(), nullptr);
+	EXPECT_EQ(collider.owner(), &entity);
+	spk::EngineHeadless next;
+	next.addEntity(&entity);
+	EXPECT_EQ(next.registeredColliderCount(), 1u);
+	entity.removeComponent(collider);
+	EXPECT_EQ(next.registeredColliderCount(), 0u);
+}
+
+TEST(ColliderTest, DestroyingParentDetachesSurvivingChildHierarchy)
+{
+	spk::EngineHeadless engine;
+	auto parent = std::make_unique<spk::Entity3D>("parent");
+	spk::Entity3D child("child", parent.get());
+	auto &collider = child.addComponent<WorldCollider>();
+	engine.addEntity(parent.get());
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	parent.reset();
+	EXPECT_EQ(child.parent(), nullptr);
+	EXPECT_EQ(child.context(), nullptr);
+	EXPECT_EQ(collider.context(), nullptr);
+	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	engine.addEntity(&child);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
 }
