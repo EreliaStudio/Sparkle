@@ -8,7 +8,6 @@
 
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
-
 #include "design_pattern/life_cycle.hpp"
 #include "design_pattern/trait/activable_trait.hpp"
 #include "design_pattern/trait/geometry_state_trait.hpp"
@@ -71,10 +70,22 @@ namespace spk
 
 		void setLayers(CategoryNames layers);
 		void setTags(CategoryNames tags);
-		[[nodiscard]] const CategoryNames &layers() const noexcept { return _layers; }
-		[[nodiscard]] const CategoryNames &tags() const noexcept { return _tags; }
-		[[nodiscard]] const CategoryMask &layerMask() const noexcept { return _layerMask; }
-		[[nodiscard]] const CategoryMask &tagMask() const noexcept { return _tagMask; }
+		[[nodiscard]] const CategoryNames &layers() const noexcept
+		{
+			return _layers;
+		}
+		[[nodiscard]] const CategoryNames &tags() const noexcept
+		{
+			return _tags;
+		}
+		[[nodiscard]] const CategoryMask &layerMask() const noexcept
+		{
+			return _layerMask;
+		}
+		[[nodiscard]] const CategoryMask &tagMask() const noexcept
+		{
+			return _tagMask;
+		}
 		[[nodiscard]] OnCategoryEditionContract subscribeToCategoryEdition(OnCategoryEditionCallback callback);
 
 		template <typename TComponentType, typename... TArgs>

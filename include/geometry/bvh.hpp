@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "container/named_mask.hpp"
-
 #include "geometry/axis_aligned_box.hpp"
 
 namespace spk::Geometry
@@ -23,7 +22,6 @@ namespace spk::Geometry
 	public:
 		class Leaf;
 
-	public:
 		struct Filter
 		{
 			std::optional<CategoryMask> layers;

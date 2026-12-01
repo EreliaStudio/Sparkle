@@ -190,3 +190,30 @@ TEST(ShadowMapContributorTest, TransformNotificationsRemainObservableForFutureSh
 	EXPECT_EQ(shadow.shadowMode(), Mode::Dynamic);
 	EXPECT_TRUE(contract.isValid());
 }
+
+TEST(ShadowMapContributorTest, EntityLayersAreInheritedUnlessExplicitlyOverridden)
+{
+	spk::Entity3D entity("caster");
+	auto &visual = entity.addComponent<spk::RenderingComponent3D>();
+	auto &shadow = entity.addComponent<Contributor>();
+	spk::EngineView::CaptureContext view;
+	entity.setLayers({"inherited-render-test"});
+	view.layers = spk::EngineView::Layers{"inherited-render-test"};
+	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_TRUE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
+	entity.setLayers({"changed-render-test"});
+	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_FALSE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
+	visual.setLayers({"inherited-render-test"});
+	shadow.setLayers({"inherited-render-test"});
+	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_TRUE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
+	visual.clearLayerOverride();
+	shadow.clearLayerOverride();
+	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	EXPECT_FALSE(view.isLayerMaskCompatible(shadow.effectiveLayerMask()));
+	view.layers = spk::EngineView::Layers{};
+	EXPECT_FALSE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+	view.layers.reset();
+	EXPECT_TRUE(view.isLayerMaskCompatible(visual.effectiveLayerMask()));
+}
