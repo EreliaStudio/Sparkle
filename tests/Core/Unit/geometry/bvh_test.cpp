@@ -965,3 +965,51 @@ TEST(BVHTest, InvalidLeafGeometryEditionPreservesPreviousIndex)
 	EXPECT_TRUE(collect(tree, at(0)).empty());
 	EXPECT_EQ(collect(tree, at(10)), (std::set<int>{1}));
 }
+
+TEST(BVHTest, NestedReadOnlyQueriesAndEarlyExitPreserveTraversal)
+{
+	Tree tree;
+	std::vector<std::unique_ptr<TestLeaf>> leaves;
+	const auto layer = spk::CategoryMask{}.set(3);
+	for (int i = 0; i < 256; ++i)
+	{
+		leaves.push_back(std::make_unique<TestLeaf>(at(0), i));
+		if (i % 2 == 0)
+		{
+			leaves.back()->editCategories(layer, {});
+		}
+		tree.insert(*leaves.back());
+	}
+	std::vector<const Tree::Leaf *> order;
+	EXPECT_TRUE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		order.push_back(&leaf);
+		return true;
+	}));
+	ASSERT_EQ(order.size(), leaves.size());
+
+	std::size_t visited = 0;
+	EXPECT_FALSE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		EXPECT_EQ(&leaf, order[visited]);
+		std::size_t nestedCount = 0;
+		EXPECT_TRUE(tree.query(at(0), {layer, std::nullopt}, [&](const Tree::Leaf &candidate) {
+			EXPECT_TRUE((candidate.layerMask() & layer).any());
+			++nestedCount;
+			return true;
+		}));
+		EXPECT_EQ(nestedCount, 128u);
+		++visited;
+		return visited < 17;
+	}));
+	EXPECT_EQ(visited, 17u);
+
+	EXPECT_THROW(tree.query(at(0), [](const Tree::Leaf &) -> bool {
+		throw std::runtime_error("visitor failure");
+	}), std::runtime_error);
+
+	std::vector<const Tree::Leaf *> repeated;
+	EXPECT_TRUE(tree.query(at(0), [&](const Tree::Leaf &leaf) {
+		repeated.push_back(&leaf);
+		return true;
+	}));
+	EXPECT_EQ(repeated, order);
+}
