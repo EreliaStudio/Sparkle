@@ -34,12 +34,12 @@ namespace spk::Geometry
 		}
 	}
 
-	const CategoryMask &BVH::Leaf::layerMask() const noexcept
+	const CategoryMask &BVH::Object::layerMask() const noexcept
 	{
 		return _layerMask;
 	}
 
-	const CategoryMask &BVH::Leaf::tagMask() const noexcept
+	const CategoryMask &BVH::Object::tagMask() const noexcept
 	{
 		return _tagMask;
 	}

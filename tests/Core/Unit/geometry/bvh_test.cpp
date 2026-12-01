@@ -758,3 +758,21 @@ TEST(BVHTest, RandomizedSpatialAndCategoryMutationsMatchBruteForce)
 		EXPECT_TRUE(tree.empty());
 	}
 }
+
+TEST(BVHTest, ObjectExposesLeafCategoryMasksByConstReference)
+{
+	TestLeaf leaf(at(0), 1);
+	const Tree::Object &object = leaf;
+	EXPECT_TRUE(object.layerMask().none());
+	EXPECT_TRUE(object.tagMask().none());
+	const auto layers = Mask{}.set(63);
+	const auto tags = Mask{}.set(127);
+	leaf.setCategoryMasks(layers, tags);
+	EXPECT_EQ(object.layerMask(), layers);
+	EXPECT_EQ(object.tagMask(), tags);
+	EXPECT_EQ(&object.layerMask(), &leaf.layerMask());
+	EXPECT_EQ(&object.tagMask(), &leaf.tagMask());
+	leaf.setCategoryMasks({}, {});
+	EXPECT_TRUE(object.layerMask().none());
+	EXPECT_TRUE(object.tagMask().none());
+}

@@ -53,6 +53,8 @@ namespace spk::Geometry
 			Object &operator=(Object &&) = delete;
 
 			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
+			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
+			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
 		};
 
 		class Leaf : public Object
@@ -69,8 +71,6 @@ namespace spk::Geometry
 			~Leaf() override;
 
 			void setCategoryMasks(CategoryMask layers, CategoryMask tags) noexcept;
-			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
-			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
 		};
 
 	private:
