@@ -5,6 +5,7 @@
 
 #include "container/json/object.hpp"
 #include "engine/engine_headless.hpp"
+#include "navigation/route_follower.hpp"
 #include "world/voxel/walking_graph_builder.hpp"
 
 TEST(VoxelWalkingGraphTest, FlatChunkRoutesAndEditInvalidation)
@@ -47,6 +48,31 @@ TEST(VoxelWalkingGraphTest, FlatChunkRoutesAndEditInvalidation)
 	ASSERT_TRUE(a);
 	ASSERT_TRUE(b);
 	EXPECT_EQ(product.graph.route(*a, *b).status, Builder::Graph::Status::Complete);
+	// Replay an actual voxel-derived route through the production motor.
+	// Use interior waypoints so the capsule never touches unknown coverage.
+	const auto start = product.graph.nearest({1.5, 1, 1.5}, 0.01);
+	const auto goal = product.graph.nearest({2.5, 1, 2.5}, 0.01);
+	ASSERT_TRUE(start);
+	ASSERT_TRUE(goal);
+	const auto route = product.graph.route(*start, *goal);
+	ASSERT_EQ(route.status, Builder::Graph::Status::Complete);
+	spk::Navigation::RouteFollower follower;
+	follower.setRoute(product.graph, route, {});
+	auto foot = product.graph.nodes()[*start].position;
+	spk::CharacterMotor::State state{0, true};
+	const auto scene = collision.capture();
+	for (int tick = 0; tick < 240 && follower.status() != spk::Navigation::RouteFollower::Status::Arrived; ++tick)
+	{
+		const auto velocity = follower.update(product.graph, foot, state.grounded, 1.0 / 60.0);
+		const auto motion = spk::CharacterMotor::step(scene, Builder::capsuleAt(foot, product.profile), product.profile.motor, {velocity, false}, state, 1.0 / 60.0);
+		ASSERT_EQ(motion.status, spk::CharacterMotor::Status::Complete);
+		foot += motion.displacement;
+		state = motion.state;
+	}
+	EXPECT_EQ(follower.status(), spk::Navigation::RouteFollower::Status::Arrived);
+	EXPECT_NEAR(foot.x, 2.5, 0.051);
+	EXPECT_NEAR(foot.z, 2.5, 0.051);
+	EXPECT_TRUE(state.grounded);
 	collection.at({0, 0, 0}).setVolume(spk::Voxel::Volume::Builder({4, 4, 4}).build());
 	EXPECT_FALSE(product.isCurrent(geometry));
 	const auto pending = Builder::build(geometry, collision, {{0, 0, 0}}, {});
