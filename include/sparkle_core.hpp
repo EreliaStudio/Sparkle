@@ -2,6 +2,7 @@
 
 #include "asset/factory.hpp"
 #include "asset/manager.hpp"
+#include "collision/collider.hpp"
 #include "concept.hpp"
 #include "container/byte_stream.hpp"
 #include "container/cached_data.hpp"

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
+#include <typeinfo>
 #include <utility>
 
 #include "engine/entity.hpp"
@@ -41,6 +43,14 @@ namespace spk
 			requires std::derived_from<TSystemType, System>
 		TSystemType &addSystem(TArgs &&...args)
 		{
+			for (const auto &existing : systems())
+			{
+				if (typeid(*existing) == typeid(TSystemType))
+				{
+					throw std::logic_error("An engine can only own one system of each concrete type");
+				}
+			}
+
 			std::unique_ptr<TSystemType> system =
 				std::make_unique<TSystemType>(std::forward<TArgs>(args)...);
 

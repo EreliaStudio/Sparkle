@@ -160,3 +160,71 @@ TEST(Transform3DTest, ZeroScaledAxisRejectsInverseButLeavesOtherCachedValuesUsab
 	EXPECT_NO_THROW((void)entity.transform().localModelMatrix());
 	EXPECT_NO_THROW((void)entity.transform().modelMatrix());
 }
+
+TEST(Transform3DTest, AncestorEditNotifiesEachDependentTransformWithFreshWorldCaches)
+{
+	spk::Entity3D parent("parent");
+	spk::Entity3D child("child", &parent);
+	spk::Entity3D grandchild("grandchild", &child);
+	spk::Entity3D unrelated("unrelated");
+	child.transform().place({2.0f, 0.0f, 0.0f});
+	grandchild.transform().place({3.0f, 0.0f, 0.0f});
+	EXPECT_EQ(grandchild.transform().position(spk::ReferenceFrame::World), spk::Vector3(5.0f, 0.0f, 0.0f));
+
+	int childCalls = 0;
+	int grandchildCalls = 0;
+	int unrelatedCalls = 0;
+	auto childContract = child.transform().subscribeToEdition([&](const spk::Transform3D &edited) {
+		++childCalls;
+		EXPECT_EQ(&edited, &child.transform());
+		EXPECT_EQ(edited.position(spk::ReferenceFrame::World), spk::Vector3(12.0f, 0.0f, 0.0f));
+		EXPECT_EQ(grandchild.transform().position(spk::ReferenceFrame::World), spk::Vector3(15.0f, 0.0f, 0.0f));
+	});
+	auto grandchildContract = grandchild.transform().subscribeToEdition([&](const spk::Transform3D &edited) {
+		++grandchildCalls;
+		EXPECT_EQ(&edited, &grandchild.transform());
+		EXPECT_EQ(edited.position(spk::ReferenceFrame::World), spk::Vector3(15.0f, 0.0f, 0.0f));
+	});
+	auto unrelatedContract = unrelated.transform().subscribeToEdition([&](const spk::Transform3D &) {
+		++unrelatedCalls;
+	});
+	parent.transform().place({10.0f, 0.0f, 0.0f});
+	parent.transform().place({10.0f, 0.0f, 0.0f});
+	EXPECT_EQ(childCalls, 1);
+	EXPECT_EQ(grandchildCalls, 1);
+	EXPECT_EQ(unrelatedCalls, 0);
+}
+
+TEST(Transform3DTest, ReparentingNotifiesDescendantsAndStopsFollowingOldParent)
+{
+	spk::Entity3D first("first");
+	spk::Entity3D second("second");
+	spk::Entity3D child("child", &first);
+	spk::Entity3D grandchild("grandchild", &child);
+	second.transform().place({10.0f, 0.0f, 0.0f});
+	int editions = 0;
+	auto contract = grandchild.transform().subscribeToEdition([&](const spk::Transform3D &) {
+		++editions;
+	});
+	child.setParent(second);
+	EXPECT_EQ(editions, 1);
+	EXPECT_EQ(grandchild.transform().position(spk::ReferenceFrame::World), spk::Vector3(10.0f, 0.0f, 0.0f));
+	first.transform().move({1.0f, 0.0f, 0.0f});
+	EXPECT_EQ(editions, 1);
+	second.transform().move({1.0f, 0.0f, 0.0f});
+	EXPECT_EQ(editions, 2);
+}
+
+TEST(Transform3DTest, NonSpatialParentBreaksTransformDependency)
+{
+	spk::Entity3D parent("parent");
+	spk::Entity intermediate("intermediate", &parent);
+	spk::Entity3D child("child", &intermediate);
+	int editions = 0;
+	auto contract = child.transform().subscribeToEdition([&](const spk::Transform3D &) {
+		++editions;
+	});
+	parent.transform().move({1.0f, 0.0f, 0.0f});
+	EXPECT_EQ(editions, 0);
+	EXPECT_EQ(child.transform().position(spk::ReferenceFrame::World), spk::Vector3(0.0f, 0.0f, 0.0f));
+}
