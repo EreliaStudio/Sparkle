@@ -39,7 +39,7 @@ def main():
         shutil.copyfile(log, args.build / "performance.log")
         lines = [
             line.strip() for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
-            if line.strip().startswith(("[Chunk", "[Directional", "[Biome world performance]"))
+            if line.strip().startswith(("[Chunk", "[Directional", "[Biome world performance]", "[BVH benchmark]"))
         ]
         if lines:
             report += ["Measured workload output (milliseconds as reported by each test):", "", "```text", *lines, "```", ""]
