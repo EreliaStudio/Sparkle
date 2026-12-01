@@ -111,7 +111,7 @@ namespace
 		TimeBudget{"unique_overlap_pairs", 1800, 3500, 22000, 100000},
 		TimeBudget{"dense_overlaps", 0, 0, 16000000, 16000000},
 		TimeBudget{"dense_filtered", 0, 0, 1600000, 1600000},
-		TimeBudget{"dense_first_overlap", 0, 0, 350, 350}
+		TimeBudget{"dense_first_overlap", 0, 0, 350, 350},
 	};
 
 	void expectTimeBudget(const std::string &name, std::size_t leaves, double mean, double p95)
@@ -332,7 +332,6 @@ namespace
 			});
 		}
 		measurements.report(name, leaves.size(), hits);
-
 	}
 
 	void measureScene(std::size_t count, bool clustered)
