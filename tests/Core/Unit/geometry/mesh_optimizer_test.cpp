@@ -3,10 +3,12 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 #include "geometry/bvh_mesh.hpp"
 #include "geometry/mesh_optimizer.hpp"
+#include "geometry/texture_mesh_3d.hpp"
 
 namespace
 {
@@ -102,7 +104,9 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 	EXPECT_EQ(optimized.indexCount() / 3, 12u);
 	EXPECT_EQ(optimized.vertexCount(), 8u);
 	EXPECT_DOUBLE_EQ(area(source), area(optimized));
-	const spk::BVHMesh original(source);
+	const spk::BVHMesh original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+		return position;
+	}));
 	const spk::BVHMesh reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 	EXPECT_FALSE(reduced.hasHierarchy());
@@ -187,7 +191,9 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 	const auto source = std::move(builder).build();
 	const auto optimized = Optimizer::optimize(source);
 	EXPECT_EQ(optimized.indexCount(), source.indexCount());
-	const spk::BVHMesh original(source);
+	const spk::BVHMesh original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+		return position;
+	}));
 	const spk::BVHMesh reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 }
@@ -202,4 +208,32 @@ TEST(MeshOptimizerTest, RejectsInvalidInputAndSupportsEmpty)
 	const auto a = nonfinite.addVertex({(std::numeric_limits<float>::infinity)(), 0, 0});
 	nonfinite.addTriangle(a, a, a);
 	EXPECT_THROW((void)Optimizer::optimize(std::move(nonfinite).build()), std::invalid_argument);
+}
+
+TEST(MeshOptimizerTest, ExtractsPositionsFromTexturedMesh)
+{
+	spk::TextureMesh3D::Builder builder;
+	for (int x = 0; x < 4; ++x)
+	{
+		const float u = static_cast<float>(x);
+		builder.addShape(
+			{{u, 0, 0}, {0, 0, 1}, {0, 0}},
+			{{u + 1, 0, 0}, {0, 0, 1}, {1, 0}},
+			{{u + 1, 1, 0}, {0, 0, 1}, {1, 1}},
+			{{u, 1, 0}, {0, 0, 1}, {0, 1}});
+	}
+	const auto source = std::move(builder).build();
+	std::size_t calls = 0;
+	const auto optimized = Optimizer::optimize(source, [&](const spk::Texture3DVertex &vertex) {
+		++calls;
+		return vertex.position;
+	});
+	static_assert(std::is_same_v<std::remove_cvref_t<decltype(optimized)>, spk::Geometry::Mesh>);
+	EXPECT_EQ(calls, source.vertexCount());
+	EXPECT_EQ(optimized.indexCount(), 6u);
+	EXPECT_EQ(optimized.vertexCount(), 4u);
+	EXPECT_EQ(source.indexCount(), 24u);
+	EXPECT_DOUBLE_EQ(area(optimized), 4.0);
+	const spk::BVHMesh bvh(optimized);
+	EXPECT_EQ(bvh.mesh().identifier(), optimized.identifier());
 }

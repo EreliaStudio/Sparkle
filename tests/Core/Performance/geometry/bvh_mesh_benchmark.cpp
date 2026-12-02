@@ -10,7 +10,7 @@
 
 TEST(BVHBenchmark, BVHMeshTraversalCrossover)
 {
-	using Mesh = spk::BVHMesh<spk::Geometry::Mesh>;
+	using Mesh = spk::BVHMesh;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Clock = std::chrono::steady_clock;
 

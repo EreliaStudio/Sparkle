@@ -7,11 +7,10 @@
 
 #include "geometry/bvh_mesh.hpp"
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_3d.hpp"
 
 namespace
 {
-	using Mesh = spk::BVHMesh<spk::Geometry::Mesh>;
+	using Mesh = spk::BVHMesh;
 	using Box = spk::Geometry::AxisAlignedBox;
 
 	spk::Geometry::Mesh makeTriangles(std::size_t count)
@@ -116,38 +115,12 @@ TEST(BVHMeshTest, RejectsMalformedGeometry)
 	EXPECT_THROW((void)Mesh(std::move(invalid).build()), std::invalid_argument);
 }
 
-TEST(BVHMeshTest, GenericMeshAndLeafCapacity)
+TEST(BVHMeshTest, RetainsSharedGeometry)
 {
-	using SmallLeaves = spk::BVHMesh<spk::Mesh3D, 1>;
-	using DefaultLeaves = spk::BVHMesh<spk::Mesh3D>;
-	static_assert(SmallLeaves::TrianglesPerLeaf == 1);
-	static_assert(DefaultLeaves::TrianglesPerLeaf == 8);
-	spk::Mesh3D::Builder builder;
-	for (int i = 0; i < 16; ++i)
-	{
-		const float x = static_cast<float>(i) * 2;
-		const auto a = builder.addVertex({{x, 0, 0}, {}});
-		const auto b = builder.addVertex({{x + 1, 0, 0}, {}});
-		const auto c = builder.addVertex({{x, 1, 0}, {}});
-		builder.addTriangle(a, b, c);
-	}
-	const auto mesh = std::move(builder).build();
-	const SmallLeaves small(mesh, SmallLeaves::Traversal::Hierarchy);
-	const DefaultLeaves large(mesh, DefaultLeaves::Traversal::Hierarchy);
-	EXPECT_EQ(small.mesh().identifier(), mesh.identifier());
-	EXPECT_EQ(large.mesh().identifier(), mesh.identifier());
-	EXPECT_GT(small.accelerationBytes(), large.accelerationBytes());
-	const Box bounds{{4, 0, 0}, {5, 1, 0}};
-	const auto verify = [&](const auto &indexed) {
-		std::size_t count = 0;
-		EXPECT_TRUE(indexed.query(bounds, [&](std::size_t id, const auto &triangle) {
-			EXPECT_EQ(id, 2u);
-			EXPECT_EQ(triangle[0], (spk::Vector3{4, 0, 0}));
-			++count;
-			return true;
-		}));
-		EXPECT_EQ(count, 1u);
-	};
-	verify(small);
-	verify(large);
+	const auto source = makeTriangles(128);
+	const Mesh indexed(source, Mesh::Traversal::Hierarchy);
+	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
+	EXPECT_EQ(&indexed.mesh().content(), &source.content());
+	EXPECT_EQ(indexed.triangleCount(), 128u);
+	EXPECT_EQ(collect(indexed, {{4, 0, 0}, {5, 1, 0}}), (std::set<std::size_t>{2}));
 }
