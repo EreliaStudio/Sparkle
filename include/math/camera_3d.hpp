@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "container/cached_data.hpp"
+#include "geometry/ray.hpp"
 #include "math/matrix.hpp"
+#include "math/rect2d.hpp"
 #include "math/vector3.hpp"
 
 namespace spk
@@ -51,5 +54,8 @@ namespace spk
 		[[nodiscard]] const Matrix4x4 &viewMatrix() const;
 		[[nodiscard]] const Matrix4x4 &projectionMatrix() const noexcept;
 		[[nodiscard]] Matrix4x4 viewProjectionMatrix() const;
+		// Pixel and viewport use the same top-left origin. The ray covers
+		// the visible near-to-far segment; pixels outside the viewport miss.
+		[[nodiscard]] std::optional<Geometry::Ray> ray(const Vector2Int &pixel, const Rect2D &viewport) const;
 	};
 }

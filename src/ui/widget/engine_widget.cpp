@@ -46,6 +46,15 @@ namespace spk
 		return _viewName;
 	}
 
+	std::optional<RaycastHit> EngineWidget::pick(const Vector2Int &localPixel, const Geometry::BVH::Filter &filter) const
+	{
+		if (_engine == nullptr || !_type.has(Type::Draw) || !_engine->viewOutput(_viewName))
+		{
+			return std::nullopt;
+		}
+		return _engine->view(_viewName).pick(localPixel, geometry().atOrigin(), filter);
+	}
+
 	void EngineWidget::setEngine(Engine *engine) noexcept
 	{
 		_engine = engine;

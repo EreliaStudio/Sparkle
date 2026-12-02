@@ -142,6 +142,36 @@ namespace spk
 		return _projectionMode == ProjectionMode::Perspective ? _perspective : _orthographic;
 	}
 
+	std::optional<Geometry::Ray> Camera3D::ray(const Vector2Int &pixel, const Rect2D &viewport) const
+	{
+		const double px = static_cast<double>(pixel.x) - viewport.anchor.x;
+		const double py = static_cast<double>(pixel.y) - viewport.anchor.y;
+		if (px < 0 || py < 0 || px >= viewport.size.x || py >= viewport.size.y)
+		{
+			return std::nullopt;
+		}
+		const double x = 2 * (px + 0.5) / viewport.size.x - 1;
+		const double y = 1 - 2 * (py + 0.5) / viewport.size.y;
+		const auto &p = projectionMatrix();
+		const auto rotationMatrix = Matrix4x4::rotation(_rotation);
+		const auto unproject = [&](double depth) {
+			const double z = _projectionMode == ProjectionMode::Perspective ? -static_cast<double>(p[3][2]) / (depth + p[2][2]) : (depth - p[3][2]) / p[2][2];
+			const double w = _projectionMode == ProjectionMode::Perspective ? -z : 1;
+			const double vx = (x * w - p[3][0]) / p[0][0];
+			const double vy = (y * w - p[3][1]) / p[1][1];
+			TVector3<double> world(_position);
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				world.data[i] += rotationMatrix[0][i] * vx + rotationMatrix[1][i] * vy + rotationMatrix[2][i] * z;
+			}
+			return world;
+		};
+		const auto nearPoint = unproject(-1);
+		const auto farPoint = unproject(1);
+		const auto delta = farPoint - nearPoint;
+		return Geometry::Ray(Vector3(nearPoint), Vector3(delta), delta.length());
+	}
+
 	Matrix4x4 Camera3D::viewProjectionMatrix() const
 	{
 		return _viewProjection.get();
