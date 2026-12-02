@@ -8,14 +8,12 @@
 
 #include "exception.hpp"
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/shadow_mesh.hpp"
 #include "mesh_test_utils.hpp"
 
 namespace
 {
 	using sparkle_test::makeSourceMesh;
 	using spk::Geometry::Mesh;
-	static_assert(std::is_same_v<spk::ShadowMap::Mesh, Mesh>);
 
 	constexpr float NaN = std::numeric_limits<float>::quiet_NaN();
 	constexpr float Infinity = std::numeric_limits<float>::infinity();

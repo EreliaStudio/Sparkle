@@ -8,7 +8,6 @@
 
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh.hpp"
-#include "geometry/shadow_mesh.hpp"
 #include "math/vector2.hpp"
 #include "math/vector3.hpp"
 #include "voxel/definition.hpp"

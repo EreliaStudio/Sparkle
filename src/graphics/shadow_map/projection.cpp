@@ -159,7 +159,7 @@ namespace spk::ShadowMap
 	}
 
 	std::array<Projection, Projection::CascadeCount> Projection::directionalCascades(
-		const Light::Selection::Entry &light, const Camera3D &camera, std::span<const CasterBounds> casters, std::size_t count, std::span<const Projection> previousProjections)
+		const Light::Selection::Entry &light, const Camera3D &camera, std::span<const spk::Geometry::AxisAlignedBox> casters, std::size_t count, std::span<const Projection> previousProjections)
 	{
 		if (light.type != Light::Selection::Type::Directional || light.shadowResolution == 0 || (count == 0 || count > CascadeCount))
 		{
@@ -180,7 +180,7 @@ namespace spk::ShadowMap
 		lightCamera.lookAt(direction, upFor(direction));
 		const auto view = lightCamera.viewMatrix();
 
-		const auto projectBounds = [](const CasterBounds &box, const Matrix4x4 &matrix) {
+		const auto projectBounds = [](const spk::Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix) {
 			const auto center = (box.minimum + box.maximum) * Vector3{0.5f, 0.5f, 0.5f};
 			const auto extent = (box.maximum - box.minimum) * Vector3{0.5f, 0.5f, 0.5f};
 			const auto p = matrix * Vector4(center, 1.0f);
@@ -190,9 +190,9 @@ namespace spk::ShadowMap
 			};
 			const Vector3 r{radius(0), radius(1), radius(2)};
 			const Vector3 c{p.x, p.y, p.z};
-			return CasterBounds{c - r, c + r};
+			return spk::Geometry::AxisAlignedBox{c - r, c + r};
 		};
-		std::vector<CasterBounds> lightBounds;
+		std::vector<spk::Geometry::AxisAlignedBox> lightBounds;
 		lightBounds.reserve(casters.size());
 		for (const auto &caster : casters)
 		{
@@ -279,7 +279,7 @@ namespace spk::ShadowMap
 		return result;
 	}
 
-	bool Projection::intersects(const CasterBounds &bounds) const
+	bool Projection::intersects(const spk::Geometry::AxisAlignedBox &bounds) const
 	{
 		// Conservative AABB vs. the orthographic directional clip volume.
 		const auto center = (bounds.minimum + bounds.maximum) * Vector3{0.5f, 0.5f, 0.5f};

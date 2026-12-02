@@ -54,19 +54,19 @@ namespace spk::ShadowMap
 
 		struct Caster
 		{
-			Mesh mesh;
+			spk::Geometry::Mesh mesh;
 			Matrix4x4 transform;
-			CasterBounds bounds;
+			spk::Geometry::AxisAlignedBox bounds;
 			std::uint64_t signature = 0;
 		};
 
-		[[nodiscard]] CasterBounds worldBounds(const Mesh &mesh, const Matrix4x4 &transform)
+		[[nodiscard]] spk::Geometry::AxisAlignedBox worldBounds(const spk::Geometry::Mesh &mesh, const Matrix4x4 &transform)
 		{
 			const auto &local = mesh.bounds();
 			const auto &lo = local.minimum;
 			const auto &hi = local.maximum;
 			const auto first = transform * Vector4(lo, 1.0f);
-			CasterBounds bounds{{first.x, first.y, first.z}, {first.x, first.y, first.z}};
+			spk::Geometry::AxisAlignedBox bounds{{first.x, first.y, first.z}, {first.x, first.y, first.z}};
 			for (std::size_t i = 1; i < 8; ++i)
 			{
 				const auto p = transform * Vector4{(i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z, 1};
@@ -276,7 +276,7 @@ namespace spk::ShadowMap
 				std::uintptr_t offset;
 				GLint baseVertex;
 			};
-			using SourceCollection = std::map<Key, const Mesh *>;
+			using SourceCollection = std::map<Key, const spk::Geometry::Mesh *>;
 			std::map<Key, Range> _ranges;
 			MeshBuffer _layout;
 			std::vector<GLsizei> _counts;
@@ -284,7 +284,7 @@ namespace spk::ShadowMap
 			std::vector<GLint> _baseVertices;
 			std::vector<Matrix4x4> _models;
 
-			[[nodiscard]] static Key _key(const Mesh &mesh)
+			[[nodiscard]] static Key _key(const spk::Geometry::Mesh &mesh)
 			{
 				return mesh.identifier();
 			}
@@ -328,7 +328,7 @@ namespace spk::ShadowMap
 
 			void _pack(const SourceCollection &sources)
 			{
-				Mesh::Builder builder;
+				spk::Geometry::Mesh::Builder builder;
 				std::map<Key, Range> ranges;
 				std::size_t indexOffset = 0;
 				for (const auto &[key, mesh] : sources)
@@ -705,7 +705,7 @@ void main()
 		Camera3D _camera;
 		bool _directionalCascades;
 		std::size_t _directionalCascadeCount;
-		std::vector<CasterBounds> _bounds;
+		std::vector<spk::Geometry::AxisAlignedBox> _bounds;
 		std::vector<Light::Selection::Entry> _lights;
 		std::vector<Caster> _staticCasters;
 		std::vector<Caster> _dynamicCasters;
@@ -1351,7 +1351,7 @@ void main()
 				if (!instance.mesh.empty())
 				{
 					const auto transform = base * instance.localTransform;
-					Caster caster{instance.mesh, transform, needsBounds ? worldBounds(instance.mesh, transform) : CasterBounds{}};
+					Caster caster{instance.mesh, transform, needsBounds ? worldBounds(instance.mesh, transform) : spk::Geometry::AxisAlignedBox{}};
 					caster.signature = casterSignature(caster);
 					destination.push_back(std::move(caster));
 				}

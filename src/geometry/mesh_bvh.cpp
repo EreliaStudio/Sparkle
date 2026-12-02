@@ -58,9 +58,6 @@ namespace spk::Geometry
 		if (buildHierarchy)
 		{
 			boxes.reserve(count);
-		}
-		if (buildHierarchy)
-		{
 			for (std::size_t i = 0; i < count; ++i)
 			{
 				boxes.push_back(_triangleBounds(_triangle(mesh, i)));
