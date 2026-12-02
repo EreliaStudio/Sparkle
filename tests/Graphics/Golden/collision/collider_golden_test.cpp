@@ -12,11 +12,13 @@
 
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/shadow_mesh.hpp"
 #include "light/directional.hpp"
+#include "model3d/animator.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -366,3 +368,250 @@ INSTANTIATE_TEST_SUITE_P(
 	[](const ::testing::TestParamInfo<Scenario> &info) {
 		return info.param.name;
 	});
+
+namespace
+{
+	using spk::Model3D::Animation;
+	using spk::Model3D::Animator;
+	using spk::Model3D::Blueprint;
+	using spk::Model3D::ObjectHeadless;
+
+	void saveColliderGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
+	{
+		const auto expected = sparkle_test::expectedImagesDirectory() / Category / (name + "_expected.gif");
+		const auto actual = sparkle_test::freshResultFilePath(Category, name + "_actual.gif");
+		const auto diagnostics = sparkle_test::resultsDirectory() / Category / (name + "_frames");
+		sparkle_test::GifComparisonOptions options;
+		options.image.rgbTolerance = 24;
+		options.image.alphaTolerance = 8;
+		options.maximumDifferentPixelsPerFrame = 150;
+		options.frameDelayMs = 80;
+		if (!std::filesystem::exists(expected))
+		{
+			sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
+			ADD_FAILURE() << "Missing approved collider golden: " << expected << "; actual: " << actual;
+		}
+		else
+		{
+			const auto comparison = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
+			EXPECT_EQ(comparison.expectedFrames, comparison.actualFrames);
+			EXPECT_TRUE(comparison.matches) << "Collider golden mismatch: " << actual;
+		}
+		sparkle_test::OpenGLTestContext::instance().reset();
+	}
+
+	class VisualElement final : public Blueprint::Element
+	{
+	public:
+		Mesh3D mesh;
+
+		VisualElement(std::string name, Mesh3D visual) :
+			Element(std::move(name)),
+			mesh(std::move(visual))
+		{
+		}
+	};
+
+	Blueprint articulatedCharacter()
+	{
+		Blueprint::Builder builder;
+		auto &torso = builder.setRoot<VisualElement>("torso", spk::Primitive3D::boxMesh({}, {1, 2, 1}));
+		torso.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
+		torso.addAttachmentPoint("shoulder", {0.5f, 0.75f, 0});
+		auto &arm = torso.attach<VisualElement>("shoulder", "arm", spk::Primitive3D::boxMesh({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
+		arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -0.5f, 0}, {0.2f, 1, 0.2f}});
+		arm.addAttachmentPoint("wrist", {0, -1, 0});
+		auto &hand = arm.attach<VisualElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
+		hand.addCollisionGeometry(spk::CollisionGeometry::Sphere{{0, -0.15f, 0}, 0.15f});
+		return builder.build();
+	}
+
+	void appendVisual(Mesh3D::Builder &builder, const ObjectHeadless::ElementNode &node)
+	{
+		const auto &mesh = static_cast<const VisualElement &>(node.definition()).mesh;
+		const auto &matrix = node.globalTransform();
+		const auto first = builder.addGeneratedVertices(mesh.vertexCount(), [&](std::size_t index) {
+			const auto &vertex = mesh.vertices()[index];
+			const auto p = matrix * spk::Vector4{vertex.position.x, vertex.position.y, vertex.position.z, 1};
+			const auto n = matrix * spk::Vector4{vertex.normal.x, vertex.normal.y, vertex.normal.z, 0};
+			return spk::Mesh3DVertex{{p.x, p.y, p.z}, {n.x, n.y, n.z}};
+		});
+		for (auto index : mesh.indices())
+		{
+			builder.addIndex(first + index);
+		}
+	}
+
+	Body createCharacter(const ObjectHeadless &model, const Vector3 &position, const Vector3 &rotation = {})
+	{
+		auto entity = std::make_unique<spk::Entity3D>("Articulated collision preview");
+		entity->transform().place(position);
+		entity->transform().setEulerRotation(rotation);
+		auto &collider = entity->addComponent<spk::Model3DCollider>();
+		collider.bind(&model);
+		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>("torso and arm");
+		return {{Shape::Box, position, position, true}, std::move(entity), &collider, &renderer};
+	}
+
+	// Visual geometry is independent of the collision geometry and is sampled
+	// from the same model pose, without using collider bounds to place meshes.
+	void refreshCharacter(const ObjectHeadless &model, Body &body, spk::ColorMesh3DRenderer &handRenderer, bool handContact)
+	{
+		Mesh3D::Builder mesh;
+		appendVisual(mesh, model.element("torso"));
+		appendVisual(mesh, model.element("arm"));
+		body.renderer->bind(std::move(mesh).build());
+		Mesh3D::Builder hand;
+		appendVisual(hand, model.element("hand"));
+		handRenderer.bind(std::move(hand).build());
+		handRenderer.setColor(handContact ? Orange : Blue);
+	}
+
+	spk::Geometry::AxisAlignedBox handBounds(const ObjectHeadless &model, const Body &body)
+	{
+		const auto &hand = model.element("hand");
+		return static_cast<const spk::Model3DCollider &>(*body.collider).geometryBoundingBox(hand, hand.definition().collisionGeometries().front());
+	}
+
+	Animation armMotion(float from, float to)
+	{
+		Animation::Builder builder;
+		builder.addStep({.time = 0.0f, .articulations = {{"torso", "shoulder", spk::Quaternion::fromEuler({0, 0, from})}}});
+		builder.addStep({.time = 1.0f, .articulations = {{"torso", "shoulder", spk::Quaternion::fromEuler({0, 0, to})}}});
+		return builder.build();
+	}
+
+	Animator armAnimator(ObjectHeadless &model)
+	{
+		auto animator = Animator::Builder().addAnimation("raise", armMotion(0, 90)).addAnimation("lower", armMotion(90, 0)).build();
+		animator.bind(model);
+		return animator;
+	}
+}
+
+TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
+{
+	spk::Engine engine;
+	std::vector<Body> bodies;
+	bodies.push_back(createBody({Shape::Box, {}, {}, true, {}, {3.0f, 0.3f, 0.5f}}));
+	bodies.push_back(createBody({Shape::Sphere, {1.65f, -0.5f, 0}}));
+	for (const auto &body : bodies)
+	{
+		engine.addEntity(body.entity.get());
+	}
+	ColliderPreviewRenderer renderer(engine);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		const float angle = 90.0f * static_cast<float>((std::min)(frame, 16)) / 16.0f;
+		bodies[0].entity->transform().setEulerRotation({0, 0, angle});
+		const auto contacts = queryContacts(engine, bodies);
+		if (frame == 0 || frame == 16 || frame == 31)
+		{
+			EXPECT_EQ(contacts[0], frame == 0 ? Contact::BroadPhase : Contact::None);
+		}
+		frames.push_back(renderer.capture(bodies, contacts));
+	}
+	saveColliderGolden("EntityRotationLongBoxVsSphere", frames);
+}
+
+TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
+{
+	ObjectHeadless model(articulatedCharacter());
+	auto animator = armAnimator(model);
+	spk::Engine engine;
+	std::vector<Body> bodies;
+	bodies.push_back(createCharacter(model, {}));
+	auto &hand = bodies[0].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
+	bodies.push_back(createBody({Shape::Box, {1.95f, 0.75f, 0}, {}, false, {}, {0.4f, 2.0f, 1.0f}}));
+	for (const auto &body : bodies)
+	{
+		engine.addEntity(body.entity.get());
+	}
+	ColliderPreviewRenderer renderer(engine);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	animator.play("raise");
+	for (int frame = 0; frame <= 32; ++frame)
+	{
+		if (frame == 17)
+		{
+			animator.play("lower");
+		}
+		if (frame > 0)
+		{
+			animator.update(1.0f / 16.0f);
+		}
+		const auto contacts = queryContacts(engine, bodies);
+		const bool handContact = handBounds(model, bodies[0]).overlaps(bodies[1].collider->boundingBox());
+		if (frame == 0 || frame == 16 || frame == 32)
+		{
+			EXPECT_EQ(handContact, frame == 16);
+			EXPECT_EQ(contacts[0], frame == 16 ? Contact::BroadPhase : Contact::None);
+		}
+		refreshCharacter(model, bodies[0], hand, handContact);
+		frames.push_back(renderer.capture(bodies, contacts));
+	}
+	saveColliderGolden("ArticulatedHandVsWall", frames);
+}
+
+TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstModel)
+{
+	ObjectHeadless first(articulatedCharacter());
+	ObjectHeadless second(articulatedCharacter());
+	auto firstAnimator = armAnimator(first);
+	auto secondAnimator = armAnimator(second);
+	spk::Engine engine;
+	std::vector<Body> bodies;
+	bodies.push_back(createCharacter(first, {-1.75f, 0, 0}));
+	bodies.push_back(createCharacter(second, {1.75f, 0, 0}, {0, 180, 0}));
+	auto &firstHand = bodies[0].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
+	auto &secondHand = bodies[1].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
+	for (const auto &body : bodies)
+	{
+		engine.addEntity(body.entity.get());
+	}
+	ColliderPreviewRenderer renderer(engine);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	firstAnimator.play("raise");
+	int firstEditions = 0;
+	auto contract = bodies[0].collider->subscribeToEdition([&](const spk::Collider &) {
+		++firstEditions;
+	});
+	for (int frame = 0; frame <= 52; ++frame)
+	{
+		if (frame > 0 && frame <= 16)
+		{
+			firstAnimator.update(1.0f / 16.0f);
+		}
+		if (frame == 20)
+		{
+			EXPECT_FALSE(firstAnimator.playing("raise"));
+			firstEditions = 0;
+			secondAnimator.play("raise");
+		}
+		if (frame == 37)
+		{
+			secondAnimator.play("lower");
+		}
+		if (frame > 20)
+		{
+			secondAnimator.update(1.0f / 16.0f);
+		}
+		const auto contacts = queryContacts(engine, bodies);
+		const bool handContact = handBounds(first, bodies[0]).overlaps(handBounds(second, bodies[1]));
+		if (frame == 0 || frame == 16 || frame == 36 || frame == 52)
+		{
+			EXPECT_EQ(handContact, frame == 36);
+			EXPECT_EQ(contacts[0], frame == 36 ? Contact::BroadPhase : Contact::None);
+			EXPECT_EQ(contacts[1], contacts[0]);
+		}
+		if (frame >= 20)
+		{
+			EXPECT_EQ(firstEditions, 0);
+		}
+		refreshCharacter(first, bodies[0], firstHand, handContact);
+		refreshCharacter(second, bodies[1], secondHand, handContact);
+		frames.push_back(renderer.capture(bodies, contacts));
+	}
+	saveColliderGolden("SequentialArticulatedHandContact", frames);
+}

@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "model3d/object.hpp"
+#include "collision/model_3d_collider.hpp"
+#include "rendering/engine/model_3d_renderer.hpp"
 
 namespace
 {
@@ -311,3 +313,24 @@ namespace
 
 static_assert(spk::Model3D::ObjectGraphics<TrackedGraphics>);
 static_assert(!spk::Model3D::ObjectGraphics<MissingSnapshotMethod>);
+
+TEST(ObjectTest, RendererAndColliderBorrowTheSameConstModel)
+{
+	TrackedGraphics::reset();
+	Renderable character(characterBlueprint());
+	spk::Entity3D entity("character");
+	auto &renderer = entity.addComponent<spk::Model3DRenderer<TrackedGraphics>>();
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	renderer.bind(&character);
+	collider.bind(&character);
+	EXPECT_EQ(renderer.model(), &character);
+	EXPECT_EQ(collider.model(), &character);
+	const Renderable &readOnly = character;
+	spk::RenderSnapshot::Builder builder;
+	readOnly.buildRenderSnapshot(builder);
+	EXPECT_EQ(readOnly.graphicsCount(), 2u);
+	renderer.bind(nullptr);
+	collider.bind(nullptr);
+	EXPECT_EQ(renderer.model(), nullptr);
+	EXPECT_EQ(collider.model(), nullptr);
+}
