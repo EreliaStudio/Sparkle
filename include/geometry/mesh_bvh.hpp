@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -107,10 +106,6 @@ namespace spk::Geometry
 		[[nodiscard]] const Mesh &mesh() const noexcept;
 
 		[[nodiscard]] std::size_t triangleCount() const noexcept;
-
-		[[nodiscard]] bool hasHierarchy() const noexcept;
-
-		[[nodiscard]] std::size_t accelerationBytes() const noexcept;
 
 		[[nodiscard]] const AxisAlignedBox &boundingBox() const;
 

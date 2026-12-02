@@ -115,7 +115,7 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 	}));
 	const auto reduced = buildIndex(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
-	EXPECT_FALSE(reduced.hasHierarchy());
+	EXPECT_EQ(reduced.triangleCount(), 12u);
 }
 
 TEST(MeshOptimizerTest, SlopedPlaneKeepsExactSurface)

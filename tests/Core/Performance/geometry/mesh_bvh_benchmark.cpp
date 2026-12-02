@@ -64,9 +64,9 @@ TEST(BVHBenchmark, MeshBVHTraversalCrossover)
 			EXPECT_EQ(hits, expected);
 			EXPECT_EQ(hits, queries.size());
 			std::cout << "[MeshBVH benchmark] triangles=" << count
-					  << " mode=" << (mesh.hasHierarchy() ? "hierarchy" : "direct")
+					  << " mode=" << (mode == Mesh::Traversal::Hierarchy ? "hierarchy" : "direct")
 					  << " build_ns=" << buildNs << " query_ns=" << queryNs
-					  << " acceleration_bytes=" << mesh.accelerationBytes() << " hits=" << hits << '\n';
+					  << " hits=" << hits << '\n';
 		}
 	}
 }
@@ -108,8 +108,7 @@ TEST(BVHBenchmark, MeshBVHLeafCapacity)
 		}
 		const double queryNs = std::chrono::duration<double, std::nano>(Clock::now() - queryStart).count() / 4096;
 		EXPECT_EQ(hits, 4096u);
-		std::cout << "[MeshBVH leaf benchmark] capacity=" << capacity << " build_ns=" << buildNs << " query_ns=" << queryNs
-				  << " acceleration_bytes=" << mesh.accelerationBytes() << '\n';
+		std::cout << "[MeshBVH leaf benchmark] capacity=" << capacity << " build_ns=" << buildNs << " query_ns=" << queryNs << '\n';
 	}
 }
 
@@ -185,9 +184,6 @@ namespace
 		};
 		const auto index = build();
 		const Box full = index.boundingBox();
-		ASSERT_TRUE(index.hasHierarchy());
-		std::cout << "[MeshBVH stress memory] triangles=" << budget.triangles << " dense=" << dense
-				  << " acceleration_bytes=" << index.accelerationBytes() << '\n';
 		measureMeshStress(dense ? "dense_build" : "build", budget.triangles, 1, budget.buildNs, [&](std::size_t) {
 			const auto result = build();
 			EXPECT_EQ(result.triangleCount(), budget.triangles);

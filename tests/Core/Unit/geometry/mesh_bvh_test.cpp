@@ -53,20 +53,17 @@ namespace
 	}
 }
 
-TEST(MeshBVHTest, EmptyAndSmallMeshesDoNotAllocateHierarchy)
+TEST(MeshBVHTest, EmptyAndSmallMeshesReturnExpectedCandidates)
 {
 	const auto empty = buildIndex(spk::Geometry::Mesh{});
 	EXPECT_EQ(empty.triangleCount(), 0u);
-	EXPECT_FALSE(empty.hasHierarchy());
 	EXPECT_TRUE(collect(empty, {{0, 0, 0}, {1, 1, 1}}).empty());
 
 	const auto small = buildIndex(makeTriangles(8));
-	EXPECT_FALSE(small.hasHierarchy());
-	EXPECT_EQ(small.accelerationBytes(), 0u);
+	EXPECT_EQ(collect(small, small.boundingBox()).size(), 8u);
 
 	const auto large = buildIndex(makeTriangles(64));
-	EXPECT_TRUE(large.hasHierarchy());
-	EXPECT_GT(large.accelerationBytes(), 0u);
+	EXPECT_EQ(collect(large, large.boundingBox()).size(), 64u);
 }
 
 TEST(MeshBVHTest, TraversalMatchesIndependentGridOracle)
@@ -166,7 +163,6 @@ TEST(MeshBVHTest, BuilderRequiresMeshAndIsConsumedOnSuccessfulBuild)
 	builder.setMesh(source);
 	builder.setTraversal(Mesh::Traversal::Hierarchy);
 	const auto indexed = std::move(builder).build();
-	EXPECT_TRUE(indexed.hasHierarchy());
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
 	EXPECT_THROW(builder.setMesh(source), std::logic_error);
 	EXPECT_THROW(builder.setTraversal(Mesh::Traversal::Direct), std::logic_error);
@@ -183,15 +179,12 @@ TEST(MeshBVHTest, BuilderCanReplaceMeshBeforeBuild)
 	const auto indexed = std::move(builder).build();
 	EXPECT_EQ(indexed.triangleCount(), 8u);
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
-	EXPECT_FALSE(indexed.hasHierarchy());
 }
 
 TEST(MeshBVHTest, ConfigurableTrianglePerLeafPreservesQueryResults)
 {
 	const auto source = makeTriangles(128);
 	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
-	const auto automatic = buildIndex(source, Mesh::Traversal::Hierarchy);
-	std::size_t previousBytes = (std::numeric_limits<std::size_t>::max)();
 	for (const std::size_t capacity : {1u, 2u, 4u, 8u, 16u, 32u, 128u, 256u})
 	{
 		Mesh::Builder builder;
@@ -199,13 +192,6 @@ TEST(MeshBVHTest, ConfigurableTrianglePerLeafPreservesQueryResults)
 		builder.setTraversal(Mesh::Traversal::Hierarchy);
 		builder.setTrianglePerLeaf(capacity);
 		const auto tree = std::move(builder).build();
-		EXPECT_TRUE(tree.hasHierarchy());
-		EXPECT_LE(tree.accelerationBytes(), previousBytes);
-		if (capacity == 8)
-		{
-			EXPECT_EQ(tree.accelerationBytes(), automatic.accelerationBytes());
-		}
-		previousBytes = tree.accelerationBytes();
 		EXPECT_EQ(tree.boundingBox(), direct.boundingBox());
 		for (int x = -1; x < 65; ++x)
 		{
@@ -224,7 +210,7 @@ TEST(MeshBVHTest, ZeroTrianglePerLeafIsRejected)
 	builder.setMesh(makeTriangles(128));
 	builder.setTrianglePerLeaf(4);
 	const auto tree = std::move(builder).build();
-	EXPECT_TRUE(tree.hasHierarchy());
+	EXPECT_EQ(collect(tree, tree.boundingBox()).size(), 128u);
 }
 
 TEST(MeshBVHTest, QueryRetainsOriginalSnapshotWhenReplacedByVisitor)

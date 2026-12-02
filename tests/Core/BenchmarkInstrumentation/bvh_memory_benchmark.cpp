@@ -16,6 +16,8 @@
 #include "collision/collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "geometry/bvh.hpp"
+#include "geometry/geometric_mesh.hpp"
+#include "geometry/mesh_bvh.hpp"
 
 namespace
 {
@@ -485,4 +487,67 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 	}
 	EXPECT_EQ(engine.registeredColliderCount(), 0u);
 	std::cout << "[Collider lifecycle memory] removal | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
+}
+
+TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
+{
+	using Index = spk::Geometry::MeshBVH;
+	for (const std::size_t count : {8u, 32u, 64u, 4096u, 100000u})
+	{
+		spk::Geometry::Mesh::Builder geometryBuilder;
+		geometryBuilder.reserve(count * 3, count * 3);
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const float x = static_cast<float>(i % 512) * 2;
+			const float y = static_cast<float>(i / 512) * 2;
+			const auto a = geometryBuilder.addVertex({x, y, 0});
+			const auto b = geometryBuilder.addVertex({x + 1, y, 0});
+			const auto c = geometryBuilder.addVertex({x, y + 1, 0});
+			geometryBuilder.addTriangle(a, b, c);
+		}
+		const auto geometry = std::move(geometryBuilder).build();
+		const Box bounds = geometry.bounds();
+		for (const auto traversal : {Index::Traversal::Automatic, Index::Traversal::Direct, Index::Traversal::Hierarchy})
+		{
+			for (const std::size_t capacity : {2u, 4u, 8u, 16u, 32u})
+			{
+				ASSERT_EQ(counters.live, 0u);
+				std::optional<Index> index;
+				std::optional<Index> copy;
+				{
+					Tracking tracking;
+					Index::Builder builder;
+					builder.setMesh(geometry);
+					builder.setTraversal(traversal);
+					builder.setTrianglePerLeaf(capacity);
+					index.emplace(std::move(builder).build());
+				}
+				const auto build = counters;
+				std::cout << "[MeshBVH memory] triangles=" << count << " traversal=" << static_cast<int>(traversal)
+						  << " capacity=" << capacity << " retained_bytes=" << build.live << " peak_bytes=" << build.peak
+						  << " allocations=" << build.allocations << '\n';
+				EXPECT_EQ(build.live + build.freedBytes, build.allocatedBytes);
+				{
+					Tracking tracking;
+					copy.emplace(*index);
+					index.reset();
+				}
+				EXPECT_EQ(counters.live, build.live);
+				EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
+				std::size_t hits = 0;
+				{
+					Tracking tracking;
+					copy->query(bounds, [&](std::size_t, const Index::Triangle &) {
+						++hits;
+						return true;
+					});
+				}
+				EXPECT_EQ(hits, count);
+				std::cout << "[MeshBVH memory query] allocations=" << counters.allocations << " allocated_bytes=" << counters.allocatedBytes << '\n';
+				EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
+				copy.reset();
+				EXPECT_EQ(counters.live, 0u);
+			}
+		}
+	}
 }

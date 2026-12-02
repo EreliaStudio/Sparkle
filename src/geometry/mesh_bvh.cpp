@@ -130,16 +130,6 @@ namespace spk::Geometry
 		return _data->mesh.indexCount() / 3;
 	}
 
-	bool MeshBVH::hasHierarchy() const noexcept
-	{
-		return !_data->nodes.empty();
-	}
-
-	std::size_t MeshBVH::accelerationBytes() const noexcept
-	{
-		return _data->nodes.capacity() * sizeof(Node) + _data->order.capacity() * sizeof(std::size_t);
-	}
-
 	const AxisAlignedBox &MeshBVH::boundingBox() const
 	{
 		return _data->mesh.bounds();
