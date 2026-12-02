@@ -5,12 +5,12 @@
 #include <set>
 #include <utility>
 
-#include "geometry/bvh_mesh.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 
 namespace
 {
-	using Mesh = spk::BVHMesh;
+	using Mesh = spk::Geometry::MeshBVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 
 	spk::Geometry::Mesh makeTriangles(std::size_t count)
@@ -39,23 +39,23 @@ namespace
 	}
 }
 
-TEST(BVHMeshTest, EmptyAndSmallMeshesDoNotAllocateHierarchy)
+TEST(MeshBVHTest, EmptyAndSmallMeshesDoNotAllocateHierarchy)
 {
 	const Mesh empty(spk::Geometry::Mesh{});
 	EXPECT_EQ(empty.triangleCount(), 0u);
 	EXPECT_FALSE(empty.hasHierarchy());
 	EXPECT_TRUE(collect(empty, {{0, 0, 0}, {1, 1, 1}}).empty());
 
-	const Mesh small(makeTriangles(Mesh::DirectThreshold));
+	const Mesh small(makeTriangles(8));
 	EXPECT_FALSE(small.hasHierarchy());
 	EXPECT_EQ(small.accelerationBytes(), 0u);
 
-	const Mesh large(makeTriangles(Mesh::DirectThreshold + 1));
+	const Mesh large(makeTriangles(64));
 	EXPECT_TRUE(large.hasHierarchy());
 	EXPECT_GT(large.accelerationBytes(), 0u);
 }
 
-TEST(BVHMeshTest, TraversalMatchesIndependentGridOracle)
+TEST(MeshBVHTest, TraversalMatchesIndependentGridOracle)
 {
 	const auto source = makeTriangles(1024);
 	const Mesh direct(source, Mesh::Traversal::Direct);
@@ -82,7 +82,7 @@ TEST(BVHMeshTest, TraversalMatchesIndependentGridOracle)
 	}
 }
 
-TEST(BVHMeshTest, ClosedBoundsAndEarlyTermination)
+TEST(MeshBVHTest, ClosedBoundsAndEarlyTermination)
 {
 	for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
 	{
@@ -102,7 +102,7 @@ TEST(BVHMeshTest, ClosedBoundsAndEarlyTermination)
 	}
 }
 
-TEST(BVHMeshTest, RejectsMalformedGeometry)
+TEST(MeshBVHTest, RejectsMalformedGeometry)
 {
 	spk::Geometry::Mesh::Builder incomplete;
 	const auto a = incomplete.addVertex({0, 0, 0});
@@ -115,7 +115,7 @@ TEST(BVHMeshTest, RejectsMalformedGeometry)
 	EXPECT_THROW((void)Mesh(std::move(invalid).build()), std::invalid_argument);
 }
 
-TEST(BVHMeshTest, RetainsSharedGeometry)
+TEST(MeshBVHTest, RetainsSharedGeometry)
 {
 	const auto source = makeTriangles(128);
 	const Mesh indexed(source, Mesh::Traversal::Hierarchy);
@@ -123,4 +123,23 @@ TEST(BVHMeshTest, RetainsSharedGeometry)
 	EXPECT_EQ(&indexed.mesh().content(), &source.content());
 	EXPECT_EQ(indexed.triangleCount(), 128u);
 	EXPECT_EQ(collect(indexed, {{4, 0, 0}, {5, 1, 0}}), (std::set<std::size_t>{2}));
+}
+
+TEST(MeshBVHTest, CopiesRetainImmutableIndexAcrossMeshReplacement)
+{
+	auto source = makeTriangles(128);
+	Mesh indexed(source, Mesh::Traversal::Hierarchy);
+	const auto copy = indexed;
+	EXPECT_EQ(&indexed.mesh(), &copy.mesh());
+	EXPECT_EQ(&indexed.boundingBox(), &copy.boundingBox());
+	const auto *vertices = copy.mesh().vertices().data();
+	const auto oldIdentifier = copy.mesh().identifier();
+	source = makeTriangles(8);
+	indexed = Mesh(source);
+	EXPECT_EQ(copy.mesh().identifier(), oldIdentifier);
+	EXPECT_EQ(copy.mesh().vertices().data(), vertices);
+	EXPECT_EQ(copy.triangleCount(), 128u);
+	EXPECT_EQ(indexed.triangleCount(), 8u);
+	EXPECT_NE(indexed.mesh().identifier(), oldIdentifier);
+	EXPECT_EQ(collect(copy, {{4, 0, 0}, {5, 1, 0}}), (std::set<std::size_t>{2}));
 }

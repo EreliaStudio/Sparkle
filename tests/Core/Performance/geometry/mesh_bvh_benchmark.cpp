@@ -5,12 +5,12 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/bvh_mesh.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 
-TEST(BVHBenchmark, BVHMeshTraversalCrossover)
+TEST(BVHBenchmark, MeshBVHTraversalCrossover)
 {
-	using Mesh = spk::BVHMesh;
+	using Mesh = spk::Geometry::MeshBVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Clock = std::chrono::steady_clock;
 
@@ -57,7 +57,7 @@ TEST(BVHBenchmark, BVHMeshTraversalCrossover)
 			}
 			EXPECT_EQ(hits, expected);
 			EXPECT_EQ(hits, queries.size());
-			std::cout << "[BVHMesh benchmark] triangles=" << count
+			std::cout << "[MeshBVH benchmark] triangles=" << count
 					  << " mode=" << (mesh.hasHierarchy() ? "hierarchy" : "direct")
 					  << " build_ns=" << buildNs << " query_ns=" << queryNs
 					  << " acceleration_bytes=" << mesh.accelerationBytes() << " hits=" << hits << '\n';

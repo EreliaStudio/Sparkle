@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "geometry/bvh_mesh.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "geometry/mesh_optimizer.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
@@ -104,10 +104,10 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 	EXPECT_EQ(optimized.indexCount() / 3, 12u);
 	EXPECT_EQ(optimized.vertexCount(), 8u);
 	EXPECT_DOUBLE_EQ(area(source), area(optimized));
-	const spk::BVHMesh original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+	const spk::Geometry::MeshBVH original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
 		return position;
 	}));
-	const spk::BVHMesh reduced(optimized);
+	const spk::Geometry::MeshBVH reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 	EXPECT_FALSE(reduced.hasHierarchy());
 }
@@ -191,10 +191,10 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 	const auto source = std::move(builder).build();
 	const auto optimized = Optimizer::optimize(source);
 	EXPECT_EQ(optimized.indexCount(), source.indexCount());
-	const spk::BVHMesh original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+	const spk::Geometry::MeshBVH original(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
 		return position;
 	}));
-	const spk::BVHMesh reduced(optimized);
+	const spk::Geometry::MeshBVH reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 }
 
@@ -234,6 +234,6 @@ TEST(MeshOptimizerTest, ExtractsPositionsFromTexturedMesh)
 	EXPECT_EQ(optimized.vertexCount(), 4u);
 	EXPECT_EQ(source.indexCount(), 24u);
 	EXPECT_DOUBLE_EQ(area(optimized), 4.0);
-	const spk::BVHMesh bvh(optimized);
+	const spk::Geometry::MeshBVH bvh(optimized);
 	EXPECT_EQ(bvh.mesh().identifier(), optimized.identifier());
 }
