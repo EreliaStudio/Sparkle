@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -49,6 +50,8 @@ namespace spk::Geometry
 
 		std::shared_ptr<const Data> _data;
 
+		explicit MeshBVH(Mesh mesh, Traversal traversal);
+
 		[[nodiscard]] static AxisAlignedBox _triangleBounds(const Triangle &triangle) noexcept;
 		[[nodiscard]] static Triangle _triangle(const Mesh &mesh, std::size_t index);
 
@@ -82,7 +85,21 @@ namespace spk::Geometry
 		}
 
 	public:
-		explicit MeshBVH(Mesh mesh, Traversal traversal = Traversal::Automatic);
+		class Builder
+		{
+		private:
+			std::optional<Mesh> _mesh;
+			Traversal _traversal = Traversal::Automatic;
+			bool _consumed = false;
+
+			void _check() const;
+
+		public:
+			void setMesh(Mesh mesh);
+			void setTraversal(Traversal traversal);
+			[[nodiscard]] MeshBVH build() &&;
+		};
+
 		MeshBVH(const MeshBVH &) = default;
 		MeshBVH &operator=(const MeshBVH &) = default;
 

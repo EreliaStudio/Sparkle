@@ -5,8 +5,8 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/mesh_bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
+#include "geometry/mesh_bvh.hpp"
 
 TEST(BVHBenchmark, MeshBVHTraversalCrossover)
 {
@@ -39,7 +39,10 @@ TEST(BVHBenchmark, MeshBVHTraversalCrossover)
 		for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
 		{
 			const auto buildStart = Clock::now();
-			const Mesh mesh(source, mode);
+			Mesh::Builder indexBuilder;
+			indexBuilder.setMesh(source);
+			indexBuilder.setTraversal(mode);
+			const auto mesh = std::move(indexBuilder).build();
 			const double buildNs = std::chrono::duration<double, std::nano>(Clock::now() - buildStart).count();
 			std::size_t hits = 0;
 			const auto queryStart = Clock::now();

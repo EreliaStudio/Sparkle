@@ -52,10 +52,6 @@ namespace spk::Geometry
 	MeshBVH::Data::Data(Mesh source, Traversal traversal) :
 		mesh(std::move(source))
 	{
-		if (traversal != Traversal::Automatic && traversal != Traversal::Direct && traversal != Traversal::Hierarchy)
-		{
-			throw std::invalid_argument("MeshBVH requires a valid traversal policy");
-		}
 		if (mesh.indexCount() % 3 != 0)
 		{
 			throw std::invalid_argument("MeshBVH requires triangle indices");
@@ -96,6 +92,43 @@ namespace spk::Geometry
 	MeshBVH::MeshBVH(Mesh mesh, Traversal traversal) :
 		_data(std::make_shared<const Data>(std::move(mesh), traversal))
 	{
+	}
+
+	void MeshBVH::Builder::_check() const
+	{
+		if (_consumed)
+		{
+			throw std::logic_error("MeshBVH::Builder was already consumed");
+		}
+	}
+
+	void MeshBVH::Builder::setMesh(Mesh mesh)
+	{
+		_check();
+		_mesh = std::move(mesh);
+	}
+
+	void MeshBVH::Builder::setTraversal(Traversal traversal)
+	{
+		_check();
+		if (traversal != Traversal::Automatic && traversal != Traversal::Direct && traversal != Traversal::Hierarchy)
+		{
+			throw std::invalid_argument("MeshBVH requires a valid traversal policy");
+		}
+		_traversal = traversal;
+	}
+
+	MeshBVH MeshBVH::Builder::build() &&
+	{
+		_check();
+		if (!_mesh)
+		{
+			throw std::logic_error("MeshBVH::Builder requires a mesh");
+		}
+		MeshBVH result(*_mesh, _traversal);
+		_mesh.reset();
+		_consumed = true;
+		return result;
 	}
 
 	const Mesh &MeshBVH::mesh() const noexcept
