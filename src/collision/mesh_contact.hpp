@@ -2,10 +2,18 @@
 
 #include "collision/collision_geometry.hpp"
 #include "geometry/mesh_bvh.hpp"
+#include "geometry/ray.hpp"
 #include "math/matrix.hpp"
 
 namespace spk::MeshContact
 {
+	struct RayHit
+	{
+		double distance;
+		Vector3 normal;
+	};
+
+	[[nodiscard]] std::optional<RayHit> raycast(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray);
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::Mesh mesh);
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;

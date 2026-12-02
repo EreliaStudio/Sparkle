@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 
@@ -15,6 +16,7 @@ namespace spk::Geometry
 	private:
 		Vector3 _origin;
 		TVector3<double> _direction;
+		double _length;
 
 	public:
 		struct Interval
@@ -25,15 +27,16 @@ namespace spk::Geometry
 
 		// The direction is normalized once, in double precision. Distances are
 		// measured from the origin in world units.
-		Ray(const Vector3 &origin, const Vector3 &direction) :
-			_origin(origin)
+		Ray(const Vector3 &origin, const Vector3 &direction, double length = (std::numeric_limits<double>::max)()) :
+			_origin(origin),
+			_length(length)
 		{
-			const double length = std::hypot(static_cast<double>(direction.x), static_cast<double>(direction.y), static_cast<double>(direction.z));
-			if (!std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z) || !std::isfinite(length) || length == 0)
+			const double magnitude = std::hypot(static_cast<double>(direction.x), static_cast<double>(direction.y), static_cast<double>(direction.z));
+			if (!std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z) || !std::isfinite(magnitude) || magnitude == 0 || !std::isfinite(length) || length < 0)
 			{
 				throw std::invalid_argument("Ray requires a finite origin and a finite nonzero direction");
 			}
-			_direction = {direction.x / length, direction.y / length, direction.z / length};
+			_direction = {direction.x / magnitude, direction.y / magnitude, direction.z / magnitude};
 		}
 
 		[[nodiscard]] const Vector3 &origin() const noexcept
@@ -46,6 +49,16 @@ namespace spk::Geometry
 			return _direction;
 		}
 
+		[[nodiscard]] double length() const noexcept
+		{
+			return _length;
+		}
+
+		[[nodiscard]] Vector3 pointAt(double distance) const noexcept
+		{
+			return Vector3(TVector3<double>(_origin) + _direction * TVector3<double>{distance, distance, distance});
+		}
+
 		// Closed ray interval clipped to [0, maximumDistance]. A ray beginning
 		// inside the box has entry zero. This is a bounds query, not a surface hit.
 		[[nodiscard]] std::optional<Interval> intersect(const AxisAlignedBox &box, double maximumDistance) const
@@ -54,7 +67,7 @@ namespace spk::Geometry
 			{
 				throw std::invalid_argument("Ray intersection requires valid bounds and a finite nonnegative distance");
 			}
-			Interval interval{0, maximumDistance};
+			Interval interval{0, (std::min)(maximumDistance, _length)};
 			for (std::size_t axis = 0; axis < 3; ++axis)
 			{
 				const double origin = _origin.data[axis];

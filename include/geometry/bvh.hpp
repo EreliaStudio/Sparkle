@@ -10,6 +10,7 @@
 
 #include "container/named_mask.hpp"
 #include "geometry/axis_aligned_box.hpp"
+#include "geometry/ray.hpp"
 
 namespace spk::Geometry
 {
@@ -212,6 +213,43 @@ namespace spk::Geometry
 				}
 				current = pending[--pendingCount];
 			}
+		}
+
+		// Read-only ray candidates; exact surface intersection is the caller's job.
+		template <typename TVisitor>
+		bool query(const Ray &ray, const Filter &filter, TVisitor &&visitor) const
+		{
+			const Object *current = _root;
+			const Object *previous = nullptr;
+			while (current != nullptr)
+			{
+				const Object *next = current->_parent;
+				if (previous == current->_parent)
+				{
+					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
+						(!filter.tags || (current->_tagMask & *filter.tags).any()) && ray.intersect(current->_indexedBounds, ray.length()))
+					{
+						if (current->_height == 0)
+						{
+							if (!std::invoke(visitor, static_cast<const Leaf &>(*current)))
+							{
+								return false;
+							}
+						}
+						else
+						{
+							next = static_cast<const Branch *>(current)->_left;
+						}
+					}
+				}
+				else if (current->_height != 0 && previous == static_cast<const Branch *>(current)->_left)
+				{
+					next = static_cast<const Branch *>(current)->_right;
+				}
+				previous = current;
+				current = next;
+			}
+			return true;
 		}
 
 	private:
