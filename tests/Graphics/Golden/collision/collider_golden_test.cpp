@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <memory>
@@ -208,6 +209,11 @@ namespace
 			{
 				bodies[i].renderer->setColor(_color(bodies[i], contacts[i]));
 			}
+			return capture();
+		}
+
+		[[nodiscard]] sparkle_test::FramebufferImage capture()
+		{
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
 			gl.reset(ImageSize);
 			_engine.refreshRenderSnapshot();
@@ -449,28 +455,50 @@ namespace
 		entity->transform().setEulerRotation(rotation);
 		auto &collider = entity->addComponent<spk::Model3DCollider>();
 		collider.bind(&model);
-		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>("torso and arm");
+		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>("torso preview");
 		return {{Shape::Box, position, position, true}, std::move(entity), &collider, &renderer};
 	}
 
-	// Visual geometry is independent of the collision geometry and is sampled
-	// from the same model pose, without using collider bounds to place meshes.
-	void refreshCharacter(const ObjectHeadless &model, Body &body, spk::ColorMesh3DRenderer &handRenderer, bool handContact)
+	constexpr std::array<const char *, 3> PartNames{"torso", "arm", "hand"};
+	using PartRenderers = std::array<spk::ColorMesh3DRenderer *, PartNames.size()>;
+	using PartContacts = std::array<bool, PartNames.size()>;
+	using PartBounds = std::array<spk::Geometry::AxisAlignedBox, PartNames.size()>;
+
+	PartRenderers createPartRenderers(Body &body)
 	{
-		Mesh3D::Builder mesh;
-		appendVisual(mesh, model.element("torso"));
-		appendVisual(mesh, model.element("arm"));
-		body.renderer->bind(std::move(mesh).build());
-		Mesh3D::Builder hand;
-		appendVisual(hand, model.element("hand"));
-		handRenderer.bind(std::move(hand).build());
-		handRenderer.setColor(handContact ? Orange : Blue);
+		return {body.renderer, &body.entity->addComponent<spk::ColorMesh3DRenderer>("arm preview"), &body.entity->addComponent<spk::ColorMesh3DRenderer>("hand preview")};
 	}
 
-	spk::Geometry::AxisAlignedBox handBounds(const ObjectHeadless &model, const Body &body)
+	// Visual geometry is independent of collision geometry. Each part's
+	// color represents its own candidate overlap, never the model AABB.
+	void refreshCharacter(const ObjectHeadless &model, const PartRenderers &renderers, const PartContacts &contacts)
 	{
-		const auto &hand = model.element("hand");
-		return static_cast<const spk::Model3DCollider &>(*body.collider).geometryBoundingBox(hand, hand.definition().collisionGeometries().front());
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			Mesh3D::Builder mesh;
+			appendVisual(mesh, model.element(PartNames[i]));
+			renderers[i]->bind(std::move(mesh).build());
+			renderers[i]->setColor(contacts[i] ? Orange : Blue);
+		}
+	}
+
+	PartBounds partBounds(const ObjectHeadless &model, const Body &body)
+	{
+		PartBounds result;
+		const auto &collider = static_cast<const spk::Model3DCollider &>(*body.collider);
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			const auto &element = model.element(PartNames[i]);
+			result[i] = collider.geometryBoundingBox(element, element.definition().collisionGeometries().front());
+		}
+		return result;
+	}
+
+	bool anyContact(const PartContacts &contacts)
+	{
+		return std::ranges::any_of(contacts, [](bool contact) {
+			return contact;
+		});
 	}
 
 	Animation armMotion(float from, float to)
@@ -522,7 +550,7 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 	spk::Engine engine;
 	std::vector<Body> bodies;
 	bodies.push_back(createCharacter(model, {}));
-	auto &hand = bodies[0].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
+	const auto parts = createPartRenderers(bodies[0]);
 	bodies.push_back(createBody({Shape::Box, {1.95f, 0.75f, 0}, {}, false, {}, {0.4f, 2.0f, 1.0f}}));
 	for (const auto &body : bodies)
 	{
@@ -542,14 +570,25 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 			animator.update(1.0f / 16.0f);
 		}
 		const auto contacts = queryContacts(engine, bodies);
-		const bool handContact = handBounds(model, bodies[0]).overlaps(bodies[1].collider->boundingBox());
+		SCOPED_TRACE(frame);
+		const auto bounds = partBounds(model, bodies[0]);
+		PartContacts partContacts{};
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			partContacts[i] = bounds[i].overlaps(bodies[1].collider->boundingBox());
+		}
+		EXPECT_FALSE(partContacts[0]);
+		EXPECT_FALSE(partContacts[1]);
+		EXPECT_TRUE(!anyContact(partContacts) || contacts[0] == Contact::BroadPhase);
+		const bool handContact = partContacts[2];
 		if (frame == 0 || frame == 16 || frame == 32)
 		{
 			EXPECT_EQ(handContact, frame == 16);
 			EXPECT_EQ(contacts[0], frame == 16 ? Contact::BroadPhase : Contact::None);
 		}
-		refreshCharacter(model, bodies[0], hand, handContact);
-		frames.push_back(renderer.capture(bodies, contacts));
+		refreshCharacter(model, parts, partContacts);
+		bodies[1].renderer->setColor(Gray);
+		frames.push_back(renderer.capture());
 	}
 	saveColliderGolden("ArticulatedHandVsWall", frames);
 }
@@ -564,8 +603,8 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	std::vector<Body> bodies;
 	bodies.push_back(createCharacter(first, {-1.75f, 0, 0}));
 	bodies.push_back(createCharacter(second, {1.75f, 0, 0}, {0, 180, 0}));
-	auto &firstHand = bodies[0].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
-	auto &secondHand = bodies[1].entity->addComponent<spk::ColorMesh3DRenderer>("collision hand preview");
+	const auto firstParts = createPartRenderers(bodies[0]);
+	const auto secondParts = createPartRenderers(bodies[1]);
 	for (const auto &body : bodies)
 	{
 		engine.addEntity(body.entity.get());
@@ -574,6 +613,8 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	std::vector<sparkle_test::FramebufferImage> frames;
 	firstAnimator.play("raise");
 	int firstEditions = 0;
+	bool sawAggregateOnly = false;
+	bool sawPartContact = false;
 	auto contract = bodies[0].collider->subscribeToEdition([&](const spk::Collider &) {
 		++firstEditions;
 	});
@@ -597,8 +638,31 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		{
 			secondAnimator.update(1.0f / 16.0f);
 		}
+		SCOPED_TRACE(frame);
 		const auto contacts = queryContacts(engine, bodies);
-		const bool handContact = handBounds(first, bodies[0]).overlaps(handBounds(second, bodies[1]));
+		const auto firstBounds = partBounds(first, bodies[0]);
+		const auto secondBounds = partBounds(second, bodies[1]);
+		PartContacts firstContacts{};
+		PartContacts secondContacts{};
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			for (std::size_t j = 0; j < PartNames.size(); ++j)
+			{
+				if (firstBounds[i].overlaps(secondBounds[j]))
+				{
+					EXPECT_EQ(i, 2u);
+					EXPECT_EQ(j, 2u);
+					firstContacts[i] = true;
+					secondContacts[j] = true;
+				}
+			}
+		}
+		const bool handContact = firstContacts[2] && secondContacts[2];
+		EXPECT_EQ(firstContacts, secondContacts);
+		EXPECT_TRUE(!anyContact(firstContacts) || contacts[0] == Contact::BroadPhase);
+		EXPECT_TRUE(!anyContact(secondContacts) || contacts[1] == Contact::BroadPhase);
+		sawAggregateOnly |= contacts[0] == Contact::BroadPhase && !anyContact(firstContacts);
+		sawPartContact |= handContact;
 		if (frame == 0 || frame == 16 || frame == 36 || frame == 52)
 		{
 			EXPECT_EQ(handContact, frame == 36);
@@ -609,9 +673,11 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		{
 			EXPECT_EQ(firstEditions, 0);
 		}
-		refreshCharacter(first, bodies[0], firstHand, handContact);
-		refreshCharacter(second, bodies[1], secondHand, handContact);
-		frames.push_back(renderer.capture(bodies, contacts));
+		refreshCharacter(first, firstParts, firstContacts);
+		refreshCharacter(second, secondParts, secondContacts);
+		frames.push_back(renderer.capture());
 	}
+	EXPECT_TRUE(sawAggregateOnly);
+	EXPECT_TRUE(sawPartContact);
 	saveColliderGolden("SequentialArticulatedHandContact", frames);
 }
