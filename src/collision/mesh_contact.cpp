@@ -634,7 +634,6 @@ namespace spk::ShapeCasting
 			}
 		}
 
-
 		struct WorldSphere
 		{
 			Point center;
@@ -756,7 +755,7 @@ namespace spk::ShapeCasting
 	Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix)
 	{
 		validateTransform(matrix);
-		return std::visit([&](const auto &value) -> Geometry::AxisAlignedBox {
+		const auto visitShape = [&](const auto &value) -> Geometry::AxisAlignedBox {
 			using T = std::decay_t<decltype(value)>;
 			if constexpr (std::is_same_v<T, Geometry::Mesh>)
 			{
@@ -796,7 +795,8 @@ namespace spk::ShapeCasting
 					}
 				}
 			}
-		}, shape);
+		};
+		return std::visit(visitShape, shape);
 	}
 
 	Geometry::AxisAlignedBox sweptBounds(const Geometry::AxisAlignedBox &initial, const Point &displacement)
@@ -818,7 +818,7 @@ namespace spk::ShapeCasting
 	{
 		(void)bounds(moving, movingTransform);
 		(void)bounds(obstacle, obstacleTransform);
-		return std::visit([&](const auto &a, const auto &b) -> std::optional<Distance> {
+		const auto visitShapes = [&](const auto &a, const auto &b) -> std::optional<Distance> {
 			using A = std::decay_t<decltype(a)>;
 			using B = std::decay_t<decltype(b)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> || std::is_same_v<B, Geometry::Mesh>)
@@ -829,7 +829,8 @@ namespace spk::ShapeCasting
 			{
 				return convexDistance(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), {});
 			}
-		}, moving, obstacle);
+		};
+		return std::visit(visitShapes, moving, obstacle);
 	}
 
 	Result cast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement)
@@ -841,7 +842,7 @@ namespace spk::ShapeCasting
 		{
 			return {};
 		}
-		return std::visit([&](const auto &a, const auto &b) -> Result {
+		const auto visitShapes = [&](const auto &a, const auto &b) -> Result {
 			using A = std::decay_t<decltype(a)>;
 			using B = std::decay_t<decltype(b)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
@@ -881,6 +882,7 @@ namespace spk::ShapeCasting
 				}
 				return convexCast(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), displacement);
 			}
-		}, moving, obstacle);
+		};
+		return std::visit(visitShapes, moving, obstacle);
 	}
 }

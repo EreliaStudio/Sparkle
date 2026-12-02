@@ -37,7 +37,7 @@ namespace spk
 		for (const auto &source : moving)
 		{
 			const auto swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{maximumTime, maximumTime, maximumTime});
-			if (!queryColliders(swept, filter, [&](const Collider &candidate) {
+			const auto visitCandidate = [&](const Collider &candidate) {
 				if (&candidate == excludedCollider || (excludedOwner != nullptr && candidate.owner() == excludedOwner))
 				{
 					return true;
@@ -57,7 +57,8 @@ namespace spk
 					}
 				}
 				return true;
-			}))
+			};
+			if (!queryColliders(swept, filter, visitCandidate))
 			{
 				return false;
 			}

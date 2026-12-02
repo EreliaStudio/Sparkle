@@ -19,4 +19,8 @@ Reports contain hits and unresolved candidate pairs separately. Closest shortens
 
 ## Remaining
 
-Additional independent numerical oracles beyond seeded sphere cross-sections, general penetration depth, normal accuracy, mesh/mesh decision, branch-level closest traversal pruning, allocation measurement, remaining integration matrix, measured benchmark results, optional renderer, Golden GIFs and complete CI. No expected GIF changes. No local build was available when drafting this increment.
+Additional independent numerical oracles beyond seeded sphere cross-sections, general penetration depth, normal accuracy, mesh/mesh decision, branch-level closest traversal pruning, allocation measurement, remaining integration matrix, measured benchmark results, graphical validation, Golden GIF approval and complete CI. No expected GIF changes. No local build was available when drafting this increment.
+
+## Optional Graphics preview
+
+`ShapeCastRenderer` binds a standalone shape, its world transform, requested translation and a production `ShapeCasting::Result`. It batches colored line geometry: blue initial shape and permitted path, muted destination wireframe, red impact shape, yellow witness markers, green available normal, orange unresolved trajectory. It reuses Primitive3D tessellation and the ray fragment shader; no collision logic in Graphics. The requested destination is wireframe rather than translucent solid geometry. Golden fixtures use engine results to color obstacles gray, orange for broad-phase only, and red for exact hit. Ten draft Golden scenarios require CI generation and explicit approval; no expected references are added.

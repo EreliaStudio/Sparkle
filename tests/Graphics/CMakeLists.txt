@@ -126,6 +126,7 @@ string(JOIN ":" goldenSuites
     "*/ColliderGoldenTest.*"
     "ColliderArticulationGoldenTest.*"
     "RaycastGoldenTest.*"
+    "ShapeCastGoldenTest.*"
 )
 
 string(JOIN ":" cpuPerformance

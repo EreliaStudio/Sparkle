@@ -1,0 +1,291 @@
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "collision/box_collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/sphere_collider.hpp"
+#include "engine/entity3d.hpp"
+#include "primitive3d/mesh.hpp"
+#include "rendering/command/draw_engine_view_command.hpp"
+#include "rendering/command/viewport_uniform_render_command.hpp"
+#include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/engine.hpp"
+#include "rendering/engine/shape_cast_renderer.hpp"
+#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/open_gl_test_context.hpp"
+#include "sparkle_test/paths.hpp"
+
+namespace
+{
+	using namespace spk;
+	constexpr Vector2UInt ImageSize{320, 240};
+	constexpr RGB Gray{0.45f, 0.48f, 0.53f};
+	constexpr RGB Orange{1, 0.5f, 0.05f};
+	constexpr RGB Red{1, 0.06f, 0.08f};
+
+	struct Body
+	{
+		std::unique_ptr<Entity3D> entity;
+		const Collider *collider;
+		ColorMesh3DRenderer *renderer;
+	};
+
+	class Scene
+	{
+	private:
+		Engine _engine;
+		Entity3D _observer{"shape cast observer"};
+		Entity3D _preview{"shape cast preview"};
+		std::vector<Body> _bodies;
+		ShapeCastRenderer &_renderer;
+		EngineView *_view = nullptr;
+
+		void add(std::unique_ptr<Entity3D> entity, const Collider &collider, Mesh3D mesh)
+		{
+			auto &renderer = entity->addComponent<ColorMesh3DRenderer>();
+			renderer.bind(std::move(mesh));
+			renderer.setColor(Gray);
+			_engine.addEntity(entity.get());
+			_bodies.push_back({std::move(entity), &collider, &renderer});
+		}
+
+	public:
+		Scene() :
+			_renderer(_preview.addComponent<ShapeCastRenderer>())
+		{
+			auto &observer = _observer.addComponent<CameraComponent3D>();
+			const Vector3 eye{5, 5, 10};
+			_observer.transform().place(eye);
+			_observer.transform().setRotation(Quaternion::lookAt(eye, {}));
+			observer.setOrthographic(-6, 6, -4.5f, 4.5f, 0.1f, 40);
+			_engine.addEntity(&_observer);
+			_engine.addEntity(&_preview);
+			_view = &_engine.addView("preview", &observer, ImageSize);
+			_view->setBackgroundColor({0.06f, 0.09f, 0.14f});
+			_view->ambientLight().setColor({1, 1, 1});
+			_view->ambientLight().setIntensity(1);
+		}
+
+		~Scene()
+		{
+			_engine.removeView("preview");
+		}
+
+		void box(Vector3 position, Vector3 size, bool rotated = false)
+		{
+			auto entity = std::make_unique<Entity3D>("box obstacle");
+			entity->transform().place(position);
+			if (rotated)
+			{
+				entity->transform().setEulerRotation({0, 25, 30});
+				entity->transform().rescale({1, 1.4f, 0.7f});
+			}
+			auto &collider = entity->addComponent<BoxCollider>();
+			collider.setSize(size);
+			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+		}
+
+		void sphere(Vector3 position, float radius)
+		{
+			auto entity = std::make_unique<Entity3D>("sphere obstacle");
+			entity->transform().place(position);
+			auto &collider = entity->addComponent<SphereCollider>();
+			collider.setRadius(radius);
+			add(std::move(entity), collider, Primitive3D::sphereMesh({}, radius));
+		}
+
+		void mesh()
+		{
+			auto entity = std::make_unique<Entity3D>("triangle wall");
+			Mesh3D::Builder builder;
+			const Vector3 normal{-1, 0, 0};
+			builder.addShape({{0, 1, -1}, normal}, {{0, -1, -1}, normal}, {{0, -1, 1}, normal}, {{0, 1, 1}, normal});
+			const auto geometry = std::move(builder).build();
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(Geometry::Mesh::from(geometry, [](const Mesh3DVertex &vertex) {
+				return vertex.position;
+			}));
+			add(std::move(entity), collider, geometry);
+		}
+
+		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
+		{
+			const auto report = _engine.shapeCastAll(shape, transform, motion);
+			EXPECT_TRUE(report.unresolved.empty());
+			const auto swept = ShapeCasting::sweptBounds(ShapeCasting::bounds(shape, transform), motion);
+			for (auto &body : _bodies)
+			{
+				body.renderer->setColor(swept.overlaps(body.collider->boundingBox()) ? Orange : Gray);
+				for (const auto &hit : report.hits)
+				{
+					if (hit.participant.collider == body.collider)
+					{
+						body.renderer->setColor(Red);
+					}
+				}
+			}
+			ShapeCasting::Result result;
+			if (!report.hits.empty())
+			{
+				result = report.hits.front().geometry;
+			}
+			else if (!report.unresolved.empty())
+			{
+				result = report.unresolved.front().geometry;
+			}
+			_renderer.bind(shape, transform, motion, result);
+			return report;
+		}
+
+		sparkle_test::FramebufferImage capture()
+		{
+			auto &gl = sparkle_test::OpenGLTestContext::instance();
+			gl.reset(ImageSize);
+			_engine.refreshRenderSnapshot();
+			const auto snapshot = _engine.latestRenderSnapshot();
+			if (!snapshot)
+			{
+				throw std::runtime_error("Missing shape cast preview snapshot");
+			}
+			snapshot->execute(gl.renderContext());
+			spk::ViewportUniformRenderCommand({.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
+			spk::DrawEngineViewCommand(_view->output(), {.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
+			gl.requireNoErrors();
+			return gl.capture();
+		}
+	};
+
+	void compare(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
+	{
+		const auto category = std::filesystem::path("rendering/shape-casting");
+		const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
+		const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
+		const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
+		sparkle_test::GifComparisonOptions options;
+		options.image.rgbTolerance = 24;
+		options.image.alphaTolerance = 8;
+		options.maximumDifferentPixelsPerFrame = 150;
+		options.frameDelayMs = 80;
+		if (!std::filesystem::exists(expected))
+		{
+			sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
+			ADD_FAILURE() << "Missing approved shape cast golden: " << expected << "; actual: " << actual;
+		}
+		else
+		{
+			const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
+			EXPECT_EQ(result.expectedFrames, result.actualFrames);
+			EXPECT_TRUE(result.matches) << actual;
+		}
+		sparkle_test::OpenGLTestContext::instance().reset();
+	}
+
+	void sweep(Scene &scene, const std::string &name, const CollisionGeometry::Shape &shape, const ShapeCasting::Point &motion, bool expectHit = true, bool expectMultiple = false, bool initial = false)
+	{
+		std::vector<sparkle_test::FramebufferImage> frames;
+		bool sawHit = false, sawMultiple = false, sawInitial = false;
+		for (int frame = 0; frame < 24; ++frame)
+		{
+			SCOPED_TRACE(frame);
+			const int step = frame <= 12 ? frame : 24 - frame;
+			const auto transform = initial ? Matrix4x4::translation(-1.5f + 0.125f * step, 0, 0) : Matrix4x4::translation(-4, -1.8f + 0.3f * step, 0);
+			const auto report = scene.cast(shape, transform, motion);
+			sawHit |= !report.hits.empty();
+			sawMultiple |= report.hits.size() > 1;
+			for (const auto &hit : report.hits)
+			{
+				EXPECT_GE(hit.geometry.time, 0);
+				EXPECT_LE(hit.geometry.time, 1);
+				sawInitial |= hit.geometry.time == 0;
+			}
+			frames.push_back(scene.capture());
+		}
+		EXPECT_EQ(sawHit, expectHit);
+		EXPECT_EQ(sawMultiple, expectMultiple);
+		if (initial)
+		{
+			EXPECT_TRUE(sawInitial);
+		}
+		EXPECT_NE(frames.front().pixels, frames[6].pixels);
+		compare(name, frames);
+	}
+}
+
+TEST(ShapeCastGoldenTest, BoxWall)
+{
+	Scene scene;
+	scene.box({}, {0.4f, 1.5f, 2});
+	sweep(scene, "BoxWall", CollisionGeometry::Box{}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, SphereBox)
+{
+	Scene scene;
+	scene.box({}, {1, 1, 1});
+	sweep(scene, "SphereBox", CollisionGeometry::Sphere{}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, CapsuleSphere)
+{
+	Scene scene;
+	scene.sphere({}, 0.5f);
+	sweep(scene, "CapsuleSphere", CollisionGeometry::Capsule{}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, PrimitiveMesh)
+{
+	Scene scene;
+	scene.mesh();
+	sweep(scene, "PrimitiveMesh", CollisionGeometry::Box{}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, ThinWall)
+{
+	Scene scene;
+	scene.box({}, {0.02f, 2, 2});
+	sweep(scene, "ThinWall", CollisionGeometry::Sphere{}, {9, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, InitialPenetration)
+{
+	Scene scene;
+	scene.sphere({}, 0.8f);
+	sweep(scene, "InitialPenetration", CollisionGeometry::Sphere{}, {5, 0, 0}, true, false, true);
+}
+
+TEST(ShapeCastGoldenTest, AffineObstacle)
+{
+	Scene scene;
+	scene.box({}, {0.5f, 2, 1}, true);
+	sweep(scene, "AffineObstacle", CollisionGeometry::Box{}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, MultipleObstacles)
+{
+	Scene scene;
+	scene.box({}, {0.4f, 1.5f, 1});
+	scene.box({2, 0, 0}, {0.4f, 1.5f, 1});
+	sweep(scene, "MultipleObstacles", CollisionGeometry::Box{}, {8, 0, 0}, true, true);
+}
+
+TEST(ShapeCastGoldenTest, SimultaneousImpacts)
+{
+	Scene scene;
+	scene.box({0, -0.75f, 0}, {0.4f, 0.6f, 1});
+	scene.box({0, 0.75f, 0}, {0.4f, 0.6f, 1});
+	sweep(scene, "SimultaneousImpacts", CollisionGeometry::Box{{}, {1, 2, 1}}, {8, 0, 0}, true, true);
+}
+
+TEST(ShapeCastGoldenTest, UnobstructedMotion)
+{
+	Scene scene;
+	scene.box({0, 0, 3}, {1, 1, 1});
+	sweep(scene, "UnobstructedMotion", CollisionGeometry::Sphere{}, {8, 0, 0}, false);
+}
