@@ -1,0 +1,102 @@
+#include <gtest/gtest.h>
+
+#include <utility>
+
+#include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/sphere_collider.hpp"
+#include "engine/engine_headless.hpp"
+
+namespace
+{
+	spk::Geometry::MeshBVH triangles(std::size_t count)
+	{
+		spk::Geometry::Mesh::Builder builder;
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const float x = static_cast<float>(i) * 4;
+			const auto a = builder.addVertex({x, 0, 0});
+			const auto b = builder.addVertex({x + 2, 0, 0});
+			const auto c = builder.addVertex({x, 2, 0});
+			builder.addTriangle(a, b, c);
+		}
+		spk::Geometry::MeshBVH::Builder index;
+		index.setMesh(std::move(builder).build());
+		return std::move(index).build();
+	}
+
+	template <typename T>
+	void exercisePrimitive(std::size_t count)
+	{
+		spk::EngineHeadless engine;
+		spk::Entity3D left("mesh"), right("primitive");
+		auto &mesh = left.addComponent<spk::MeshCollider>();
+		auto &primitive = right.addComponent<T>();
+		mesh.bind(triangles(count));
+		right.transform().place({0.25f, 0.25f, 2});
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+		right.transform().place({0.25f, 0.25f, 0.5f});
+		EXPECT_EQ(mesh.collisionContactCount(), 1u);
+		EXPECT_EQ(primitive.collisionContactCount(), 1u);
+		right.transform().place({1.9f, 1.9f, 0});
+		EXPECT_EQ(mesh.aabbContactCount(), 1u);
+		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+		right.transform().place({0.25f, 0.25f, 0});
+		EXPECT_EQ(mesh.collisionContactCount(), 1u);
+		mesh.unbind();
+		EXPECT_EQ(mesh.aabbContactCount(), 0u);
+		EXPECT_EQ(primitive.collisionContactCount(), 0u);
+	}
+}
+
+TEST(MeshContactTest, PrimitivePairsDirectAndHierarchical)
+{
+	for (const auto count : {1u, 64u})
+	{
+		exercisePrimitive<spk::BoxCollider>(count);
+		exercisePrimitive<spk::SphereCollider>(count);
+		exercisePrimitive<spk::CapsuleCollider>(count);
+	}
+}
+
+TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
+{
+	for (const auto count : {1u, 64u})
+	{
+		spk::EngineHeadless engine;
+		spk::Entity3D left("left"), right("right");
+		auto &a = left.addComponent<spk::MeshCollider>();
+		auto &b = right.addComponent<spk::MeshCollider>();
+		const auto shared = triangles(count);
+		a.bind(shared);
+		b.bind(shared);
+		right.transform().place({0, 0, 1});
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		int enters = 0, exits = 0;
+		auto enter = a.subscribeToCollisionEnter([&](const spk::CollisionHit &hit) {
+			EXPECT_EQ(hit.other.collider, &b);
+			++enters;
+		});
+		auto exit = a.subscribeToCollisionExit([&](const spk::CollisionHit &) { ++exits; });
+		right.transform().place({1, 1, 0});
+		EXPECT_EQ(a.collisionContactCount(), 1u);
+		EXPECT_EQ(b.collisionContactCount(), 1u);
+		EXPECT_EQ(enters, 1);
+		right.transform().place({0, 0, 0});
+		EXPECT_EQ(enters, 1);
+		right.transform().place({0, 1.5f, 0});
+		EXPECT_EQ(a.collisionContactCount(), 1u);
+		right.transform().place({1.5f, 1.5f, 0});
+		EXPECT_EQ(a.aabbContactCount(), 1u);
+		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(exits, 1);
+		right.transform().place({0, 0, 0});
+		b.bind(triangles(0));
+		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(exits, 2);
+	}
+}

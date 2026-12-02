@@ -89,10 +89,14 @@ namespace spk::Model3D
 	void Blueprint::Element::addCollisionGeometry(CollisionGeometry::Shape geometry)
 	{
 		const auto validate = [](const auto &shape) {
-			validatePosition(shape.center);
 			using TShape = std::decay_t<decltype(shape)>;
-			if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+			if constexpr (std::is_same_v<TShape, Geometry::MeshBVH>)
 			{
+				return;
+			}
+			else if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+			{
+				validatePosition(shape.center);
 				validatePosition(shape.size);
 				if (shape.size.x < 0 || shape.size.y < 0 || shape.size.z < 0)
 				{
@@ -101,6 +105,7 @@ namespace spk::Model3D
 			}
 			else
 			{
+				validatePosition(shape.center);
 				if (!std::isfinite(shape.radius) || shape.radius < 0)
 				{
 					throw std::invalid_argument("Collision radius must be finite and nonnegative");

@@ -1,6 +1,6 @@
 #include "collision/model_3d_collider.hpp"
 
-#include "primitive_bounds.hpp"
+#include "mesh_contact.hpp"
 
 #include <stdexcept>
 #include <type_traits>
@@ -14,7 +14,7 @@ namespace
 	{
 		if (const auto *element = dynamic_cast<const Model3D::ObjectHeadless::ElementNode *>(&node))
 		{
-			if (!element->definition().collisionGeometries().empty())
+			if (std::ranges::any_of(element->definition().collisionGeometries(), MeshContact::hasGeometry))
 			{
 				return true;
 			}
@@ -35,6 +35,10 @@ namespace
 		{
 			for (const auto &geometry : element->definition().collisionGeometries())
 			{
+				if (!MeshContact::hasGeometry(geometry))
+				{
+					continue;
+				}
 				const auto bounds = collider.geometryBoundingBox(*element, geometry);
 				result = result ? result->merged(bounds) : bounds;
 			}
@@ -116,6 +120,10 @@ namespace spk
 				const auto &geometries = node->definition().collisionGeometries();
 				for (std::size_t i = 0; i < geometries.size(); ++i)
 				{
+					if (!MeshContact::hasGeometry(geometries[i]))
+					{
+						continue;
+					}
 					shapes.push_back({_participant(node->collisionIdentity(), node->definition().name(), i), geometryBoundingBox(*node, geometries[i]), geometries[i], world * node->globalTransform()});
 				}
 			}
@@ -153,9 +161,17 @@ namespace spk
 			{
 				return PrimitiveBounds::sphere(world, shape.center, shape.radius);
 			}
-			else
+			else if constexpr (std::is_same_v<TShape, CollisionGeometry::Capsule>)
 			{
 				return PrimitiveBounds::capsule(world, shape.center, shape.radius, shape.halfSegmentLength);
+			}
+			else
+			{
+				if (shape.triangleCount() == 0)
+				{
+					throw std::logic_error("An empty mesh has no collision bounds");
+				}
+				return MeshContact::worldBounds(shape.boundingBox(), world);
 			}
 		};
 		return std::visit(compute, geometry);

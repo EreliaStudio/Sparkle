@@ -5,7 +5,7 @@
 #include <exception>
 #include <utility>
 
-#include "convex_contact.hpp"
+#include "mesh_contact.hpp"
 #include "engine/engine_headless.hpp"
 #include "exception.hpp"
 
@@ -192,7 +192,7 @@ namespace spk
 					{
 						continue;
 					}
-					const bool exact = a.shape && b.shape && ConvexContact::intersects(*a.shape, a.transform, *b.shape, b.transform);
+					const bool exact = a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds);
 					Contact contact{{a.participant, b.participant}, other._contactLifetime, exact};
 					next.emplace(_contactKey(contact.hit), std::move(contact));
 				}

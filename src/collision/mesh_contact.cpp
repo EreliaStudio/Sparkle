@@ -1,0 +1,340 @@
+#include "mesh_contact.hpp"
+
+#include "convex_contact.hpp"
+#include "primitive_bounds.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <type_traits>
+
+namespace spk::MeshContact
+{
+	namespace
+	{
+		using D = ConvexContact::D;
+		using ConvexContact::times;
+		using Tree = Geometry::MeshBVH;
+		using Bounds = Geometry::AxisAlignedBox;
+		using Triangle = std::array<D, 3>;
+
+		D transform(const Matrix4x4 &m, const D &p)
+		{
+			return {
+				m[0][0] * p.x + m[1][0] * p.y + m[2][0] * p.z + m[3][0],
+				m[0][1] * p.x + m[1][1] * p.y + m[2][1] * p.z + m[3][1],
+				m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]};
+		}
+
+		Triangle transform(const Tree::Triangle &triangle, const Matrix4x4 &m)
+		{
+			return {transform(m, D(triangle[0])), transform(m, D(triangle[1])), transform(m, D(triangle[2]))};
+		}
+
+		Bounds triangleBounds(const Triangle &triangle)
+		{
+			const auto extent = [&](std::size_t axis, bool upper) {
+				const double a = triangle[0].data[axis], b = triangle[1].data[axis], c = triangle[2].data[axis];
+				return PrimitiveBounds::outward(upper ? (std::max)({a, b, c}) : (std::min)({a, b, c}), upper);
+			};
+			return {{extent(0, false), extent(1, false), extent(2, false)}, {extent(0, true), extent(1, true), extent(2, true)}};
+		}
+
+		double pointSegmentSquared(const D &p, const D &a, const D &b)
+		{
+			const D u = b - a;
+			const double length = u.dot(u);
+			const D difference = p - a - times(u, length == 0 ? 0 : std::clamp((p - a).dot(u) / length, 0.0, 1.0));
+			return difference.dot(difference);
+		}
+
+		bool inside(const D &p, const Triangle &triangle, const D &normal)
+		{
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				if ((triangle[(i + 1) % 3] - triangle[i]).cross(p - triangle[i]).dot(normal) < 0)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		double pointTriangleSquared(const D &p, const Triangle &triangle)
+		{
+			const D normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+			const double length = normal.dot(normal);
+			if (length > 0)
+			{
+				const double distance = (p - triangle[0]).dot(normal);
+				if (inside(p - times(normal, distance / length), triangle, normal))
+				{
+					return distance * distance / length;
+				}
+			}
+			return (std::min)({pointSegmentSquared(p, triangle[0], triangle[1]),
+				pointSegmentSquared(p, triangle[1], triangle[2]), pointSegmentSquared(p, triangle[2], triangle[0])});
+		}
+
+		double segmentSegmentSquared(const D &a, const D &b, const D &c, const D &d)
+		{
+			const D u = b - a, v = d - c, w = a - c;
+			const D normal = u.cross(v);
+			const double denominator = normal.dot(normal);
+			double result = (std::min)({pointSegmentSquared(a, c, d), pointSegmentSquared(b, c, d),
+				pointSegmentSquared(c, a, b), pointSegmentSquared(d, a, b)});
+			if (denominator > 0)
+			{
+				const double s = v.cross(w).dot(normal) / denominator;
+				const double t = u.cross(w).dot(normal) / denominator;
+				if (s >= 0 && s <= 1 && t >= 0 && t <= 1)
+				{
+					const D difference = w + times(u, s) - times(v, t);
+					result = (std::min)(result, difference.dot(difference));
+				}
+			}
+			return result;
+		}
+
+		double segmentTriangleSquared(const D &a, const D &b, const Triangle &triangle)
+		{
+			const D normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+			const double da = (a - triangle[0]).dot(normal), db = (b - triangle[0]).dot(normal);
+			if (((da <= 0 && db >= 0) || (da >= 0 && db <= 0)) && da != db)
+			{
+				if (inside(a + times(b - a, da / (da - db)), triangle, normal))
+				{
+					return 0;
+				}
+			}
+			double result = (std::min)(pointTriangleSquared(a, triangle), pointTriangleSquared(b, triangle));
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				result = (std::min)(result, segmentSegmentSquared(a, b, triangle[i], triangle[(i + 1) % 3]));
+			}
+			return result;
+		}
+
+		bool trianglesIntersect(const Triangle &a, const Triangle &b)
+		{
+			double scale = 0;
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				scale = (std::max)({scale, (a[i] - a[(i + 1) % 3]).length(), (b[i] - b[(i + 1) % 3]).length()});
+			}
+			const double tolerance = 1e-10 * scale;
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				if (segmentTriangleSquared(a[i], a[(i + 1) % 3], b) <= tolerance * tolerance ||
+					segmentTriangleSquared(b[i], b[(i + 1) % 3], a) <= tolerance * tolerance)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		bool triangleBox(const Triangle &triangle, const D &half)
+		{
+			const std::array<D, 3> axes{D{1, 0, 0}, D{0, 1, 0}, D{0, 0, 1}};
+			const auto separated = [&](const D &axis) {
+				const double a = triangle[0].dot(axis), b = triangle[1].dot(axis), c = triangle[2].dot(axis);
+				const double radius = half.x * std::abs(axis.x) + half.y * std::abs(axis.y) + half.z * std::abs(axis.z);
+				const double tolerance = 1e-12 * (std::max)({std::abs(a), std::abs(b), std::abs(c), radius});
+				return (std::min)({a, b, c}) > radius + tolerance || (std::max)({a, b, c}) < -radius - tolerance;
+			};
+			for (const auto &axis : axes)
+			{
+				if (separated(axis))
+				{
+					return false;
+				}
+				for (std::size_t i = 0; i < 3; ++i)
+				{
+					if (separated(axis.cross(triangle[(i + 1) % 3] - triangle[i])))
+					{
+						return false;
+					}
+				}
+			}
+			return !separated((triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]));
+		}
+
+		template <typename TShape>
+		bool trianglePrimitive(const Triangle &triangle, const TShape &shape, const Matrix4x4 &m)
+		{
+			const D x{m[0][0], m[0][1], m[0][2]}, y{m[1][0], m[1][1], m[1][2]}, z{m[2][0], m[2][1], m[2][2]};
+			const D yz = y.cross(z), zx = z.cross(x), xy = x.cross(y);
+			const double determinant = x.dot(yz);
+			// A collapsed or ill-conditioned primitive uses its affine support instead of an inverse.
+			if (std::abs(determinant) <= 1e-12 * x.length() * y.length() * z.length())
+			{
+				return ConvexContact::intersects([&](const D &direction) {
+					const auto p = std::max_element(triangle.begin(), triangle.end(), [&](const D &a, const D &b) {
+						return a.dot(direction) < b.dot(direction);
+					});
+					return *p - ConvexContact::support(shape, m, -direction);
+				});
+			}
+			const D center = transform(m, D(shape.center));
+			Triangle local;
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				const D p = triangle[i] - center;
+				local[i] = {p.dot(yz) / determinant, p.dot(zx) / determinant, p.dot(xy) / determinant};
+			}
+			if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+			{
+				return triangleBox(local, times(D(shape.size), 0.5));
+			}
+			else
+			{
+				const double radius = shape.radius;
+				const double distance = [&] {
+					if constexpr (std::is_same_v<TShape, CollisionGeometry::Sphere>)
+					{
+						return pointTriangleSquared({}, local);
+					}
+					else
+					{
+						return segmentTriangleSquared({0, -shape.halfSegmentLength, 0}, {0, shape.halfSegmentLength, 0}, local);
+					}
+				}();
+				const double tolerance = 1e-12 * (std::max)(radius * radius, distance);
+				return distance <= radius * radius + tolerance;
+			}
+		}
+	}
+
+	bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept
+	{
+		const auto *mesh = std::get_if<Tree>(&shape);
+		return mesh == nullptr || mesh->triangleCount() != 0;
+	}
+
+	Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix)
+	{
+		// Interval evaluation of the affine image: no inverse and no float midpoint/extent overflow.
+		const auto extent = [&](std::size_t row, bool upper) {
+			double value = matrix[3][row];
+			for (std::size_t column = 0; column < 3; ++column)
+			{
+				const double coefficient = matrix[column][row];
+				const double a = coefficient * box.minimum.data[column], b = coefficient * box.maximum.data[column];
+				value += upper ? (std::max)(a, b) : (std::min)(a, b);
+			}
+			return PrimitiveBounds::outward(value, upper);
+		};
+		return {{extent(0, false), extent(1, false), extent(2, false)}, {extent(0, true), extent(1, true), extent(2, true)}};
+	}
+
+	// Internal access to the existing immutable tree. A small mesh is treated as one leaf.
+	struct Traversal
+	{
+		static bool branch(const Tree &tree, std::size_t index)
+		{
+			return !tree._data->nodes.empty() && tree._data->nodes[index].count == 0;
+		}
+
+		static Bounds bounds(const Tree &tree, std::size_t index, const Matrix4x4 &matrix)
+		{
+			return worldBounds(tree._data->nodes.empty() ? tree.boundingBox() : tree._data->nodes[index].bounds, matrix);
+		}
+
+		template <typename TVisitor>
+		static bool visitLeaf(const Tree &tree, std::size_t index, const Matrix4x4 &matrix, TVisitor &&visitor)
+		{
+			const auto &data = *tree._data;
+			const bool direct = data.nodes.empty();
+			const std::size_t first = direct ? 0 : data.nodes[index].first;
+			const std::size_t count = direct ? tree.triangleCount() : data.nodes[index].count;
+			for (std::size_t i = first; i < first + count; ++i)
+			{
+				if (visitor(transform(tree.triangle(direct ? i : data.order[i]), matrix)))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		template <typename TVisitor>
+		static bool query(const Tree &tree, std::size_t index, const Matrix4x4 &matrix, const Bounds &target, TVisitor &visitor)
+		{
+			if (!bounds(tree, index, matrix).overlaps(target))
+			{
+				return false;
+			}
+			if (branch(tree, index))
+			{
+				return query(tree, index + 1, matrix, target, visitor) ||
+					query(tree, tree._data->nodes[index].first, matrix, target, visitor);
+			}
+			return visitLeaf(tree, index, matrix, [&](const Triangle &triangle) {
+				return triangleBounds(triangle).overlaps(target) && visitor(triangle);
+			});
+		}
+
+		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb)
+		{
+			const auto ba = bounds(a, ia, ma), bb = bounds(b, ib, mb);
+			if (!ba.overlaps(bb))
+			{
+				return false;
+			}
+			const bool splitA = branch(a, ia), splitB = branch(b, ib);
+			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
+			{
+				return pair(a, ia + 1, ma, b, ib, mb) || pair(a, a._data->nodes[ia].first, ma, b, ib, mb);
+			}
+			if (splitB)
+			{
+				return pair(a, ia, ma, b, ib + 1, mb) || pair(a, ia, ma, b, b._data->nodes[ib].first, mb);
+			}
+			return visitLeaf(a, ia, ma, [&](const Triangle &ta) {
+				const auto box = triangleBounds(ta);
+				if (!box.overlaps(bb))
+				{
+					return false;
+				}
+				return visitLeaf(b, ib, mb, [&](const Triangle &tb) {
+					return box.overlaps(triangleBounds(tb)) && trianglesIntersect(ta, tb);
+				});
+			});
+		}
+	};
+
+	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba,
+		const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
+	{
+		return std::visit([&](const auto &sa, const auto &sb) {
+			using A = std::decay_t<decltype(sa)>;
+			using B = std::decay_t<decltype(sb)>;
+			if constexpr (std::is_same_v<A, Tree> && std::is_same_v<B, Tree>)
+			{
+				return sa.triangleCount() && sb.triangleCount() && Traversal::pair(sa, 0, ma, sb, 0, mb);
+			}
+			else if constexpr (std::is_same_v<A, Tree>)
+			{
+				auto visitor = [&](const Triangle &triangle) {
+					return trianglePrimitive(triangle, sb, mb);
+				};
+				return sa.triangleCount() && Traversal::query(sa, 0, ma, bb, visitor);
+			}
+			else if constexpr (std::is_same_v<B, Tree>)
+			{
+				auto visitor = [&](const Triangle &triangle) {
+					return trianglePrimitive(triangle, sa, ma);
+				};
+				return sb.triangleCount() && Traversal::query(sb, 0, mb, ba, visitor);
+			}
+			else
+			{
+				return ConvexContact::intersects([&](const D &direction) {
+					return ConvexContact::support(sa, ma, direction) - ConvexContact::support(sb, mb, -direction);
+				});
+			}
+		}, a, b);
+	}
+}

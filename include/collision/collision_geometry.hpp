@@ -2,6 +2,7 @@
 
 #include <variant>
 
+#include "geometry/mesh_bvh.hpp"
 #include "math/vector3.hpp"
 
 namespace spk::CollisionGeometry
@@ -25,5 +26,5 @@ namespace spk::CollisionGeometry
 		float halfSegmentLength = 0.5f;
 	};
 
-	using Shape = std::variant<Box, Sphere, Capsule>;
+	using Shape = std::variant<Box, Sphere, Capsule, Geometry::MeshBVH>;
 }
