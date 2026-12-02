@@ -123,8 +123,7 @@ namespace spk
 	{
 		bool nearer(const RaycastHit &a, const RaycastHit &b)
 		{
-			return std::tie(a.distance, a.participant.colliderId, a.participant.elementId, a.participant.geometryIndex) <
-				std::tie(b.distance, b.participant.colliderId, b.participant.elementId, b.participant.geometryIndex);
+			return std::tie(a.distance, a.participant.colliderId, a.participant.elementId, a.participant.geometryIndex) < std::tie(b.distance, b.participant.colliderId, b.participant.elementId, b.participant.geometryIndex);
 		}
 	}
 
