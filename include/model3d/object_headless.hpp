@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "design_pattern/contract_provider.hpp"
 #include "model3d/blueprint.hpp"
 
 namespace spk::Model3D
@@ -49,10 +50,16 @@ namespace spk::Model3D
 	public:
 		class ElementNode;
 		using AttachmentNode = ::spk::Model3D::AttachmentNode;
+		using OnEditionContractProvider = ContractProvider<>;
+		using OnEditionContract = OnEditionContractProvider::Contract;
 
 	private:
+		friend class ::spk::Model3D::AttachmentNode;
 		struct Data;
 		std::unique_ptr<Data> _data;
+		mutable OnEditionContractProvider _onEdition;
+
+		void _notifyEdition();
 
 		static void _copyPose(ElementNode &target, const ElementNode &source);
 		void _adopt(ObjectHeadless &source) noexcept;
@@ -67,6 +74,7 @@ namespace spk::Model3D
 		ObjectHeadless(ObjectHeadless &&other);
 		ObjectHeadless &operator=(ObjectHeadless &&other);
 
+		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionContractProvider::callback_type callback) const;
 		[[nodiscard]] const Blueprint &blueprint() const;
 		[[nodiscard]] ElementNode &root();
 		[[nodiscard]] const ElementNode &root() const;

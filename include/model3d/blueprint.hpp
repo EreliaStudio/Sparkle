@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "collision/collision_geometry.hpp"
 #include "container/cached_data.hpp"
 #include "design_pattern/trait/name_trait.hpp"
 #include "exception.hpp"
@@ -87,6 +88,7 @@ namespace spk::Model3D
 	private:
 		Matrix4x4 _anchor = Matrix4x4::identity();
 		std::vector<AttachmentPoint> _attachmentPoints;
+		std::vector<CollisionGeometry::Shape> _collisionGeometries;
 
 		[[nodiscard]] AttachmentPoint &_availableAttachmentPoint(const std::string &name);
 
@@ -112,6 +114,9 @@ namespace spk::Model3D
 
 		[[nodiscard]] const Matrix4x4 &anchor() const noexcept;
 		void setAnchor(const Vector3 &position, const Quaternion &orientation = {});
+
+		void addCollisionGeometry(CollisionGeometry::Shape geometry);
+		[[nodiscard]] const std::vector<CollisionGeometry::Shape> &collisionGeometries() const noexcept;
 
 		AttachmentPoint &addAttachmentPoint(
 			std::string name,

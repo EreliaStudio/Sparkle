@@ -61,6 +61,7 @@
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/model_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/engine_view.hpp"
 #include "rendering/engine/rendering_behaviour.hpp"

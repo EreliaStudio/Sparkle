@@ -41,10 +41,10 @@ namespace spk::Model3D
 			std::uint64_t generation;
 		};
 
-		std::unordered_map<const ElementNode *, GraphicsEntry> _graphics;
-		std::uint64_t _generation = 0;
+		mutable std::unordered_map<const ElementNode *, GraphicsEntry> _graphics;
+		mutable std::uint64_t _generation = 0;
 
-		[[nodiscard]] TGraphics *_prepare(const ElementNode &node)
+		[[nodiscard]] TGraphics *_prepare(const ElementNode &node) const
 		{
 			const auto *typed = dynamic_cast<const ElementType *>(&node.definition());
 			if (typed == nullptr)
@@ -70,7 +70,7 @@ namespace spk::Model3D
 		void _collect(
 			const Attachable &node,
 			RenderSnapshot::Builder *builder,
-			const Matrix4x4 &transform)
+			const Matrix4x4 &transform) const
 		{
 			if (const auto *element = dynamic_cast<const ElementNode *>(&node))
 			{
@@ -85,7 +85,7 @@ namespace spk::Model3D
 			}
 		}
 
-		void _nextGeneration()
+		void _nextGeneration() const
 		{
 			if (_generation == std::numeric_limits<std::uint64_t>::max())
 			{
@@ -95,14 +95,14 @@ namespace spk::Model3D
 			++_generation;
 		}
 
-		void _prune()
+		void _prune() const
 		{
 			std::erase_if(_graphics, [this](const auto &entry) {
 				return entry.second.generation != _generation;
 			});
 		}
 
-		void _refresh(RenderSnapshot::Builder *builder, const Matrix4x4 &transform)
+		void _refresh(RenderSnapshot::Builder *builder, const Matrix4x4 &transform) const
 		{
 			_nextGeneration();
 			_collect(*this, builder, transform);
@@ -189,14 +189,14 @@ namespace spk::Model3D
 			return const_cast<Object *>(this)->graphics(node);
 		}
 
-		void synchronize()
+		void synchronize() const
 		{
 			_refresh(nullptr, Matrix4x4::identity());
 		}
 
 		void buildRenderSnapshot(
 			RenderSnapshot::Builder &builder,
-			const Matrix4x4 &transform = Matrix4x4::identity())
+			const Matrix4x4 &transform = Matrix4x4::identity()) const
 		{
 			_refresh(&builder, transform);
 		}
