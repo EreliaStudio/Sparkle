@@ -51,6 +51,7 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.EngineAndOwnerDestructionDetachSurvivingCollider"
     "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
     "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
+    "CompositeColliderTest.EngineDestroyedBeforeEntity"
     "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
@@ -73,7 +74,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:PrimitiveColliderBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:PrimitiveColliderBenchmark.*:CompositeColliderBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
