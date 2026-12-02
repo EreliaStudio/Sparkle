@@ -118,6 +118,7 @@
 #include "ui/widget/tooltip.hpp"
 #include "ui/widget/workspace.hpp"
 #include "voxel/geometry.hpp"
+#include "voxel/graphics.hpp"
 #include "voxel/mesher.hpp"
 #include "voxel/model_3d.hpp"
 #include "voxel/renderer.hpp"

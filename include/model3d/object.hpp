@@ -33,11 +33,16 @@ namespace spk::Model3D
 	};
 
 	template <typename TGraphics>
+	concept SystemObjectGraphics = requires {
+		typename TGraphics::RenderingSystem;
+	};
+
+	template <typename TGraphics>
 	concept ObjectGraphics = requires {
 		typename TGraphics::ElementType;
 		requires std::derived_from<typename TGraphics::ElementType, Blueprint::Element>;
 		requires std::constructible_from<TGraphics, const typename TGraphics::ElementType &>;
-	} && (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics>);
+	} && (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics> || SystemObjectGraphics<TGraphics>);
 
 	template <ObjectGraphics TGraphics>
 	class Object : public ObjectHeadless
@@ -218,12 +223,23 @@ namespace spk::Model3D
 			});
 		}
 
+		// Traverse the same cached graphics used by snapshot capture. Systems
+		// can batch parts from multiple models without creating child entities.
+		template <typename TVisitor>
+		void visitGraphics(const Matrix4x4 &world, const TVisitor &visitor) const
+		{
+			_refresh([&](const TGraphics &graphics, const ElementNode &element) {
+				visitor(graphics, world * element.globalTransform());
+			});
+		}
+
 		// View-aware graphics consume world matrices and the actual camera,
 		// lighting and render-pass context, rather than a preprojected matrix.
 		void buildViewRenderSnapshot(
 			RenderSnapshot::Builder &builder,
 			const Matrix4x4 &world,
 			const EngineView::CaptureContext &context) const
+			requires (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics>)
 		{
 			if constexpr (ViewObjectGraphics<TGraphics>)
 			{

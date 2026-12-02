@@ -30,6 +30,7 @@
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/engine_widget.hpp"
 #include "voxel/mesher.hpp"
+#include "voxel/model_3d.hpp"
 #include "voxel/palette.hpp"
 #include "voxel/renderer.hpp"
 #include "voxel/rendering_system.hpp"
@@ -683,4 +684,33 @@ TEST(VoxelRendererGoldenTest, VoxelRoomThroughEngineWidget)
 	scene.add(geometry, decorated, {-0.5f, 0, 0}, {0, 35, 0});
 	scene.add(geometry, decorated, {1, 0, 1}, {15, -25, 0});
 	renderScene(scene, "voxel_room_widget");
+}
+
+TEST(VoxelRendererTest, ArticulatedModelsAndStandaloneVoxelsShareDrawBuckets)
+{
+	TestAtlas atlas;
+	const auto palette = makePalette(atlas, spk::Texture::Section::whole);
+	const auto geometry = cubeGeometry();
+	spk::Model3D::Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", geometry, palette);
+	root.addAttachmentPoint("joint", {1, 0, 0});
+	root.attach<spk::Voxel::Model3DElement>("joint", "part", geometry, palette);
+	spk::Voxel::Model3D model(builder.build());
+	Scene scene;
+	scene.add(geometry, palette, {-1, 0, 0});
+	spk::Entity3D entity("articulated voxel");
+	auto &renderer = entity.addComponent<spk::Voxel::Model3DRenderer>();
+	renderer.bind(&model);
+	scene.engine.addEntity(&entity);
+	EXPECT_EQ(scene.commandCount(), 1u);
+	EXPECT_EQ(model.graphicsCount(), 2u);
+	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
+	EXPECT_EQ(scene.commandCount(), 1u);
+	spk::RenderSnapshot::Builder direct;
+	spk::EngineView::CaptureContext context;
+	renderer.buildViewRenderSnapshot(direct, context);
+	EXPECT_TRUE(direct.passKeys().empty());
+	renderer.bind(nullptr);
+	EXPECT_EQ(scene.commandCount(), 1u);
+	scene.engine.removeEntity(&entity);
 }

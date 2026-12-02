@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/registry.hpp"
 #include "engine/transform3d.hpp"
 #include "model3d/object.hpp"
 #include "rendering/engine/rendering_component.hpp"
@@ -7,7 +8,8 @@
 namespace spk
 {
 	template <Model3D::ObjectGraphics TGraphics>
-	class Model3DRenderer final : public RenderingComponent3D
+	class Model3DRenderer final : public RenderingComponent3D,
+								  public Registry<Model3DRenderer<TGraphics>, EngineHeadless *>::Object
 	{
 	private:
 		const Model3D::Object<TGraphics> *_model = nullptr;
@@ -35,7 +37,10 @@ namespace spk
 			{
 				return;
 			}
-			_model->buildViewRenderSnapshot(builder, owner()->transform().modelMatrix(), context);
+			if constexpr (!Model3D::SystemObjectGraphics<TGraphics>)
+			{
+				_model->buildViewRenderSnapshot(builder, owner()->transform().modelMatrix(), context);
+			}
 		}
 	};
 }

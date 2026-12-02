@@ -352,9 +352,7 @@ TEST(ObjectTest, VoxelModelAliasSharesPoseAndSupportsEmptyGeometry)
 	EXPECT_EQ(renderer.model(), &model);
 	EXPECT_EQ(collider.model(), &model);
 	EXPECT_TRUE(collider.hasGeometry());
-	spk::RenderSnapshot::Builder snapshot;
-	spk::EngineView::CaptureContext context;
-	model.buildViewRenderSnapshot(snapshot, spk::Matrix4x4::identity(), context);
+	model.synchronize();
 	EXPECT_EQ(model.graphicsCount(), 2u);
 	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
 	EXPECT_NEAR(collider.boundingBox().size().x, 2.0f, 0.0001f);

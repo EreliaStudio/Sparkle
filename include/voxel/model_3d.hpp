@@ -1,17 +1,15 @@
 #pragma once
 
-#include <optional>
 #include <string>
-#include <vector>
 
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/palette.hpp"
 #include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
-#include "voxel/geometry.hpp"
+#include "voxel/graphics.hpp"
 
 namespace spk::Voxel
 {
+	class RenderingSystem;
+
 	// A baked voxel part, independent of the current model pose.
 	class Model3DElement final : public spk::Model3D::Blueprint::Element
 	{
@@ -25,21 +23,13 @@ namespace spk::Voxel
 		[[nodiscard]] const spk::Palette &palette() const noexcept;
 	};
 
-	class Model3DGraphics final
+	class Model3DGraphics final : public Graphics
 	{
 	public:
 		using ElementType = Model3DElement;
+		using RenderingSystem = spk::Voxel::RenderingSystem;
 
-	private:
-		Geometry _geometry;
-		spk::Palette _palette;
-		std::vector<std::uint32_t> _materialRemap;
-		std::optional<MeshBuffer> _opaqueLayout;
-		std::optional<MeshBuffer> _transparentLayout;
-
-	public:
 		explicit Model3DGraphics(const ElementType &element);
-		void buildRenderSnapshot(RenderSnapshot::Builder &builder, const Matrix4x4 &world, const EngineView::CaptureContext &context) const;
 	};
 
 	using Model3D = spk::Model3D::Object<Model3DGraphics>;
