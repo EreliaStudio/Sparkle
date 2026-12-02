@@ -194,14 +194,17 @@ namespace
 		spk::EngineView *_view = nullptr;
 
 	public:
-		explicit ColliderPreviewRenderer(spk::Engine &engine) :
+		explicit ColliderPreviewRenderer(
+			spk::Engine &engine,
+			const Vector3 &eye = {5, 6, 11},
+			const Vector3 &target = {0, -0.5f, 0},
+			float halfWidth = 7.0f) :
 			_engine(engine)
 		{
 			auto &camera = _cameraEntity.addComponent<spk::CameraComponent3D>();
-			const Vector3 eye{5, 6, 11};
 			_cameraEntity.transform().place(eye);
-			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(eye, {0, -0.5f, 0}));
-			camera.setOrthographic(-7.0f, 7.0f, -5.25f, 5.25f, 0.1f, 40);
+			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(eye, target));
+			camera.setOrthographic(-halfWidth, halfWidth, -halfWidth * 0.75f, halfWidth * 0.75f, 0.1f, 40);
 			_engine.addEntity(&_cameraEntity);
 			_view = &_engine.addView("collision", &camera, ImageSize);
 			_view->setBackgroundColor({0.07f, 0.10f, 0.15f});
@@ -542,7 +545,8 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 	{
 		engine.addEntity(body.entity.get());
 	}
-	ColliderPreviewRenderer renderer(engine);
+	// View perpendicular to the plane of arm motion so the wall cannot hide the hand.
+	ColliderPreviewRenderer renderer(engine, {0.9f, 1.2f, 11}, {0.9f, 0.2f, 0}, 3.2f);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	animator.play("raise");
 	for (int frame = 0; frame <= 32; ++frame)

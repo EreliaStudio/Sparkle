@@ -991,39 +991,64 @@ TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
 	spk::EngineHeadless engine;
 	spk::Entity3D left("left");
 	spk::Entity3D right("right");
-	right.transform().place({0.9f, 0.9f, 0});
+	right.transform().place({3, 0, 0});
 	auto &a = left.addComponent<spk::SphereCollider>();
 	auto &b = right.addComponent<spk::SphereCollider>();
-	int broadEnter = 0;
-	int broadExit = 0;
-	int exactEnter = 0;
-	int exactExit = 0;
-	auto enter = a.subscribeToAABBEnter([&](const spk::AABBHit &) {
-		++broadEnter;
-	});
-	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
-		++broadExit;
-	});
-	auto hit = a.subscribeToCollisionEnter([&](const spk::CollisionHit &) {
-		++exactEnter;
-	});
-	auto end = a.subscribeToCollisionExit([&](const spk::CollisionHit &) {
-		++exactExit;
-	});
+
+	struct Events
+	{
+		int broadEnter = 0;
+		int broadExit = 0;
+		int exactEnter = 0;
+		int exactExit = 0;
+	};
+	Events leftEvents;
+	Events rightEvents;
+	std::vector<spk::Collider::ContactContract> contracts;
+	const auto subscribe = [&](spk::Collider &self, spk::Collider &other, Events &events) {
+		const auto callback = [self = &self, other = &other](int &counter) {
+			return [self, other, &counter](const spk::AABBHit &hit) {
+				EXPECT_EQ(hit.self.collider, self);
+				EXPECT_EQ(hit.other.collider, other);
+				++counter;
+			};
+		};
+		contracts.push_back(self.subscribeToAABBEnter(callback(events.broadEnter)));
+		contracts.push_back(self.subscribeToAABBExit(callback(events.broadExit)));
+		contracts.push_back(self.subscribeToCollisionEnter(callback(events.exactEnter)));
+		contracts.push_back(self.subscribeToCollisionExit(callback(events.exactExit)));
+	};
+	subscribe(a, b, leftEvents);
+	subscribe(b, a, rightEvents);
+
+	const auto expectEvents = [&](int broadEnter, int broadExit, int exactEnter, int exactExit) {
+		for (const auto *events : {&leftEvents, &rightEvents})
+		{
+			EXPECT_EQ(events->broadEnter, broadEnter);
+			EXPECT_EQ(events->broadExit, broadExit);
+			EXPECT_EQ(events->exactEnter, exactEnter);
+			EXPECT_EQ(events->exactExit, exactExit);
+		}
+	};
+
 	engine.addEntity(&left);
 	engine.addEntity(&right);
-	EXPECT_EQ(broadEnter, 1);
-	EXPECT_EQ(exactEnter, 0);
+	expectEvents(0, 0, 0, 0);
+
+	right.transform().place({0.9f, 0.9f, 0});
+	expectEvents(1, 0, 0, 0);
 	right.transform().place({0.5f, 0.5f, 0});
-	EXPECT_EQ(exactEnter, 1);
+	expectEvents(1, 0, 1, 0);
 	EXPECT_EQ(a.collisionContactCount(), 1u);
 	EXPECT_EQ(b.collisionContactCount(), 1u);
-	EXPECT_EQ(broadEnter, 1);
+	right.transform().place({0.4f, 0.4f, 0});
+	expectEvents(1, 0, 1, 0);
 	right.transform().place({0.9f, 0.9f, 0});
-	EXPECT_EQ(exactExit, 1);
-	EXPECT_EQ(broadExit, 0);
+	expectEvents(1, 0, 1, 1);
 	right.transform().place({3, 0, 0});
-	EXPECT_EQ(broadExit, 1);
+	expectEvents(1, 1, 1, 1);
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+	EXPECT_EQ(b.aabbContactCount(), 0u);
 }
 
 TEST(ColliderTest, CallbackMovementQueuesReciprocalExitWithoutRecursion)
