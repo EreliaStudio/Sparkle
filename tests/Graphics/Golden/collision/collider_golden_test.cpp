@@ -141,7 +141,8 @@ namespace
 				{
 					return spk::Primitive3D::capsuleMesh(shape.center, shape.radius, shape.halfSegmentLength);
 				}
-			}, child.shape);
+			},
+				child.shape);
 			appendMesh(builder, mesh, child.localTransform);
 		}
 		return std::move(builder).build();
@@ -215,8 +216,7 @@ namespace
 			composite.setChildren({
 				{CompositeCollider::Box{{-1.35f, 0, 0}, {0.7f, 0.9f, 0.7f}}},
 				{CompositeCollider::Sphere{{1.35f, 0, 0}, 0.45f}},
-				{CompositeCollider::Capsule{{-1.35f, 0.65f, 0}, 0.28f, 0.3f}}
-			});
+				{CompositeCollider::Capsule{{-1.35f, 0.65f, 0}, 0.28f, 0.3f}}});
 			collider = &composite;
 			mesh = compositeMesh(composite);
 			break;

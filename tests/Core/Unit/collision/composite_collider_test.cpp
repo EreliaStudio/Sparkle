@@ -205,3 +205,77 @@ TEST(CompositeColliderTest, EngineDestroyedBeforeEntity)
 	composite.addChild({Composite::Sphere{}});
 	EXPECT_TRUE(composite.boundingBox().isValid());
 }
+
+TEST(CompositeColliderTest, CategoryFilteringAndOwnerDestruction)
+{
+	spk::EngineHeadless engine;
+	Composite composite;
+	composite.addChild({Composite::Sphere{}});
+	const Bounds origin{{-1, -1, -1}, {1, 1, 1}};
+	{
+		spk::Entity3D entity("entity");
+		entity.addLayer("composite-test-layer");
+		entity.addTag("composite-test-tag");
+		composite.attach(&entity);
+		engine.addEntity(&entity);
+		const spk::Geometry::BVH::Filter filter{entity.layerMask(), entity.tagMask()};
+		const auto filteredCount = [&]() {
+			std::size_t hits = 0;
+			engine.queryColliders(origin, filter, [&](const spk::Collider &) {
+				++hits;
+				return true;
+			});
+			return hits;
+		};
+		EXPECT_EQ(filteredCount(), 1u);
+		entity.removeTag("composite-test-tag");
+		EXPECT_EQ(filteredCount(), 0u);
+		entity.addTag("composite-test-tag");
+		EXPECT_EQ(filteredCount(), 1u);
+		composite.setChild(0, {Composite::Sphere{}, Matrix4x4::identity(), false});
+		EXPECT_EQ(engine.registeredColliderCount(), 0u);
+		composite.setChild(0, {Composite::Sphere{}});
+		EXPECT_EQ(filteredCount(), 1u);
+	}
+	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_EQ(composite.owner(), nullptr);
+	EXPECT_TRUE(composite.boundingBox().isValid());
+}
+
+TEST(CompositeColliderTest, AncestorTransformAndChildEditsReachIndex)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D parent("parent");
+	spk::Entity3D entity("entity", &parent);
+	auto &composite = entity.addComponent<Composite>();
+	composite.addChild({Composite::Box{}});
+	engine.addEntity(&parent);
+	const Bounds origin{{-1, -1, -1}, {1, 1, 1}};
+	EXPECT_EQ(count(engine, origin), 1u);
+	parent.transform().place({10, 0, 0});
+	EXPECT_EQ(count(engine, origin), 0u);
+	composite.setChild(0, {Composite::Box{}, Matrix4x4::translation({-10, 0, 0})});
+	EXPECT_EQ(count(engine, origin), 1u);
+	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	parent.deactivate();
+	EXPECT_EQ(count(engine, origin), 0u);
+	parent.activate();
+	EXPECT_EQ(count(engine, origin), 1u);
+}
+
+TEST(CompositeColliderTest, LargeSmallAndBoundaryBounds)
+{
+	Composite composite;
+	composite.addChild({Composite::Sphere{{1e20f, 0, 0}, 1e15f}});
+	const auto large = composite.boundingBox();
+	EXPECT_TRUE(large.isValid());
+	EXPECT_LT(large.minimum.x, 1e20f);
+	EXPECT_GT(large.maximum.x, 1e20f);
+	composite.setChild(0, {Composite::Capsule{{}, 1e-20f, 1e-20f}, Matrix4x4::scale({-2, 0, 3})});
+	const auto small = composite.boundingBox();
+	EXPECT_LT(small.minimum.x, 0);
+	EXPECT_GT(small.maximum.z, 0);
+	EXPECT_EQ(small.minimum.y, 0);
+	EXPECT_EQ(small.maximum.y, 0);
+	EXPECT_TRUE(small.overlaps({small.maximum, small.maximum}));
+}

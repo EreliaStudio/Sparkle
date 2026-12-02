@@ -57,7 +57,8 @@ namespace spk
 					}
 				}
 			}
-		}, child.shape);
+		},
+			child.shape);
 	}
 
 	Geometry::AxisAlignedBox CompositeCollider::_childBounds(const Child &child, const Matrix4x4 &world)
@@ -76,7 +77,8 @@ namespace spk
 			{
 				return PrimitiveBounds::capsule(world, shape.center, shape.radius, shape.halfSegmentLength);
 			}
-		}, child.shape);
+		},
+			child.shape);
 	}
 
 	bool CompositeCollider::hasGeometry() const noexcept

@@ -52,6 +52,7 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
     "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
     "CompositeColliderTest.EngineDestroyedBeforeEntity"
+    "CompositeColliderTest.CategoryFilteringAndOwnerDestruction"
     "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
