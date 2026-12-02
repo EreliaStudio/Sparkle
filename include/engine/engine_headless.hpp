@@ -14,6 +14,7 @@
 #include "engine/entity.hpp"
 #include "engine/system_collection.hpp"
 #include "math/rect2d.hpp"
+#include "geometry/ray.hpp"
 
 namespace spk
 {
@@ -23,6 +24,16 @@ namespace spk
 	}
 	struct UpdateContext;
 
+	// One nearest surface hit per collision geometry. The collider pointer is
+	// borrowed until the next ECS edit; IDs are snapshots.
+	struct RaycastHit
+	{
+		CollisionParticipant participant;
+		Vector3 point;
+		Vector3 normal;
+		double distance;
+	};
+
 	class EngineHeadless : public SystemCollection
 	{
 	private:
@@ -30,6 +41,8 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
+
+		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
 
 		// Outlives the root and its attachments during destruction.
 		Geometry::BVH _collisionBVH;
@@ -94,6 +107,10 @@ namespace spk
 				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
 			});
 		}
+
+		[[nodiscard]] std::optional<RaycastHit> raycast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] bool raycastAny(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] std::vector<RaycastHit> raycastAll(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 
 		[[nodiscard]] Entity &root() noexcept;
 		[[nodiscard]] const Entity &root() const noexcept;
