@@ -17,7 +17,7 @@ namespace spk::Geometry
 		return bounds;
 	}
 
-	void MeshBVH::Data::build(const std::vector<AxisAlignedBox> &boxes, std::size_t first, std::size_t count)
+	void MeshBVH::Data::build(const std::vector<AxisAlignedBox> &boxes, std::size_t first, std::size_t count, std::size_t trianglePerLeaf)
 	{
 		AxisAlignedBox nodeBounds = boxes[order[first]];
 		for (std::size_t i = first + 1; i < first + count; ++i)
@@ -26,7 +26,7 @@ namespace spk::Geometry
 		}
 		const auto nodeIndex = nodes.size();
 		nodes.push_back({nodeBounds, first, count});
-		if (count <= LeafCapacity)
+		if (count <= trianglePerLeaf)
 		{
 			return;
 		}
@@ -42,14 +42,14 @@ namespace spk::Geometry
 			const auto cb = coordinate(boxes[b].center());
 			return ca == cb ? a < b : ca < cb;
 		});
-		build(boxes, first, leftCount);
+		build(boxes, first, leftCount, trianglePerLeaf);
 		const auto right = nodes.size();
-		build(boxes, first + leftCount, count - leftCount);
+		build(boxes, first + leftCount, count - leftCount, trianglePerLeaf);
 		nodes[nodeIndex].first = right;
 		nodes[nodeIndex].count = 0;
 	}
 
-	MeshBVH::Data::Data(Mesh source, Traversal traversal) :
+	MeshBVH::Data::Data(Mesh source, Traversal traversal, std::size_t trianglePerLeaf) :
 		mesh(std::move(source))
 	{
 		if (mesh.indexCount() % 3 != 0)
@@ -85,12 +85,12 @@ namespace spk::Geometry
 		{
 			order.resize(count);
 			std::iota(order.begin(), order.end(), std::size_t{0});
-			build(boxes, 0, count);
+			build(boxes, 0, count, trianglePerLeaf);
 		}
 	}
 
-	MeshBVH::MeshBVH(Mesh mesh, Traversal traversal) :
-		_data(std::make_shared<const Data>(std::move(mesh), traversal))
+	MeshBVH::MeshBVH(Mesh mesh, Traversal traversal, std::size_t trianglePerLeaf) :
+		_data(std::make_shared<const Data>(std::move(mesh), traversal, trianglePerLeaf))
 	{
 	}
 
@@ -118,6 +118,16 @@ namespace spk::Geometry
 		_traversal = traversal;
 	}
 
+	void MeshBVH::Builder::setTrianglePerLeaf(std::size_t trianglePerLeaf)
+	{
+		_check();
+		if (trianglePerLeaf == 0)
+		{
+			throw std::invalid_argument("MeshBVH triangle count per leaf must be positive");
+		}
+		_trianglePerLeaf = trianglePerLeaf;
+	}
+
 	MeshBVH MeshBVH::Builder::build() &&
 	{
 		_check();
@@ -125,7 +135,7 @@ namespace spk::Geometry
 		{
 			throw std::logic_error("MeshBVH::Builder requires a mesh");
 		}
-		MeshBVH result(*_mesh, _traversal);
+		MeshBVH result(*_mesh, _traversal, _trianglePerLeaf);
 		_mesh.reset();
 		_consumed = true;
 		return result;

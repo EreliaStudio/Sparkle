@@ -164,6 +164,7 @@ TEST(MeshBVHTest, BuilderRequiresMeshAndIsConsumedOnSuccessfulBuild)
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
 	EXPECT_THROW(builder.setMesh(source), std::logic_error);
 	EXPECT_THROW(builder.setTraversal(Mesh::Traversal::Direct), std::logic_error);
+	EXPECT_THROW(builder.setTrianglePerLeaf(4), std::logic_error);
 	EXPECT_THROW((void)std::move(builder).build(), std::logic_error);
 }
 
@@ -177,4 +178,45 @@ TEST(MeshBVHTest, BuilderCanReplaceMeshBeforeBuild)
 	EXPECT_EQ(indexed.triangleCount(), 8u);
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
 	EXPECT_FALSE(indexed.hasHierarchy());
+}
+
+TEST(MeshBVHTest, ConfigurableTrianglePerLeafPreservesQueryResults)
+{
+	const auto source = makeTriangles(128);
+	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
+	const auto automatic = buildIndex(source, Mesh::Traversal::Hierarchy);
+	std::size_t previousBytes = (std::numeric_limits<std::size_t>::max)();
+	for (const std::size_t capacity : {1u, 2u, 4u, 8u, 16u, 32u, 128u, 256u})
+	{
+		Mesh::Builder builder;
+		builder.setMesh(source);
+		builder.setTraversal(Mesh::Traversal::Hierarchy);
+		builder.setTrianglePerLeaf(capacity);
+		const auto tree = std::move(builder).build();
+		EXPECT_TRUE(tree.hasHierarchy());
+		EXPECT_LE(tree.accelerationBytes(), previousBytes);
+		if (capacity == 8)
+		{
+			EXPECT_EQ(tree.accelerationBytes(), automatic.accelerationBytes());
+		}
+		previousBytes = tree.accelerationBytes();
+		EXPECT_EQ(tree.boundingBox(), direct.boundingBox());
+		for (int x = -1; x < 65; ++x)
+		{
+			const float u = static_cast<float>(x);
+			const Box bounds{{u, 0, -1}, {u + 2, 5, 1}};
+			EXPECT_EQ(collect(tree, bounds), collect(direct, bounds));
+		}
+		EXPECT_EQ(collect(tree, tree.boundingBox()), collect(direct, direct.boundingBox()));
+	}
+}
+
+TEST(MeshBVHTest, ZeroTrianglePerLeafIsRejected)
+{
+	Mesh::Builder builder;
+	EXPECT_THROW(builder.setTrianglePerLeaf(0), std::invalid_argument);
+	builder.setMesh(makeTriangles(128));
+	builder.setTrianglePerLeaf(4);
+	const auto tree = std::move(builder).build();
+	EXPECT_TRUE(tree.hasHierarchy());
 }
