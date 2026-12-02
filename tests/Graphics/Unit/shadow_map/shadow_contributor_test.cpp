@@ -8,6 +8,7 @@
 #include "engine/entity3d.hpp"
 #include "engine/registry.hpp"
 #include "engine/transform3d.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "math/vector4.hpp"
 #include "rendering/engine/engine_view.hpp"
@@ -17,8 +18,8 @@
 
 namespace
 {
-	using spk::ShadowMap::Contributor;
 	using spk::Geometry::Mesh;
+	using spk::ShadowMap::Contributor;
 	using spk::ShadowMap::Mode;
 
 	[[nodiscard]] spk::TextureMesh3D makeSourceMesh()
