@@ -127,7 +127,7 @@ namespace spk::Light
 
 	float Spot::attenuation(float distance, const Vector3 &toReceiver) const
 	{
-		const float radial = detail::radialAttenuation(distance, _range);
+		const float radial = radialAttenuation(distance, _range);
 		return radial == 0.0f ? 0.0f : radial * angularAttenuation(toReceiver);
 	}
 
@@ -159,6 +159,6 @@ namespace spk::Light
 		{
 			return 0.0f;
 		}
-		return detail::localPriorityScore(intensity(), _range, priorityWeight(), worldPosition(), cameraPosition, minLightDistance);
+		return localPriorityScore(intensity(), _range, priorityWeight(), worldPosition(), cameraPosition, minLightDistance);
 	}
 }

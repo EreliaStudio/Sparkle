@@ -38,7 +38,7 @@ namespace spk::Light
 
 	float Point::attenuation(float distance) const
 	{
-		return detail::radialAttenuation(distance, _range);
+		return radialAttenuation(distance, _range);
 	}
 
 	bool Point::intersects(const Frustum &frustum) const
@@ -61,6 +61,6 @@ namespace spk::Light
 		{
 			return 0.0f;
 		}
-		return detail::localPriorityScore(intensity(), _range, priorityWeight(), worldPosition(), cameraPosition, minLightDistance);
+		return localPriorityScore(intensity(), _range, priorityWeight(), worldPosition(), cameraPosition, minLightDistance);
 	}
 }

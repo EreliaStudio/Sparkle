@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -19,11 +20,6 @@
 
 namespace spk::JSON
 {
-	namespace detail
-	{
-		[[noreturn]] void raise(std::string_view message);
-	}
-
 	struct FormatOptions
 	{
 		bool pretty = true;
@@ -192,7 +188,7 @@ namespace spk::JSON
 			{
 				if (value > static_cast<std::make_unsigned_t<std::int64_t>>(std::numeric_limits<std::int64_t>::max()))
 				{
-					detail::raise("Unsigned integer value is too large for JSON integer storage");
+					throw std::runtime_error("Unsigned integer value is too large for JSON integer storage");
 				}
 				_storage = static_cast<std::int64_t>(value);
 			}
@@ -204,7 +200,7 @@ namespace spk::JSON
 			const double castedValue = static_cast<double>(value);
 			if (!std::isfinite(castedValue))
 			{
-				detail::raise("JSON floating value must be finite");
+				throw std::runtime_error("JSON floating value must be finite");
 			}
 			_storage = castedValue;
 		}
@@ -291,7 +287,7 @@ namespace spk::JSON
 			{
 				if (!isNull())
 				{
-					detail::raise("Wrong JSON type requested: expected null");
+					throw std::runtime_error("Wrong JSON type requested: expected null");
 				}
 				return nullptr;
 			}
@@ -301,18 +297,18 @@ namespace spk::JSON
 				{
 					return *value;
 				}
-				detail::raise("Wrong JSON type requested: expected boolean");
+				throw std::runtime_error("Wrong JSON type requested: expected boolean");
 			}
 			else if constexpr (native_integer<CleanType>)
 			{
 				const std::int64_t *value = std::get_if<std::int64_t>(&_storage);
 				if (value == nullptr)
 				{
-					detail::raise("Wrong JSON type requested: expected integer");
+					throw std::runtime_error("Wrong JSON type requested: expected integer");
 				}
 				if (!canAs<CleanType>())
 				{
-					detail::raise("JSON integer value is outside of requested integer type range");
+					throw std::runtime_error("JSON integer value is outside of requested integer type range");
 				}
 				return static_cast<CleanType>(*value);
 			}
@@ -322,7 +318,7 @@ namespace spk::JSON
 				{
 					if (!canAs<CleanType>())
 					{
-						detail::raise("JSON floating value is outside of requested floating type range");
+						throw std::runtime_error("JSON floating value is outside of requested floating type range");
 					}
 					return static_cast<CleanType>(*value);
 				}
@@ -330,7 +326,7 @@ namespace spk::JSON
 				{
 					return static_cast<CleanType>(*value);
 				}
-				detail::raise("Wrong JSON type requested: expected number");
+				throw std::runtime_error("Wrong JSON type requested: expected number");
 			}
 			else if constexpr (std::same_as<CleanType, std::string>)
 			{
@@ -338,7 +334,7 @@ namespace spk::JSON
 				{
 					return *value;
 				}
-				detail::raise("Wrong JSON type requested: expected string");
+				throw std::runtime_error("Wrong JSON type requested: expected string");
 			}
 			else if constexpr (member_json_readable<CleanType>)
 			{
