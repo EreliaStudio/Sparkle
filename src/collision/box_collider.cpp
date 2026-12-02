@@ -50,6 +50,12 @@ namespace spk
 		_notifyEdition();
 	}
 
+	void BoxCollider::_collectContactShapes(std::vector<ContactShape> &shapes) const
+	{
+		const auto matrix = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
+		shapes.push_back({_participant(), boundingBox(), CollisionGeometry::Box{_center, _size}, matrix});
+	}
+
 	Geometry::AxisAlignedBox BoxCollider::_computeBoundingBox() const
 	{
 		const auto matrix = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();

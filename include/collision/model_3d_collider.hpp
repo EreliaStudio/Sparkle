@@ -13,6 +13,7 @@ namespace spk
 
 	protected:
 		[[nodiscard]] Geometry::AxisAlignedBox _computeBoundingBox() const override;
+		void _collectContactShapes(std::vector<ContactShape> &shapes) const override;
 
 	public:
 		explicit Model3DCollider(const std::string &name = "Model 3D collider");
@@ -20,6 +21,8 @@ namespace spk
 		// Borrows a root model. Keep it alive and at a stable address until unbound.
 		void bind(const Model3D::ObjectHeadless *model);
 		[[nodiscard]] const Model3D::ObjectHeadless *model() const noexcept;
+		[[nodiscard]] ElementContacts element(const std::string &name);
+		[[nodiscard]] ElementContacts element(const Model3D::ObjectHeadless::ElementNode &node);
 		[[nodiscard]] bool hasGeometry() const noexcept override;
 		[[nodiscard]] Geometry::AxisAlignedBox geometryBoundingBox(const Model3D::ObjectHeadless::ElementNode &element, const CollisionGeometry::Shape &geometry) const;
 	};

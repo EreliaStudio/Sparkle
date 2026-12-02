@@ -69,6 +69,12 @@ namespace spk
 		_notifyEdition();
 	}
 
+	void CapsuleCollider::_collectContactShapes(std::vector<ContactShape> &shapes) const
+	{
+		const auto matrix = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
+		shapes.push_back({_participant(), boundingBox(), CollisionGeometry::Capsule{_center, _radius, _halfSegmentLength}, matrix});
+	}
+
 	Geometry::AxisAlignedBox CapsuleCollider::_computeBoundingBox() const
 	{
 		const auto matrix = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();

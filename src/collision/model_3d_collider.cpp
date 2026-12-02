@@ -75,6 +75,61 @@ namespace spk
 		_notifyEdition();
 	}
 
+	Collider::ElementContacts Model3DCollider::element(const std::string &name)
+	{
+		if (_model == nullptr)
+		{
+			throw std::logic_error("Model3DCollider is not bound");
+		}
+		return element(_model->element(name));
+	}
+
+	Collider::ElementContacts Model3DCollider::element(const Model3D::ObjectHeadless::ElementNode &node)
+	{
+		const auto contains = [&](const auto &self, const Model3D::Attachable &current) -> bool {
+			if (&current == &node)
+			{
+				return true;
+			}
+			for (const auto *child : current.children())
+			{
+				if (self(self, *child))
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		if (_model == nullptr || !contains(contains, *_model))
+		{
+			throw std::invalid_argument("Element does not belong to this model collider");
+		}
+		return ElementContacts(*this, node.collisionIdentity());
+	}
+
+	void Model3DCollider::_collectContactShapes(std::vector<ContactShape> &shapes) const
+	{
+		const auto world = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
+		const auto collect = [&](const auto &self, const Model3D::Attachable &current) -> void {
+			if (const auto *node = dynamic_cast<const Model3D::ObjectHeadless::ElementNode *>(&current))
+			{
+				const auto &geometries = node->definition().collisionGeometries();
+				for (std::size_t i = 0; i < geometries.size(); ++i)
+				{
+					shapes.push_back({_participant(node->collisionIdentity(), node->definition().name(), i), geometryBoundingBox(*node, geometries[i]), geometries[i], world * node->globalTransform()});
+				}
+			}
+			for (const auto *child : current.children())
+			{
+				self(self, *child);
+			}
+		};
+		if (_model != nullptr)
+		{
+			collect(collect, *_model);
+		}
+	}
+
 	const Model3D::ObjectHeadless *Model3DCollider::model() const noexcept
 	{
 		return _model;

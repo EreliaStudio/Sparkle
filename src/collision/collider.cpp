@@ -1,6 +1,7 @@
 #include "collision/collider.hpp"
 
 #include "engine/engine_headless.hpp"
+#include "exception.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -11,12 +12,29 @@ namespace spk
 	Collider::Collider(const std::string &name) :
 		Component3D(name)
 	{
+		_activationContract = subscribeToActivation([this]() {
+			_refreshContacts();
+		});
+		_deactivationContract = subscribeToDeactivation([this]() {
+			_refreshContacts();
+		});
 		_contextEditionContract = subscribeToContextEdition([this](EngineHeadless *const &oldContext, EngineHeadless *const &newContext) {
 			_onContextEdition(oldContext, newContext);
 		});
 	}
 
-	Collider::~Collider() = default;
+	Collider::~Collider()
+	{
+		detachFromBVH();
+		_contactLifetime.reset();
+		try
+		{
+			_clearContacts();
+		} catch (...)
+		{
+			logException(std::current_exception(), "Collider contact exit failed during destruction");
+		}
+	}
 
 	void Collider::_onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext)
 	{
@@ -30,6 +48,8 @@ namespace spk
 		{
 			newContext->_collisionBVH.insert(*this);
 		}
+		_watchActivation();
+		_refreshContacts();
 	}
 
 	void Collider::_onOwnerDestruction()
@@ -41,6 +61,16 @@ namespace spk
 		_categoryEditionContract.resign();
 		_ownerDestructionContract.resign();
 		_boundingBox.reset();
+		_ancestorActivation.clear();
+		_ancestorDeactivation.clear();
+		_ancestorParent.clear();
+		try
+		{
+			_clearContacts();
+		} catch (...)
+		{
+			logException(std::current_exception(), "Collider contact exit failed during owner destruction");
+		}
 		try
 		{
 			_detachFromDestroyedOwner();
@@ -93,6 +123,7 @@ namespace spk
 				if (&entity == this->owner())
 				{
 					refreshCategoryMasks();
+					_refreshContacts();
 					_onEditionContractProvider.triggerAll(*this);
 				}
 			});
@@ -122,6 +153,7 @@ namespace spk
 		_categoryEditionContract = std::move(nextCategoryContract);
 		_ownerDestructionContract = std::move(nextDestructionContract);
 		refreshCategoryMasks();
+		_watchActivation();
 
 		if (failure)
 		{
@@ -182,8 +214,10 @@ namespace spk
 		} catch (...)
 		{
 			detachFromBVH();
+			_clearContacts();
 			throw;
 		}
+		_refreshContacts();
 		_onEditionContractProvider.triggerAll(*this);
 	}
 

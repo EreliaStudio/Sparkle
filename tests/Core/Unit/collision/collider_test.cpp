@@ -943,3 +943,44 @@ TEST(ColliderTest, InvalidBoundsLeaveIndexAndValidEditionRestoresMembership)
 	collider.setLocalBounds({{2, 0, 0}, {3, 1, 1}});
 	EXPECT_EQ(engine.registeredColliderCount(), 1u);
 }
+
+TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left");
+	spk::Entity3D right("right");
+	right.addLayer("contact-target");
+	right.transform().place({5, 0, 0});
+	auto &a = left.addComponent<WorldCollider>();
+	auto &b = right.addComponent<WorldCollider>();
+	int enters = 0;
+	int exits = 0;
+	auto enter = a.subscribeToAABBEnter([&](const spk::AABBHit &hit) {
+		EXPECT_EQ(hit.other.collider, &b);
+		++enters;
+	});
+	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+		++exits;
+	});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	right.transform().place({0.5f, 0, 0});
+	EXPECT_EQ(enters, 1);
+	EXPECT_EQ(a.aabbContactCount(), 1u);
+	EXPECT_EQ(b.aabbContactCount(), 1u);
+	EXPECT_EQ(a.collisionContactCount(), 0u);
+	right.transform().place({0.6f, 0, 0});
+	EXPECT_EQ(enters, 1);
+	right.deactivate();
+	EXPECT_EQ(exits, 1);
+	right.activate();
+	EXPECT_EQ(enters, 2);
+	a.setContactFilter({.layers = spk::NamedMaskRegistry::layers().mask("contact-target")});
+	right.removeLayer("contact-target");
+	EXPECT_EQ(exits, 2);
+	right.addLayer("contact-target");
+	EXPECT_EQ(enters, 3);
+	engine.removeEntity(&right);
+	EXPECT_EQ(exits, 3);
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+}

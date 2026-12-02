@@ -87,3 +87,55 @@ TEST(Model3DColliderTest, IndependentPosesAndStationaryFirstModel)
 	EXPECT_FALSE(contains(engine, b, a.boundingBox()));
 	EXPECT_EQ(editions, 0);
 }
+
+TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
+{
+	spk::Model3D::ObjectHeadless first(character());
+	spk::Model3D::ObjectHeadless second(character());
+	spk::Entity3D left("left");
+	spk::Entity3D right("right");
+	left.transform().place({-1.75f, 0, 0});
+	right.transform().place({1.75f, 0, 0});
+	right.transform().setEulerRotation({0, 180, 0});
+	auto &a = left.addComponent<spk::Model3DCollider>();
+	auto &b = right.addComponent<spk::Model3DCollider>();
+	a.bind(&first);
+	b.bind(&second);
+	int entered = 0;
+	int exited = 0;
+	int exact = 0;
+	int unrelated = 0;
+	auto enter = a.element("hand").subscribeToAABBEnter([&](const spk::AABBHit &hit) {
+		EXPECT_EQ(hit.self.elementName, "hand");
+		EXPECT_EQ(hit.other.elementName, "hand");
+		EXPECT_EQ(hit.other.collider, &b);
+		EXPECT_EQ(a.aabbContactCount(), 1u);
+		EXPECT_EQ(b.aabbContactCount(), 1u);
+		++entered;
+	});
+	auto exit = a.element("hand").subscribeToAABBExit([&](const spk::AABBHit &) {
+		++exited;
+	});
+	auto collision = a.element("hand").subscribeToCollisionEnter([&](const spk::CollisionHit &) {
+		++exact;
+	});
+	auto torso = a.element("torso").subscribeToAABBEnter([&](const spk::AABBHit &) {
+		++unrelated;
+	});
+	spk::EngineHeadless engine;
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	first.attachment("torso", "shoulder").setRotation(spk::Vector3{0, 0, 90});
+	EXPECT_EQ(entered, 0);
+	second.attachment("torso", "shoulder").setRotation(spk::Vector3{0, 0, 90});
+	EXPECT_EQ(entered, 1);
+	EXPECT_EQ(exact, 1);
+	EXPECT_EQ(unrelated, 0);
+	b.deactivate();
+	EXPECT_EQ(exited, 1);
+	b.activate();
+	EXPECT_EQ(entered, 2);
+	second.attachment("torso", "shoulder").setRotation(spk::Vector3{});
+	EXPECT_EQ(exited, 2);
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+}
