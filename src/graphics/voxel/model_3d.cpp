@@ -2,12 +2,19 @@
 
 #include <utility>
 
+#include "voxel/mesher.hpp"
+
 namespace spk::Voxel
 {
 	Model3DElement::Model3DElement(std::string name, Geometry geometry, spk::Palette palette) :
 		Element(std::move(name)),
 		_geometry(std::move(geometry)),
 		_palette(std::move(palette))
+	{
+	}
+
+	Model3DElement::Model3DElement(std::string name, const Volume &volume, spk::Palette palette, const Definition::Registry &definitions) :
+		Model3DElement(std::move(name), Mesher().bake(volume, definitions), std::move(palette))
 	{
 	}
 

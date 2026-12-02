@@ -714,3 +714,57 @@ TEST(VoxelRendererTest, ArticulatedModelsAndStandaloneVoxelsShareDrawBuckets)
 	EXPECT_EQ(scene.commandCount(), 1u);
 	scene.engine.removeEntity(&entity);
 }
+
+TEST(VoxelRendererTest, ModelElementsBakeVolumesOnceAndShareGeometryAcrossInstances)
+{
+	TestAtlas atlas;
+	const auto palette = makePalette(atlas, spk::Texture::Section::whole);
+	spk::Voxel::Shape::Builder shapes;
+	shapes.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
+	const auto shape = shapes.build();
+	spk::Voxel::Definition::SlotMapping mapping;
+	for (const auto &slot : shape.slots())
+	{
+		mapping.emplace(slot.name, spk::Voxel::Definition::Slot{"stone", 1.0f});
+	}
+	spk::Voxel::Definition::Registry::Builder registry;
+	registry.add(1, spk::Voxel::Definition(shape, std::move(mapping)));
+	const auto definitions = registry.build();
+	spk::Voxel::Volume::Builder volumeBuilder({1, 2, 1});
+	volumeBuilder.bind(definitions);
+	volumeBuilder.set({0, 0, 0}, 1);
+	volumeBuilder.set({0, 1, 0}, 1);
+	const auto volume = volumeBuilder.build();
+	const auto reference = spk::Voxel::Mesher().bake(volume, definitions);
+
+	spk::Model3D::Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", volume, palette, definitions);
+	root.addAttachmentPoint("joint", {1, 0, 0});
+	root.attach<spk::Voxel::Model3DElement>("joint", "part", volume, palette, definitions);
+	const auto blueprint = builder.build();
+	const auto &geometry = blueprint.element<spk::Voxel::Model3DElement>("part").geometry();
+	ASSERT_FALSE(geometry.opaqueMesh().empty());
+	EXPECT_EQ(geometry.opaqueMesh().vertexCount(), reference.opaqueMesh().vertexCount());
+	EXPECT_EQ(geometry.opaqueMesh().indexCount(), reference.opaqueMesh().indexCount());
+	EXPECT_EQ(geometry.depthMesh().indexCount(), reference.depthMesh().indexCount());
+
+	spk::Voxel::Model3D first(blueprint);
+	spk::Voxel::Model3D second(blueprint);
+	first.synchronize();
+	second.synchronize();
+	const auto *graphics = first.graphics(first.element("part"));
+	const auto *other = second.graphics(second.element("part"));
+	ASSERT_NE(graphics, nullptr);
+	ASSERT_NE(other, nullptr);
+	ASSERT_NE(graphics->geometry(), nullptr);
+	ASSERT_NE(other->geometry(), nullptr);
+	const auto &sharedSlots = graphics->geometry()->materialSlots();
+	EXPECT_EQ(&sharedSlots, &other->geometry()->materialSlots());
+	EXPECT_EQ(&sharedSlots, &geometry.materialSlots());
+
+	first.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
+	first.synchronize();
+	ASSERT_EQ(first.graphics(first.element("part")), graphics);
+	EXPECT_EQ(&graphics->geometry()->materialSlots(), &sharedSlots);
+	EXPECT_NE(first.element("part").globalTransform(), second.element("part").globalTransform());
+}

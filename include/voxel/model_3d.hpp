@@ -5,6 +5,7 @@
 #include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
 #include "voxel/graphics.hpp"
+#include "voxel/volume.hpp"
 
 namespace spk::Voxel
 {
@@ -19,6 +20,8 @@ namespace spk::Voxel
 
 	public:
 		Model3DElement(std::string name, Geometry geometry, spk::Palette palette);
+		// Bake once at blueprint construction; animation never remeshes the part.
+		Model3DElement(std::string name, const Volume &volume, spk::Palette palette, const Definition::Registry &definitions);
 		[[nodiscard]] const Geometry &geometry() const noexcept;
 		[[nodiscard]] const spk::Palette &palette() const noexcept;
 	};
