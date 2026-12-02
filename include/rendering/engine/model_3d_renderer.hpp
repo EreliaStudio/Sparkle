@@ -35,7 +35,7 @@ namespace spk
 			{
 				return;
 			}
-			_model->buildRenderSnapshot(builder, context.viewProjectionMatrix * owner()->transform().modelMatrix());
+			_model->buildViewRenderSnapshot(builder, owner()->transform().modelMatrix(), context);
 		}
 	};
 }

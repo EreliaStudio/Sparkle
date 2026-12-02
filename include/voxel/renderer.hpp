@@ -24,10 +24,10 @@ namespace spk::Voxel
 		std::vector<std::uint32_t> _materialRemap;
 
 		static void _validate(const Geometry &geometry, const spk::Palette &palette);
-		[[nodiscard]] static std::vector<std::uint32_t> _resolveRemap(
+	public:
+		[[nodiscard]] static std::vector<std::uint32_t> resolveMaterialRemap(
 			const Geometry &geometry, const spk::Palette &palette);
 
-	public:
 		explicit Renderer(const std::string &name = "Voxel renderer", spk::Entity3D *owner = nullptr);
 
 		void bind(Geometry geometry);

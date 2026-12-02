@@ -119,6 +119,7 @@
 #include "ui/widget/workspace.hpp"
 #include "voxel/geometry.hpp"
 #include "voxel/mesher.hpp"
+#include "voxel/model_3d.hpp"
 #include "voxel/renderer.hpp"
 #include "voxel/rendering_system.hpp"
 #include "world/voxel/chunk_mesher.hpp"

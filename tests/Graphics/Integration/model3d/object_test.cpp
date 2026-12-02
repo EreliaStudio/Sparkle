@@ -7,6 +7,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
+#include "voxel/model_3d.hpp"
 
 namespace
 {
@@ -333,4 +334,28 @@ TEST(ObjectTest, RendererAndColliderBorrowTheSameConstModel)
 	collider.bind(nullptr);
 	EXPECT_EQ(renderer.model(), nullptr);
 	EXPECT_EQ(collider.model(), nullptr);
+}
+
+TEST(ObjectTest, VoxelModelAliasSharesPoseAndSupportsEmptyGeometry)
+{
+	Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", spk::Voxel::Geometry{}, spk::Palette{});
+	root.addAttachmentPoint("joint");
+	auto &part = root.attach<spk::Voxel::Model3DElement>("joint", "part", spk::Voxel::Geometry{}, spk::Palette{});
+	part.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
+	spk::Voxel::Model3D model(builder.build());
+	spk::Entity3D entity("voxel model");
+	auto &renderer = entity.addComponent<spk::Voxel::Model3DRenderer>();
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	renderer.bind(&model);
+	collider.bind(&model);
+	EXPECT_EQ(renderer.model(), &model);
+	EXPECT_EQ(collider.model(), &model);
+	EXPECT_TRUE(collider.hasGeometry());
+	spk::RenderSnapshot::Builder snapshot;
+	spk::EngineView::CaptureContext context;
+	model.buildViewRenderSnapshot(snapshot, spk::Matrix4x4::identity(), context);
+	EXPECT_EQ(model.graphicsCount(), 2u);
+	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
+	EXPECT_NEAR(collider.boundingBox().size().x, 2.0f, 0.0001f);
 }

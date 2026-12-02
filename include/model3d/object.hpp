@@ -10,20 +10,34 @@
 #include <utility>
 
 #include "model3d/object_headless.hpp"
+#include "rendering/engine/engine_view.hpp"
 #include "rendering/render_snapshot.hpp"
 
 namespace spk::Model3D
 {
 	template <typename TGraphics>
-	concept ObjectGraphics = requires(
+	concept SimpleObjectGraphics = requires(
 		TGraphics &graphics,
 		RenderSnapshot::Builder &builder,
 		const Matrix4x4 &transform) {
+		{ graphics.buildRenderSnapshot(builder, transform) } -> std::same_as<void>;
+	};
+
+	template <typename TGraphics>
+	concept ViewObjectGraphics = requires(
+		TGraphics &graphics,
+		RenderSnapshot::Builder &builder,
+		const Matrix4x4 &transform,
+		const EngineView::CaptureContext &context) {
+		{ graphics.buildRenderSnapshot(builder, transform, context) } -> std::same_as<void>;
+	};
+
+	template <typename TGraphics>
+	concept ObjectGraphics = requires {
 		typename TGraphics::ElementType;
 		requires std::derived_from<typename TGraphics::ElementType, Blueprint::Element>;
 		requires std::constructible_from<TGraphics, const typename TGraphics::ElementType &>;
-		{ graphics.buildRenderSnapshot(builder, transform) } -> std::same_as<void>;
-	};
+	} && (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics>);
 
 	template <ObjectGraphics TGraphics>
 	class Object : public ObjectHeadless
@@ -67,21 +81,19 @@ namespace spk::Model3D
 			return it->second.graphics.get();
 		}
 
-		void _collect(
-			const Attachable &node,
-			RenderSnapshot::Builder *builder,
-			const Matrix4x4 &transform) const
+		template <typename TCapture>
+		void _collect(const Attachable &node, const TCapture &capture) const
 		{
 			if (const auto *element = dynamic_cast<const ElementNode *>(&node))
 			{
-				if (TGraphics *graphics = _prepare(*element); graphics != nullptr && builder != nullptr)
+				if (TGraphics *graphics = _prepare(*element))
 				{
-					graphics->buildRenderSnapshot(*builder, transform * element->globalTransform());
+					capture(*graphics, *element);
 				}
 			}
 			for (const Attachable *child : node.children())
 			{
-				_collect(*child, builder, transform);
+				_collect(*child, capture);
 			}
 		}
 
@@ -102,10 +114,11 @@ namespace spk::Model3D
 			});
 		}
 
-		void _refresh(RenderSnapshot::Builder *builder, const Matrix4x4 &transform) const
+		template <typename TCapture>
+		void _refresh(const TCapture &capture) const
 		{
 			_nextGeneration();
-			_collect(*this, builder, transform);
+			_collect(*this, capture);
 			_prune();
 		}
 
@@ -191,14 +204,37 @@ namespace spk::Model3D
 
 		void synchronize() const
 		{
-			_refresh(nullptr, Matrix4x4::identity());
+			_refresh([](TGraphics &, const ElementNode &) {
+			});
 		}
 
 		void buildRenderSnapshot(
 			RenderSnapshot::Builder &builder,
 			const Matrix4x4 &transform = Matrix4x4::identity()) const
+			requires SimpleObjectGraphics<TGraphics>
 		{
-			_refresh(&builder, transform);
+			_refresh([&](TGraphics &graphics, const ElementNode &element) {
+				graphics.buildRenderSnapshot(builder, transform * element.globalTransform());
+			});
+		}
+
+		// View-aware graphics consume world matrices and the actual camera,
+		// lighting and render-pass context, rather than a preprojected matrix.
+		void buildViewRenderSnapshot(
+			RenderSnapshot::Builder &builder,
+			const Matrix4x4 &world,
+			const EngineView::CaptureContext &context) const
+		{
+			if constexpr (ViewObjectGraphics<TGraphics>)
+			{
+				_refresh([&](TGraphics &graphics, const ElementNode &element) {
+					graphics.buildRenderSnapshot(builder, world * element.globalTransform(), context);
+				});
+			}
+			else
+			{
+				buildRenderSnapshot(builder, context.viewProjectionMatrix * world);
+			}
 		}
 	};
 }
