@@ -56,6 +56,17 @@ namespace spk::Geometry
 		private:
 			void _setupMesh(Mesh &mesh) override
 			{
+				if (mesh.indexCount() % 3 != 0)
+				{
+					throw spk::Exception("Geometry mesh requires triangle indices");
+				}
+				for (const auto &position : mesh.vertices())
+				{
+					if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
+					{
+						throw spk::Exception("Geometry mesh position must be finite");
+					}
+				}
 				mesh._bounds = std::make_shared<BoundsCache>();
 			}
 		};
@@ -78,12 +89,7 @@ namespace spk::Geometry
 				throw spk::Exception("Geometry mesh requires triangle indices");
 			}
 			(void)builder.addGeneratedVertices(vertices.size(), [&](std::size_t index) {
-				const spk::Vector3 position = std::invoke(extractor, vertices[index]);
-				if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
-				{
-					throw spk::Exception("Geometry mesh position must be finite");
-				}
-				return position;
+				return static_cast<spk::Vector3>(std::invoke(extractor, vertices[index]));
 			});
 			for (const auto index : indices)
 			{
@@ -95,6 +101,7 @@ namespace spk::Geometry
 			builder.addIndices(indices);
 			return std::move(builder).build();
 		}
+
 		[[nodiscard]] static Mesh optimizedFrom(const spk::Mesh<Vector3> &source);
 
 		template <typename TVertex, typename TExtractor>

@@ -120,3 +120,10 @@ TEST(GeometryMeshTest, BoundsUseSharedAxisAlignedBox)
 	EXPECT_EQ(&mesh.bounds(), &copy.bounds());
 	EXPECT_EQ(Mesh{}.bounds(), spk::Geometry::AxisAlignedBox{});
 }
+
+TEST(GeometryMeshTest, BuilderRejectsNonFiniteUnreferencedVertices)
+{
+	Mesh::Builder builder;
+	(void)builder.addVertex({NaN, 0, 0});
+	EXPECT_THROW((void)std::move(builder).build(), spk::Exception);
+}

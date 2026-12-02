@@ -1,7 +1,6 @@
 #include "geometry/mesh_bvh.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <numeric>
 #include <utility>
 
@@ -52,10 +51,6 @@ namespace spk::Geometry
 	MeshBVH::Data::Data(Mesh source, Traversal traversal, std::size_t trianglePerLeaf) :
 		mesh(std::move(source))
 	{
-		if (mesh.indexCount() % 3 != 0)
-		{
-			throw std::invalid_argument("MeshBVH requires triangle indices");
-		}
 		const auto count = mesh.indexCount() / 3;
 		const bool buildHierarchy = count != 0 &&
 									(traversal == Traversal::Hierarchy || (traversal == Traversal::Automatic && count > DirectThreshold));
@@ -64,25 +59,12 @@ namespace spk::Geometry
 		{
 			boxes.reserve(count);
 		}
-		for (std::size_t i = 0; i < count; ++i)
-		{
-			const auto value = _triangle(mesh, i);
-			for (const auto &point : value)
-			{
-				if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
-				{
-					throw std::invalid_argument("MeshBVH requires finite positions");
-				}
-			}
-			const auto box = _triangleBounds(value);
-			bounds = i == 0 ? box : bounds.merged(box);
-			if (buildHierarchy)
-			{
-				boxes.push_back(box);
-			}
-		}
 		if (buildHierarchy)
 		{
+			for (std::size_t i = 0; i < count; ++i)
+			{
+				boxes.push_back(_triangleBounds(_triangle(mesh, i)));
+			}
 			order.resize(count);
 			std::iota(order.begin(), order.end(), std::size_t{0});
 			build(boxes, 0, count, trianglePerLeaf);
@@ -161,32 +143,25 @@ namespace spk::Geometry
 		return _data->nodes.capacity() * sizeof(Node) + _data->order.capacity() * sizeof(std::size_t);
 	}
 
-	const AxisAlignedBox &MeshBVH::boundingBox() const noexcept
+	const AxisAlignedBox &MeshBVH::boundingBox() const
 	{
-		return _data->bounds;
+		return _data->mesh.bounds();
 	}
 
 	MeshBVH::Triangle MeshBVH::triangle(std::size_t index) const
 	{
+		if (index >= triangleCount())
+		{
+			throw std::out_of_range("MeshBVH triangle index out of range");
+		}
 		return _triangle(_data->mesh, index);
 	}
 
 	MeshBVH::Triangle MeshBVH::_triangle(const Mesh &mesh, std::size_t index)
 	{
-		if (index >= mesh.indexCount() / 3)
-		{
-			throw std::out_of_range("MeshBVH triangle index out of range");
-		}
 		const auto vertices = mesh.vertices();
 		const auto indices = mesh.indices();
 		const auto first = index * 3;
-		for (std::size_t i = first; i < first + 3; ++i)
-		{
-			if (indices[i] >= vertices.size())
-			{
-				throw std::invalid_argument("MeshBVH vertex index out of range");
-			}
-		}
 		return {vertices[indices[first]], vertices[indices[first + 1]], vertices[indices[first + 2]]};
 	}
 }

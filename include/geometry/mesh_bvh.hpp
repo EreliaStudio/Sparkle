@@ -40,7 +40,6 @@ namespace spk::Geometry
 		struct Data
 		{
 			Mesh mesh;
-			AxisAlignedBox bounds;
 			std::vector<std::size_t> order;
 			std::vector<Node> nodes;
 
@@ -56,27 +55,27 @@ namespace spk::Geometry
 		[[nodiscard]] static Triangle _triangle(const Mesh &mesh, std::size_t index);
 
 		template <typename TVisitor>
-		bool _visitTriangle(std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor) const
+		static bool _visitTriangle(const Data &data, std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor)
 		{
-			const auto value = triangle(index);
+			const auto value = _triangle(data.mesh, index);
 			return !_triangleBounds(value).overlaps(bounds) || std::invoke(visitor, index, value);
 		}
 
 		template <typename TVisitor>
-		bool _queryNode(std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor) const
+		static bool _queryNode(const Data &data, std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor)
 		{
-			const auto &node = _data->nodes[index];
+			const auto &node = data.nodes[index];
 			if (!node.bounds.overlaps(bounds))
 			{
 				return true;
 			}
 			if (node.count == 0)
 			{
-				return _queryNode(index + 1, bounds, visitor) && _queryNode(node.first, bounds, visitor);
+				return _queryNode(data, index + 1, bounds, visitor) && _queryNode(data, node.first, bounds, visitor);
 			}
 			for (std::size_t i = node.first; i < node.first + node.count; ++i)
 			{
-				if (!_visitTriangle(_data->order[i], bounds, visitor))
+				if (!_visitTriangle(data, data.order[i], bounds, visitor))
 				{
 					return false;
 				}
@@ -113,7 +112,7 @@ namespace spk::Geometry
 
 		[[nodiscard]] std::size_t accelerationBytes() const noexcept;
 
-		[[nodiscard]] const AxisAlignedBox &boundingBox() const noexcept;
+		[[nodiscard]] const AxisAlignedBox &boundingBox() const;
 
 		[[nodiscard]] Triangle triangle(std::size_t index) const;
 
@@ -124,17 +123,19 @@ namespace spk::Geometry
 			{
 				throw std::invalid_argument("MeshBVH query requires valid bounds");
 			}
-			if (triangleCount() == 0 || !_data->bounds.overlaps(bounds))
+			const auto data = _data;
+			const auto count = data->mesh.indexCount() / 3;
+			if (count == 0 || !data->mesh.bounds().overlaps(bounds))
 			{
 				return true;
 			}
-			if (hasHierarchy())
+			if (!data->nodes.empty())
 			{
-				return _queryNode(0, bounds, visitor);
+				return _queryNode(*data, 0, bounds, visitor);
 			}
-			for (std::size_t i = 0; i < triangleCount(); ++i)
+			for (std::size_t i = 0; i < count; ++i)
 			{
-				if (!_visitTriangle(i, bounds, visitor))
+				if (!_visitTriangle(*data, i, bounds, visitor))
 				{
 					return false;
 				}

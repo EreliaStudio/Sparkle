@@ -110,17 +110,17 @@ TEST(MeshBVHTest, ClosedBoundsAndEarlyTermination)
 	}
 }
 
-TEST(MeshBVHTest, RejectsMalformedGeometry)
+TEST(MeshBVHTest, GeometryBuilderRejectsMalformedGeometry)
 {
 	spk::Geometry::Mesh::Builder incomplete;
 	const auto a = incomplete.addVertex({0, 0, 0});
 	incomplete.addIndex(a);
-	EXPECT_THROW((void)buildIndex(std::move(incomplete).build()), std::invalid_argument);
+	EXPECT_THROW((void)std::move(incomplete).build(), spk::Exception);
 
 	spk::Geometry::Mesh::Builder invalid;
 	const auto b = invalid.addVertex({(std::numeric_limits<float>::infinity)(), 0, 0});
 	invalid.addTriangle(b, b, b);
-	EXPECT_THROW((void)buildIndex(std::move(invalid).build()), std::invalid_argument);
+	EXPECT_THROW((void)std::move(invalid).build(), spk::Exception);
 }
 
 TEST(MeshBVHTest, RetainsSharedGeometry)
@@ -219,4 +219,36 @@ TEST(MeshBVHTest, ZeroTrianglePerLeafIsRejected)
 	builder.setTrianglePerLeaf(4);
 	const auto tree = std::move(builder).build();
 	EXPECT_TRUE(tree.hasHierarchy());
+}
+
+TEST(MeshBVHTest, QueryRetainsOriginalSnapshotWhenReplacedByVisitor)
+{
+	for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
+	{
+		auto indexed = buildIndex(makeTriangles(128), mode);
+		const auto replacement = buildIndex(makeTriangles(1));
+		std::set<std::size_t> visited;
+		EXPECT_TRUE(indexed.query(indexed.boundingBox(), [&](std::size_t index, const Mesh::Triangle &) {
+			EXPECT_TRUE(visited.insert(index).second);
+			indexed = replacement;
+			return true;
+		}));
+		EXPECT_EQ(visited.size(), 128u);
+		EXPECT_EQ(indexed.triangleCount(), 1u);
+	}
+}
+
+TEST(MeshBVHTest, BoundsReuseAllGeometryVertices)
+{
+	spk::Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, 0, 0});
+	const auto b = builder.addVertex({1, 0, 0});
+	const auto c = builder.addVertex({0, 1, 0});
+	(void)builder.addVertex({20, -3, 5});
+	builder.addTriangle(a, b, c);
+	const auto source = std::move(builder).build();
+	const auto indexed = buildIndex(source, Mesh::Traversal::Hierarchy);
+	EXPECT_EQ(&indexed.boundingBox(), &source.bounds());
+	EXPECT_EQ(indexed.boundingBox(), (Box{{0, -3, 0}, {20, 1, 5}}));
+	EXPECT_TRUE(collect(indexed, {{19, -4, 4}, {21, -2, 6}}).empty());
 }
