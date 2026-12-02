@@ -4,8 +4,8 @@
 #include <string>
 #include <utility>
 
-#include "model3d/object.hpp"
 #include "collision/model_3d_collider.hpp"
+#include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
 
 namespace
