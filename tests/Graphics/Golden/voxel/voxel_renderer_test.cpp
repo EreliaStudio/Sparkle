@@ -737,11 +737,25 @@ TEST(VoxelRendererTest, ModelElementsBakeVolumesOnceAndShareGeometryAcrossInstan
 	const auto volume = volumeBuilder.build();
 	const auto reference = spk::Voxel::Mesher().bake(volume, definitions);
 
-	spk::Model3D::Blueprint::Builder builder;
-	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", volume, palette, definitions);
+	spk::Voxel::Model3DBlueprint::Builder builder;
+	EXPECT_THROW(builder.setRoot("root", volume), spk::Exception);
+	builder.bind(definitions);
+	EXPECT_THROW(builder.setRoot("root", volume), spk::Exception);
+	builder.bind(palette);
+	auto &root = builder.setRoot("root", volume);
 	root.addAttachmentPoint("joint", {1, 0, 0});
-	root.attach<spk::Voxel::Model3DElement>("joint", "part", volume, palette, definitions);
+	EXPECT_THROW(builder.bind(palette), spk::Exception);
+	auto &part = builder.attach(root, "joint", "part", volume);
+	part.addAttachmentPoint("tip");
+	spk::Voxel::Model3DBlueprint::Builder foreign;
+	foreign.bind(definitions);
+	foreign.bind(palette);
+	auto &foreignRoot = foreign.setRoot("foreign", volume);
+	foreignRoot.addAttachmentPoint("joint");
+	EXPECT_THROW(builder.attach(foreignRoot, "joint", "other", volume), spk::Exception);
 	const auto blueprint = builder.build();
+	EXPECT_THROW(builder.build(), spk::Exception);
+	EXPECT_THROW(builder.attach(part, "tip", "late", volume), spk::Exception);
 	const auto &geometry = blueprint.element<spk::Voxel::Model3DElement>("part").geometry();
 	ASSERT_FALSE(geometry.opaqueMesh().empty());
 	EXPECT_EQ(geometry.opaqueMesh().vertexCount(), reference.opaqueMesh().vertexCount());

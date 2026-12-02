@@ -13,6 +13,8 @@ namespace spk::Voxel
 						   public Graphics
 	{
 	public:
+		using Graphics::geometry;
+
 		explicit Renderer(const std::string &name = "Voxel renderer", spk::Entity3D *owner = nullptr);
 	};
 }

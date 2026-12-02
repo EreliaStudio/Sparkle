@@ -239,7 +239,7 @@ namespace spk::Model3D
 			RenderSnapshot::Builder &builder,
 			const Matrix4x4 &world,
 			const EngineView::CaptureContext &context) const
-			requires (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics>)
+			requires SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics>
 		{
 			if constexpr (ViewObjectGraphics<TGraphics>)
 			{

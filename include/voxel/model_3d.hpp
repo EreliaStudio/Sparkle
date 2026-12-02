@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "model3d/object.hpp"
@@ -24,6 +25,33 @@ namespace spk::Voxel
 		Model3DElement(std::string name, const Volume &volume, spk::Palette palette, const Definition::Registry &definitions);
 		[[nodiscard]] const Geometry &geometry() const noexcept;
 		[[nodiscard]] const spk::Palette &palette() const noexcept;
+	};
+
+	// Construction facade: publishes the ordinary immutable Model3D blueprint.
+	class Model3DBlueprint
+	{
+	public:
+		class Builder;
+	};
+
+	class Model3DBlueprint::Builder
+	{
+	private:
+		spk::Model3D::Blueprint::Builder _builder;
+		std::optional<Definition::Registry> _definitions;
+		std::optional<spk::Palette> _palette;
+		bool _started = false;
+
+		void _ensureConfigurable() const;
+		void _ensureBound() const;
+
+	public:
+		void bind(const Definition::Registry &definitions);
+		void bind(const spk::Palette &palette);
+
+		Model3DElement &setRoot(std::string name, const Volume &volume);
+		Model3DElement &attach(Model3DElement &parent, const std::string &attachment, std::string name, const Volume &volume);
+		[[nodiscard]] spk::Model3D::Blueprint build();
 	};
 
 	class Model3DGraphics final : public Graphics
