@@ -548,7 +548,7 @@ namespace spk::MeshContact
 
 	std::optional<RayHit> raycast(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray)
 	{
-		return std::visit([&](const auto &value) -> std::optional<RayHit> {
+		const auto visitShape = [&](const auto &value) -> std::optional<RayHit> {
 			using T = std::decay_t<decltype(value)>;
 			if constexpr (std::is_same_v<T, Geometry::Mesh>)
 			{
@@ -563,7 +563,8 @@ namespace spk::MeshContact
 			{
 				return rayPrimitive(value, matrix, ray);
 			}
-		}, shape);
+		};
+		return std::visit(visitShape, shape);
 	}
 
 	Geometry::Mesh prepare(Geometry::Mesh mesh)
@@ -578,7 +579,7 @@ namespace spk::MeshContact
 
 	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
-		return std::visit([&](const auto &sa, const auto &sb) {
+		const auto visitShapes = [&](const auto &sa, const auto &sb) {
 			using A = std::decay_t<decltype(sa)>;
 			using B = std::decay_t<decltype(sb)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
@@ -605,6 +606,7 @@ namespace spk::MeshContact
 					return ConvexContact::support(sa, ma, direction) - ConvexContact::support(sb, mb, -direction);
 				});
 			}
-		}, a, b);
+		};
+		return std::visit(visitShapes, a, b);
 	}
 }
