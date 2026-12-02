@@ -18,8 +18,8 @@ namespace
 {
 	using sparkle_test::makeShadowMesh;
 	using sparkle_test::makeSourceMesh;
-	using spk::Geometry::Mesh;
 	using spk::Matrix4x4;
+	using spk::Geometry::Mesh;
 	using spk::ShadowMap::MeshFilter;
 
 	static_assert(std::is_same_v<MeshFilter, spk::MeshFilter<Mesh>>);

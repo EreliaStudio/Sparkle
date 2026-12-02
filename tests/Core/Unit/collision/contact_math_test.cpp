@@ -43,7 +43,7 @@ namespace
 		case Kind::Box:
 		{
 			auto &collider = entity.addComponent<spk::BoxCollider>();
-			collider.setSize(primitive.coreHalfExtent * 2.0f);
+			collider.setSize(primitive.coreHalfExtent * Vector3{2.0f, 2.0f, 2.0f});
 			return collider;
 		}
 		case Kind::Sphere:
@@ -135,8 +135,7 @@ namespace
 		bool previousExact = false;
 		for (const auto &offset : offsets)
 		{
-			SCOPED_TRACE(::testing::Message() << "pair=" << static_cast<int>(first.kind) << "," << static_cast<int>(second.kind)
-											<< " offset=" << offset.x << "," << offset.y << "," << offset.z);
+			SCOPED_TRACE(::testing::Message() << "pair=" << static_cast<int>(first.kind) << "," << static_cast<int>(second.kind) << " offset=" << offset.x << "," << offset.y << "," << offset.z);
 			const bool broad = expectedBroad(first, second, offset);
 			const bool exact = expectedContact(first, second, offset);
 			expected.broadEnter += broad && !previousBroad;
@@ -165,10 +164,21 @@ TEST(ContactMathTest, AllOrderedPrimitivePairsAndAnalyticTangency)
 			const float x = a.coreHalfExtent.x + b.coreHalfExtent.x + a.radius + b.radius;
 			const float y = a.coreHalfExtent.y + b.coreHalfExtent.y + a.radius + b.radius;
 			const float z = a.coreHalfExtent.z + b.coreHalfExtent.z + a.radius + b.radius;
-			exercise(a, b, {
-				{8, 8, 8}, {x + 0.0625f, 0, 0}, {x, 0, 0}, {x - 0.0625f, 0, 0},
-				{0, 0, 0}, {0, y, 0}, {0, y + 0.0625f, 0}, {0, 0, -z}, {0, 0, -z - 0.0625f},
-				{x, y, z}, {0, 0, 0}, {0, 0, 0}, {8, 8, 8}});
+			const std::vector<Vector3> offsets{
+				{8, 8, 8},
+				{x + 0.0625f, 0, 0},
+				{x, 0, 0},
+				{x - 0.0625f, 0, 0},
+				{0, 0, 0},
+				{0, y, 0},
+				{0, y + 0.0625f, 0},
+				{0, 0, -z},
+				{0, 0, -z - 0.0625f},
+				{x, y, z},
+				{0, 0, 0},
+				{0, 0, 0},
+				{8, 8, 8}};
+			exercise(a, b, offsets);
 		}
 	}
 }
