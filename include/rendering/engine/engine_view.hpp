@@ -12,6 +12,7 @@
 #include "core/event/event_dispatcher.hpp"
 #include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
+#include "engine/engine_headless.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/framebuffer.hpp"
 #include "graphics/opengl/texture.hpp"
@@ -205,6 +206,8 @@ namespace spk
 		[[nodiscard]] Light::Channel &lightChannel() noexcept;
 		[[nodiscard]] const Light::Channel &lightChannel() const noexcept;
 		[[nodiscard]] CameraComponent3D *camera() const noexcept;
+		// Uses the current captured camera pose, not the last presented frame.
+		[[nodiscard]] std::optional<RaycastHit> pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter = {}) const;
 		void setCamera(CameraComponent3D *camera);
 		void detachCamera();
 		[[nodiscard]] Vector2UInt resolution() const noexcept;

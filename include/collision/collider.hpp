@@ -19,6 +19,7 @@
 namespace spk
 {
 	class Collider;
+	class EngineHeadless;
 
 	// IDs and names are snapshots, valid even after an element is detached.
 	// Collider pointers are borrowed for the duration of a callback only;
@@ -87,6 +88,8 @@ namespace spk
 		[[nodiscard]] CollisionParticipant _participant(std::uint64_t elementId = 0, std::string elementName = {}, std::size_t geometryIndex = 0) const;
 
 	private:
+		friend class EngineHeadless;
+
 		enum class ContactEvent
 		{
 			AABBEnter,

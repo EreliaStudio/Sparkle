@@ -313,6 +313,80 @@ namespace spk::MeshContact
 			});
 		}
 
+		static void raycast(const Tree &tree, std::size_t node, const Matrix4x4 &matrix, const Geometry::Ray &ray, std::optional<RayHit> &best)
+		{
+			const double limit = best ? best->distance : ray.length();
+			if (!ray.intersect(bounds(tree, node, matrix), limit))
+			{
+				return;
+			}
+			if (branch(tree, node))
+			{
+				raycast(tree, node + 1, matrix, ray, best);
+				raycast(tree, tree._data->nodes[node].first, matrix, ray, best);
+				return;
+			}
+			visitLeaf(tree, node, matrix, [&](const Triangle &triangle) {
+				const D normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+				const double magnitude = normal.length();
+				if (magnitude == 0)
+				{
+					return false;
+				}
+				const D origin(ray.origin());
+				const D direction = ray.direction();
+				const double denominator = normal.dot(direction);
+				const double offset = normal.dot(triangle[0] - origin);
+				double distance = 0;
+				if (denominator != 0)
+				{
+					distance = offset / denominator;
+					if (!inside(origin + times(direction, distance), triangle, normal))
+					{
+						return false;
+					}
+				}
+				else
+				{
+					if (offset != 0)
+					{
+						return false;
+					}
+					double exit = best ? best->distance : ray.length();
+					for (std::size_t i = 0; i < 3; ++i)
+					{
+						const D edge = triangle[(i + 1) % 3] - triangle[i];
+						const double a = edge.cross(origin - triangle[i]).dot(normal);
+						const double b = edge.cross(direction).dot(normal);
+						if (b == 0)
+						{
+							if (a < 0)
+							{
+								return false;
+							}
+						}
+						else if (b > 0)
+						{
+							distance = (std::max)(distance, -a / b);
+						}
+						else
+						{
+							exit = (std::min)(exit, -a / b);
+						}
+					}
+					if (distance > exit)
+					{
+						return false;
+					}
+				}
+				if (distance >= 0 && distance <= ray.length() && (!best || distance < best->distance))
+				{
+					best = RayHit{distance, Vector3(times(normal, (denominator > 0 ? -1.0 : 1.0) / magnitude))};
+				}
+				return false;
+			});
+		}
+
 		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb)
 		{
 			const auto ba = bounds(a, ia, ma), bb = bounds(b, ib, mb);
@@ -342,6 +416,157 @@ namespace spk::MeshContact
 		}
 	};
 
+	namespace
+	{
+		template <typename Shape>
+		std::optional<RayHit> rayPrimitive(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray)
+		{
+			const D x{matrix[0][0], matrix[0][1], matrix[0][2]}, y{matrix[1][0], matrix[1][1], matrix[1][2]}, z{matrix[2][0], matrix[2][1], matrix[2][2]};
+			const D yz = y.cross(z), zx = z.cross(x), xy = x.cross(y);
+			const double determinant = x.dot(yz);
+			if (determinant == 0)
+			{
+				return std::nullopt;
+			}
+			const auto local = [&](const D &v) {
+				return D{v.dot(yz) / determinant, v.dot(zx) / determinant, v.dot(xy) / determinant};
+			};
+			const D p = local(D(ray.origin()) - transform(matrix, D(shape.center)));
+			const D d = local(ray.direction());
+			std::optional<RayHit> best;
+			const auto accept = [&](double t, const D &normal) {
+				if (!std::isfinite(t) || t < 0 || t > ray.length() || (best && t >= best->distance))
+				{
+					return;
+				}
+				const D n = times(yz, normal.x / determinant) + times(zx, normal.y / determinant) + times(xy, normal.z / determinant);
+				const double magnitude = n.length();
+				best = RayHit{t, magnitude > 0 ? Vector3(times(n, 1 / magnitude)) : Vector3{}};
+			};
+			if constexpr (std::is_same_v<Shape, CollisionGeometry::Box>)
+			{
+				const D half = times(D(shape.size), 0.5);
+				double entry = -(std::numeric_limits<double>::infinity)(), exit = (std::numeric_limits<double>::infinity)();
+				D entryNormal{}, exitNormal{};
+				for (std::size_t i = 0; i < 3; ++i)
+				{
+					if (d.data[i] == 0)
+					{
+						if (std::abs(p.data[i]) > half.data[i])
+						{
+							return std::nullopt;
+						}
+						continue;
+					}
+					double a = (-half.data[i] - p.data[i]) / d.data[i];
+					double b = (half.data[i] - p.data[i]) / d.data[i];
+					D na{}, nb{};
+					na.data[i] = -1;
+					nb.data[i] = 1;
+					if (a > b)
+					{
+						std::swap(a, b);
+						std::swap(na, nb);
+					}
+					if (a > entry)
+					{
+						entry = a;
+						entryNormal = na;
+					}
+					if (b < exit)
+					{
+						exit = b;
+						exitNormal = nb;
+					}
+					if (entry > exit)
+					{
+						return std::nullopt;
+					}
+				}
+				accept(entry, entryNormal);
+				accept(exit, exitNormal);
+			}
+			else
+			{
+				const double radius = shape.radius;
+				const auto roots = [&](const D &origin, const D &direction, const auto &visitor) {
+					const double a = direction.dot(direction);
+					if (a == 0)
+					{
+						return;
+					}
+					const double b = origin.dot(direction);
+					const double c = origin.dot(origin) - radius * radius;
+					const double discriminant = b * b - a * c;
+					if (discriminant < 0)
+					{
+						return;
+					}
+					const double q = -b - std::copysign(std::sqrt(discriminant), b);
+					if (q == 0)
+					{
+						visitor(-b / a);
+					}
+					else
+					{
+						visitor(q / a);
+						visitor(c / q);
+					}
+				};
+				if constexpr (std::is_same_v<Shape, CollisionGeometry::Sphere>)
+				{
+					roots(p, d, [&](double t) {
+						accept(t, p + times(d, t));
+					});
+				}
+				else
+				{
+					const double half = shape.halfSegmentLength;
+					roots({p.x, 0, p.z}, {d.x, 0, d.z}, [&](double t) {
+						const D hit = p + times(d, t);
+						if (std::abs(hit.y) <= half)
+						{
+							accept(t, {hit.x, 0, hit.z});
+						}
+					});
+					for (const double sign : {-1.0, 1.0})
+					{
+						const D center{0, sign * half, 0};
+						roots(p - center, d, [&](double t) {
+							const D normal = p + times(d, t) - center;
+							if (sign * normal.y >= 0)
+							{
+								accept(t, normal);
+							}
+						});
+					}
+				}
+			}
+			return best;
+		}
+	}
+
+	std::optional<RayHit> raycast(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray)
+	{
+		const auto visitShape = [&](const auto &value) -> std::optional<RayHit> {
+			using T = std::decay_t<decltype(value)>;
+			if constexpr (std::is_same_v<T, Geometry::Mesh>)
+			{
+				std::optional<RayHit> result;
+				if (value.indexCount() != 0)
+				{
+					Traversal::raycast(Traversal::index(value), 0, matrix, ray, result);
+				}
+				return result;
+			}
+			else
+			{
+				return rayPrimitive(value, matrix, ray);
+			}
+		};
+		return std::visit(visitShape, shape);
+	}
+
 	Geometry::Mesh prepare(Geometry::Mesh mesh)
 	{
 		return Traversal::prepare(std::move(mesh));
@@ -354,7 +579,7 @@ namespace spk::MeshContact
 
 	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
-		return std::visit([&](const auto &sa, const auto &sb) {
+		const auto visitShapes = [&](const auto &sa, const auto &sb) {
 			using A = std::decay_t<decltype(sa)>;
 			using B = std::decay_t<decltype(sb)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
@@ -381,8 +606,7 @@ namespace spk::MeshContact
 					return ConvexContact::support(sa, ma, direction) - ConvexContact::support(sb, mb, -direction);
 				});
 			}
-		},
-			a,
-			b);
+		};
+		return std::visit(visitShapes, a, b);
 	}
 }

@@ -261,6 +261,25 @@ namespace spk
 	{
 		return _camera;
 	}
+	std::optional<RaycastHit> EngineView::pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter) const
+	{
+		if (_camera == nullptr)
+		{
+			return std::nullopt;
+		}
+		const auto ray = _camera->captureCamera().ray(pixel, viewport);
+		if (!ray)
+		{
+			return std::nullopt;
+		}
+		auto effective = filter;
+		if (!effective.layers && _layerMask)
+		{
+			effective.layers = _layerMask;
+		}
+		return _engine->raycast(*ray, effective);
+	}
+
 	void EngineView::setCamera(CameraComponent3D *camera)
 	{
 		if (_camera == camera)
