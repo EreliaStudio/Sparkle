@@ -77,8 +77,8 @@ namespace spk
 			{
 				return PrimitiveBounds::capsule(world, shape.center, shape.radius, shape.halfSegmentLength);
 			}
-		},
-			child.shape);
+		};
+		return std::visit(computeBounds, child.shape);
 	}
 
 	bool CompositeCollider::hasGeometry() const noexcept
