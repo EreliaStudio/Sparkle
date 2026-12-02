@@ -16,7 +16,6 @@ namespace spk::Geometry
 {
 	namespace
 	{
-		using Mesh = spk::Mesh<Vector3>;
 		using Index = Mesh::Index;
 		using Triangle = std::array<Index, 3>;
 		using Integer = std::int64_t;
@@ -270,7 +269,7 @@ namespace spk::Geometry
 		}
 	}
 
-	spk::Mesh<Vector3> MeshOptimizer::optimize(const spk::Mesh<Vector3> &source)
+	Mesh MeshOptimizer::optimize(const spk::Mesh<Vector3> &source)
 	{
 		const auto vertices = source.vertices();
 		const auto indices = source.indices();
@@ -353,7 +352,7 @@ namespace spk::Geometry
 			}
 		}
 
-		Mesh::Builder<Mesh> builder;
+		Mesh::Builder builder;
 		std::vector<std::optional<Index>> outputIndices(positions.size());
 		const auto emit = [&](const Triangle &triangle) {
 			for (const auto id : triangle)

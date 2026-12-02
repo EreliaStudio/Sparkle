@@ -5,8 +5,8 @@
 #include <limits>
 #include <utility>
 
+#include "geometry/bvh_mesh.hpp"
 #include "geometry/mesh_optimizer.hpp"
-#include "geometry/triangle_mesh.hpp"
 
 namespace
 {
@@ -102,8 +102,8 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 	EXPECT_EQ(optimized.indexCount() / 3, 12u);
 	EXPECT_EQ(optimized.vertexCount(), 8u);
 	EXPECT_DOUBLE_EQ(area(source), area(optimized));
-	const spk::Geometry::TriangleMesh original(source);
-	const spk::Geometry::TriangleMesh reduced(optimized);
+	const spk::BVHMesh original(source);
+	const spk::BVHMesh reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 	EXPECT_FALSE(reduced.hasHierarchy());
 }
@@ -187,8 +187,8 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 	const auto source = std::move(builder).build();
 	const auto optimized = Optimizer::optimize(source);
 	EXPECT_EQ(optimized.indexCount(), source.indexCount());
-	const spk::Geometry::TriangleMesh original(source);
-	const spk::Geometry::TriangleMesh reduced(optimized);
+	const spk::BVHMesh original(source);
+	const spk::BVHMesh reduced(optimized);
 	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
 }
 

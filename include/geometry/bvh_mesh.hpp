@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <numeric>
@@ -13,11 +14,10 @@
 #include "geometry/axis_aligned_box.hpp"
 #include "geometry/mesh.hpp"
 
-namespace spk::Geometry
+namespace spk
 {
-	// Immutable local-space triangle geometry. Share instances between colliders;
-	// copying the source mesh shares its immutable vertex and index buffers.
-	class TriangleMesh final
+	template <typename TMeshType, std::size_t TNumberOfTriangles = 8>
+	class BVHMesh final
 	{
 	public:
 		enum class Traversal
@@ -28,27 +28,40 @@ namespace spk::Geometry
 		};
 
 		using Triangle = std::array<Vector3, 3>;
-		// Provisional until the traversal benchmark establishes a crossover.
 		static constexpr std::size_t DirectThreshold = 32;
+		static constexpr std::size_t TrianglesPerLeaf = TNumberOfTriangles;
 
 	private:
-		static constexpr std::size_t LeafCapacity = 4;
+		static_assert(TNumberOfTriangles > 0);
+		static constexpr std::size_t LeafCapacity = TNumberOfTriangles;
 
 		struct Node
 		{
-			AxisAlignedBox bounds;
+			Geometry::AxisAlignedBox bounds;
 			std::size_t first;
 			std::size_t count;
 		};
 
-		spk::Mesh<Vector3> _mesh;
-		AxisAlignedBox _bounds;
+		TMeshType _mesh;
+		Geometry::AxisAlignedBox _bounds;
 		std::vector<std::size_t> _order;
 		std::vector<Node> _nodes;
 
-		[[nodiscard]] static AxisAlignedBox _triangleBounds(const Triangle &triangle) noexcept
+		[[nodiscard]] static Vector3 _position(const typename TMeshType::Vertex &vertex)
 		{
-			AxisAlignedBox bounds{triangle[0], triangle[0]};
+			if constexpr (std::convertible_to<typename TMeshType::Vertex, Vector3>)
+			{
+				return vertex;
+			}
+			else
+			{
+				return vertex.position;
+			}
+		}
+
+		[[nodiscard]] static Geometry::AxisAlignedBox _triangleBounds(const Triangle &triangle) noexcept
+		{
+			Geometry::AxisAlignedBox bounds{triangle[0], triangle[0]};
 			for (const auto &point : triangle)
 			{
 				bounds = bounds.merged({point, point});
@@ -56,9 +69,9 @@ namespace spk::Geometry
 			return bounds;
 		}
 
-		void _build(const std::vector<AxisAlignedBox> &boxes, std::size_t first, std::size_t count)
+		void _build(const std::vector<Geometry::AxisAlignedBox> &boxes, std::size_t first, std::size_t count)
 		{
-			AxisAlignedBox bounds = boxes[_order[first]];
+			Geometry::AxisAlignedBox bounds = boxes[_order[first]];
 			for (std::size_t i = first + 1; i < first + count; ++i)
 			{
 				bounds = bounds.merged(boxes[_order[i]]);
@@ -89,14 +102,14 @@ namespace spk::Geometry
 		}
 
 		template <typename TVisitor>
-		bool _visitTriangle(std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor) const
+		bool _visitTriangle(std::size_t index, const Geometry::AxisAlignedBox &bounds, TVisitor &visitor) const
 		{
 			const auto value = triangle(index);
 			return !_triangleBounds(value).overlaps(bounds) || std::invoke(visitor, index, value);
 		}
 
 		template <typename TVisitor>
-		bool _queryNode(std::size_t index, const AxisAlignedBox &bounds, TVisitor &visitor) const
+		bool _queryNode(std::size_t index, const Geometry::AxisAlignedBox &bounds, TVisitor &visitor) const
 		{
 			const auto &node = _nodes[index];
 			if (!node.bounds.overlaps(bounds))
@@ -118,17 +131,17 @@ namespace spk::Geometry
 		}
 
 	public:
-		explicit TriangleMesh(spk::Mesh<Vector3> mesh, Traversal traversal = Traversal::Automatic) :
+		explicit BVHMesh(TMeshType mesh, Traversal traversal = Traversal::Automatic) :
 			_mesh(std::move(mesh))
 		{
 			if (_mesh.indexCount() % 3 != 0)
 			{
-				throw std::invalid_argument("TriangleMesh requires triangle indices");
+				throw std::invalid_argument("BVHMesh requires triangle indices");
 			}
 			const auto count = triangleCount();
 			const bool buildHierarchy = count != 0 &&
 										(traversal == Traversal::Hierarchy || (traversal == Traversal::Automatic && count > DirectThreshold));
-			std::vector<AxisAlignedBox> boxes;
+			std::vector<Geometry::AxisAlignedBox> boxes;
 			if (buildHierarchy)
 			{
 				boxes.reserve(count);
@@ -140,7 +153,7 @@ namespace spk::Geometry
 				{
 					if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
 					{
-						throw std::invalid_argument("TriangleMesh requires finite positions");
+						throw std::invalid_argument("BVHMesh requires finite positions");
 					}
 				}
 				const auto box = _triangleBounds(value);
@@ -158,6 +171,11 @@ namespace spk::Geometry
 			}
 		}
 
+		[[nodiscard]] const TMeshType &mesh() const noexcept
+		{
+			return _mesh;
+		}
+
 		[[nodiscard]] std::size_t triangleCount() const noexcept
 		{
 			return _mesh.indexCount() / 3;
@@ -168,13 +186,12 @@ namespace spk::Geometry
 			return !_nodes.empty();
 		}
 
-		// Retained acceleration buffers only; excludes shared source mesh and temporary build storage.
 		[[nodiscard]] std::size_t accelerationBytes() const noexcept
 		{
 			return _nodes.capacity() * sizeof(Node) + _order.capacity() * sizeof(std::size_t);
 		}
 
-		[[nodiscard]] const AxisAlignedBox &boundingBox() const noexcept
+		[[nodiscard]] const Geometry::AxisAlignedBox &boundingBox() const noexcept
 		{
 			return _bounds;
 		}
@@ -183,7 +200,7 @@ namespace spk::Geometry
 		{
 			if (index >= triangleCount())
 			{
-				throw std::out_of_range("TriangleMesh triangle index out of range");
+				throw std::out_of_range("BVHMesh triangle index out of range");
 			}
 			const auto vertices = _mesh.vertices();
 			const auto indices = _mesh.indices();
@@ -192,20 +209,18 @@ namespace spk::Geometry
 			{
 				if (indices[i] >= vertices.size())
 				{
-					throw std::invalid_argument("TriangleMesh vertex index out of range");
+					throw std::invalid_argument("BVHMesh vertex index out of range");
 				}
 			}
-			return {vertices[indices[first]], vertices[indices[first + 1]], vertices[indices[first + 2]]};
+			return {_position(vertices[indices[first]]), _position(vertices[indices[first + 1]]), _position(vertices[indices[first + 2]])};
 		}
 
-		// Visits triangles whose local AABB overlaps bounds. False stops traversal.
-		// No allocation; visitor order is unspecified. This is not a narrow-phase test.
 		template <typename TVisitor>
-		bool query(const AxisAlignedBox &bounds, TVisitor &&visitor) const
+		bool query(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
 		{
 			if (!bounds.isValid())
 			{
-				throw std::invalid_argument("TriangleMesh query requires valid bounds");
+				throw std::invalid_argument("BVHMesh query requires valid bounds");
 			}
 			if (triangleCount() == 0 || !_bounds.overlaps(bounds))
 			{

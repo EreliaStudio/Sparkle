@@ -5,18 +5,18 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/shadow_mesh.hpp"
-#include "geometry/triangle_mesh.hpp"
+#include "geometry/bvh_mesh.hpp"
+#include "geometry/geometric_mesh.hpp"
 
-TEST(BVHBenchmark, TriangleMeshTraversalCrossover)
+TEST(BVHBenchmark, BVHMeshTraversalCrossover)
 {
-	using Mesh = spk::Geometry::TriangleMesh;
+	using Mesh = spk::BVHMesh<spk::Geometry::Mesh>;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Clock = std::chrono::steady_clock;
 
 	for (const std::size_t count : {8u, 16u, 32u, 64u, 128u, 256u, 1024u})
 	{
-		spk::ShadowMap::Mesh::Builder builder;
+		spk::Geometry::Mesh::Builder builder;
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			const float x = static_cast<float>(i % 32) * 2;
@@ -57,7 +57,7 @@ TEST(BVHBenchmark, TriangleMeshTraversalCrossover)
 			}
 			EXPECT_EQ(hits, expected);
 			EXPECT_EQ(hits, queries.size());
-			std::cout << "[TriangleMesh benchmark] triangles=" << count
+			std::cout << "[BVHMesh benchmark] triangles=" << count
 					  << " mode=" << (mesh.hasHierarchy() ? "hierarchy" : "direct")
 					  << " build_ns=" << buildNs << " query_ns=" << queryNs
 					  << " acceleration_bytes=" << mesh.accelerationBytes() << " hits=" << hits << '\n';
