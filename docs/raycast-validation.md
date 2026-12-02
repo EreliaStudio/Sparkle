@@ -50,3 +50,7 @@ performance targets. Tests and shaders need CI compilation and execution.
 Singular transforms, degenerate surface semantics, presented-frame
 provenance and voxel cell attribution are not silently claimed as
 supported by this validation. Broader overlap queries remain separate.
+
+## Approved reference GIFs
+
+The maintainer approved all four Release raycast animations from [CI run 46975264363](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363) ([artifact 15658960840](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363/artifacts/15658960840)). The actual GIFs were copied byte-for-byte, with SHA-256 verification, into `tests/Graphics/resources/expectedImages/rendering/raycast/` in commit `75ee9b4`. Each animation contains 32 frames at 320 x 240 pixels. No existing baselines were modified.
