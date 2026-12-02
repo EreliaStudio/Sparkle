@@ -48,12 +48,11 @@ namespace spk::Geometry
 		nodes[nodeIndex].count = 0;
 	}
 
-	MeshBVH::Data::Data(Mesh source, Traversal traversal, std::size_t trianglePerLeaf) :
+	MeshBVH::Data::Data(Mesh source, std::size_t trianglePerLeaf) :
 		mesh(std::move(source))
 	{
 		const auto count = mesh.indexCount() / 3;
-		const bool buildHierarchy = count != 0 &&
-									(traversal == Traversal::Hierarchy || (traversal == Traversal::Automatic && count > DirectThreshold));
+		const bool buildHierarchy = count > DirectThreshold;
 		std::vector<AxisAlignedBox> boxes;
 		if (buildHierarchy)
 		{
@@ -68,8 +67,8 @@ namespace spk::Geometry
 		}
 	}
 
-	MeshBVH::MeshBVH(Mesh mesh, Traversal traversal, std::size_t trianglePerLeaf) :
-		_data(std::make_shared<const Data>(std::move(mesh), traversal, trianglePerLeaf))
+	MeshBVH::MeshBVH(Mesh mesh, std::size_t trianglePerLeaf) :
+		_data(std::make_shared<const Data>(std::move(mesh), trianglePerLeaf))
 	{
 	}
 
@@ -85,16 +84,6 @@ namespace spk::Geometry
 	{
 		_check();
 		_mesh = std::move(mesh);
-	}
-
-	void MeshBVH::Builder::setTraversal(Traversal traversal)
-	{
-		_check();
-		if (traversal != Traversal::Automatic && traversal != Traversal::Direct && traversal != Traversal::Hierarchy)
-		{
-			throw std::invalid_argument("MeshBVH requires a valid traversal policy");
-		}
-		_traversal = traversal;
 	}
 
 	void MeshBVH::Builder::setTrianglePerLeaf(std::size_t trianglePerLeaf)
@@ -114,7 +103,7 @@ namespace spk::Geometry
 		{
 			throw std::logic_error("MeshBVH::Builder requires a mesh");
 		}
-		MeshBVH result(*_mesh, _traversal, _trianglePerLeaf);
+		MeshBVH result(*_mesh, _trianglePerLeaf);
 		_mesh.reset();
 		_consumed = true;
 		return result;

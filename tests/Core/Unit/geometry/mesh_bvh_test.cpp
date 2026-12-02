@@ -34,11 +34,10 @@ namespace
 		return std::move(builder).build();
 	}
 
-	Mesh buildIndex(const spk::Geometry::Mesh &mesh, Mesh::Traversal traversal = Mesh::Traversal::Automatic)
+	Mesh buildIndex(const spk::Geometry::Mesh &mesh)
 	{
 		Mesh::Builder builder;
 		builder.setMesh(mesh);
-		builder.setTraversal(traversal);
 		return std::move(builder).build();
 	}
 
@@ -68,36 +67,35 @@ TEST(MeshBVHTest, EmptyAndSmallMeshesReturnExpectedCandidates)
 
 TEST(MeshBVHTest, TraversalMatchesIndependentGridOracle)
 {
-	const auto source = makeTriangles(1024);
-	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
-	const auto tree = buildIndex(source, Mesh::Traversal::Hierarchy);
-	EXPECT_EQ(tree.boundingBox(), direct.boundingBox());
-	std::mt19937 random(0x62A31u);
-	for (int step = 0; step < 300; ++step)
+	for (const std::size_t count : {8u, 32u, 33u, 1024u})
 	{
-		const float x = static_cast<float>(random() % 80) - 8;
-		const float y = static_cast<float>(random() % 80) - 8;
-		const Box query{{x, y, -1}, {x + 4, y + 3, 1}};
-		std::set<std::size_t> expected;
-		for (std::size_t i = 0; i < 1024; ++i)
+		const auto tree = buildIndex(makeTriangles(count));
+		std::mt19937 random(0x62A31u);
+		for (int step = 0; step < 300; ++step)
 		{
-			const float tx = static_cast<float>(i % 32) * 2;
-			const float ty = static_cast<float>(i / 32) * 2;
-			if (tx <= x + 4 && tx + 1 >= x && ty <= y + 3 && ty + 1 >= y)
+			const float x = static_cast<float>(random() % 80) - 8;
+			const float y = static_cast<float>(random() % 80) - 8;
+			const Box query{{x, y, -1}, {x + 4, y + 3, 1}};
+			std::set<std::size_t> expected;
+			for (std::size_t i = 0; i < count; ++i)
 			{
-				expected.insert(i);
+				const float tx = static_cast<float>(i % 32) * 2;
+				const float ty = static_cast<float>(i / 32) * 2;
+				if (tx <= x + 4 && tx + 1 >= x && ty <= y + 3 && ty + 1 >= y)
+				{
+					expected.insert(i);
+				}
 			}
+			EXPECT_EQ(collect(tree, query), expected);
 		}
-		EXPECT_EQ(collect(direct, query), expected);
-		EXPECT_EQ(collect(tree, query), expected);
 	}
 }
 
 TEST(MeshBVHTest, ClosedBoundsAndEarlyTermination)
 {
-	for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
+	for (const auto mode : {Mesh::Traversal::Direct})
 	{
-		const auto mesh = buildIndex(makeTriangles(128), mode);
+		const auto mesh = buildIndex(makeTriangles(count));
 		EXPECT_EQ(collect(mesh, {{1, 0, 0}, {1, 0, 0}}), (std::set<std::size_t>{0}));
 		int visits = 0;
 		EXPECT_FALSE(mesh.query(mesh.boundingBox(), [&](std::size_t, const Mesh::Triangle &) {
@@ -129,7 +127,7 @@ TEST(MeshBVHTest, GeometryBuilderRejectsMalformedGeometry)
 TEST(MeshBVHTest, RetainsSharedGeometry)
 {
 	const auto source = makeTriangles(128);
-	const auto indexed = buildIndex(source, Mesh::Traversal::Hierarchy);
+	const auto indexed = buildIndex(source);
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
 	EXPECT_EQ(&indexed.mesh().content(), &source.content());
 	EXPECT_EQ(indexed.triangleCount(), 128u);
@@ -139,7 +137,7 @@ TEST(MeshBVHTest, RetainsSharedGeometry)
 TEST(MeshBVHTest, CopiesRetainImmutableIndexAcrossMeshReplacement)
 {
 	auto source = makeTriangles(128);
-	auto indexed = buildIndex(source, Mesh::Traversal::Hierarchy);
+	auto indexed = buildIndex(source);
 	const auto copy = indexed;
 	EXPECT_EQ(&indexed.mesh(), &copy.mesh());
 	EXPECT_EQ(&indexed.boundingBox(), &copy.boundingBox());
@@ -161,11 +159,9 @@ TEST(MeshBVHTest, BuilderRequiresMeshAndIsConsumedOnSuccessfulBuild)
 	EXPECT_THROW((void)std::move(builder).build(), std::logic_error);
 	const auto source = makeTriangles(8);
 	builder.setMesh(source);
-	builder.setTraversal(Mesh::Traversal::Hierarchy);
 	const auto indexed = std::move(builder).build();
 	EXPECT_EQ(indexed.mesh().identifier(), source.identifier());
 	EXPECT_THROW(builder.setMesh(source), std::logic_error);
-	EXPECT_THROW(builder.setTraversal(Mesh::Traversal::Direct), std::logic_error);
 	EXPECT_THROW(builder.setTrianglePerLeaf(4), std::logic_error);
 	EXPECT_THROW((void)std::move(builder).build(), std::logic_error);
 }
@@ -184,22 +180,21 @@ TEST(MeshBVHTest, BuilderCanReplaceMeshBeforeBuild)
 TEST(MeshBVHTest, ConfigurableTrianglePerLeafPreservesQueryResults)
 {
 	const auto source = makeTriangles(128);
-	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
+	const auto reference = buildIndex(source);
 	for (const std::size_t capacity : {1u, 2u, 4u, 8u, 16u, 32u, 128u, 256u})
 	{
 		Mesh::Builder builder;
 		builder.setMesh(source);
-		builder.setTraversal(Mesh::Traversal::Hierarchy);
 		builder.setTrianglePerLeaf(capacity);
 		const auto tree = std::move(builder).build();
-		EXPECT_EQ(tree.boundingBox(), direct.boundingBox());
+		EXPECT_EQ(tree.boundingBox(), reference.boundingBox());
 		for (int x = -1; x < 65; ++x)
 		{
 			const float u = static_cast<float>(x);
 			const Box bounds{{u, 0, -1}, {u + 2, 5, 1}};
-			EXPECT_EQ(collect(tree, bounds), collect(direct, bounds));
+			EXPECT_EQ(collect(tree, bounds), collect(reference, bounds));
 		}
-		EXPECT_EQ(collect(tree, tree.boundingBox()), collect(direct, direct.boundingBox()));
+		EXPECT_EQ(collect(tree, tree.boundingBox()), collect(reference, reference.boundingBox()));
 	}
 }
 
@@ -215,9 +210,9 @@ TEST(MeshBVHTest, ZeroTrianglePerLeafIsRejected)
 
 TEST(MeshBVHTest, QueryRetainsOriginalSnapshotWhenReplacedByVisitor)
 {
-	for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
+	for (const auto mode : {Mesh::Traversal::Direct})
 	{
-		auto indexed = buildIndex(makeTriangles(128), mode);
+		auto indexed = buildIndex(makeTriangles(count));
 		const auto replacement = buildIndex(makeTriangles(1));
 		std::set<std::size_t> visited;
 		EXPECT_TRUE(indexed.query(indexed.boundingBox(), [&](std::size_t index, const Mesh::Triangle &) {
@@ -225,7 +220,7 @@ TEST(MeshBVHTest, QueryRetainsOriginalSnapshotWhenReplacedByVisitor)
 			indexed = replacement;
 			return true;
 		}));
-		EXPECT_EQ(visited.size(), 128u);
+		EXPECT_EQ(visited.size(), count);
 		EXPECT_EQ(indexed.triangleCount(), 1u);
 	}
 }
@@ -239,7 +234,7 @@ TEST(MeshBVHTest, BoundsReuseAllGeometryVertices)
 	(void)builder.addVertex({20, -3, 5});
 	builder.addTriangle(a, b, c);
 	const auto source = std::move(builder).build();
-	const auto indexed = buildIndex(source, Mesh::Traversal::Hierarchy);
+	const auto indexed = buildIndex(source);
 	EXPECT_EQ(&indexed.boundingBox(), &source.bounds());
 	EXPECT_EQ(indexed.boundingBox(), (Box{{0, -3, 0}, {20, 1, 5}}));
 	EXPECT_TRUE(collect(indexed, {{19, -4, 4}, {21, -2, 6}}).empty());
@@ -265,8 +260,8 @@ TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstPrimitiveBoundsOracle)
 		builder.addTriangle(ia, ib, ic);
 	}
 	const auto source = std::move(builder).build();
-	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
-	const auto hierarchy = buildIndex(source, Mesh::Traversal::Hierarchy);
+	const auto direct = buildIndex(source);
+	const auto hierarchy = buildIndex(source);
 	spk::BoxCollider box;
 	spk::SphereCollider sphere;
 	spk::CapsuleCollider capsule;
@@ -299,7 +294,6 @@ TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstPrimitiveBoundsOracle)
 					expected.insert(id);
 				}
 			}
-			EXPECT_EQ(collect(direct, query), expected);
 			EXPECT_EQ(collect(hierarchy, query), expected);
 		}
 	}
@@ -312,7 +306,7 @@ TEST(MeshBVHTest, CandidateOverlapDoesNotClaimExactTriangleContact)
 	const auto b = builder.addVertex({2, 0, 0});
 	const auto c = builder.addVertex({0, 2, 0});
 	builder.addTriangle(a, b, c);
-	const auto index = buildIndex(std::move(builder).build(), Mesh::Traversal::Hierarchy);
+	const auto index = buildIndex(std::move(builder).build());
 	spk::SphereCollider sphere;
 	sphere.setCenter({1.75f, 1.75f, 0});
 	sphere.setRadius(0.125f);

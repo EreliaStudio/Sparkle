@@ -507,47 +507,43 @@ TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 		}
 		const auto geometry = std::move(geometryBuilder).build();
 		const Box bounds = geometry.bounds();
-		for (const auto traversal : {Index::Traversal::Automatic, Index::Traversal::Direct, Index::Traversal::Hierarchy})
+		for (const std::size_t capacity : {2u, 4u, 8u, 16u, 32u})
 		{
-			for (const std::size_t capacity : {2u, 4u, 8u, 16u, 32u})
+			ASSERT_EQ(counters.live, 0u);
+			std::optional<Index> index;
+			std::optional<Index> copy;
 			{
-				ASSERT_EQ(counters.live, 0u);
-				std::optional<Index> index;
-				std::optional<Index> copy;
-				{
-					Tracking tracking;
-					Index::Builder builder;
-					builder.setMesh(geometry);
-					builder.setTraversal(traversal);
-					builder.setTrianglePerLeaf(capacity);
-					index.emplace(std::move(builder).build());
-				}
-				const auto build = counters;
-				std::cout << "[MeshBVH memory] triangles=" << count << " traversal=" << static_cast<int>(traversal)
-						  << " capacity=" << capacity << " retained_bytes=" << build.live << " peak_bytes=" << build.peak
-						  << " allocations=" << build.allocations << '\n';
-				EXPECT_EQ(build.live + build.freedBytes, build.allocatedBytes);
-				{
-					Tracking tracking;
-					copy.emplace(*index);
-					index.reset();
-				}
-				EXPECT_EQ(counters.live, build.live);
-				EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
-				std::size_t hits = 0;
-				{
-					Tracking tracking;
-					copy->query(bounds, [&](std::size_t, const Index::Triangle &) {
-						++hits;
-						return true;
-					});
-				}
-				EXPECT_EQ(hits, count);
-				std::cout << "[MeshBVH memory query] allocations=" << counters.allocations << " allocated_bytes=" << counters.allocatedBytes << '\n';
-				EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
-				copy.reset();
-				EXPECT_EQ(counters.live, 0u);
+				Tracking tracking;
+				Index::Builder builder;
+				builder.setMesh(geometry);
+				builder.setTrianglePerLeaf(capacity);
+				index.emplace(std::move(builder).build());
 			}
+			const auto build = counters;
+			std::cout << "[MeshBVH memory] triangles=" << count
+					  << " capacity=" << capacity << " retained_bytes=" << build.live << " peak_bytes=" << build.peak
+					  << " allocations=" << build.allocations << '\n';
+			EXPECT_EQ(build.live + build.freedBytes, build.allocatedBytes);
+			{
+				Tracking tracking;
+				copy.emplace(*index);
+				index.reset();
+			}
+			EXPECT_EQ(counters.live, build.live);
+			EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
+			std::size_t hits = 0;
+			{
+				Tracking tracking;
+				copy->query(bounds, [&](std::size_t, const Index::Triangle &) {
+					++hits;
+					return true;
+				});
+			}
+			EXPECT_EQ(hits, count);
+			std::cout << "[MeshBVH memory query] allocations=" << counters.allocations << " allocated_bytes=" << counters.allocatedBytes << '\n';
+			EXPECT_EQ(counters.live + counters.freedBytes, build.live + counters.allocatedBytes);
+			copy.reset();
+			EXPECT_EQ(counters.live, 0u);
 		}
 	}
 }

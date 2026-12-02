@@ -16,13 +16,6 @@ namespace spk::Geometry
 	class MeshBVH final
 	{
 	public:
-		enum class Traversal
-		{
-			Automatic,
-			Direct,
-			Hierarchy
-		};
-
 		using Triangle = std::array<Vector3, 3>;
 
 	private:
@@ -42,13 +35,13 @@ namespace spk::Geometry
 			std::vector<std::size_t> order;
 			std::vector<Node> nodes;
 
-			Data(Mesh source, Traversal traversal, std::size_t trianglePerLeaf);
+			Data(Mesh source, std::size_t trianglePerLeaf);
 			void build(const std::vector<AxisAlignedBox> &boxes, std::size_t first, std::size_t count, std::size_t trianglePerLeaf);
 		};
 
 		std::shared_ptr<const Data> _data;
 
-		explicit MeshBVH(Mesh mesh, Traversal traversal, std::size_t trianglePerLeaf);
+		explicit MeshBVH(Mesh mesh, std::size_t trianglePerLeaf);
 
 		[[nodiscard]] static AxisAlignedBox _triangleBounds(const Triangle &triangle) noexcept;
 		[[nodiscard]] static Triangle _triangle(const Mesh &mesh, std::size_t index);
@@ -87,7 +80,6 @@ namespace spk::Geometry
 		{
 		private:
 			std::optional<Mesh> _mesh;
-			Traversal _traversal = Traversal::Automatic;
 			std::size_t _trianglePerLeaf = DefaultTrianglePerLeaf;
 			bool _consumed = false;
 
@@ -95,7 +87,6 @@ namespace spk::Geometry
 
 		public:
 			void setMesh(Mesh mesh);
-			void setTraversal(Traversal traversal);
 			void setTrianglePerLeaf(std::size_t trianglePerLeaf);
 			[[nodiscard]] MeshBVH build() &&;
 		};
