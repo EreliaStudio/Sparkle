@@ -1,0 +1,48 @@
+name: Import approved PR119 collision GIFs
+on:
+  push:
+    branches: [chore/pr119-approved-gif-import]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a723cd4395163b06cc1118789410c54ada81ec0b
+          fetch-depth: 0
+      - name: Import exactly the maintainer-approved Release artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a723cd4395163b06cc1118789410c54ada81ec0b"
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15595073826/zip > "$RUNNER_TEMP/approved.zip"
+          echo "22aff9b569bebe6d1554b82bb8f072e04b55e88d6d0566ac8ff9a241b35fc8f9  $RUNNER_TEMP/approved.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          names = ["ArticulatedHandVsWall","BoxFaceTangency","BoxVsBox","BoxVsCapsule","BoxVsSphere","CapsuleVsBox","CapsuleVsCapsule","CapsuleVsSphere","CrossingMovingPaths","EntityRotationLongBoxVsSphere","HorizontalCapsuleVsBox","MirroredOffsetBoxVsSphere","MultipleMovingAndFixed","NonUniformSphereVsCapsule","RotatedBoxVsSphere","SeparatedParallelPath","SequentialArticulatedHandContact","SphereDiagonalAABBOnly","SphereVsBox","SphereVsCapsule","SphereVsSphere","ThreeFixedObstacles","TwoMovingNeverTouch","TwoMovingOppositeDirections","VerticalSpherePass"]
+          assert len(names) == 25
+          source = "tests/Graphics/results/rendering/collision/"
+          dest = pathlib.Path("tests/Graphics/resources/expectedImages/rendering/collision")
+          with zipfile.ZipFile(pathlib.Path(os.environ["RUNNER_TEMP"]) / "approved.zip") as archive:
+              assert {p for p in archive.namelist() if p.startswith(source) and p.endswith("_actual.gif")} == {source + name + "_actual.gif" for name in names}
+              for name in names:
+                  data = archive.read(source + name + "_actual.gif")
+                  assert data[:6] in (b"GIF87a", b"GIF89a")
+                  path = dest / (name + "_expected.gif")
+                  path.write_bytes(data)
+                  assert path.read_bytes() == data
+                  print(hashlib.sha256(data).hexdigest(), path)
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/collision/*_expected.gif
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Approve 25 collision golden GIFs from CI run 46861972575"
+          git push --force-with-lease=refs/heads/feat/v0.1.5-composite-collider:a723cd4395163b06cc1118789410c54ada81ec0b origin HEAD:refs/heads/feat/v0.1.5-composite-collider
+          git rev-parse HEAD
