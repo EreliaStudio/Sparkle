@@ -563,8 +563,7 @@ namespace spk::MeshContact
 			{
 				return rayPrimitive(value, matrix, ray);
 			}
-		},
-			shape);
+		}, shape);
 	}
 
 	Geometry::Mesh prepare(Geometry::Mesh mesh)
@@ -606,8 +605,6 @@ namespace spk::MeshContact
 					return ConvexContact::support(sa, ma, direction) - ConvexContact::support(sb, mb, -direction);
 				});
 			}
-		},
-			a,
-			b);
+		}, a, b);
 	}
 }
