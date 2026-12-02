@@ -3,6 +3,7 @@
 #include "convex_contact.hpp"
 #include "geometry/mesh_bvh.hpp"
 #include "primitive_bounds.hpp"
+#include "shape_cast_algorithm.hpp"
 
 #include <algorithm>
 #include <array>
@@ -608,5 +609,191 @@ namespace spk::MeshContact
 			}
 		};
 		return std::visit(visitShapes, a, b);
+	}
+}
+
+namespace spk::ShapeCasting
+{
+	namespace
+	{
+		void validateTransform(const Matrix4x4 &matrix)
+		{
+			for (std::size_t column = 0; column < 4; ++column)
+			{
+				for (std::size_t row = 0; row < 4; ++row)
+				{
+					if (!std::isfinite(matrix[column][row]))
+					{
+						throw std::invalid_argument("Shape casting requires finite affine transforms");
+					}
+				}
+			}
+			if (matrix[0][3] != 0 || matrix[1][3] != 0 || matrix[2][3] != 0 || matrix[3][3] != 1)
+			{
+				throw std::invalid_argument("Shape casting requires affine transforms");
+			}
+		}
+
+		template <typename Shape>
+		auto primitiveSupport(const Shape &shape, const Matrix4x4 &matrix)
+		{
+			return [&](const Point &direction) {
+				return ConvexContact::support(shape, matrix, direction);
+			};
+		}
+
+		template <typename Shape>
+		Result primitiveMesh(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Mesh &mesh, const Matrix4x4 &meshMatrix, const Point &displacement, const Geometry::AxisAlignedBox &swept)
+		{
+			Result best;
+			if (mesh.empty())
+			{
+				return best;
+			}
+			const auto prepared = MeshContact::prepare(mesh);
+			bool unresolved = false;
+			auto visitor = [&](const std::array<Point, 3> &triangle) {
+				const auto triangleSupport = [&](const Point &direction) {
+					return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
+						return a.dot(direction) < b.dot(direction);
+					});
+				};
+				const auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport, displacement);
+				unresolved |= hit.status == Status::NonConvergent;
+				if (hit.hit() && (!best.hit() || hit.time < best.time))
+				{
+					best = hit;
+				}
+				return best.hit() && best.time == 0;
+			};
+			MeshContact::Traversal::query(MeshContact::Traversal::index(prepared), 0, meshMatrix, swept, visitor);
+			if (unresolved && (!best.hit() || best.time > 0))
+			{
+				return Result{.status = Status::NonConvergent};
+			}
+			return best;
+		}
+	}
+
+	Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix)
+	{
+		validateTransform(matrix);
+		return std::visit([&](const auto &value) -> Geometry::AxisAlignedBox {
+			using T = std::decay_t<decltype(value)>;
+			if constexpr (std::is_same_v<T, Geometry::Mesh>)
+			{
+				return MeshContact::worldBounds(value.bounds(), matrix);
+			}
+			else
+			{
+				if (!PrimitiveBounds::finite(value.center))
+				{
+					throw std::invalid_argument("Shape center must be finite");
+				}
+				if constexpr (std::is_same_v<T, CollisionGeometry::Box>)
+				{
+					if (!PrimitiveBounds::finite(value.size) || value.size.x < 0 || value.size.y < 0 || value.size.z < 0)
+					{
+						throw std::invalid_argument("Box size must be finite and nonnegative");
+					}
+					return PrimitiveBounds::box(matrix, value.center, value.size);
+				}
+				else
+				{
+					if (!std::isfinite(value.radius) || value.radius < 0)
+					{
+						throw std::invalid_argument("Radius must be finite and nonnegative");
+					}
+					if constexpr (std::is_same_v<T, CollisionGeometry::Sphere>)
+					{
+						return PrimitiveBounds::sphere(matrix, value.center, value.radius);
+					}
+					else
+					{
+						if (!std::isfinite(value.halfSegmentLength) || value.halfSegmentLength < 0)
+						{
+							throw std::invalid_argument("Capsule length must be finite and nonnegative");
+						}
+						return PrimitiveBounds::capsule(matrix, value.center, value.radius, value.halfSegmentLength);
+					}
+				}
+			}
+		}, shape);
+	}
+
+	Geometry::AxisAlignedBox sweptBounds(const Geometry::AxisAlignedBox &initial, const Point &displacement)
+	{
+		if (!initial.isValid() || !std::isfinite(displacement.length()))
+		{
+			throw std::invalid_argument("Shape cast requires valid bounds and finite displacement");
+		}
+		Geometry::AxisAlignedBox result;
+		for (std::size_t i = 0; i < 3; ++i)
+		{
+			result.minimum.data[i] = PrimitiveBounds::outward(initial.minimum.data[i] + (std::min)(0.0, displacement.data[i]) - ContactTolerance, false);
+			result.maximum.data[i] = PrimitiveBounds::outward(initial.maximum.data[i] + (std::max)(0.0, displacement.data[i]) + ContactTolerance, true);
+		}
+		return result;
+	}
+
+	std::optional<Distance> distance(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform)
+	{
+		(void)bounds(moving, movingTransform);
+		(void)bounds(obstacle, obstacleTransform);
+		return std::visit([&](const auto &a, const auto &b) -> std::optional<Distance> {
+			using A = std::decay_t<decltype(a)>;
+			using B = std::decay_t<decltype(b)>;
+			if constexpr (std::is_same_v<A, Geometry::Mesh> || std::is_same_v<B, Geometry::Mesh>)
+			{
+				return std::nullopt;
+			}
+			else
+			{
+				return convexDistance(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), {});
+			}
+		}, moving, obstacle);
+	}
+
+	Result cast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement)
+	{
+		const auto aBounds = bounds(moving, movingTransform);
+		const auto bBounds = bounds(obstacle, obstacleTransform);
+		const auto swept = sweptBounds(aBounds, displacement);
+		if (!swept.overlaps(bBounds))
+		{
+			return {};
+		}
+		return std::visit([&](const auto &a, const auto &b) -> Result {
+			using A = std::decay_t<decltype(a)>;
+			using B = std::decay_t<decltype(b)>;
+			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
+			{
+				return Result{.status = Status::Unsupported};
+			}
+			else if constexpr (std::is_same_v<B, Geometry::Mesh>)
+			{
+				return primitiveMesh(a, movingTransform, b, obstacleTransform, displacement, swept);
+			}
+			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
+			{
+				auto result = primitiveMesh(b, obstacleTransform, a, movingTransform, -displacement, sweptBounds(bBounds, -displacement));
+				result.translation = ConvexContact::times(displacement, result.time);
+				if (result.witness)
+				{
+					std::swap(result.witness->moving, result.witness->obstacle);
+					result.witness->moving += result.translation;
+					result.witness->obstacle += result.translation;
+				}
+				if (result.normal)
+				{
+					*result.normal = -*result.normal;
+				}
+				return result;
+			}
+			else
+			{
+				return convexCast(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), displacement);
+			}
+		}, moving, obstacle);
 	}
 }

@@ -1,0 +1,65 @@
+#pragma once
+
+#include <optional>
+
+#include "collision/collision_geometry.hpp"
+#include "geometry/axis_aligned_box.hpp"
+#include "math/matrix.hpp"
+
+namespace spk::ShapeCasting
+{
+	using Point = TVector3<double>;
+
+	enum class Status
+	{
+		Miss,
+		Impact,
+		InitialContact,
+		Unsupported,
+		NonConvergent
+	};
+
+	struct Witness
+	{
+		Point moving;
+		Point obstacle;
+	};
+
+	struct Distance
+	{
+		// Bounds on the Euclidean separation; meaningful when converged.
+		double lower = 0;
+		double upper = 0;
+		Witness witness{};
+		bool converged = false;
+	};
+
+	struct Result
+	{
+		Status status = Status::Miss;
+		double time = 0;
+		double distance = 0;
+		// World translation of the moving geometry's original reference frame.
+		Point translation{};
+		std::optional<Witness> witness;
+		// From obstacle toward moving shape. Absent for ambiguous initial contact.
+		std::optional<Point> normal;
+		std::optional<double> penetrationDepth;
+
+		[[nodiscard]] bool hit() const noexcept
+		{
+			return status == Status::Impact || status == Status::InitialContact;
+		}
+	};
+
+	// Meshes are triangle surfaces, not implicit solid volumes. Mesh/mesh
+	// casting and mesh distance are currently unsupported.
+	[[nodiscard]] Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform);
+	[[nodiscard]] Geometry::AxisAlignedBox sweptBounds(const Geometry::AxisAlignedBox &initial, const Point &displacement);
+	// Empty optional means unsupported mesh distance. A nonconverged distance
+	// is not evidence of separation. Witnesses need not be unique.
+	[[nodiscard]] std::optional<Distance> distance(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform);
+	// Fixed orientation and scale; finite translation only. Contact is within
+	// a world-space numerical tolerance, not a symbolic intersection proof.
+	[[nodiscard]] Result cast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement);
+}

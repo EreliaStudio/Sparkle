@@ -49,11 +49,12 @@ namespace spk::ConvexContact
 
 	// Find the closest point of a simplex by examining its nonempty faces.
 	// Singular faces are skipped; their lower-dimensional faces are included.
-	inline D reduce(std::array<D, 4> &points, std::size_t &count)
+	inline D reduce(std::array<D, 4> &points, std::size_t &count, std::array<double, 4> *weights = nullptr, unsigned *selected = nullptr)
 	{
 		double best = std::numeric_limits<double>::infinity();
 		D closest{};
 		unsigned bestMask = 1;
+		std::array<double, 4> bestWeights{1, 0, 0, 0};
 		for (unsigned mask = 1; mask < (1u << count); ++mask)
 		{
 			std::array<D, 4> face{};
@@ -135,7 +136,25 @@ namespace spk::ConvexContact
 				best = candidate.dot(candidate);
 				closest = candidate;
 				bestMask = mask;
+				bestWeights = {};
+				std::size_t faceIndex = 0;
+				for (std::size_t i = 0; i < count; ++i)
+				{
+					if ((mask & (1u << i)) != 0)
+					{
+						bestWeights[i] = faceIndex == 0 ? 1 - sum : matrix[faceIndex - 1][k];
+						++faceIndex;
+					}
+				}
 			}
+		}
+		if (weights != nullptr)
+		{
+			*weights = bestWeights;
+		}
+		if (selected != nullptr)
+		{
+			*selected = bestMask;
 		}
 		std::size_t size = 0;
 		for (std::size_t i = 0; i < count; ++i)
