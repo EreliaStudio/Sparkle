@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "exception.hpp"
+#include "geometry/axis_aligned_box.hpp"
 #include "geometry/mesh.hpp"
 #include "math/vector3.hpp"
 
@@ -17,25 +18,18 @@ namespace spk::Geometry
 {
 	class Mesh final : public spk::Mesh<spk::Vector3>
 	{
-	public:
-		struct Bounds
-		{
-			Vector3 minimum{};
-			Vector3 maximum{};
-		};
-
 	private:
 		struct BoundsCache
 		{
 			std::once_flag once;
-			Bounds value;
+			AxisAlignedBox value;
 		};
 		std::shared_ptr<BoundsCache> _bounds;
 
 	public:
-		[[nodiscard]] const Bounds &bounds() const
+		[[nodiscard]] const AxisAlignedBox &bounds() const
 		{
-			static const Bounds empty{};
+			static const AxisAlignedBox empty{};
 			if (!_bounds)
 			{
 				return empty;

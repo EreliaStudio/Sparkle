@@ -3,17 +3,14 @@
 #include <array>
 #include <span>
 
+#include "geometry/axis_aligned_box.hpp"
 #include "light/selection.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 
 namespace spk::ShadowMap
 {
-	struct CasterBounds
-	{
-		Vector3 minimum;
-		Vector3 maximum;
-	};
+	using CasterBounds = spk::Geometry::AxisAlignedBox;
 
 	struct Projection
 	{

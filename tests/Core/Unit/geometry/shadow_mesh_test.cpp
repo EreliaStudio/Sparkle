@@ -105,3 +105,18 @@ TEST(GeometryMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
 	EXPECT_EQ(std::addressof(copy.content()), std::addressof(retained.content()));
 	EXPECT_EQ(copy.vertices()[1], (spk::Vector3{1.0f, 0.0f, 0.0f}));
 }
+
+TEST(GeometryMeshTest, BoundsUseSharedAxisAlignedBox)
+{
+	Mesh::Builder builder;
+	const auto a = builder.addVertex({-1, 0, 3});
+	const auto b = builder.addVertex({2, 1, 0});
+	const auto c = builder.addVertex({0, -2, 1});
+	builder.addTriangle(a, b, c);
+	const auto mesh = std::move(builder).build();
+	const auto copy = mesh;
+	static_assert(std::is_same_v<decltype(mesh.bounds()), const spk::Geometry::AxisAlignedBox &>);
+	EXPECT_EQ(mesh.bounds(), (spk::Geometry::AxisAlignedBox{{-1, -2, 0}, {2, 1, 3}}));
+	EXPECT_EQ(&mesh.bounds(), &copy.bounds());
+	EXPECT_EQ(Mesh{}.bounds(), spk::Geometry::AxisAlignedBox{});
+}
