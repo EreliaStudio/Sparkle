@@ -15,9 +15,9 @@
 
 #include "collision/collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "geometry/bvh.hpp"
+#include "geometry/detail/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "geometry/detail/mesh_bvh.hpp"
 
 namespace
 {
@@ -247,7 +247,7 @@ void operator delete[](void *address, std::align_val_t, const std::nothrow_t &) 
 
 namespace
 {
-	using Tree = spk::Geometry::BVH;
+	using Tree = spk::Geometry::Detail::BVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Mask = spk::CategoryMask;
 
@@ -491,7 +491,7 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 
 TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 {
-	using Index = spk::Geometry::MeshBVH;
+	using Index = spk::Geometry::Detail::MeshBVH;
 	for (const std::size_t count : {8u, 32u, 64u, 4096u, 100000u})
 	{
 		spk::Geometry::Mesh::Builder geometryBuilder;

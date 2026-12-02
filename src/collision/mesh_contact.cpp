@@ -1,7 +1,7 @@
 #include "mesh_contact.hpp"
 
 #include "convex_contact.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "geometry/detail/mesh_bvh.hpp"
 #include "primitive_bounds.hpp"
 
 #include <algorithm>
@@ -17,7 +17,7 @@ namespace spk::MeshContact
 	{
 		using D = ConvexContact::D;
 		using ConvexContact::times;
-		using Tree = Geometry::MeshBVH;
+		using Tree = Geometry::Detail::MeshBVH;
 		using Bounds = Geometry::AxisAlignedBox;
 		using Triangle = std::array<D, 3>;
 

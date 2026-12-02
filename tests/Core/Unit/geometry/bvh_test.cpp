@@ -9,12 +9,12 @@
 #include <type_traits>
 #include <vector>
 
-#include "geometry/bvh.hpp"
+#include "geometry/detail/bvh.hpp"
 
 namespace
 {
 	using Box = spk::Geometry::AxisAlignedBox;
-	using Tree = spk::Geometry::BVH;
+	using Tree = spk::Geometry::Detail::BVH;
 
 	class TestLeaf final : public Tree::Leaf
 	{

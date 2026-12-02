@@ -12,11 +12,11 @@
 #include "collision/capsule_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "geometry/detail/mesh_bvh.hpp"
 
 namespace
 {
-	using Mesh = spk::Geometry::MeshBVH;
+	using Mesh = spk::Geometry::Detail::MeshBVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 
 	spk::Geometry::Mesh makeTriangles(std::size_t count)

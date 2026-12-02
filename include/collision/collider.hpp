@@ -14,11 +14,17 @@
 #include "engine/component3d.hpp"
 #include "engine/entity.hpp"
 #include "engine/transform3d.hpp"
-#include "geometry/bvh.hpp"
+#include "geometry/detail/bvh.hpp"
 
 namespace spk
 {
 	class Collider;
+
+	struct CollisionFilter
+	{
+		std::optional<CategoryMask> layers;
+		std::optional<CategoryMask> tags;
+	};
 
 	// IDs and names are snapshots, valid even after an element is detached.
 	// Collider pointers are borrowed for the duration of a callback only;
@@ -42,8 +48,11 @@ namespace spk
 	using CollisionHit = AABBHit;
 
 	class Collider : public Component3D,
-					 public Geometry::BVH::Leaf
+					 private Geometry::Detail::BVH::Leaf
 	{
+	private:
+		friend class EngineHeadless;
+
 	public:
 		using OnEditionContractProvider = ContractProvider<const Collider &>;
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
@@ -107,7 +116,7 @@ namespace spk
 		const std::uint64_t _contactId = _nextContactId.fetch_add(1, std::memory_order_relaxed);
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
-		Geometry::BVH::Filter _contactFilter;
+		CollisionFilter _contactFilter;
 		ContactProvider _aabbEnter, _aabbExit, _collisionEnter, _collisionExit;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
@@ -132,9 +141,9 @@ namespace spk
 		void _watchActivation();
 		void _clearContacts();
 
-		using Geometry::BVH::Leaf::detachFromBVH;
-		using Geometry::BVH::Leaf::refreshBoundingBox;
-		using Geometry::BVH::Leaf::refreshCategoryMasks;
+		using Geometry::Detail::BVH::Leaf::detachFromBVH;
+		using Geometry::Detail::BVH::Leaf::refreshBoundingBox;
+		using Geometry::Detail::BVH::Leaf::refreshCategoryMasks;
 
 		mutable std::optional<Geometry::AxisAlignedBox> _boundingBox;
 		OnEditionContractProvider _onEditionContractProvider;
@@ -168,10 +177,13 @@ namespace spk
 		[[nodiscard]] virtual bool hasGeometry() const noexcept;
 		[[nodiscard]] const Geometry::AxisAlignedBox &boundingBox() const override final;
 
+		using Geometry::Detail::BVH::Leaf::layerMask;
+		using Geometry::Detail::BVH::Leaf::tagMask;
+
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
 		// Optional bilateral category filter. Unset dimensions accept all.
-		void setContactFilter(Geometry::BVH::Filter filter);
+		void setContactFilter(CollisionFilter filter);
 		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
 		[[nodiscard]] std::size_t collisionContactCount() const noexcept;
 		[[nodiscard]] ContactContract subscribeToAABBEnter(ContactCallback callback);

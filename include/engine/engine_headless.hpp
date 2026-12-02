@@ -32,7 +32,7 @@ namespace spk
 		friend class Collider;
 
 		// Outlives the root and its attachments during destruction.
-		Geometry::BVH _collisionBVH;
+		Geometry::Detail::BVH _collisionBVH;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
@@ -83,13 +83,13 @@ namespace spk
 		template <typename TVisitor>
 		bool queryColliders(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
 		{
-			return queryColliders(bounds, Geometry::BVH::Filter{}, std::forward<TVisitor>(visitor));
+			return queryColliders(bounds, CollisionFilter{}, std::forward<TVisitor>(visitor));
 		}
 
 		template <typename TVisitor>
-		bool queryColliders(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
+		bool queryColliders(const Geometry::AxisAlignedBox &bounds, const CollisionFilter &filter, TVisitor &&visitor) const
 		{
-			return _collisionBVH.query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
+			return _collisionBVH.query(bounds, {filter.layers, filter.tags}, [&](const Geometry::Detail::BVH::Leaf &leaf) {
 				const auto &collider = static_cast<const Collider &>(leaf);
 				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
 			});
