@@ -6,15 +6,17 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 #include "collision/collider.hpp"
 #include "engine/entity.hpp"
 #include "engine/system_collection.hpp"
-#include "math/rect2d.hpp"
 #include "geometry/ray.hpp"
+#include "math/rect2d.hpp"
 
 namespace spk
 {

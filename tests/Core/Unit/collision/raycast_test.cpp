@@ -3,6 +3,7 @@
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
 #include "collision/mesh_collider.hpp"
+#include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
@@ -82,4 +83,48 @@ TEST(RaycastTest, CameraPixelPicksNearestObject)
 		EXPECT_NEAR(hit->point.z, -4.5, 1e-5);
 		EXPECT_FALSE(camera.ray({9, 20}, viewport).has_value());
 	}
+}
+
+TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
+{
+	spk::Model3D::Blueprint::Builder builder;
+	auto &element = builder.setRoot<spk::Model3D::Blueprint::Element>("surface");
+	element.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 1, 1}});
+	element.addCollisionGeometry(spk::CollisionGeometry::Sphere{{0, 0, -2}, 0.5f});
+	spk::Model3D::ObjectHeadless model(builder.build());
+	spk::EngineHeadless engine;
+	spk::Entity3D object("model");
+	auto &collider = object.addComponent<spk::Model3DCollider>();
+	collider.bind(&model);
+	object.transform().place({0, 0, -3});
+	engine.addEntity(&object);
+	const spk::Geometry::Ray ray({}, {0, 0, -1}, 10);
+	const auto hits = engine.raycastAll(ray);
+	ASSERT_EQ(hits.size(), 2u);
+	EXPECT_EQ(hits[0].participant.collider, &collider);
+	EXPECT_EQ(hits[0].participant.elementName, "surface");
+	EXPECT_EQ(hits[0].participant.geometryIndex, 0u);
+	EXPECT_EQ(hits[1].participant.geometryIndex, 1u);
+	EXPECT_NEAR(hits[0].distance, 2.5, 1e-6);
+	EXPECT_NEAR(hits[1].distance, 4.5, 1e-6);
+	collider.deactivate();
+	EXPECT_FALSE(engine.raycastAny(ray));
+	collider.activate();
+	EXPECT_TRUE(engine.raycastAny(ray));
+	collider.bind(nullptr);
+	EXPECT_FALSE(engine.raycastAny(ray));
+}
+
+TEST(RaycastTest, InsideSphereReturnsForwardSurface)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D object("sphere");
+	auto &collider = object.addComponent<spk::SphereCollider>();
+	collider.setRadius(2);
+	engine.addEntity(&object);
+	const auto hit = engine.raycast(spk::Geometry::Ray({}, {1, 0, 0}, 3));
+	ASSERT_TRUE(hit.has_value());
+	EXPECT_DOUBLE_EQ(hit->distance, 2);
+	EXPECT_EQ(hit->normal, spk::Vector3(1, 0, 0));
+	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({}, {1, 0, 0}, 1)));
 }

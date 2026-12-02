@@ -217,7 +217,7 @@ namespace spk::Geometry
 
 		// Read-only ray candidates; exact surface intersection is the caller's job.
 		template <typename TVisitor>
-		bool query(const Ray &ray, const Filter &filter, TVisitor &&visitor) const
+		bool queryRay(const Ray &ray, const Filter &filter, TVisitor &&visitor) const
 		{
 			const Object *current = _root;
 			const Object *previous = nullptr;
