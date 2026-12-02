@@ -1,0 +1,124 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <random>
+
+#include "collision/box_collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/model_3d_collider.hpp"
+#include "engine/engine_headless.hpp"
+#include "engine/entity3d.hpp"
+
+namespace
+{
+	using namespace spk;
+	using namespace spk::ShapeCasting;
+
+	TEST(ShapeCastIntegrationTest, LiveFiltersTiesAndOwnerExclusion)
+	{
+		EngineHeadless engine;
+		Entity3D first("first"), second("second");
+		auto &a = first.addComponent<BoxCollider>();
+		auto &b = second.addComponent<BoxCollider>();
+		first.transform().place({5, 0, 0});
+		second.transform().place({5, 0, 0});
+		first.setLayers({"cast-first"});
+		second.setLayers({"cast-second"});
+		first.setTags({"cast-target"});
+		second.setTags({"cast-target"});
+		engine.addEntity(&second);
+		engine.addEntity(&first);
+		const CollisionGeometry::Sphere sphere{};
+		const auto identity = Matrix4x4::identity();
+		const auto all = engine.shapeCastAll(sphere, identity, {10, 0, 0});
+		ASSERT_TRUE(all.unresolved.empty());
+		ASSERT_EQ(all.hits.size(), 2u);
+		EXPECT_EQ(all.hits[0].participant.collider, &a);
+		EXPECT_EQ(all.hits[1].participant.collider, &b);
+		Geometry::BVH::Filter filter;
+		filter.layers = second.layerMask();
+		filter.tags = second.tagMask();
+		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter).hits.front().participant.collider, &b);
+		first.addLayer("cast-second");
+		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter).hits.front().participant.collider, &a);
+		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter, &first).hits.front().participant.collider, &b);
+		second.deactivate();
+		first.removeTag("cast-target");
+		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
+		first.addTag("cast-target");
+		first.transform().place({5, 5, 0});
+		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(ShapeCastIntegrationTest, MeshSurfaceAndReverseFrame)
+	{
+		Geometry::Mesh::Builder builder;
+		const auto a = builder.addVertex({5, -5, -5});
+		const auto b = builder.addVertex({5, 5, -5});
+		const auto c = builder.addVertex({5, 0, 5});
+		builder.addTriangle(a, b, c);
+		const auto mesh = std::move(builder).build();
+		const auto identity = Matrix4x4::identity();
+		const CollisionGeometry::Sphere sphere{};
+		const auto forward = cast(sphere, identity, mesh, identity, {10, 0, 0});
+		const auto reverse = cast(mesh, identity, sphere, identity, {-10, 0, 0});
+		ASSERT_EQ(forward.status, Status::Impact);
+		ASSERT_EQ(reverse.status, Status::Impact);
+		EXPECT_NEAR(forward.distance, 4.5, 1e-5);
+		EXPECT_NEAR(forward.time, reverse.time, 1e-7);
+		ASSERT_TRUE(forward.normal);
+		ASSERT_TRUE(reverse.normal);
+		EXPECT_NEAR(forward.normal->x, -1, 1e-5);
+		EXPECT_NEAR(reverse.normal->x, 1, 1e-5);
+		EXPECT_EQ(cast(mesh, identity, mesh, identity, {}).status, Status::Unsupported);
+	}
+
+	TEST(ShapeCastIntegrationTest, ArticulatedGeometryIdentityFollowsPose)
+	{
+		Model3D::Blueprint::Builder builder;
+		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
+		root.addAttachmentPoint("joint", {});
+		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
+		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		Model3D::ObjectHeadless model(builder.build());
+		EngineHeadless engine;
+		Entity3D entity("character");
+		auto &collider = entity.addComponent<Model3DCollider>();
+		collider.bind(&model);
+		engine.addEntity(&entity);
+		const CollisionGeometry::Sphere sphere{{1, 0, 3}, 0.1f};
+		const auto identity = Matrix4x4::identity();
+		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {0, 0, -6}), ShapeCastAnyResult::Miss);
+		model.attachment("root", "joint").setRotation(Vector3{0, 0, 90});
+		const auto hit = engine.shapeCast(sphere, identity, {0, 0, -6});
+		ASSERT_TRUE(hit.unresolved.empty());
+		ASSERT_EQ(hit.hits.size(), 1u);
+		EXPECT_EQ(hit.hits[0].participant.elementName, "arm");
+		EXPECT_EQ(hit.hits[0].participant.collider, &collider);
+		EXPECT_NEAR(hit.hits[0].geometry.distance, 2.7, 1e-5);
+	}
+
+	TEST(ShapeCastIntegrationTest, SeededSphereTimesMatchIndependentCrossSection)
+	{
+		std::mt19937 random(8421);
+		std::uniform_real_distribution<float> lateral(-3, 3);
+		const auto identity = Matrix4x4::identity();
+		for (int i = 0; i < 500; ++i)
+		{
+			SCOPED_TRACE(i);
+			const float y = lateral(random);
+			const CollisionGeometry::Sphere a{{0, y, 0}, 0.75f}, b{{5, 0, 0}, 0.75f};
+			const double remaining = 2.25 - static_cast<double>(y) * y;
+			const auto result = cast(a, identity, b, identity, {10, 0, 0});
+			if (remaining < 0)
+			{
+				EXPECT_EQ(result.status, Status::Miss);
+			}
+			else
+			{
+				ASSERT_EQ(result.status, Status::Impact);
+				EXPECT_NEAR(result.distance, 5 - std::sqrt(remaining), 1e-9);
+			}
+		}
+	}
+}

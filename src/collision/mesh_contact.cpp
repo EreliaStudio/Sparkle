@@ -634,6 +634,84 @@ namespace spk::ShapeCasting
 			}
 		}
 
+
+		struct WorldSphere
+		{
+			Point center;
+			double radius;
+		};
+
+		std::optional<WorldSphere> worldSphere(const CollisionGeometry::Sphere &sphere, const Matrix4x4 &matrix)
+		{
+			const Point x{matrix[0][0], matrix[0][1], matrix[0][2]};
+			const Point y{matrix[1][0], matrix[1][1], matrix[1][2]};
+			const Point z{matrix[2][0], matrix[2][1], matrix[2][2]};
+			const double squared = x.dot(x);
+			// Only select the analytic path when the represented linear map
+			// is a similarity. Approximate rotations/scales use affine GJK.
+			if (squared != y.dot(y) || squared != z.dot(z) || x.dot(y) != 0 || x.dot(z) != 0 || y.dot(z) != 0)
+			{
+				return std::nullopt;
+			}
+			const Point center = x * Point{sphere.center.x, sphere.center.x, sphere.center.x} +
+								 y * Point{sphere.center.y, sphere.center.y, sphere.center.y} +
+								 z * Point{sphere.center.z, sphere.center.z, sphere.center.z} +
+								 Point{matrix[3][0], matrix[3][1], matrix[3][2]};
+			return WorldSphere{center, sphere.radius * std::sqrt(squared)};
+		}
+
+		Result sphereCast(const WorldSphere &a, const WorldSphere &b, const Point &displacement)
+		{
+			using ConvexContact::times;
+			const Point offset = a.center - b.center;
+			const double radius = a.radius + b.radius;
+			const double initialDistance = offset.length();
+			const double length = displacement.length();
+			Result result;
+			if (initialDistance <= radius)
+			{
+				result.status = initialDistance < radius ? Status::InitialOverlap : Status::InitialContact;
+				result.penetrationDepth = radius - initialDistance;
+			}
+			else
+			{
+				if (length == 0)
+				{
+					return result;
+				}
+				const auto direction = times(displacement, 1 / length);
+				const double projection = offset.dot(direction);
+				if (projection >= 0)
+				{
+					return result;
+				}
+				const auto perpendicular = offset - times(direction, projection);
+				const double discriminant = radius * radius - perpendicular.dot(perpendicular);
+				if (discriminant < 0)
+				{
+					return result;
+				}
+				const double travelled = (initialDistance - radius) * (initialDistance + radius) / (-projection + std::sqrt(discriminant));
+				if (travelled > length)
+				{
+					return result;
+				}
+				result.status = Status::Impact;
+				result.time = travelled / length;
+				result.distance = travelled;
+				result.translation = times(direction, travelled);
+			}
+			const auto separation = offset + result.translation;
+			const double magnitude = separation.length();
+			if (magnitude > 0)
+			{
+				const auto normal = times(separation, 1 / magnitude);
+				result.normal = normal;
+				result.witness = Witness{a.center + result.translation - times(normal, a.radius), b.center + times(normal, b.radius)};
+			}
+			return result;
+		}
+
 		template <typename Shape>
 		auto primitiveSupport(const Shape &shape, const Matrix4x4 &matrix)
 		{
@@ -792,6 +870,15 @@ namespace spk::ShapeCasting
 			}
 			else
 			{
+				if constexpr (std::is_same_v<A, CollisionGeometry::Sphere> && std::is_same_v<B, CollisionGeometry::Sphere>)
+				{
+					const auto wa = worldSphere(a, movingTransform);
+					const auto wb = worldSphere(b, obstacleTransform);
+					if (wa && wb)
+					{
+						return sphereCast(*wa, *wb, displacement);
+					}
+				}
 				return convexCast(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), displacement);
 			}
 		}, moving, obstacle);

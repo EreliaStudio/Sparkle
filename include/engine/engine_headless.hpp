@@ -50,6 +50,15 @@ namespace spk
 		std::vector<ShapeCastHit> unresolved;
 	};
 
+	// Any queries expose only the existence result, not a traversal-dependent
+	// participant. An unresolved query is never reported as a definite miss.
+	enum class ShapeCastAnyResult
+	{
+		Miss,
+		Hit,
+		Indeterminate
+	};
+
 	class EngineHeadless : public SystemCollection
 	{
 	private:
@@ -60,7 +69,7 @@ namespace spk
 
 		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
 
-		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const std::function<bool(const ShapeCastHit &)> &visitor) const;
+		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
 
 		// Outlives the root and its attachments during destruction.
 		Geometry::BVH _collisionBVH;
@@ -136,8 +145,8 @@ namespace spk
 		[[nodiscard]] ShapeCastReport shapeCastAll(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] ShapeCastReport shapeCast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] ShapeCastReport shapeCast(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastReport shapeCastAny(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastReport shapeCastAny(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastAnyResult shapeCastAny(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastAnyResult shapeCastAny(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 
 		[[nodiscard]] Entity &root() noexcept;
 		[[nodiscard]] const Entity &root() const noexcept;

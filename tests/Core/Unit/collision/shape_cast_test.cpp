@@ -35,8 +35,9 @@ namespace
 		const auto identity = Matrix4x4::identity();
 		const CollisionGeometry::Sphere a{{0, 0, 0}, 1}, b{{1, 0, 0}, 1}, c{{4, 0, 0}, 1};
 		const auto initial = cast(a, identity, b, identity, {});
-		EXPECT_EQ(initial.status, Status::InitialContact);
-		EXPECT_FALSE(initial.penetrationDepth);
+		EXPECT_EQ(initial.status, Status::InitialOverlap);
+		ASSERT_TRUE(initial.penetrationDepth);
+		EXPECT_DOUBLE_EQ(*initial.penetrationDepth, 1);
 		EXPECT_EQ(cast(a, identity, c, identity, {}).status, Status::Miss);
 	}
 
@@ -82,7 +83,7 @@ namespace
 		EXPECT_EQ(hits.hits.front().participant.collider, &nearCollider);
 		EXPECT_NEAR(hits.hits.front().geometry.distance, 2, 1e-6);
 		EXPECT_EQ(engine.shapeCast(moving, {10, 0, 0}).hits.size(), 1u);
-		EXPECT_EQ(engine.shapeCastAny(moving, {10, 0, 0}).hits.size(), 1u);
+		EXPECT_EQ(engine.shapeCastAny(moving, {10, 0, 0}), ShapeCastAnyResult::Hit);
 		EXPECT_EQ(moving.boundingBox(), before);
 		EXPECT_EQ(moving.collisionContactCount(), 0u);
 		EXPECT_EQ(notifications, 0);

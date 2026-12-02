@@ -15,6 +15,7 @@ namespace spk::ShapeCasting
 		Miss,
 		Impact,
 		InitialContact,
+		InitialOverlap,
 		Unsupported,
 		NonConvergent
 	};
@@ -31,6 +32,7 @@ namespace spk::ShapeCasting
 		double lower = 0;
 		double upper = 0;
 		Witness witness{};
+		Point separatingNormal{};
 		bool converged = false;
 	};
 
@@ -42,13 +44,14 @@ namespace spk::ShapeCasting
 		// World translation of the moving geometry's original reference frame.
 		Point translation{};
 		std::optional<Witness> witness;
-		// From obstacle toward moving shape. Absent for ambiguous initial contact.
+		// From obstacle toward moving shape. Absent when not reliably defined.
 		std::optional<Point> normal;
+		// Present only when an analytic penetration solution is available.
 		std::optional<double> penetrationDepth;
 
 		[[nodiscard]] bool hit() const noexcept
 		{
-			return status == Status::Impact || status == Status::InitialContact;
+			return status == Status::Impact || status == Status::InitialContact || status == Status::InitialOverlap;
 		}
 	};
 

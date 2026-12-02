@@ -28,7 +28,7 @@ namespace spk::ShapeCasting
 		for (int iteration = 0; iteration < 128; ++iteration)
 		{
 			const double upper = closest.length();
-			result = {0, upper, witness, false};
+			result = {0, upper, witness, {}, false};
 			if (!std::isfinite(upper))
 			{
 				return result;
@@ -39,6 +39,7 @@ namespace spk::ShapeCasting
 				return result;
 			}
 			const Point normal = times(closest, 1 / upper);
+			result.separatingNormal = normal;
 			const Witness next = support(-normal);
 			const Point difference = next.moving - next.obstacle;
 			const double lower = (std::max)(0.0, difference.dot(normal));
@@ -107,7 +108,7 @@ namespace spk::ShapeCasting
 				result.status = Status::NonConvergent;
 				return result;
 			}
-			const auto normal = times(separation.witness.moving - separation.witness.obstacle, 1 / separation.upper);
+			const auto normal = separation.separatingNormal;
 			lastNormal = normal;
 			const double closing = -normal.dot(displacement);
 			if (closing <= 0)
