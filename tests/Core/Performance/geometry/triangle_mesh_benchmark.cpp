@@ -1,0 +1,66 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <iostream>
+#include <utility>
+#include <vector>
+
+#include "geometry/shadow_mesh.hpp"
+#include "geometry/triangle_mesh.hpp"
+
+TEST(BVHBenchmark, TriangleMeshTraversalCrossover)
+{
+	using Mesh = spk::Geometry::TriangleMesh;
+	using Box = spk::Geometry::AxisAlignedBox;
+	using Clock = std::chrono::steady_clock;
+
+	for (const std::size_t count : {8u, 16u, 32u, 64u, 128u, 256u, 1024u})
+	{
+		spk::ShadowMap::Mesh::Builder builder;
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const float x = static_cast<float>(i % 32) * 2;
+			const float y = static_cast<float>(i / 32) * 2;
+			const auto a = builder.addVertex({x, y, 0});
+			const auto b = builder.addVertex({x + 1, y, 0});
+			const auto c = builder.addVertex({x, y + 1, 0});
+			builder.addTriangle(a, b, c);
+		}
+		const auto source = std::move(builder).build();
+		std::vector<Box> queries;
+		for (std::size_t i = 0; i < 4096; ++i)
+		{
+			const auto index = i % count;
+			const float x = static_cast<float>(index % 32) * 2;
+			const float y = static_cast<float>(index / 32) * 2;
+			queries.push_back({{x - 0.25f, y - 0.25f, -1}, {x + 0.75f, y + 0.75f, 1}});
+		}
+		std::size_t expected = 0;
+		for (const auto mode : {Mesh::Traversal::Direct, Mesh::Traversal::Hierarchy})
+		{
+			const auto buildStart = Clock::now();
+			const Mesh mesh(source, mode);
+			const double buildNs = std::chrono::duration<double, std::nano>(Clock::now() - buildStart).count();
+			std::size_t hits = 0;
+			const auto queryStart = Clock::now();
+			for (const auto &query : queries)
+			{
+				mesh.query(query, [&](std::size_t, const Mesh::Triangle &) {
+					++hits;
+					return true;
+				});
+			}
+			const double queryNs = std::chrono::duration<double, std::nano>(Clock::now() - queryStart).count() / queries.size();
+			if (mode == Mesh::Traversal::Direct)
+			{
+				expected = hits;
+			}
+			EXPECT_EQ(hits, expected);
+			EXPECT_EQ(hits, queries.size());
+			std::cout << "[TriangleMesh benchmark] triangles=" << count
+					  << " mode=" << (mesh.hasHierarchy() ? "hierarchy" : "direct")
+					  << " build_ns=" << buildNs << " query_ns=" << queryNs
+					  << " acceleration_bytes=" << mesh.accelerationBytes() << " hits=" << hits << '\n';
+		}
+	}
+}
