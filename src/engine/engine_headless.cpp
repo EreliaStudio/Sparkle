@@ -2,6 +2,7 @@
 
 #include "../collision/mesh_contact.hpp"
 #include "core/context/update_context.hpp"
+#include "engine/entity3d.hpp"
 #include "exception.hpp"
 #include "light/contributor.hpp"
 

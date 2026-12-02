@@ -17,6 +17,7 @@
 #include "graphics/opengl/texture.hpp"
 #include "light/channel.hpp"
 #include "math/camera_3d.hpp"
+#include "engine/engine_headless.hpp"
 #include "math/matrix.hpp"
 #include "math/vector2.hpp"
 #include "rendering/engine/ambient_light.hpp"
@@ -205,6 +206,8 @@ namespace spk
 		[[nodiscard]] Light::Channel &lightChannel() noexcept;
 		[[nodiscard]] const Light::Channel &lightChannel() const noexcept;
 		[[nodiscard]] CameraComponent3D *camera() const noexcept;
+		// Uses the current captured camera pose, not the last presented frame.
+		[[nodiscard]] std::optional<RaycastHit> pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter = {}) const;
 		void setCamera(CameraComponent3D *camera);
 		void detachCamera();
 		[[nodiscard]] Vector2UInt resolution() const noexcept;
