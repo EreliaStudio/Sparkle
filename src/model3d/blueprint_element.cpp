@@ -1,5 +1,7 @@
 #include "model3d/blueprint.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -89,10 +91,14 @@ namespace spk::Model3D
 	void Blueprint::Element::addCollisionGeometry(CollisionGeometry::Shape geometry)
 	{
 		const auto validate = [](const auto &shape) {
-			validatePosition(shape.center);
 			using TShape = std::decay_t<decltype(shape)>;
-			if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+			if constexpr (std::is_same_v<TShape, Geometry::Mesh>)
 			{
+				return;
+			}
+			else if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+			{
+				validatePosition(shape.center);
 				validatePosition(shape.size);
 				if (shape.size.x < 0 || shape.size.y < 0 || shape.size.z < 0)
 				{
@@ -101,6 +107,7 @@ namespace spk::Model3D
 			}
 			else
 			{
+				validatePosition(shape.center);
 				if (!std::isfinite(shape.radius) || shape.radius < 0)
 				{
 					throw std::invalid_argument("Collision radius must be finite and nonnegative");
@@ -115,7 +122,16 @@ namespace spk::Model3D
 			}
 		};
 		std::visit(validate, geometry);
+		if (auto *mesh = std::get_if<Geometry::Mesh>(&geometry))
+		{
+			*mesh = MeshContact::prepare(std::move(*mesh));
+		}
 		_collisionGeometries.push_back(std::move(geometry));
+	}
+
+	void Blueprint::Element::addCollisionGeometry(Geometry::MeshBVH mesh)
+	{
+		addCollisionGeometry(MeshContact::prepare(std::move(mesh)));
 	}
 
 	const std::vector<CollisionGeometry::Shape> &Blueprint::Element::collisionGeometries() const noexcept

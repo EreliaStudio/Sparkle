@@ -11,14 +11,6 @@
 
 namespace spk::JSON
 {
-	namespace detail
-	{
-		[[noreturn]] void raise(std::string_view message)
-		{
-			throw std::runtime_error(std::string(message));
-		}
-	}
-
 	Value::Value(std::nullptr_t)
 	{
 		set(nullptr);
@@ -87,7 +79,7 @@ namespace spk::JSON
 		case 6:
 			return Type::Array;
 		default:
-			detail::raise("Invalid JSON storage state");
+			throw std::runtime_error("Invalid JSON storage state");
 		}
 	}
 
@@ -152,7 +144,7 @@ namespace spk::JSON
 		{
 			return *members;
 		}
-		detail::raise("JSON value is not an object");
+		throw std::runtime_error("JSON value is not an object");
 	}
 
 	const Value::Members &Value::asObject() const
@@ -161,7 +153,7 @@ namespace spk::JSON
 		{
 			return *members;
 		}
-		detail::raise("JSON value is not an object");
+		throw std::runtime_error("JSON value is not an object");
 	}
 
 	Value::Array &Value::asArray()
@@ -170,7 +162,7 @@ namespace spk::JSON
 		{
 			return *array;
 		}
-		detail::raise("JSON value is not an array");
+		throw std::runtime_error("JSON value is not an array");
 	}
 
 	const Value::Array &Value::asArray() const
@@ -179,7 +171,7 @@ namespace spk::JSON
 		{
 			return *array;
 		}
-		detail::raise("JSON value is not an array");
+		throw std::runtime_error("JSON value is not an array");
 	}
 
 	bool Value::contains(std::string_view key) const
@@ -213,7 +205,7 @@ namespace spk::JSON
 		{
 			return *value;
 		}
-		detail::raise("Missing JSON object member: " + std::string(key));
+		throw std::runtime_error("Missing JSON object member: " + std::string(key));
 	}
 
 	const Value &Value::at(std::string_view key) const
@@ -222,7 +214,7 @@ namespace spk::JSON
 		{
 			return *value;
 		}
-		detail::raise("Missing JSON object member: " + std::string(key));
+		throw std::runtime_error("Missing JSON object member: " + std::string(key));
 	}
 
 	Value &Value::at(std::size_t index)
@@ -230,7 +222,7 @@ namespace spk::JSON
 		Array &array = asArray();
 		if (index >= array.size())
 		{
-			detail::raise("JSON array index is out of range");
+			throw std::runtime_error("JSON array index is out of range");
 		}
 		return array[index];
 	}
@@ -240,7 +232,7 @@ namespace spk::JSON
 		const Array &array = asArray();
 		if (index >= array.size())
 		{
-			detail::raise("JSON array index is out of range");
+			throw std::runtime_error("JSON array index is out of range");
 		}
 		return array[index];
 	}
@@ -310,7 +302,7 @@ namespace spk::JSON
 		{
 			return array->size();
 		}
-		detail::raise("Only JSON object and array values have a size");
+		throw std::runtime_error("Only JSON object and array values have a size");
 	}
 
 	bool Value::empty() const
@@ -420,7 +412,7 @@ namespace spk::JSON
 			{
 				std::ostringstream stream;
 				stream << message << " at line " << line() << ", column " << column();
-				detail::raise(stream.str());
+				throw std::runtime_error(stream.str());
 			}
 
 			bool isAtEnd() const
@@ -987,7 +979,7 @@ namespace spk::JSON
 			{
 				if (!std::isfinite(value))
 				{
-					detail::raise("JSON floating value must be finite");
+					throw std::runtime_error("JSON floating value must be finite");
 				}
 
 				std::array<char, 128> buffer{};
@@ -995,7 +987,7 @@ namespace spk::JSON
 					buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::general);
 				if (error != std::errc{})
 				{
-					detail::raise("Unable to serialize JSON floating value");
+					throw std::runtime_error("Unable to serialize JSON floating value");
 				}
 				_stream.write(buffer.data(), static_cast<std::streamsize>(end - buffer.data()));
 			}
@@ -1114,14 +1106,14 @@ namespace spk::JSON
 		std::ifstream file(path, std::ios::binary);
 		if (!file)
 		{
-			detail::raise("Unable to open JSON file: " + path.string());
+			throw std::runtime_error("Unable to open JSON file: " + path.string());
 		}
 
 		std::ostringstream stream;
 		stream << file.rdbuf();
 		if (!file.good() && !file.eof())
 		{
-			detail::raise("Unable to read JSON file: " + path.string());
+			throw std::runtime_error("Unable to read JSON file: " + path.string());
 		}
 		return fromString(stream.str(), options);
 	}
@@ -1131,12 +1123,12 @@ namespace spk::JSON
 		std::ofstream file(path, std::ios::binary);
 		if (!file)
 		{
-			detail::raise("Unable to open JSON file for writing: " + path.string());
+			throw std::runtime_error("Unable to open JSON file for writing: " + path.string());
 		}
 		write(file, options);
 		if (!file)
 		{
-			detail::raise("Unable to write JSON file: " + path.string());
+			throw std::runtime_error("Unable to write JSON file: " + path.string());
 		}
 	}
 

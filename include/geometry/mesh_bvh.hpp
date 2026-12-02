@@ -11,6 +11,11 @@
 #include "geometry/axis_aligned_box.hpp"
 #include "geometry/geometric_mesh.hpp"
 
+namespace spk::MeshContact
+{
+	struct Traversal;
+}
+
 namespace spk::Geometry
 {
 	class MeshBVH final
@@ -19,6 +24,8 @@ namespace spk::Geometry
 		using Triangle = std::array<Vector3, 3>;
 
 	private:
+		friend struct spk::MeshContact::Traversal;
+
 		static constexpr std::size_t DirectThreshold = 32;
 		static constexpr std::size_t DefaultTrianglePerLeaf = 8;
 

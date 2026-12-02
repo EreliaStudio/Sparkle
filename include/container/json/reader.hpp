@@ -23,15 +23,20 @@ namespace spk::JSON
 		[[nodiscard]] static spk::JSON::Value parseFile(const std::filesystem::path &file);
 	};
 
-	namespace detail
+	class Reader
 	{
-		[[nodiscard]] inline std::string makeErrorMessage(
+	private:
+		const spk::JSON::Value &_value;
+		std::filesystem::path _file;
+		std::string _path;
+
+		void _requireObject() const;
+		[[nodiscard]] const spk::JSON::Value &_requireMember(const std::string &key) const;
+
+		[[nodiscard]] static std::string _makeErrorMessage(
 			const std::filesystem::path &file,
 			const std::string &path,
-			const std::string &message)
-		{
-			return file.generic_string() + ":" + path + ": " + message;
-		}
+			const std::string &message);
 
 		template <typename TType>
 		struct JsonSequence : std::false_type
@@ -55,7 +60,7 @@ namespace spk::JSON
 		};
 
 		template <typename TType>
-		[[nodiscard]] TType readJsonValue(const spk::JSON::Value &value)
+		[[nodiscard]] static TType _readJsonValue(const spk::JSON::Value &value)
 		{
 			if constexpr (JsonSequence<TType>::value)
 			{
@@ -65,7 +70,7 @@ namespace spk::JSON
 				result.reserve(array.size());
 				for (const spk::JSON::Value &element : array)
 				{
-					result.push_back(readJsonValue<Element>(element));
+					result.push_back(_readJsonValue<Element>(element));
 				}
 				return result;
 			}
@@ -82,7 +87,7 @@ namespace spk::JSON
 				TType result{};
 				for (std::size_t index = 0; index < array.size(); ++index)
 				{
-					result[index] = readJsonValue<Element>(array[index]);
+					result[index] = _readJsonValue<Element>(array[index]);
 				}
 				return result;
 			}
@@ -91,17 +96,6 @@ namespace spk::JSON
 				return value.as<TType>();
 			}
 		}
-	}
-
-	class Reader
-	{
-	private:
-		const spk::JSON::Value &_value;
-		std::filesystem::path _file;
-		std::string _path;
-
-		void _requireObject() const;
-		[[nodiscard]] const spk::JSON::Value &_requireMember(const std::string &key) const;
 
 	public:
 		Reader(const spk::JSON::Value &value, std::filesystem::path file, std::string path = "$");
@@ -119,11 +113,11 @@ namespace spk::JSON
 
 			try
 			{
-				return detail::readJsonValue<TType>(member);
+				return _readJsonValue<TType>(member);
 			} catch (...)
 			{
 				throw spk::Exception(
-					detail::makeErrorMessage(_file, pathFor(key), "invalid value"),
+					_makeErrorMessage(_file, pathFor(key), "invalid value"),
 					std::current_exception());
 			}
 		}
@@ -138,7 +132,7 @@ namespace spk::JSON
 			TType value = require<TType>(key);
 			if (!predicate(value))
 			{
-				throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), message));
+				throw spk::Exception(_makeErrorMessage(_file, pathFor(key), message));
 			}
 			return value;
 		}
@@ -155,11 +149,11 @@ namespace spk::JSON
 
 			try
 			{
-				return detail::readJsonValue<TType>(*member);
+				return _readJsonValue<TType>(*member);
 			} catch (const std::exception &exception)
 			{
 				throw spk::Exception(
-					detail::makeErrorMessage(_file, pathFor(key), "invalid value"),
+					_makeErrorMessage(_file, pathFor(key), "invalid value"),
 					std::current_exception());
 			}
 		}
@@ -182,7 +176,7 @@ namespace spk::JSON
 					knownValues += name;
 				}
 
-				throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), "unknown enum value '" + value + "' (expected one of: " + knownValues + ")"));
+				throw spk::Exception(_makeErrorMessage(_file, pathFor(key), "unknown enum value '" + value + "' (expected one of: " + knownValues + ")"));
 			}
 
 			return iterator->second;

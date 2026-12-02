@@ -6,6 +6,7 @@
 #include "collision/capsule_collider.hpp"
 #include "collision/collider.hpp"
 #include "collision/collision_geometry.hpp"
+#include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "concept.hpp"
