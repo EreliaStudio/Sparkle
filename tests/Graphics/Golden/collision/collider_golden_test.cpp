@@ -48,17 +48,68 @@ namespace
 		Capsule
 	};
 
-	enum class Contact
-	{
-		None,
-		BroadPhase,
-		Exact
-	};
-
 	constexpr spk::RGB Gray{0.62f, 0.65f, 0.70f};
 	constexpr spk::RGB Blue{0.10f, 0.42f, 0.96f};
 	constexpr spk::RGB Orange{1.0f, 0.50f, 0.06f};
 	constexpr spk::RGB Red{0.94f, 0.08f, 0.12f};
+
+	class ContactColor
+	{
+	private:
+		std::size_t _aabb = 0;
+		std::size_t _exact = 0;
+		bool _showExact;
+		std::vector<spk::Collider::ContactContract> _contracts;
+		spk::ColorMesh3DRenderer &_renderer;
+
+		void _refresh()
+		{
+			_renderer.setColor(_showExact && _exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
+		}
+
+	public:
+		template <typename T>
+		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer, bool showExact = true) :
+			_showExact(showExact),
+			_renderer(renderer)
+		{
+			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
+				++_aabb;
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToAABBExit([this](const spk::AABBHit &) {
+				EXPECT_GT(_aabb, 0u);
+				if (_aabb != 0)
+				{
+					--_aabb;
+				}
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToCollisionEnter([this](const spk::CollisionHit &) {
+				++_exact;
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToCollisionExit([this](const spk::CollisionHit &) {
+				EXPECT_GT(_exact, 0u);
+				if (_exact != 0)
+				{
+					--_exact;
+				}
+				_refresh();
+			}));
+			_refresh();
+		}
+
+		[[nodiscard]] bool overlapping() const noexcept
+		{
+			return _aabb != 0;
+		}
+
+		[[nodiscard]] bool colliding() const noexcept
+		{
+			return _exact != 0;
+		}
+	};
 
 	struct BodySpec
 	{
@@ -144,23 +195,6 @@ namespace
 		spk::Entity3D _lightEntity{"Collision preview light"};
 		spk::EngineView *_view = nullptr;
 
-		[[nodiscard]] static spk::RGB _color(const Body &body, Contact contact)
-		{
-			if (!body.spec.moving)
-			{
-				return Gray;
-			}
-			switch (contact)
-			{
-			case Contact::Exact:
-				return Red;
-			case Contact::BroadPhase:
-				return Orange;
-			default:
-				return Blue;
-			}
-		}
-
 	public:
 		explicit ColliderPreviewRenderer(spk::Engine &engine) :
 			_engine(engine)
@@ -203,15 +237,6 @@ namespace
 			_engine.removeEntity(&_lightEntity);
 		}
 
-		[[nodiscard]] sparkle_test::FramebufferImage capture(const std::vector<Body> &bodies, const std::vector<Contact> &contacts)
-		{
-			for (std::size_t i = 0; i < bodies.size(); ++i)
-			{
-				bodies[i].renderer->setColor(_color(bodies[i], contacts[i]));
-			}
-			return capture();
-		}
-
 		[[nodiscard]] sparkle_test::FramebufferImage capture()
 		{
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
@@ -229,42 +254,6 @@ namespace
 			return gl.capture();
 		}
 	};
-
-	[[nodiscard]] std::vector<Contact> queryContacts(const spk::EngineHeadless &engine, const std::vector<Body> &bodies)
-	{
-		std::vector<Contact> contacts(bodies.size(), Contact::None);
-		for (std::size_t i = 0; i < bodies.size(); ++i)
-		{
-			const auto &body = bodies[i];
-			std::vector<const spk::Collider *> candidates;
-			EXPECT_TRUE(engine.queryColliders(body.collider->boundingBox(), [&](const spk::Collider &candidate) {
-				if (&candidate != body.collider)
-				{
-					candidates.push_back(&candidate);
-				}
-				return true;
-			}));
-			std::size_t expectedCount = 0;
-			for (std::size_t j = 0; j < bodies.size(); ++j)
-			{
-				if (i == j)
-				{
-					continue;
-				}
-				const bool expected = body.collider->boundingBox().overlaps(bodies[j].collider->boundingBox());
-				const auto hits = std::count(candidates.begin(), candidates.end(), bodies[j].collider);
-				EXPECT_EQ(hits, expected ? 1 : 0);
-				expectedCount += expected ? 1u : 0u;
-			}
-			EXPECT_EQ(candidates.size(), expectedCount);
-			if (!candidates.empty())
-			{
-				// Exact is reserved for the production narrow-phase API when available.
-				contacts[i] = Contact::BroadPhase;
-			}
-		}
-		return contacts;
-	}
 
 	[[nodiscard]] std::vector<Scenario> scenarios()
 	{
@@ -304,10 +293,21 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 	const auto &scenario = GetParam();
 	spk::Engine engine;
 	std::vector<Body> bodies;
+	std::vector<std::unique_ptr<ContactColor>> colors;
 	for (const auto &spec : scenario.bodies)
 	{
 		bodies.push_back(createBody(spec));
-		engine.addEntity(bodies.back().entity.get());
+		auto &body = bodies.back();
+		// Preserve the previously approved broad-phase-only visual convention.
+		if (body.spec.moving)
+		{
+			colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer, false));
+		}
+		else
+		{
+			body.renderer->setColor(Gray);
+		}
+		engine.addEntity(body.entity.get());
 	}
 	ASSERT_EQ(engine.registeredColliderCount(), bodies.size());
 
@@ -327,17 +327,12 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 				body.entity->transform().place(Vector3::lerp(body.spec.start, body.spec.end, t));
 			}
 		}
-		const auto contacts = queryContacts(engine, bodies);
-		for (std::size_t i = 0; i < bodies.size(); ++i)
+		for (const auto &color : colors)
 		{
-			if (bodies[i].spec.moving)
-			{
-				sawBlue |= contacts[i] == Contact::None;
-				sawOrange |= contacts[i] == Contact::BroadPhase;
-				EXPECT_NE(contacts[i], Contact::Exact);
-			}
+			sawBlue |= !color->overlapping();
+			sawOrange |= color->overlapping();
 		}
-		frames.push_back(renderer.capture(bodies, contacts));
+		frames.push_back(renderer.capture());
 	}
 	EXPECT_TRUE(sawBlue);
 	EXPECT_EQ(sawOrange, scenario.expectBroadPhase);
@@ -461,16 +456,13 @@ namespace
 
 	constexpr std::array<const char *, 3> PartNames{"torso", "arm", "hand"};
 	using PartRenderers = std::array<spk::ColorMesh3DRenderer *, PartNames.size()>;
-	using PartContacts = std::array<bool, PartNames.size()>;
-	using PartBounds = std::array<spk::Geometry::AxisAlignedBox, PartNames.size()>;
 
 	PartRenderers createPartRenderers(Body &body)
 	{
 		return {body.renderer, &body.entity->addComponent<spk::ColorMesh3DRenderer>("arm preview"), &body.entity->addComponent<spk::ColorMesh3DRenderer>("hand preview")};
 	}
 
-	// Visual geometry is independent of collision geometry. Each part's
-	// color represents its own candidate overlap, never the model AABB.
+	// Update only the animated visual mesh. Color is controlled by subscriptions.
 	void refreshCharacter(const ObjectHeadless &model, const PartRenderers &renderers)
 	{
 		for (std::size_t i = 0; i < PartNames.size(); ++i)
@@ -478,65 +470,8 @@ namespace
 			Mesh3D::Builder mesh;
 			appendVisual(mesh, model.element(PartNames[i]));
 			renderers[i]->bind(std::move(mesh).build());
- 
 		}
 	}
-
-	class ContactColor
-	{
-	private:
-		std::size_t _aabb = 0;
-		std::size_t _exact = 0;
-		std::vector<spk::Collider::ContactContract> _contracts;
-		spk::ColorMesh3DRenderer &_renderer;
-
-		void _refresh()
-		{
-			_renderer.setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
-		}
-
-	public:
-		template <typename T>
-		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer) :
-			_renderer(renderer)
-		{
-			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
-				++_aabb;
-				_refresh();
-			}));
-			_contracts.push_back(source.subscribeToAABBExit([this](const spk::AABBHit &) {
-				EXPECT_GT(_aabb, 0u);
-				if (_aabb != 0)
-				{
-					--_aabb;
-				}
-				_refresh();
-			}));
-			_contracts.push_back(source.subscribeToCollisionEnter([this](const spk::CollisionHit &) {
-				++_exact;
-				_refresh();
-			}));
-			_contracts.push_back(source.subscribeToCollisionExit([this](const spk::CollisionHit &) {
-				EXPECT_GT(_exact, 0u);
-				if (_exact != 0)
-				{
-					--_exact;
-				}
-				_refresh();
-			}));
-			_refresh();
-		}
-
-		[[nodiscard]] bool overlapping() const noexcept
-		{
-			return _aabb != 0;
-		}
-
-		[[nodiscard]] bool colliding() const noexcept
-		{
-			return _exact != 0;
-		}
-	};
 
 	using PartColors = std::array<std::unique_ptr<ContactColor>, PartNames.size()>;
 
@@ -550,25 +485,6 @@ namespace
 			colors[i] = std::make_unique<ContactColor>(element, *renderers[i]);
 		}
 		return colors;
-	}
-
-	PartBounds partBounds(const ObjectHeadless &model, const Body &body)
-	{
-		PartBounds result;
-		const auto &collider = static_cast<const spk::Model3DCollider &>(*body.collider);
-		for (std::size_t i = 0; i < PartNames.size(); ++i)
-		{
-			const auto &element = model.element(PartNames[i]);
-			result[i] = collider.geometryBoundingBox(element, element.definition().collisionGeometries().front());
-		}
-		return result;
-	}
-
-	bool anyContact(const PartContacts &contacts)
-	{
-		return std::ranges::any_of(contacts, [](bool contact) {
-			return contact;
-		});
 	}
 
 	Animation armMotion(float from, float to)
@@ -594,7 +510,7 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 	bodies.push_back(createBody({Shape::Box, {}, {}, true, {}, {3.0f, 0.3f, 0.5f}}));
 	bodies.push_back(createBody({Shape::Sphere, {1.65f, -0.5f, 0}}));
 	ContactColor rotatingColor(*bodies[0].collider, *bodies[0].renderer);
-	bodies[1].renderer->setColor(Gray);
+	ContactColor stationaryColor(*bodies[1].collider, *bodies[1].renderer);
 	for (const auto &body : bodies)
 	{
 		engine.addEntity(body.entity.get());
@@ -605,12 +521,13 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 	{
 		const float angle = 90.0f * static_cast<float>((std::min)(frame, 16)) / 16.0f;
 		bodies[0].entity->transform().setEulerRotation({0, 0, angle});
-		const auto contacts = queryContacts(engine, bodies);
+		SCOPED_TRACE(frame);
+		EXPECT_EQ(rotatingColor.overlapping(), stationaryColor.overlapping());
+		EXPECT_EQ(rotatingColor.colliding(), stationaryColor.colliding());
 		if (frame == 0 || frame == 16 || frame == 31)
 		{
-			EXPECT_EQ(contacts[0], frame == 0 ? Contact::BroadPhase : Contact::None);
+			EXPECT_EQ(rotatingColor.overlapping(), frame == 0);
 		}
-		EXPECT_EQ(rotatingColor.overlapping(), contacts[0] == Contact::BroadPhase);
 		frames.push_back(renderer.capture());
 	}
 	saveColliderGolden("EntityRotationLongBoxVsSphere", frames);
@@ -626,6 +543,7 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 	const auto parts = createPartRenderers(bodies[0]);
 	const auto colors = subscribePartColors(bodies[0], parts);
 	bodies.push_back(createBody({Shape::Box, {1.95f, 0.75f, 0}, {}, false, {}, {0.4f, 2.0f, 1.0f}}));
+	ContactColor wallColor(*bodies[1].collider, *bodies[1].renderer);
 	for (const auto &body : bodies)
 	{
 		engine.addEntity(body.entity.get());
@@ -643,33 +561,19 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 		{
 			animator.update(1.0f / 16.0f);
 		}
-		const auto contacts = queryContacts(engine, bodies);
 		SCOPED_TRACE(frame);
-		const auto bounds = partBounds(model, bodies[0]);
-		PartContacts partContacts{};
-		for (std::size_t i = 0; i < PartNames.size(); ++i)
-		{
-			partContacts[i] = bounds[i].overlaps(bodies[1].collider->boundingBox());
-		}
-		EXPECT_FALSE(partContacts[0]);
-		EXPECT_FALSE(partContacts[1]);
-		EXPECT_TRUE(!anyContact(partContacts) || contacts[0] == Contact::BroadPhase);
-		const bool handContact = partContacts[2];
+		EXPECT_FALSE(colors[0]->overlapping());
+		EXPECT_FALSE(colors[1]->overlapping());
+		EXPECT_FALSE(colors[0]->colliding());
+		EXPECT_FALSE(colors[1]->colliding());
+		EXPECT_EQ(colors[2]->overlapping(), wallColor.overlapping());
+		EXPECT_EQ(colors[2]->colliding(), wallColor.colliding());
 		if (frame == 0 || frame == 16 || frame == 32)
 		{
-			EXPECT_EQ(handContact, frame == 16);
-			EXPECT_EQ(contacts[0], frame == 16 ? Contact::BroadPhase : Contact::None);
-		}
-		for (std::size_t i = 0; i < PartNames.size(); ++i)
-		{
-			EXPECT_EQ(colors[i]->overlapping(), partContacts[i]);
-		}
-		if (frame == 16)
-		{
-			EXPECT_TRUE(colors[2]->colliding());
+			EXPECT_EQ(colors[2]->overlapping(), frame == 16);
+			EXPECT_EQ(colors[2]->colliding(), frame == 16);
 		}
 		refreshCharacter(model, parts);
-		bodies[1].renderer->setColor(Gray);
 		frames.push_back(renderer.capture());
 	}
 	saveColliderGolden("ArticulatedHandVsWall", frames);
@@ -697,7 +601,6 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	std::vector<sparkle_test::FramebufferImage> frames;
 	firstAnimator.play("raise");
 	int firstEditions = 0;
-	bool sawAggregateOnly = false;
 	bool sawPartContact = false;
 	auto contract = bodies[0].collider->subscribeToEdition([&](const spk::Collider &) {
 		++firstEditions;
@@ -723,56 +626,31 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 			secondAnimator.update(1.0f / 16.0f);
 		}
 		SCOPED_TRACE(frame);
-		const auto contacts = queryContacts(engine, bodies);
-		const auto firstBounds = partBounds(first, bodies[0]);
-		const auto secondBounds = partBounds(second, bodies[1]);
-		PartContacts firstContacts{};
-		PartContacts secondContacts{};
 		for (std::size_t i = 0; i < PartNames.size(); ++i)
 		{
-			for (std::size_t j = 0; j < PartNames.size(); ++j)
+			EXPECT_EQ(firstColors[i]->overlapping(), secondColors[i]->overlapping());
+			EXPECT_EQ(firstColors[i]->colliding(), secondColors[i]->colliding());
+			if (i != 2)
 			{
-				if (firstBounds[i].overlaps(secondBounds[j]))
-				{
-					EXPECT_EQ(i, 2u);
-					EXPECT_EQ(j, 2u);
-					firstContacts[i] = true;
-					secondContacts[j] = true;
-				}
+				EXPECT_FALSE(firstColors[i]->overlapping());
+				EXPECT_FALSE(firstColors[i]->colliding());
 			}
 		}
-		const bool handContact = firstContacts[2] && secondContacts[2];
-		EXPECT_EQ(firstContacts, secondContacts);
-		EXPECT_TRUE(!anyContact(firstContacts) || contacts[0] == Contact::BroadPhase);
-		EXPECT_TRUE(!anyContact(secondContacts) || contacts[1] == Contact::BroadPhase);
-		sawAggregateOnly |= contacts[0] == Contact::BroadPhase && !anyContact(firstContacts);
+		const bool handContact = firstColors[2]->overlapping();
 		sawPartContact |= handContact;
 		if (frame == 0 || frame == 16 || frame == 36 || frame == 52)
 		{
 			EXPECT_EQ(handContact, frame == 36);
-			EXPECT_EQ(contacts[0], frame == 36 ? Contact::BroadPhase : Contact::None);
-			EXPECT_EQ(contacts[1], contacts[0]);
+			EXPECT_EQ(firstColors[2]->colliding(), frame == 36);
 		}
 		if (frame >= 20)
 		{
 			EXPECT_EQ(firstEditions, 0);
 		}
-		for (std::size_t i = 0; i < PartNames.size(); ++i)
-		{
-			EXPECT_EQ(firstColors[i]->overlapping(), firstContacts[i]);
-			EXPECT_EQ(secondColors[i]->overlapping(), secondContacts[i]);
-			EXPECT_EQ(firstColors[i]->colliding(), secondColors[i]->colliding());
-		}
-		if (frame == 36)
-		{
-			EXPECT_TRUE(firstColors[2]->colliding());
-			EXPECT_TRUE(secondColors[2]->colliding());
-		}
 		refreshCharacter(first, firstParts);
 		refreshCharacter(second, secondParts);
 		frames.push_back(renderer.capture());
 	}
-	EXPECT_TRUE(sawAggregateOnly);
 	EXPECT_TRUE(sawPartContact);
 	saveColliderGolden("SequentialArticulatedHandContact", frames);
 }

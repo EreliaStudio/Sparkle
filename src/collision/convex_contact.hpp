@@ -22,7 +22,7 @@ namespace spk::ConvexContact
 	inline D support(const CollisionGeometry::Shape &geometry, const Matrix4x4 &m, const D &d)
 	{
 		const D local{D{m[0][0], m[0][1], m[0][2]}.dot(d), D{m[1][0], m[1][1], m[1][2]}.dot(d), D{m[2][0], m[2][1], m[2][2]}.dot(d)};
-		const D p = std::visit([&](const auto &shape) {
+		const auto localSupport = [&](const auto &shape) {
 			using T = std::decay_t<decltype(shape)>;
 			D result(shape.center);
 			if constexpr (std::is_same_v<T, CollisionGeometry::Box>)
@@ -42,7 +42,8 @@ namespace spk::ConvexContact
 				}
 			}
 			return result;
-		}, geometry);
+		};
+		const D p = std::visit(localSupport, geometry);
 		return {
 			m[0][0] * p.x + m[1][0] * p.y + m[2][0] * p.z + m[3][0],
 			m[0][1] * p.x + m[1][1] * p.y + m[2][1] * p.z + m[3][1],
