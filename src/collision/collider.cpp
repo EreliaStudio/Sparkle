@@ -123,8 +123,12 @@ namespace spk
 				if (&entity == this->owner())
 				{
 					refreshCategoryMasks();
+					const std::weak_ptr<int> lifetime = _contactLifetime;
 					_refreshContacts();
-					_onEditionContractProvider.triggerAll(*this);
+					if (!lifetime.expired())
+					{
+						_onEditionContractProvider.triggerAll(*this);
+					}
 				}
 			});
 			nextContract = owner3D->transform().subscribeToEdition([this](const Transform3D &transform) {
@@ -136,6 +140,7 @@ namespace spk
 		}
 
 		EngineHeadless *previousContext = context();
+		const std::weak_ptr<int> lifetime = _contactLifetime;
 		_boundingBox.reset();
 		std::exception_ptr failure;
 		try
@@ -148,6 +153,10 @@ namespace spk
 				throw;
 			}
 			failure = std::current_exception();
+		}
+		if (lifetime.expired())
+		{
+			return;
 		}
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
@@ -217,8 +226,12 @@ namespace spk
 			_clearContacts();
 			throw;
 		}
+		const std::weak_ptr<int> lifetime = _contactLifetime;
 		_refreshContacts();
-		_onEditionContractProvider.triggerAll(*this);
+		if (!lifetime.expired())
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		}
 	}
 
 	Collider::OnEditionContract Collider::subscribeToEdition(OnEditionCallback callback)

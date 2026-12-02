@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "collision/collider.hpp"
+#include "collision/sphere_collider.hpp"
 #include "design_pattern/trait/updatable_trait.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
@@ -982,5 +983,102 @@ TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)
 	EXPECT_EQ(enters, 3);
 	engine.removeEntity(&right);
 	EXPECT_EQ(exits, 3);
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+}
+
+TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left");
+	spk::Entity3D right("right");
+	right.transform().place({0.9f, 0.9f, 0});
+	auto &a = left.addComponent<spk::SphereCollider>();
+	auto &b = right.addComponent<spk::SphereCollider>();
+	int broadEnter = 0;
+	int broadExit = 0;
+	int exactEnter = 0;
+	int exactExit = 0;
+	auto enter = a.subscribeToAABBEnter([&](const spk::AABBHit &) {
+		++broadEnter;
+	});
+	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+		++broadExit;
+	});
+	auto hit = a.subscribeToCollisionEnter([&](const spk::CollisionHit &) {
+		++exactEnter;
+	});
+	auto end = a.subscribeToCollisionExit([&](const spk::CollisionHit &) {
+		++exactExit;
+	});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	EXPECT_EQ(broadEnter, 1);
+	EXPECT_EQ(exactEnter, 0);
+	right.transform().place({0.5f, 0.5f, 0});
+	EXPECT_EQ(exactEnter, 1);
+	EXPECT_EQ(a.collisionContactCount(), 1u);
+	EXPECT_EQ(b.collisionContactCount(), 1u);
+	EXPECT_EQ(broadEnter, 1);
+	right.transform().place({0.9f, 0.9f, 0});
+	EXPECT_EQ(exactExit, 1);
+	EXPECT_EQ(broadExit, 0);
+	right.transform().place({3, 0, 0});
+	EXPECT_EQ(broadExit, 1);
+}
+
+TEST(ColliderTest, CallbackMovementQueuesReciprocalExitWithoutRecursion)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left");
+	spk::Entity3D right("right");
+	right.transform().place({3, 0, 0});
+	auto &a = left.addComponent<WorldCollider>();
+	auto &b = right.addComponent<WorldCollider>();
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	std::vector<int> events;
+	auto moving = b.subscribeToAABBEnter([&](const spk::AABBHit &) {
+		EXPECT_EQ(a.aabbContactCount(), 1u);
+		events.push_back(1);
+		right.transform().place({3, 0, 0});
+	});
+	auto stationary = a.subscribeToAABBEnter([&](const spk::AABBHit &) {
+		events.push_back(2);
+	});
+	auto movingExit = b.subscribeToAABBExit([&](const spk::AABBHit &) {
+		events.push_back(3);
+	});
+	auto stationaryExit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+		events.push_back(4);
+	});
+	right.transform().place({0.5f, 0, 0});
+	EXPECT_EQ(events, (std::vector<int>{1, 2, 3, 4}));
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+	EXPECT_EQ(b.aabbContactCount(), 0u);
+}
+
+TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
+{
+	spk::EngineHeadless engine;
+	spk::Entity parent("parent");
+	spk::Entity3D left("left");
+	auto right = std::make_unique<spk::Entity3D>("right");
+	right->setParent(parent);
+	auto &a = left.addComponent<WorldCollider>();
+	right->addComponent<WorldCollider>();
+	engine.addEntity(&left);
+	engine.addEntity(&parent);
+	EXPECT_EQ(a.aabbContactCount(), 1u);
+	int exits = 0;
+	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+		++exits;
+	});
+	parent.deactivate();
+	EXPECT_EQ(exits, 1);
+	EXPECT_EQ(a.aabbContactCount(), 0u);
+	parent.activate();
+	EXPECT_EQ(a.aabbContactCount(), 1u);
+	right.reset();
+	EXPECT_EQ(exits, 2);
 	EXPECT_EQ(a.aabbContactCount(), 0u);
 }

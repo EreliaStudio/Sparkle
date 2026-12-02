@@ -471,15 +471,85 @@ namespace
 
 	// Visual geometry is independent of collision geometry. Each part's
 	// color represents its own candidate overlap, never the model AABB.
-	void refreshCharacter(const ObjectHeadless &model, const PartRenderers &renderers, const PartContacts &contacts)
+	void refreshCharacter(const ObjectHeadless &model, const PartRenderers &renderers)
 	{
 		for (std::size_t i = 0; i < PartNames.size(); ++i)
 		{
 			Mesh3D::Builder mesh;
 			appendVisual(mesh, model.element(PartNames[i]));
 			renderers[i]->bind(std::move(mesh).build());
-			renderers[i]->setColor(contacts[i] ? Orange : Blue);
+ 
 		}
+	}
+
+	class ContactColor
+	{
+	private:
+		std::size_t _aabb = 0;
+		std::size_t _exact = 0;
+		std::vector<spk::Collider::ContactContract> _contracts;
+		spk::ColorMesh3DRenderer &_renderer;
+
+		void _refresh()
+		{
+			_renderer.setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
+		}
+
+	public:
+		template <typename T>
+		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer) :
+			_renderer(renderer)
+		{
+			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
+				++_aabb;
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToAABBExit([this](const spk::AABBHit &) {
+				EXPECT_GT(_aabb, 0u);
+				if (_aabb != 0)
+				{
+					--_aabb;
+				}
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToCollisionEnter([this](const spk::CollisionHit &) {
+				++_exact;
+				_refresh();
+			}));
+			_contracts.push_back(source.subscribeToCollisionExit([this](const spk::CollisionHit &) {
+				EXPECT_GT(_exact, 0u);
+				if (_exact != 0)
+				{
+					--_exact;
+				}
+				_refresh();
+			}));
+			_refresh();
+		}
+
+		[[nodiscard]] bool overlapping() const noexcept
+		{
+			return _aabb != 0;
+		}
+
+		[[nodiscard]] bool colliding() const noexcept
+		{
+			return _exact != 0;
+		}
+	};
+
+	using PartColors = std::array<std::unique_ptr<ContactColor>, PartNames.size()>;
+
+	PartColors subscribePartColors(Body &body, const PartRenderers &renderers)
+	{
+		auto &collider = static_cast<spk::Model3DCollider &>(*body.collider);
+		PartColors colors;
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			auto element = collider.element(PartNames[i]);
+			colors[i] = std::make_unique<ContactColor>(element, *renderers[i]);
+		}
+		return colors;
 	}
 
 	PartBounds partBounds(const ObjectHeadless &model, const Body &body)
@@ -523,6 +593,8 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 	std::vector<Body> bodies;
 	bodies.push_back(createBody({Shape::Box, {}, {}, true, {}, {3.0f, 0.3f, 0.5f}}));
 	bodies.push_back(createBody({Shape::Sphere, {1.65f, -0.5f, 0}}));
+	ContactColor rotatingColor(*bodies[0].collider, *bodies[0].renderer);
+	bodies[1].renderer->setColor(Gray);
 	for (const auto &body : bodies)
 	{
 		engine.addEntity(body.entity.get());
@@ -538,7 +610,8 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 		{
 			EXPECT_EQ(contacts[0], frame == 0 ? Contact::BroadPhase : Contact::None);
 		}
-		frames.push_back(renderer.capture(bodies, contacts));
+		EXPECT_EQ(rotatingColor.overlapping(), contacts[0] == Contact::BroadPhase);
+		frames.push_back(renderer.capture());
 	}
 	saveColliderGolden("EntityRotationLongBoxVsSphere", frames);
 }
@@ -551,6 +624,7 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 	std::vector<Body> bodies;
 	bodies.push_back(createCharacter(model, {}));
 	const auto parts = createPartRenderers(bodies[0]);
+	const auto colors = subscribePartColors(bodies[0], parts);
 	bodies.push_back(createBody({Shape::Box, {1.95f, 0.75f, 0}, {}, false, {}, {0.4f, 2.0f, 1.0f}}));
 	for (const auto &body : bodies)
 	{
@@ -586,7 +660,15 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 			EXPECT_EQ(handContact, frame == 16);
 			EXPECT_EQ(contacts[0], frame == 16 ? Contact::BroadPhase : Contact::None);
 		}
-		refreshCharacter(model, parts, partContacts);
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			EXPECT_EQ(colors[i]->overlapping(), partContacts[i]);
+		}
+		if (frame == 16)
+		{
+			EXPECT_TRUE(colors[2]->colliding());
+		}
+		refreshCharacter(model, parts);
 		bodies[1].renderer->setColor(Gray);
 		frames.push_back(renderer.capture());
 	}
@@ -605,6 +687,8 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	bodies.push_back(createCharacter(second, {1.75f, 0, 0}, {0, 180, 0}));
 	const auto firstParts = createPartRenderers(bodies[0]);
 	const auto secondParts = createPartRenderers(bodies[1]);
+	const auto firstColors = subscribePartColors(bodies[0], firstParts);
+	const auto secondColors = subscribePartColors(bodies[1], secondParts);
 	for (const auto &body : bodies)
 	{
 		engine.addEntity(body.entity.get());
@@ -673,8 +757,19 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		{
 			EXPECT_EQ(firstEditions, 0);
 		}
-		refreshCharacter(first, firstParts, firstContacts);
-		refreshCharacter(second, secondParts, secondContacts);
+		for (std::size_t i = 0; i < PartNames.size(); ++i)
+		{
+			EXPECT_EQ(firstColors[i]->overlapping(), firstContacts[i]);
+			EXPECT_EQ(secondColors[i]->overlapping(), secondContacts[i]);
+			EXPECT_EQ(firstColors[i]->colliding(), secondColors[i]->colliding());
+		}
+		if (frame == 36)
+		{
+			EXPECT_TRUE(firstColors[2]->colliding());
+			EXPECT_TRUE(secondColors[2]->colliding());
+		}
+		refreshCharacter(first, firstParts);
+		refreshCharacter(second, secondParts);
 		frames.push_back(renderer.capture());
 	}
 	EXPECT_TRUE(sawAggregateOnly);

@@ -52,6 +52,10 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
     "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
     "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
+    "ColliderTest.ReciprocalContactsFollowLifecycleAndFilters"
+    "ColliderTest.CollisionTransitionsAreDistinctFromAABBTransitions"
+    "ColliderTest.CallbackMovementQueuesReciprocalExitWithoutRecursion"
+    "ColliderTest.AncestorDeactivationAndDestructionRemoveContacts"
     "Model3DColliderTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
