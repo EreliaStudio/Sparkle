@@ -100,7 +100,7 @@ TEST(CompositeColliderTest, AffineChildAndParentTransforms)
 	spk::Entity3D parent("parent");
 	spk::Entity3D entity("entity", &parent);
 	auto &composite = entity.addComponent<Composite>();
-	composite.addChild({Composite::Sphere{{}, 1}, Matrix4x4::rotation({0, 0, 45}) * Matrix4x4::scale({-2, 2, 2})});
+	composite.addChild({Composite::Sphere{{}, 1}, Matrix4x4::rotation(Vector3{0, 0, 45}) * Matrix4x4::scale({-2, 2, 2})});
 	parent.transform().rescale({2, 3, 4});
 	parent.transform().place({10, 20, 30});
 	expectNear(composite.boundingBox().minimum, {6, 14, 22});
