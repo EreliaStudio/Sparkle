@@ -12,24 +12,24 @@ namespace spk
 	{
 	}
 
-	void MeshCollider::bind(Geometry::MeshBVH mesh)
+	void MeshCollider::bind(Geometry::Mesh mesh)
 	{
-		_mesh = std::move(mesh);
+		_mesh = MeshContact::prepare(std::move(mesh));
 		_notifyEdition();
 	}
 
 	void MeshCollider::unbind()
 	{
-		if (_mesh)
+		if (hasGeometry())
 		{
-			_mesh.reset();
+			_mesh = {};
 			_notifyEdition();
 		}
 	}
 
 	bool MeshCollider::hasGeometry() const noexcept
 	{
-		return _mesh && _mesh->triangleCount() != 0;
+		return _mesh.indexCount() != 0;
 	}
 
 	Geometry::AxisAlignedBox MeshCollider::_computeBoundingBox() const
@@ -39,7 +39,7 @@ namespace spk
 			throw std::logic_error("An empty MeshCollider has no bounding box");
 		}
 		const auto world = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
-		return MeshContact::worldBounds(_mesh->boundingBox(), world);
+		return MeshContact::worldBounds(_mesh.bounds(), world);
 	}
 
 	void MeshCollider::_collectContactShapes(std::vector<ContactShape> &shapes) const
@@ -47,7 +47,7 @@ namespace spk
 		if (hasGeometry())
 		{
 			const auto world = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
-			shapes.push_back({_participant(), boundingBox(), *_mesh, world});
+			shapes.push_back({_participant(), boundingBox(), _mesh, world});
 		}
 	}
 }

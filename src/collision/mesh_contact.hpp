@@ -5,6 +5,7 @@
 
 namespace spk::MeshContact
 {
+	[[nodiscard]] Geometry::Mesh prepare(Geometry::Mesh mesh);
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);
 	[[nodiscard]] bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba,

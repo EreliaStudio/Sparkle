@@ -1,6 +1,7 @@
 #include "mesh_contact.hpp"
 
 #include "convex_contact.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "primitive_bounds.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <limits>
 #include <type_traits>
+#include <utility>
 
 namespace spk::MeshContact
 {
@@ -209,8 +211,8 @@ namespace spk::MeshContact
 
 	bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept
 	{
-		const auto *mesh = std::get_if<Tree>(&shape);
-		return mesh == nullptr || mesh->triangleCount() != 0;
+		const auto *mesh = std::get_if<Geometry::Mesh>(&shape);
+		return mesh == nullptr || mesh->indexCount() != 0;
 	}
 
 	Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix)
@@ -232,6 +234,30 @@ namespace spk::MeshContact
 	// Internal access to the existing immutable tree. A small mesh is treated as one leaf.
 	struct Traversal
 	{
+		static Geometry::Mesh prepare(Geometry::Mesh mesh)
+		{
+			if (mesh.indexCount() == 0 || mesh._collisionIndex)
+			{
+				return mesh;
+			}
+			const std::lock_guard lock(mesh._bounds->collisionMutex);
+			auto index = mesh._bounds->collisionIndex.lock();
+			if (!index)
+			{
+				Tree::Builder builder;
+				builder.setMesh(mesh);
+				index = std::make_shared<const Tree>(std::move(builder).build());
+				mesh._bounds->collisionIndex = index;
+			}
+			mesh._collisionIndex = std::move(index);
+			return mesh;
+		}
+
+		static const Tree &index(const Geometry::Mesh &mesh)
+		{
+			return *mesh._collisionIndex;
+		}
+
 		static bool branch(const Tree &tree, std::size_t index)
 		{
 			return !tree._data->nodes.empty() && tree._data->nodes[index].count == 0;
@@ -305,29 +331,34 @@ namespace spk::MeshContact
 		}
 	};
 
+	Geometry::Mesh prepare(Geometry::Mesh mesh)
+	{
+		return Traversal::prepare(std::move(mesh));
+	}
+
 	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba,
 		const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
 		return std::visit([&](const auto &sa, const auto &sb) {
 			using A = std::decay_t<decltype(sa)>;
 			using B = std::decay_t<decltype(sb)>;
-			if constexpr (std::is_same_v<A, Tree> && std::is_same_v<B, Tree>)
+			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
 			{
-				return sa.triangleCount() && sb.triangleCount() && Traversal::pair(sa, 0, ma, sb, 0, mb);
+				return sa.indexCount() && sb.indexCount() && Traversal::pair(Traversal::index(sa), 0, ma, Traversal::index(sb), 0, mb);
 			}
-			else if constexpr (std::is_same_v<A, Tree>)
+			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
 			{
 				auto visitor = [&](const Triangle &triangle) {
 					return trianglePrimitive(triangle, sb, mb);
 				};
-				return sa.triangleCount() && Traversal::query(sa, 0, ma, bb, visitor);
+				return sa.indexCount() && Traversal::query(Traversal::index(sa), 0, ma, bb, visitor);
 			}
-			else if constexpr (std::is_same_v<B, Tree>)
+			else if constexpr (std::is_same_v<B, Geometry::Mesh>)
 			{
 				auto visitor = [&](const Triangle &triangle) {
 					return trianglePrimitive(triangle, sa, ma);
 				};
-				return sb.triangleCount() && Traversal::query(sb, 0, mb, ba, visitor);
+				return sb.indexCount() && Traversal::query(Traversal::index(sb), 0, mb, ba, visitor);
 			}
 			else
 			{

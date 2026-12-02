@@ -14,17 +14,29 @@
 #include "geometry/mesh.hpp"
 #include "math/vector3.hpp"
 
+namespace spk::MeshContact
+{
+	struct Traversal;
+}
+
 namespace spk::Geometry
 {
+	class MeshBVH;
+
 	class Mesh final : public spk::Mesh<spk::Vector3>
 	{
 	private:
+		friend struct spk::MeshContact::Traversal;
+
 		struct BoundsCache
 		{
 			std::once_flag once;
 			AxisAlignedBox value;
+			std::mutex collisionMutex;
+			std::weak_ptr<const MeshBVH> collisionIndex;
 		};
 		std::shared_ptr<BoundsCache> _bounds;
+		std::shared_ptr<const MeshBVH> _collisionIndex;
 
 	public:
 		[[nodiscard]] const AxisAlignedBox &bounds() const

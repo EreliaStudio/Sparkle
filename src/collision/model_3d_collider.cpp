@@ -1,6 +1,9 @@
 #include "collision/model_3d_collider.hpp"
 
 #include "mesh_contact.hpp"
+#include "primitive_bounds.hpp"
+
+#include <algorithm>
 
 #include <stdexcept>
 #include <type_traits>
@@ -167,11 +170,11 @@ namespace spk
 			}
 			else
 			{
-				if (shape.triangleCount() == 0)
+				if (shape.indexCount() == 0)
 				{
 					throw std::logic_error("An empty mesh has no collision bounds");
 				}
-				return MeshContact::worldBounds(shape.boundingBox(), world);
+				return MeshContact::worldBounds(shape.bounds(), world);
 			}
 		};
 		return std::visit(compute, geometry);

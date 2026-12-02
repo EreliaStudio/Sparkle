@@ -5,12 +5,13 @@
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
 #include "collision/mesh_collider.hpp"
+#include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 
 namespace
 {
-	spk::Geometry::MeshBVH triangles(std::size_t count)
+	spk::Geometry::Mesh triangles(std::size_t count)
 	{
 		spk::Geometry::Mesh::Builder builder;
 		for (std::size_t i = 0; i < count; ++i)
@@ -21,9 +22,7 @@ namespace
 			const auto c = builder.addVertex({x, 2, 0});
 			builder.addTriangle(a, b, c);
 		}
-		spk::Geometry::MeshBVH::Builder index;
-		index.setMesh(std::move(builder).build());
-		return std::move(index).build();
+		return std::move(builder).build();
 	}
 
 	template <typename T>
@@ -99,4 +98,33 @@ TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 		EXPECT_EQ(a.collisionContactCount(), 0u);
 		EXPECT_EQ(exits, 2);
 	}
+}
+
+TEST(MeshContactTest, ModelElementAcceptsGeometryMeshDirectly)
+{
+	spk::Model3D::Blueprint::Builder builder;
+	auto &element = builder.setRoot<spk::Model3D::Blueprint::Element>("surface");
+	const auto geometry = triangles(64);
+	element.addCollisionGeometry(geometry);
+	spk::Model3D::ObjectHeadless model(builder.build());
+	spk::EngineHeadless engine;
+	spk::Entity3D left("model"), right("sphere");
+	auto &a = left.addComponent<spk::Model3DCollider>();
+	auto &b = right.addComponent<spk::SphereCollider>();
+	a.bind(&model);
+	right.transform().place({0.25f, 0.25f, 2});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	int entered = 0;
+	auto enter = a.element("surface").subscribeToCollisionEnter([&](const spk::CollisionHit &hit) {
+		EXPECT_EQ(hit.self.elementName, "surface");
+		EXPECT_EQ(hit.self.geometryIndex, 0u);
+		++entered;
+	});
+	right.transform().place({0.25f, 0.25f, 0});
+	EXPECT_EQ(entered, 1);
+	EXPECT_EQ(a.collisionContactCount(), 1u);
+	EXPECT_EQ(b.collisionContactCount(), 1u);
+	a.bind(nullptr);
+	EXPECT_EQ(b.collisionContactCount(), 0u);
 }

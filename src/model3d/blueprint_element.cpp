@@ -1,5 +1,7 @@
 #include "model3d/blueprint.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -90,7 +92,7 @@ namespace spk::Model3D
 	{
 		const auto validate = [](const auto &shape) {
 			using TShape = std::decay_t<decltype(shape)>;
-			if constexpr (std::is_same_v<TShape, Geometry::MeshBVH>)
+			if constexpr (std::is_same_v<TShape, Geometry::Mesh>)
 			{
 				return;
 			}
@@ -120,6 +122,10 @@ namespace spk::Model3D
 			}
 		};
 		std::visit(validate, geometry);
+		if (auto *mesh = std::get_if<Geometry::Mesh>(&geometry))
+		{
+			*mesh = MeshContact::prepare(std::move(*mesh));
+		}
 		_collisionGeometries.push_back(std::move(geometry));
 	}
 
