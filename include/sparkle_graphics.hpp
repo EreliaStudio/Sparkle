@@ -63,6 +63,7 @@
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/engine_view.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
+#include "rendering/engine/ray_renderer.hpp"
 #include "rendering/engine/rendering_behaviour.hpp"
 #include "rendering/engine/rendering_component.hpp"
 #include "rendering/engine/rendering_entity.hpp"
