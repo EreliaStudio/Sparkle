@@ -17,7 +17,7 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/transform3d.hpp"
-#include "geometry/shadow_mesh.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "light/directional.hpp"
 #include "model3d/animator.hpp"
 #include "primitive3d/mesh.hpp"
@@ -177,7 +177,7 @@ namespace
 		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
 		renderer.bind(mesh);
 		auto &shadow = entity->addComponent<spk::ShadowMap::Contributor>();
-		shadow.bind(spk::ShadowMap::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
+		shadow.bind(spk::Geometry::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
 			return vertex.position;
 		}));
 		shadow.setShadowMode(spec.moving ? spk::ShadowMap::Mode::Dynamic : spk::ShadowMap::Mode::Static);

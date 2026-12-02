@@ -3,18 +3,13 @@
 #include <array>
 #include <span>
 
+#include "geometry/axis_aligned_box.hpp"
 #include "light/selection.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 
 namespace spk::ShadowMap
 {
-	struct CasterBounds
-	{
-		Vector3 minimum;
-		Vector3 maximum;
-	};
-
 	struct Projection
 	{
 		Matrix4x4 viewProjection = Matrix4x4::identity();
@@ -23,14 +18,14 @@ namespace spk::ShadowMap
 		float splitFar = 0.0f;
 		float worldPerTexel = 0.0f;
 		float splitNear = 0.0f;
-		CasterBounds lightSpaceCoverage{};
+		spk::Geometry::AxisAlignedBox lightSpaceCoverage{};
 		static constexpr std::size_t CascadeCount = 4;
 
 		[[nodiscard]] static std::array<Projection, 6> point(const Light::Selection::Entry &light);
 		[[nodiscard]] static Projection spot(const Light::Selection::Entry &light);
 		[[nodiscard]] static Projection directional(const Light::Selection::Entry &light, const Camera3D &camera);
 		[[nodiscard]] static std::array<Projection, CascadeCount> directionalCascades(
-			const Light::Selection::Entry &light, const Camera3D &camera, std::span<const CasterBounds> casters, std::size_t count = CascadeCount, std::span<const Projection> previousProjections = {});
-		[[nodiscard]] bool intersects(const CasterBounds &bounds) const;
+			const Light::Selection::Entry &light, const Camera3D &camera, std::span<const spk::Geometry::AxisAlignedBox> casters, std::size_t count = CascadeCount, std::span<const Projection> previousProjections = {});
+		[[nodiscard]] bool intersects(const spk::Geometry::AxisAlignedBox &bounds) const;
 	};
 }

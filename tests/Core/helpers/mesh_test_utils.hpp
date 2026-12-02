@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "geometry/shadow_mesh.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
 namespace sparkle_test
@@ -19,10 +19,10 @@ namespace sparkle_test
 		return std::move(builder).build();
 	}
 
-	[[nodiscard]] inline spk::ShadowMap::Mesh makeShadowMesh()
+	[[nodiscard]] inline spk::Geometry::Mesh makeShadowMesh()
 	{
 		const auto source = makeSourceMesh();
-		return spk::ShadowMap::Mesh::from(source, [](const spk::Texture3DVertex &vertex) {
+		return spk::Geometry::Mesh::from(source, [](const spk::Texture3DVertex &vertex) {
 			return vertex.position;
 		});
 	}

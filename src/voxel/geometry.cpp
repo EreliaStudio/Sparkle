@@ -15,7 +15,7 @@ namespace spk::Voxel
 	Geometry::Geometry(
 		Geometry::SurfaceMesh opaque,
 		Geometry::SurfaceMesh translucent,
-		spk::ShadowMap::Mesh depth,
+		spk::Geometry::Mesh depth,
 		std::vector<Definition::Slot> slots)
 	{
 		MaterialIndices indices;
@@ -41,7 +41,7 @@ namespace spk::Voxel
 		return _data->translucent;
 	}
 
-	const spk::ShadowMap::Mesh &Geometry::depthMesh() const noexcept
+	const spk::Geometry::Mesh &Geometry::depthMesh() const noexcept
 	{
 		return _data->depth;
 	}

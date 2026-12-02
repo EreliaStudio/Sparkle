@@ -126,7 +126,7 @@ TEST(ShadowProjectionTest, CascadesIncludeOffscreenBlockersAndRejectUnrelatedCas
 	light.direction = {3, -1, 0};
 	light.shadowDistance = 18;
 	light.shadowResolution = 2048;
-	const std::array<spk::ShadowMap::CasterBounds, 2> bounds{{{{-19, -0.2f, -1}, {-17, 7.8f, 1}}, {{100, 0, 100}, {102, 8, 102}}}};
+	const std::array<spk::Geometry::AxisAlignedBox, 2> bounds{{{{-19, -0.2f, -1}, {-17, 7.8f, 1}}, {{100, 0, 100}, {102, 8, 102}}}};
 	const auto cascades = spk::ShadowMap::Projection::directionalCascades(light, camera, bounds);
 	const auto receiverDepth = -(camera.viewMatrix() * spk::Vector4{0, -0.2f, 0, 1}).z;
 	std::size_t index = 0;
@@ -191,7 +191,7 @@ TEST(ShadowProjectionPerformance, Randomized128CastersHardBudget)
 		light.direction = {sample(), -0.2f - std::abs(sample()), sample()};
 		light.shadowDistance = 160;
 		light.shadowResolution = 2048;
-		std::array<spk::ShadowMap::CasterBounds, CasterCount> casters{};
+		std::array<spk::Geometry::AxisAlignedBox, CasterCount> casters{};
 		for (auto &caster : casters)
 		{
 			caster.minimum = {sample() * 100, sample() * 20, sample() * 100};
@@ -256,7 +256,7 @@ TEST(ShadowProjectionTest, SingleCascadeFallbackKeepsOffscreenCasterCoverage)
 	light.direction = {3, -1, 0};
 	light.shadowDistance = 80;
 	light.shadowResolution = 2048;
-	const std::array<spk::ShadowMap::CasterBounds, 1> bounds{{{{-19, -0.2f, -1}, {-17, 7.8f, 1}}}};
+	const std::array<spk::Geometry::AxisAlignedBox, 1> bounds{{{{-19, -0.2f, -1}, {-17, 7.8f, 1}}}};
 	const auto cascades = spk::ShadowMap::Projection::directionalCascades(light, camera, bounds, 1);
 	EXPECT_TRUE(cascades.front().intersects(bounds.front()));
 	EXPECT_NEAR(cascades.front().splitFar, 18.0f, 0.001f);

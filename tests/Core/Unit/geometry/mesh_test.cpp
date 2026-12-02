@@ -8,8 +8,8 @@
 #include <utility>
 
 #include "geometry/color_mesh_2d.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh.hpp"
-#include "geometry/shadow_mesh.hpp"
 #include "geometry/texture_mesh_2d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
@@ -285,7 +285,7 @@ TEST(MeshTest, HeadlessWorkerCanPublishSurfaceAndShadowMeshes)
 		const auto c = builder.addVertex({{0, 1, 0}, {0, 0, 1}, {0, 1}});
 		builder.addTriangle(a, b, c);
 		auto surface = std::move(builder).build();
-		auto shadow = spk::ShadowMap::Mesh::from(surface, [](const spk::Texture3DVertex &vertex) {
+		auto shadow = spk::Geometry::Mesh::from(surface, [](const spk::Texture3DVertex &vertex) {
 			return vertex.position;
 		});
 		return std::pair{std::move(surface), std::move(shadow)};

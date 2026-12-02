@@ -8,6 +8,7 @@
 #include "engine/entity3d.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_filter.hpp"
 #include "math/vector4.hpp"
 #include "mesh_test_utils.hpp"
@@ -18,7 +19,7 @@ namespace
 	using sparkle_test::makeShadowMesh;
 	using sparkle_test::makeSourceMesh;
 	using spk::Matrix4x4;
-	using spk::ShadowMap::Mesh;
+	using spk::Geometry::Mesh;
 	using spk::ShadowMap::MeshFilter;
 
 	static_assert(std::is_same_v<MeshFilter, spk::MeshFilter<Mesh>>);

@@ -3,21 +3,23 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 #include "exception.hpp"
+#include "geometry/geometric_mesh.hpp"
 #include "mesh_test_utils.hpp"
 
 namespace
 {
 	using sparkle_test::makeSourceMesh;
-	using spk::ShadowMap::Mesh;
+	using spk::Geometry::Mesh;
 
 	constexpr float NaN = std::numeric_limits<float>::quiet_NaN();
 	constexpr float Infinity = std::numeric_limits<float>::infinity();
 }
 
-TEST(ShadowMapMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVertices)
+TEST(GeometryMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVertices)
 {
 	const auto source = makeSourceMesh();
 	const auto shadow = Mesh::from(source, [](const spk::Texture3DVertex &vertex) {
@@ -43,7 +45,7 @@ TEST(ShadowMapMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVerti
 	EXPECT_EQ(indices[5], 2u);
 }
 
-TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoordinates)
+TEST(GeometryMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoordinates)
 {
 	const auto extractor = [](const spk::Texture3DVertex &vertex) {
 		return vertex.position;
@@ -81,7 +83,7 @@ TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoor
 	}
 }
 
-TEST(ShadowMapMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
+TEST(GeometryMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
 {
 	const spk::TextureMesh3D neverBuilt;
 	const auto empty = Mesh::from(neverBuilt, [](const spk::Texture3DVertex &v) {
@@ -100,4 +102,26 @@ TEST(ShadowMapMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
 	Mesh copy = retained;
 	EXPECT_EQ(std::addressof(copy.content()), std::addressof(retained.content()));
 	EXPECT_EQ(copy.vertices()[1], (spk::Vector3{1.0f, 0.0f, 0.0f}));
+}
+
+TEST(GeometryMeshTest, BoundsUseSharedAxisAlignedBox)
+{
+	Mesh::Builder builder;
+	const auto a = builder.addVertex({-1, 0, 3});
+	const auto b = builder.addVertex({2, 1, 0});
+	const auto c = builder.addVertex({0, -2, 1});
+	builder.addTriangle(a, b, c);
+	const auto mesh = std::move(builder).build();
+	const auto copy = mesh;
+	static_assert(std::is_same_v<decltype(mesh.bounds()), const spk::Geometry::AxisAlignedBox &>);
+	EXPECT_EQ(mesh.bounds(), (spk::Geometry::AxisAlignedBox{{-1, -2, 0}, {2, 1, 3}}));
+	EXPECT_EQ(&mesh.bounds(), &copy.bounds());
+	EXPECT_EQ(Mesh{}.bounds(), spk::Geometry::AxisAlignedBox{});
+}
+
+TEST(GeometryMeshTest, BuilderRejectsNonFiniteUnreferencedVertices)
+{
+	Mesh::Builder builder;
+	(void)builder.addVertex({NaN, 0, 0});
+	EXPECT_THROW((void)std::move(builder).build(), spk::Exception);
 }

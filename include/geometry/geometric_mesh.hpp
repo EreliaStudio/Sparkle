@@ -10,34 +10,26 @@
 #include <utility>
 
 #include "exception.hpp"
+#include "geometry/axis_aligned_box.hpp"
 #include "geometry/mesh.hpp"
 #include "math/vector3.hpp"
 
-namespace spk::ShadowMap
+namespace spk::Geometry
 {
 	class Mesh final : public spk::Mesh<spk::Vector3>
 	{
-	public:
-		struct Bounds
-		{
-			Vector3 minimum{};
-			Vector3 maximum{};
-		};
-
 	private:
 		struct BoundsCache
 		{
 			std::once_flag once;
-			Bounds value;
+			AxisAlignedBox value;
 		};
 		std::shared_ptr<BoundsCache> _bounds;
 
 	public:
-		// Shared, lazy bounds: no additional vertex scan on the meshing path,
-		// and all copies of an immutable shadow mesh reuse the same result.
-		[[nodiscard]] const Bounds &bounds() const
+		[[nodiscard]] const AxisAlignedBox &bounds() const
 		{
-			static const Bounds empty{};
+			static const AxisAlignedBox empty{};
 			if (!_bounds)
 			{
 				return empty;
@@ -64,13 +56,24 @@ namespace spk::ShadowMap
 		private:
 			void _setupMesh(Mesh &mesh) override
 			{
+				if (mesh.indexCount() % 3 != 0)
+				{
+					throw spk::Exception("Geometry mesh requires triangle indices");
+				}
+				for (const auto &position : mesh.vertices())
+				{
+					if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
+					{
+						throw spk::Exception("Geometry mesh position must be finite");
+					}
+				}
 				mesh._bounds = std::make_shared<BoundsCache>();
 			}
 		};
 
 		template <typename TVertex, typename TExtractor>
-			requires std::invocable<TExtractor, const TVertex &> &&
-					 std::convertible_to<std::invoke_result_t<TExtractor, const TVertex &>, spk::Vector3>
+			requires std::invocable<TExtractor &, const TVertex &> &&
+					 std::convertible_to<std::invoke_result_t<TExtractor &, const TVertex &>, spk::Vector3>
 		[[nodiscard]] static Mesh from(const spk::Mesh<TVertex> &source, TExtractor &&extractor)
 		{
 			Builder builder;
@@ -83,25 +86,30 @@ namespace spk::ShadowMap
 			const auto indices = source.indices();
 			if (indices.size() % 3 != 0)
 			{
-				throw spk::Exception("ShadowMap mesh requires triangle indices");
+				throw spk::Exception("Geometry mesh requires triangle indices");
 			}
 			(void)builder.addGeneratedVertices(vertices.size(), [&](std::size_t index) {
-				const spk::Vector3 position = std::invoke(extractor, vertices[index]);
-				if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
-				{
-					throw spk::Exception("ShadowMap mesh position must be finite");
-				}
-				return position;
+				return static_cast<spk::Vector3>(std::invoke(extractor, vertices[index]));
 			});
 			for (const auto index : indices)
 			{
 				if (index >= vertices.size())
 				{
-					throw spk::Exception("ShadowMap mesh index is out of bounds");
+					throw spk::Exception("Geometry mesh index is out of bounds");
 				}
 			}
 			builder.addIndices(indices);
 			return std::move(builder).build();
+		}
+
+		[[nodiscard]] static Mesh optimizedFrom(const spk::Mesh<Vector3> &source);
+
+		template <typename TVertex, typename TExtractor>
+			requires std::invocable<TExtractor &, const TVertex &> &&
+					 std::convertible_to<std::invoke_result_t<TExtractor &, const TVertex &>, Vector3>
+		[[nodiscard]] static Mesh optimizedFrom(const spk::Mesh<TVertex> &source, TExtractor &&extractor)
+		{
+			return optimizedFrom(from(source, std::forward<TExtractor>(extractor)));
 		}
 	};
 }

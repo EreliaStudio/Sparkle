@@ -649,14 +649,14 @@ namespace spk::Voxel
 				return position;
 			}
 
-			[[nodiscard]] spk::ShadowMap::Mesh build(const MeshVertexContainer &vertices)
+			[[nodiscard]] spk::Geometry::Mesh build(const MeshVertexContainer &vertices)
 			{
 				_mergeFaces();
 				if (_rectangles.empty())
 				{
 					// The opaque output is already a sequential triangle list.
 					// Generate its depth positions directly, without copying or validating an index buffer.
-					spk::ShadowMap::Mesh::Builder builder;
+					spk::Geometry::Mesh::Builder builder;
 					if (!vertices.empty())
 					{
 						(void)builder.addGeneratedVertices(vertices.size(), [&](std::size_t index) {
@@ -669,7 +669,7 @@ namespace spk::Voxel
 				std::erase_if(_candidates, [this](const Candidate &candidate) {
 					return !_isMerged(candidate);
 				});
-				spk::ShadowMap::Mesh::Builder builder;
+				spk::Geometry::Mesh::Builder builder;
 				const std::size_t remaining = vertices.size() - _candidates.size() * 6;
 				const std::size_t count = remaining + _rectangles.size() * 6;
 				std::size_t source = 0, removed = 0;
