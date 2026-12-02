@@ -68,3 +68,11 @@ TEST(RayTest, RejectsInvalidInputAndNormalizesExtremeDirections)
 	const Ray diagonal({}, {large, large, 0});
 	EXPECT_NEAR(diagonal.direction().length(), 1.0, 1e-14);
 }
+
+TEST(RayTest, ExplicitLengthLimitsIntersection)
+{
+	const Ray ray({-2, 0.5f, 0.5f}, {1, 0, 0}, 1.5);
+	EXPECT_DOUBLE_EQ(ray.length(), 1.5);
+	EXPECT_FALSE(ray.intersect(unit, 10).has_value());
+	EXPECT_THROW((Ray({}, {1, 0, 0}, -1)), std::invalid_argument);
+}

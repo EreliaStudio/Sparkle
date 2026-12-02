@@ -96,7 +96,7 @@ namespace spk
 
 	bool EngineHeadless::_visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const
 	{
-		return _collisionBVH.query(ray, filter, [&](const Geometry::BVH::Leaf &leaf) {
+		return _collisionBVH.queryRay(ray, filter, [&](const Geometry::BVH::Leaf &leaf) {
 			const auto &collider = static_cast<const Collider &>(leaf);
 			if (!collider.isEffectivelyActive() || (excludedOwner != nullptr && collider.owner() == excludedOwner))
 			{
