@@ -1,4 +1,4 @@
-#include "geometry/mesh_optimizer.hpp"
+#include "geometry/geometric_mesh.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,6 +16,12 @@ namespace spk::Geometry
 {
 	namespace
 	{
+		class MeshOptimizer
+		{
+		public:
+			[[nodiscard]] static Mesh optimize(const spk::Mesh<Vector3> &source);
+		};
+
 		using Index = Mesh::Index;
 		using Triangle = std::array<Index, 3>;
 		using Integer = std::int64_t;
@@ -267,115 +273,120 @@ namespace spk::Geometry
 				}
 			}
 		}
-	}
 
-	Mesh MeshOptimizer::optimize(const spk::Mesh<Vector3> &source)
-	{
-		const auto vertices = source.vertices();
-		const auto indices = source.indices();
-		if (indices.size() % 3 != 0)
+		Mesh MeshOptimizer::optimize(const spk::Mesh<Vector3> &source)
 		{
-			throw std::invalid_argument("MeshOptimizer requires triangle indices");
-		}
+			const auto vertices = source.vertices();
+			const auto indices = source.indices();
+			if (indices.size() % 3 != 0)
+			{
+				throw std::invalid_argument("MeshOptimizer requires triangle indices");
+			}
 
-		std::map<std::array<float, 3>, Index> unique;
-		std::vector<Vector3> positions;
-		std::vector<Index> remap;
-		double maximum = 0;
-		for (const auto &position : vertices)
-		{
-			if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
+			std::map<std::array<float, 3>, Index> unique;
+			std::vector<Vector3> positions;
+			std::vector<Index> remap;
+			double maximum = 0;
+			for (const auto &position : vertices)
 			{
-				throw std::invalid_argument("MeshOptimizer requires finite positions");
+				if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
+				{
+					throw std::invalid_argument("MeshOptimizer requires finite positions");
+				}
+				const auto [it, inserted] = unique.try_emplace({position.x, position.y, position.z}, static_cast<Index>(positions.size()));
+				if (inserted)
+				{
+					positions.push_back(position);
+					maximum = (std::max)({maximum, std::abs(static_cast<double>(position.x)), std::abs(static_cast<double>(position.y)), std::abs(static_cast<double>(position.z))});
+				}
+				remap.push_back(it->second);
 			}
-			const auto [it, inserted] = unique.try_emplace({position.x, position.y, position.z}, static_cast<Index>(positions.size()));
-			if (inserted)
-			{
-				positions.push_back(position);
-				maximum = (std::max)({maximum, std::abs(static_cast<double>(position.x)), std::abs(static_cast<double>(position.y)), std::abs(static_cast<double>(position.z))});
-			}
-			remap.push_back(it->second);
-		}
 
-		// Exact dyadic lattice, selected from the mesh's magnitude. No rounding.
-		// At most 19 magnitude bits ensure cross and dot products fit int64.
-		const double scale = maximum == 0 ? 1.0 : std::ldexp(1.0, 18 - std::ilogb(maximum));
-		std::vector<std::optional<Point>> points;
-		points.reserve(positions.size());
-		for (const auto &position : positions)
-		{
-			points.push_back(exactPoint(position, scale));
-		}
+			// Exact dyadic lattice, selected from the mesh's magnitude. No rounding.
+			// At most 19 magnitude bits ensure cross and dot products fit int64.
+			const double scale = maximum == 0 ? 1.0 : std::ldexp(1.0, 18 - std::ilogb(maximum));
+			std::vector<std::optional<Point>> points;
+			points.reserve(positions.size());
+			for (const auto &position : positions)
+			{
+				points.push_back(exactPoint(position, scale));
+			}
 
-		std::set<Triangle> seen;
-		std::vector<Triangle> triangles;
-		std::map<Plane, std::vector<std::size_t>> planes;
-		for (std::size_t i = 0; i < indices.size(); i += 3)
-		{
-			if (indices[i] >= remap.size() || indices[i + 1] >= remap.size() || indices[i + 2] >= remap.size())
+			std::set<Triangle> seen;
+			std::vector<Triangle> triangles;
+			std::map<Plane, std::vector<std::size_t>> planes;
+			for (std::size_t i = 0; i < indices.size(); i += 3)
 			{
-				throw std::invalid_argument("MeshOptimizer vertex index out of range");
-			}
-			const auto triangle = canonical({remap[indices[i]], remap[indices[i + 1]], remap[indices[i + 2]]});
-			const auto a = triangle[0];
-			const auto b = triangle[1];
-			const auto c = triangle[2];
-			if (a == b || b == c || c == a || !seen.insert(triangle).second)
-			{
-				continue;
-			}
-			if (points[a] && points[b] && points[c])
-			{
-				auto normal = cross(subtract(*points[b], *points[a]), subtract(*points[c], *points[a]));
-				const auto divisor = std::gcd(std::gcd(normal[0], normal[1]), normal[2]);
-				if (divisor == 0)
+				if (indices[i] >= remap.size() || indices[i + 1] >= remap.size() || indices[i + 2] >= remap.size())
+				{
+					throw std::invalid_argument("MeshOptimizer vertex index out of range");
+				}
+				const auto triangle = canonical({remap[indices[i]], remap[indices[i + 1]], remap[indices[i + 2]]});
+				const auto a = triangle[0];
+				const auto b = triangle[1];
+				const auto c = triangle[2];
+				if (a == b || b == c || c == a || !seen.insert(triangle).second)
 				{
 					continue;
 				}
-				for (auto &value : normal)
+				if (points[a] && points[b] && points[c])
 				{
-					value /= divisor;
+					auto normal = cross(subtract(*points[b], *points[a]), subtract(*points[c], *points[a]));
+					const auto divisor = std::gcd(std::gcd(normal[0], normal[1]), normal[2]);
+					if (divisor == 0)
+					{
+						continue;
+					}
+					for (auto &value : normal)
+					{
+						value /= divisor;
+					}
+					const Plane plane{normal[0], normal[1], normal[2], dot(normal, *points[a])};
+					planes[plane].push_back(triangles.size());
 				}
-				const Plane plane{normal[0], normal[1], normal[2], dot(normal, *points[a])};
-				planes[plane].push_back(triangles.size());
+				triangles.push_back(triangle);
 			}
-			triangles.push_back(triangle);
-		}
 
-		std::vector<bool> removed(triangles.size(), false);
-		std::vector<Triangle> replacement;
-		for (const auto &[plane, ids] : planes)
-		{
-			if (ids.size() > 1)
+			std::vector<bool> removed(triangles.size(), false);
+			std::vector<Triangle> replacement;
+			for (const auto &[plane, ids] : planes)
 			{
-				simplifyPlane(plane, ids, triangles, points, removed, replacement);
-			}
-		}
-
-		Mesh::Builder builder;
-		std::vector<std::optional<Index>> outputIndices(positions.size());
-		const auto emit = [&](const Triangle &triangle) {
-			for (const auto id : triangle)
-			{
-				auto &output = outputIndices[id];
-				if (!output)
+				if (ids.size() > 1)
 				{
-					output = builder.addVertex(positions[id]);
+					simplifyPlane(plane, ids, triangles, points, removed, replacement);
 				}
-				builder.addIndex(*output);
 			}
-		};
-		for (std::size_t i = 0; i < triangles.size(); ++i)
-		{
-			if (!removed[i])
+
+			Mesh::Builder builder;
+			std::vector<std::optional<Index>> outputIndices(positions.size());
+			const auto emit = [&](const Triangle &triangle) {
+				for (const auto id : triangle)
+				{
+					auto &output = outputIndices[id];
+					if (!output)
+					{
+						output = builder.addVertex(positions[id]);
+					}
+					builder.addIndex(*output);
+				}
+			};
+			for (std::size_t i = 0; i < triangles.size(); ++i)
 			{
-				emit(triangles[i]);
+				if (!removed[i])
+				{
+					emit(triangles[i]);
+				}
 			}
+			for (const auto &triangle : replacement)
+			{
+				emit(triangle);
+			}
+			return std::move(builder).build();
 		}
-		for (const auto &triangle : replacement)
-		{
-			emit(triangle);
-		}
-		return std::move(builder).build();
+	}
+
+	Mesh Mesh::optimizedFrom(const spk::Mesh<Vector3> &source)
+	{
+		return MeshOptimizer::optimize(source);
 	}
 }

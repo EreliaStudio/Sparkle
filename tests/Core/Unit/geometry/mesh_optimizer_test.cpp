@@ -6,14 +6,13 @@
 #include <type_traits>
 #include <utility>
 
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
-#include "geometry/mesh_optimizer.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
 namespace
 {
 	using Mesh = spk::Mesh<spk::Vector3>;
-	using Optimizer = spk::Geometry::MeshOptimizer;
 
 	spk::Geometry::MeshBVH buildIndex(const spk::Geometry::Mesh &mesh)
 	{
@@ -106,7 +105,7 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 		}
 	}
 	const auto source = std::move(builder).build();
-	const auto optimized = Optimizer::optimize(source);
+	const auto optimized = spk::Geometry::Mesh::optimizedFrom(source);
 	EXPECT_EQ(source.indexCount() / 3, 3072u);
 	EXPECT_EQ(optimized.indexCount() / 3, 12u);
 	EXPECT_EQ(optimized.vertexCount(), 8u);
@@ -128,7 +127,7 @@ TEST(MeshOptimizerTest, SlopedPlaneKeepsExactSurface)
 		square(builder, {u, 0, u}, {u + 1, 0, u + 1}, {u + 1, 1, u + 1}, {u, 1, u});
 	}
 	const auto source = std::move(builder).build();
-	const auto optimized = Optimizer::optimize(source);
+	const auto optimized = spk::Geometry::Mesh::optimizedFrom(source);
 	EXPECT_EQ(optimized.indexCount() / 3, 2u);
 	EXPECT_NEAR(area(source), area(optimized), 1.0e-12);
 }
@@ -152,7 +151,7 @@ TEST(MeshOptimizerTest, PreservesHoleAndConcaveBoundary)
 			}
 		}
 		const auto source = std::move(builder).build();
-		const auto optimized = Optimizer::optimize(source);
+		const auto optimized = spk::Geometry::Mesh::optimizedFrom(source);
 		EXPECT_EQ(optimized.indexCount(), source.indexCount());
 		EXPECT_DOUBLE_EQ(area(source), area(optimized));
 		for (int x = -1; x < 7; ++x)
@@ -181,7 +180,7 @@ TEST(MeshOptimizerTest, RemovesExactDuplicatesAndZeroAreaTriangles)
 	builder.addTriangle(a, duplicate, b);
 	builder.addTriangle(a, b, collinear);
 	builder.addTriangle(c, b, a);
-	const auto optimized = Optimizer::optimize(std::move(builder).build());
+	const auto optimized = spk::Geometry::Mesh::optimizedFrom(std::move(builder).build());
 	EXPECT_EQ(optimized.vertexCount(), 3u);
 	EXPECT_EQ(optimized.indexCount() / 3, 2u);
 }
@@ -196,7 +195,7 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 	builder.addTriangle(a, b, c);
 	builder.addTriangle(a, c, d);
 	const auto source = std::move(builder).build();
-	const auto optimized = Optimizer::optimize(source);
+	const auto optimized = spk::Geometry::Mesh::optimizedFrom(source);
 	EXPECT_EQ(optimized.indexCount(), source.indexCount());
 	const auto original = buildIndex(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
 		return position;
@@ -207,14 +206,14 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 
 TEST(MeshOptimizerTest, RejectsInvalidInputAndSupportsEmpty)
 {
-	EXPECT_TRUE(Optimizer::optimize(Mesh{}).empty());
+	EXPECT_TRUE(spk::Geometry::Mesh::optimizedFrom(Mesh{}).empty());
 	Mesh::Builder<Mesh> incomplete;
 	incomplete.addIndex(incomplete.addVertex({0, 0, 0}));
-	EXPECT_THROW((void)Optimizer::optimize(std::move(incomplete).build()), std::invalid_argument);
+	EXPECT_THROW((void)spk::Geometry::Mesh::optimizedFrom(std::move(incomplete).build()), std::invalid_argument);
 	Mesh::Builder<Mesh> nonfinite;
 	const auto a = nonfinite.addVertex({(std::numeric_limits<float>::infinity)(), 0, 0});
 	nonfinite.addTriangle(a, a, a);
-	EXPECT_THROW((void)Optimizer::optimize(std::move(nonfinite).build()), std::invalid_argument);
+	EXPECT_THROW((void)spk::Geometry::Mesh::optimizedFrom(std::move(nonfinite).build()), std::invalid_argument);
 }
 
 TEST(MeshOptimizerTest, ExtractsPositionsFromTexturedMesh)
@@ -231,7 +230,7 @@ TEST(MeshOptimizerTest, ExtractsPositionsFromTexturedMesh)
 	}
 	const auto source = std::move(builder).build();
 	std::size_t calls = 0;
-	const auto optimized = Optimizer::optimize(source, [&](const spk::Texture3DVertex &vertex) {
+	const auto optimized = spk::Geometry::Mesh::optimizedFrom(source, [&](const spk::Texture3DVertex &vertex) {
 		++calls;
 		return vertex.position;
 	});

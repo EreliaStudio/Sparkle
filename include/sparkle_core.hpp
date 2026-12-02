@@ -81,7 +81,6 @@
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "geometry/mesh_bvh.hpp"
-#include "geometry/mesh_optimizer.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"

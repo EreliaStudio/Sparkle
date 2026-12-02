@@ -61,8 +61,8 @@ namespace spk::Geometry
 		};
 
 		template <typename TVertex, typename TExtractor>
-			requires std::invocable<TExtractor, const TVertex &> &&
-					 std::convertible_to<std::invoke_result_t<TExtractor, const TVertex &>, spk::Vector3>
+			requires std::invocable<TExtractor &, const TVertex &> &&
+					 std::convertible_to<std::invoke_result_t<TExtractor &, const TVertex &>, spk::Vector3>
 		[[nodiscard]] static Mesh from(const spk::Mesh<TVertex> &source, TExtractor &&extractor)
 		{
 			Builder builder;
@@ -94,6 +94,15 @@ namespace spk::Geometry
 			}
 			builder.addIndices(indices);
 			return std::move(builder).build();
+		}
+		[[nodiscard]] static Mesh optimizedFrom(const spk::Mesh<Vector3> &source);
+
+		template <typename TVertex, typename TExtractor>
+			requires std::invocable<TExtractor &, const TVertex &> &&
+					 std::convertible_to<std::invoke_result_t<TExtractor &, const TVertex &>, Vector3>
+		[[nodiscard]] static Mesh optimizedFrom(const spk::Mesh<TVertex> &source, TExtractor &&extractor)
+		{
+			return optimizedFrom(from(source, std::forward<TExtractor>(extractor)));
 		}
 	};
 }
