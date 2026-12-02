@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <random>
 #include <set>
 #include <utility>
+#include <vector>
 
+#include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
+#include "collision/sphere_collider.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
 
@@ -251,4 +257,78 @@ TEST(MeshBVHTest, BoundsReuseAllGeometryVertices)
 	EXPECT_EQ(&indexed.boundingBox(), &source.bounds());
 	EXPECT_EQ(indexed.boundingBox(), (Box{{0, -3, 0}, {20, 1, 5}}));
 	EXPECT_TRUE(collect(indexed, {{19, -4, 4}, {21, -2, 6}}).empty());
+}
+
+TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstPrimitiveBoundsOracle)
+{
+	std::mt19937 random(0xB0A3D5u);
+	const auto coordinate = [&] {
+		return static_cast<float>(static_cast<int>(random() % 129) - 64) / 8.0f;
+	};
+	std::vector<Mesh::Triangle> triangles;
+	spk::Geometry::Mesh::Builder builder;
+	for (std::size_t i = 0; i < 512; ++i)
+	{
+		const spk::Vector3 a{coordinate(), coordinate(), coordinate()};
+		const spk::Vector3 b{a.x + coordinate() * 0.125f, a.y + coordinate() * 0.125f, a.z + coordinate() * 0.125f};
+		const spk::Vector3 c{a.x + coordinate() * 0.125f, a.y + coordinate() * 0.125f, a.z + coordinate() * 0.125f};
+		triangles.push_back({a, b, c});
+		const auto ia = builder.addVertex(a);
+		const auto ib = builder.addVertex(b);
+		const auto ic = builder.addVertex(c);
+		builder.addTriangle(ia, ib, ic);
+	}
+	const auto source = std::move(builder).build();
+	const auto direct = buildIndex(source, Mesh::Traversal::Direct);
+	const auto hierarchy = buildIndex(source, Mesh::Traversal::Hierarchy);
+	spk::BoxCollider box;
+	spk::SphereCollider sphere;
+	spk::CapsuleCollider capsule;
+	for (std::size_t i = 0; i < 128; ++i)
+	{
+		const spk::Vector3 center{coordinate(), coordinate(), coordinate()};
+		box.setCenter(center);
+		box.setSize({0.5f, 1.5f, 2.5f});
+		sphere.setCenter(center);
+		sphere.setRadius(0.75f);
+		capsule.setCenter(center);
+		capsule.setRadius(0.5f);
+		capsule.setHalfSegmentLength(1.25f);
+		const std::array<Box, 3> bounds{box.boundingBox(), sphere.boundingBox(), capsule.boundingBox()};
+		for (const auto &query : bounds)
+		{
+			std::set<std::size_t> expected;
+			for (std::size_t id = 0; id < triangles.size(); ++id)
+			{
+				const auto &t = triangles[id];
+				bool overlaps = true;
+				for (std::size_t axis = 0; axis < 3; ++axis)
+				{
+					const float low = (std::min)({t[0].data[axis], t[1].data[axis], t[2].data[axis]});
+					const float high = (std::max)({t[0].data[axis], t[1].data[axis], t[2].data[axis]});
+					overlaps = overlaps && low <= query.maximum.data[axis] && high >= query.minimum.data[axis];
+				}
+				if (overlaps)
+				{
+					expected.insert(id);
+				}
+			}
+			EXPECT_EQ(collect(direct, query), expected);
+			EXPECT_EQ(collect(hierarchy, query), expected);
+		}
+	}
+}
+
+TEST(MeshBVHTest, CandidateOverlapDoesNotClaimExactTriangleContact)
+{
+	spk::Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, 0, 0});
+	const auto b = builder.addVertex({2, 0, 0});
+	const auto c = builder.addVertex({0, 2, 0});
+	builder.addTriangle(a, b, c);
+	const auto index = buildIndex(std::move(builder).build(), Mesh::Traversal::Hierarchy);
+	spk::SphereCollider sphere;
+	sphere.setCenter({1.75f, 1.75f, 0});
+	sphere.setRadius(0.125f);
+	EXPECT_EQ(collect(index, sphere.boundingBox()), (std::set<std::size_t>{0}));
 }
