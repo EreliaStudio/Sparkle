@@ -1,0 +1,54 @@
+name: Import approved PR124 raycast GIFs
+on:
+  push:
+    branches: [chore/pr124-approved-gif-import]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e00e46fd0d4667087d3d93cedc64ad0d0afa1937
+          fetch-depth: 0
+      - name: Import exactly the maintainer-approved Release artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "e00e46fd0d4667087d3d93cedc64ad0d0afa1937"
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15658960840/zip > "$RUNNER_TEMP/approved.zip"
+          echo "76450798893e6fdcf0f14cd0fb9082a9a8a93ceedb06117d5d30d044b7489ca9  $RUNNER_TEMP/approved.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          hashes = {
+              "MeshGap": "c7f0c3cd890cdba034e1ef68826069ccfda46616aae4cc2514f753ba0583bac3",
+              "OrthographicPicking": "f0120386327f53f713f853c3eac2267e539c083a3a2f3df9652e748ef9e0ce5a",
+              "PerspectivePicking": "e9f1f7f7b752c39272a8333b88657abea70659daea0712e68bd6bcb8e8127c5d",
+              "PrimitiveSweep": "8d78cc3ca43a55042f7e100234cef630f97aacf10938c453c7473a59ae6bcfe6",
+          }
+          source = "tests/Graphics/results/rendering/raycast/"
+          dest = pathlib.Path("tests/Graphics/resources/expectedImages/rendering/raycast")
+          dest.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(pathlib.Path(os.environ["RUNNER_TEMP"]) / "approved.zip") as archive:
+              assert {p for p in archive.namelist() if p.startswith(source) and p.endswith("_actual.gif")} == {source + name + "_actual.gif" for name in hashes}
+              for name, digest in hashes.items():
+                  data = archive.read(source + name + "_actual.gif")
+                  assert data[:6] in (b"GIF87a", b"GIF89a")
+                  assert hashlib.sha256(data).hexdigest() == digest
+                  path = dest / (name + "_expected.gif")
+                  path.write_bytes(data)
+                  assert path.read_bytes() == data
+                  print(digest, path)
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/raycast/*_expected.gif
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Approve four raycast golden GIFs from CI run 46975264363"
+          git push --force-with-lease=refs/heads/feat/v0.1.5-raycast-validation:e00e46fd0d4667087d3d93cedc64ad0d0afa1937 origin HEAD:refs/heads/feat/v0.1.5-raycast-validation
+          git rev-parse HEAD
