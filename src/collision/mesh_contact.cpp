@@ -75,8 +75,7 @@ namespace spk::MeshContact
 					return distance * distance / length;
 				}
 			}
-			return (std::min)({pointSegmentSquared(p, triangle[0], triangle[1]),
-				pointSegmentSquared(p, triangle[1], triangle[2]), pointSegmentSquared(p, triangle[2], triangle[0])});
+			return (std::min)({pointSegmentSquared(p, triangle[0], triangle[1]), pointSegmentSquared(p, triangle[1], triangle[2]), pointSegmentSquared(p, triangle[2], triangle[0])});
 		}
 
 		double segmentSegmentSquared(const D &a, const D &b, const D &c, const D &d)
@@ -84,8 +83,7 @@ namespace spk::MeshContact
 			const D u = b - a, v = d - c, w = a - c;
 			const D normal = u.cross(v);
 			const double denominator = normal.dot(normal);
-			double result = (std::min)({pointSegmentSquared(a, c, d), pointSegmentSquared(b, c, d),
-				pointSegmentSquared(c, a, b), pointSegmentSquared(d, a, b)});
+			double result = (std::min)({pointSegmentSquared(a, c, d), pointSegmentSquared(b, c, d), pointSegmentSquared(c, a, b), pointSegmentSquared(d, a, b)});
 			if (denominator > 0)
 			{
 				const double s = v.cross(w).dot(normal) / denominator;
@@ -308,8 +306,7 @@ namespace spk::MeshContact
 			}
 			if (branch(tree, index))
 			{
-				return query(tree, index + 1, matrix, target, visitor) ||
-					query(tree, tree._data->nodes[index].first, matrix, target, visitor);
+				return query(tree, index + 1, matrix, target, visitor) || query(tree, tree._data->nodes[index].first, matrix, target, visitor);
 			}
 			return visitLeaf(tree, index, matrix, [&](const Triangle &triangle) {
 				return triangleBounds(triangle).overlaps(target) && visitor(triangle);
@@ -355,8 +352,7 @@ namespace spk::MeshContact
 		return Traversal::prepare(std::move(mesh));
 	}
 
-	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba,
-		const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
+	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
 		return std::visit([&](const auto &sa, const auto &sb) {
 			using A = std::decay_t<decltype(sa)>;
@@ -385,6 +381,8 @@ namespace spk::MeshContact
 					return ConvexContact::support(sa, ma, direction) - ConvexContact::support(sb, mb, -direction);
 				});
 			}
-		}, a, b);
+		},
+			a,
+			b);
 	}
 }

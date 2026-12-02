@@ -84,7 +84,9 @@ TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 			EXPECT_EQ(hit.other.collider, &b);
 			++enters;
 		});
-		auto exit = a.subscribeToCollisionExit([&](const spk::CollisionHit &) { ++exits; });
+		auto exit = a.subscribeToCollisionExit([&](const spk::CollisionHit &) {
+			++exits;
+		});
 		right.transform().place({1, 1, 0});
 		EXPECT_EQ(a.collisionContactCount(), 1u);
 		EXPECT_EQ(b.collisionContactCount(), 1u);

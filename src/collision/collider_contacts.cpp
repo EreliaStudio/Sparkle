@@ -5,9 +5,9 @@
 #include <exception>
 #include <utility>
 
-#include "mesh_contact.hpp"
 #include "engine/engine_headless.hpp"
 #include "exception.hpp"
+#include "mesh_contact.hpp"
 
 namespace spk
 {
