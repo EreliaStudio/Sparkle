@@ -93,7 +93,7 @@ TEST(MeshBVHTest, TraversalMatchesIndependentGridOracle)
 
 TEST(MeshBVHTest, ClosedBoundsAndEarlyTermination)
 {
-	for (const auto mode : {Mesh::Traversal::Direct})
+	for (const std::size_t count : {8u, 128u})
 	{
 		const auto mesh = buildIndex(makeTriangles(count));
 		EXPECT_EQ(collect(mesh, {{1, 0, 0}, {1, 0, 0}}), (std::set<std::size_t>{0}));
@@ -210,7 +210,7 @@ TEST(MeshBVHTest, ZeroTrianglePerLeafIsRejected)
 
 TEST(MeshBVHTest, QueryRetainsOriginalSnapshotWhenReplacedByVisitor)
 {
-	for (const auto mode : {Mesh::Traversal::Direct})
+	for (const std::size_t count : {8u, 128u})
 	{
 		auto indexed = buildIndex(makeTriangles(count));
 		const auto replacement = buildIndex(makeTriangles(1));
