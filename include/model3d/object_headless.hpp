@@ -1,11 +1,14 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "design_pattern/contract_provider.hpp"
 #include "model3d/blueprint.hpp"
 
 namespace spk::Model3D
@@ -49,10 +52,16 @@ namespace spk::Model3D
 	public:
 		class ElementNode;
 		using AttachmentNode = ::spk::Model3D::AttachmentNode;
+		using OnEditionContractProvider = ContractProvider<>;
+		using OnEditionContract = OnEditionContractProvider::Contract;
 
 	private:
+		friend class ::spk::Model3D::AttachmentNode;
 		struct Data;
 		std::unique_ptr<Data> _data;
+		mutable OnEditionContractProvider _onEdition;
+
+		void _notifyEdition();
 
 		static void _copyPose(ElementNode &target, const ElementNode &source);
 		void _adopt(ObjectHeadless &source) noexcept;
@@ -67,6 +76,7 @@ namespace spk::Model3D
 		ObjectHeadless(ObjectHeadless &&other);
 		ObjectHeadless &operator=(ObjectHeadless &&other);
 
+		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionContractProvider::callback_type callback) const;
 		[[nodiscard]] const Blueprint &blueprint() const;
 		[[nodiscard]] ElementNode &root();
 		[[nodiscard]] const ElementNode &root() const;
@@ -128,6 +138,8 @@ namespace spk::Model3D
 		friend class ::spk::Model3D::AttachmentNode;
 
 	private:
+		inline static std::atomic_uint64_t _nextCollisionIdentity{1};
+		const std::uint64_t _collisionIdentity = _nextCollisionIdentity.fetch_add(1, std::memory_order_relaxed);
 		const Blueprint::Element *_definition;
 		Vector3 _translation{};
 		Vector3 _scale{1.0f, 1.0f, 1.0f};
@@ -147,6 +159,11 @@ namespace spk::Model3D
 		ElementNode &operator=(const ElementNode &) = delete;
 		ElementNode(ElementNode &&) = delete;
 		ElementNode &operator=(ElementNode &&) = delete;
+
+		[[nodiscard]] std::uint64_t collisionIdentity() const noexcept
+		{
+			return _collisionIdentity;
+		}
 
 		[[nodiscard]] const Blueprint::Element &definition() const noexcept;
 		[[nodiscard]] const Vector3 &translation() const noexcept;

@@ -101,6 +101,20 @@ namespace spk::Model3D
 
 	ObjectHeadless::~ObjectHeadless() = default;
 
+	ObjectHeadless::OnEditionContract ObjectHeadless::subscribeToEdition(OnEditionContractProvider::callback_type callback) const
+	{
+		return _onEdition.subscribe(std::move(callback));
+	}
+
+	void ObjectHeadless::_notifyEdition()
+	{
+		if (parentAttachment() != nullptr)
+		{
+			parentAttachment()->owner().instance()._notifyEdition();
+		}
+		_onEdition.triggerAll();
+	}
+
 	void ObjectHeadless::_copyPose(ElementNode &target, const ElementNode &source)
 	{
 		for (std::size_t i = 0; i < source._attachments.size(); ++i)
@@ -114,6 +128,7 @@ namespace spk::Model3D
 		}
 		target.setTranslation(source.translation());
 		target.setScale(source.scale());
+		target._invalidateTransform();
 		for (const Attachable *child : source.children())
 		{
 			if (const auto *bound = dynamic_cast<const ObjectHeadless *>(child))
@@ -152,10 +167,8 @@ namespace spk::Model3D
 		{
 			ObjectHeadless copy(other);
 			_adopt(copy);
-			if (parentAttachment() != nullptr)
-			{
-				_invalidateTransform();
-			}
+			_invalidateTransform();
+			_notifyEdition();
 		}
 		return *this;
 	}
@@ -196,10 +209,8 @@ namespace spk::Model3D
 			}
 		}
 		_adopt(other);
-		if (parentAttachment() != nullptr)
-		{
-			_invalidateTransform();
-		}
+		_invalidateTransform();
+		_notifyEdition();
 		return *this;
 	}
 
@@ -303,6 +314,10 @@ namespace spk::Model3D
 		{
 			throw spk::Exception("Model3D translation must be finite");
 		}
+		if (_translation == translation)
+		{
+			return;
+		}
 		_translation = translation;
 		_refreshTransform();
 	}
@@ -311,6 +326,7 @@ namespace spk::Model3D
 	{
 		_localMatrix = _definition->anchor() * Matrix4x4::translation(_translation) * Matrix4x4::scale(_scale);
 		_invalidateTransform();
+		instance()._notifyEdition();
 	}
 
 	const Vector3 &ObjectHeadless::ElementNode::scale() const noexcept
@@ -324,6 +340,10 @@ namespace spk::Model3D
 			scale.x <= 0.0f || scale.y <= 0.0f || scale.z <= 0.0f)
 		{
 			throw spk::Exception("Model3D scale must be finite and strictly positive");
+		}
+		if (_scale == scale)
+		{
+			return;
 		}
 		_scale = scale;
 		_refreshTransform();

@@ -1,6 +1,7 @@
 #include "collision/collider.hpp"
 
 #include "engine/engine_headless.hpp"
+#include "exception.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -11,12 +12,29 @@ namespace spk
 	Collider::Collider(const std::string &name) :
 		Component3D(name)
 	{
+		_activationContract = subscribeToActivation([this]() {
+			_refreshContacts();
+		});
+		_deactivationContract = subscribeToDeactivation([this]() {
+			_refreshContacts();
+		});
 		_contextEditionContract = subscribeToContextEdition([this](EngineHeadless *const &oldContext, EngineHeadless *const &newContext) {
 			_onContextEdition(oldContext, newContext);
 		});
 	}
 
-	Collider::~Collider() = default;
+	Collider::~Collider()
+	{
+		detachFromBVH();
+		_contactLifetime.reset();
+		try
+		{
+			_clearContacts();
+		} catch (...)
+		{
+			logException(std::current_exception(), "Collider contact exit failed during destruction");
+		}
+	}
 
 	void Collider::_onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext)
 	{
@@ -26,10 +44,12 @@ namespace spk
 		{
 			detachFromBVH();
 		}
-		if (newContext != nullptr && Component::owner() != nullptr)
+		if (newContext != nullptr && Component::owner() != nullptr && hasGeometry())
 		{
 			newContext->_collisionBVH.insert(*this);
 		}
+		_watchActivation();
+		_refreshContacts();
 	}
 
 	void Collider::_onOwnerDestruction()
@@ -41,6 +61,16 @@ namespace spk
 		_categoryEditionContract.resign();
 		_ownerDestructionContract.resign();
 		_boundingBox.reset();
+		_ancestorActivation.clear();
+		_ancestorDeactivation.clear();
+		_ancestorParent.clear();
+		try
+		{
+			_clearContacts();
+		} catch (...)
+		{
+			logException(std::current_exception(), "Collider contact exit failed during owner destruction");
+		}
 		try
 		{
 			_detachFromDestroyedOwner();
@@ -93,7 +123,12 @@ namespace spk
 				if (&entity == this->owner())
 				{
 					refreshCategoryMasks();
-					_onEditionContractProvider.triggerAll(*this);
+					const std::weak_ptr<int> lifetime = _contactLifetime;
+					_refreshContacts();
+					if (!lifetime.expired())
+					{
+						_onEditionContractProvider.triggerAll(*this);
+					}
 				}
 			});
 			nextContract = owner3D->transform().subscribeToEdition([this](const Transform3D &transform) {
@@ -105,6 +140,7 @@ namespace spk
 		}
 
 		EngineHeadless *previousContext = context();
+		const std::weak_ptr<int> lifetime = _contactLifetime;
 		_boundingBox.reset();
 		std::exception_ptr failure;
 		try
@@ -118,10 +154,15 @@ namespace spk
 			}
 			failure = std::current_exception();
 		}
+		if (lifetime.expired())
+		{
+			return;
+		}
 		_transformEditionContract = std::move(nextContract);
 		_categoryEditionContract = std::move(nextCategoryContract);
 		_ownerDestructionContract = std::move(nextDestructionContract);
 		refreshCategoryMasks();
+		_watchActivation();
 
 		if (failure)
 		{
@@ -138,6 +179,11 @@ namespace spk
 		{
 			_notifyEdition();
 		}
+	}
+
+	bool Collider::hasGeometry() const noexcept
+	{
+		return true;
 	}
 
 	const Geometry::AxisAlignedBox &Collider::boundingBox() const
@@ -161,7 +207,11 @@ namespace spk
 		{
 			// Invalid geometry is not a valid broad-phase candidate. A later
 			// valid edition restores automatic engine membership.
-			if (context() != nullptr && !context()->_collisionBVH.contains(*this))
+			if (!hasGeometry())
+			{
+				detachFromBVH();
+			}
+			else if (context() != nullptr && !context()->_collisionBVH.contains(*this))
 			{
 				detachFromBVH();
 				context()->_collisionBVH.insert(*this);
@@ -173,9 +223,15 @@ namespace spk
 		} catch (...)
 		{
 			detachFromBVH();
+			_clearContacts();
 			throw;
 		}
-		_onEditionContractProvider.triggerAll(*this);
+		const std::weak_ptr<int> lifetime = _contactLifetime;
+		_refreshContacts();
+		if (!lifetime.expired())
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		}
 	}
 
 	Collider::OnEditionContract Collider::subscribeToEdition(OnEditionCallback callback)

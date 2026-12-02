@@ -12,6 +12,7 @@ namespace spk
 
 	protected:
 		[[nodiscard]] Geometry::AxisAlignedBox _computeBoundingBox() const override;
+		void _collectContactShapes(std::vector<ContactShape> &shapes) const override;
 
 	public:
 		explicit SphereCollider(const std::string &name = "Sphere collider");

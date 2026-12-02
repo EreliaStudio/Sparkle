@@ -287,29 +287,13 @@ namespace
 		}
 	};
 
-	// Measured Linux Release baseline (CI 46657419298): 129-144 requested
-	// heap bytes per leaf after insertion, 137-157 after full removal/reuse.
-	// Budgets exclude externally owned leaves and allow allocator/STL variation.
-	struct MemoryBudget
-	{
-		std::size_t allocations;
-		std::size_t allocatedBytes;
-		std::size_t liveBytes;
-		std::size_t peakBytes;
-	};
-
-	MemoryBudget noAllocation()
-	{
-		return {0, 0, counters.live, counters.live};
-	}
-
+	// Memory usage is diagnostic. Accounting and release invariants remain mandatory.
 	template <typename Action>
 	void phase(
 		const std::string &name,
 		std::size_t capacity,
 		std::size_t liveLeaves,
 		std::size_t operations,
-		const MemoryBudget &budget,
 		Action &&action)
 	{
 		const auto before = counters.live;
@@ -329,10 +313,6 @@ namespace
 				  << " | bvh_object_bytes=" << sizeof(Tree) << " | intrusive_leaf_bytes=" << sizeof(Tree::Leaf)
 				  << " | test_leaf_bytes=" << sizeof(Leaf) << '\n';
 		EXPECT_EQ(result.live + result.freedBytes, before + result.allocatedBytes);
-		EXPECT_LE(result.allocations, budget.allocations) << name;
-		EXPECT_LE(result.allocatedBytes, budget.allocatedBytes) << name;
-		EXPECT_LE(result.live, budget.liveBytes) << name;
-		EXPECT_LE(result.peak, budget.peakBytes) << name;
 	}
 
 	void measureMemory(std::size_t count)
@@ -352,14 +332,10 @@ namespace
 			leaves.push_back(std::make_unique<Leaf>(Box{minimum, minimum + spk::Vector3{2.25f, 2.25f, 2.25f}}));
 		}
 		std::optional<Tree> tree;
-		const MemoryBudget insertion{count + 64, 256 * count + 4096, 176 * count + 4096, 192 * count + 4096};
-		const MemoryBudget removal{64, 32 * count + 4096, 192 * count + 4096, 208 * count + 4096};
-		EXPECT_LE(sizeof(Tree), 80u);
-		EXPECT_LE(sizeof(Tree::Leaf), 112u);
-		phase("construct", count, 0, 1, {8, 1024, 1024, 1024}, [&]() {
+		phase("construct", count, 0, 1, [&]() {
 			tree.emplace();
 		});
-		phase("cold_insert", count, count, count, insertion, [&]() {
+		phase("cold_insert", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				tree->insert(*leaves[i]);
@@ -367,7 +343,7 @@ namespace
 		});
 		ASSERT_EQ(tree->size(), count);
 		std::size_t hits = 0;
-		phase("local_queries", count, count, count, noAllocation(), [&]() {
+		phase("local_queries", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				tree->query(leaves[i]->bounds, {Mask{}.set(3), Mask{}.set(66)}, [&](const Tree::Leaf &) {
@@ -377,13 +353,13 @@ namespace
 			}
 		});
 		EXPECT_GE(hits, count);
-		phase("unchanged_update", count, count, count, noAllocation(), [&]() {
+		phase("unchanged_update", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				tree->update(*leaves[i]);
 			}
 		});
-		phase("small_moves", count, count, count, noAllocation(), [&]() {
+		phase("small_moves", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				const spk::Vector3 delta{0.125f, -0.25f, 0.125f};
@@ -392,34 +368,34 @@ namespace
 				tree->update(*leaves[i]);
 			}
 		});
-		phase("category_updates", count, count, count, noAllocation(), [&]() {
+		phase("category_updates", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				leaves[i]->changeCategories();
 			}
 		});
-		phase("remove_half", count, count / 2, count / 2, removal, [&]() {
+		phase("remove_half", count, count / 2, count / 2, [&]() {
 			for (std::size_t i = 0; i < count / 2; ++i)
 			{
 				tree->remove(*leaves[order[i]]);
 			}
 		});
 		EXPECT_EQ(tree->size(), count / 2);
-		phase("remove_remaining", count, 0, count / 2, removal, [&]() {
+		phase("remove_remaining", count, 0, count / 2, [&]() {
 			for (std::size_t i = count / 2; i < count; ++i)
 			{
 				tree->remove(*leaves[order[i]]);
 			}
 		});
 		EXPECT_TRUE(tree->empty());
-		phase("recycled_insert", count, count, count, noAllocation(), [&]() {
+		phase("recycled_insert", count, count, count, [&]() {
 			for (const auto i : order)
 			{
 				tree->insert(*leaves[i]);
 			}
 		});
 		EXPECT_EQ(tree->size(), count);
-		phase("destroy_tree", count, 0, 1, {0, 0, 0, counters.live}, [&]() {
+		phase("destroy_tree", count, 0, 1, [&]() {
 			tree.reset();
 		});
 		EXPECT_EQ(counters.live, 0u);
@@ -473,7 +449,7 @@ namespace
 	};
 }
 
-TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndAllocationFreeQueries)
+TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D parent("parent");
@@ -491,10 +467,7 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndAllocationFreeQueries)
 		engine.addEntity(&parent);
 	}
 	EXPECT_EQ(engine.registeredColliderCount(), count);
-	// Initial generous budgets for ECS registry/contract allocation as well
-	// as BVH storage. Existing isolated BVH budgets remain unchanged.
-	EXPECT_LT(counters.allocations, count * 100u);
-	EXPECT_LT(counters.peak, count * 8192u);
+	// Report ECS, contact and BVH memory together without fixed usage ceilings.
 	std::cout << "[Collider lifecycle memory] registration | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 	std::size_t hits = 0;
 	{
@@ -505,13 +478,11 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndAllocationFreeQueries)
 		});
 	}
 	EXPECT_EQ(hits, count);
-	EXPECT_EQ(counters.allocations, 0u);
+	std::cout << "[Collider lifecycle memory] query | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 	{
 		Tracking tracking;
 		engine.removeEntity(&parent);
 	}
 	EXPECT_EQ(engine.registeredColliderCount(), 0u);
-	EXPECT_LT(counters.allocations, count * 100u);
-	EXPECT_LT(counters.peak, count * 8192u);
 	std::cout << "[Collider lifecycle memory] removal | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 }

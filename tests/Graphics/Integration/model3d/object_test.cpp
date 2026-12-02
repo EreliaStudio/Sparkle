@@ -4,7 +4,10 @@
 #include <string>
 #include <utility>
 
+#include "collision/model_3d_collider.hpp"
 #include "model3d/object.hpp"
+#include "rendering/engine/model_3d_renderer.hpp"
+#include "voxel/model_3d.hpp"
 
 namespace
 {
@@ -311,3 +314,46 @@ namespace
 
 static_assert(spk::Model3D::ObjectGraphics<TrackedGraphics>);
 static_assert(!spk::Model3D::ObjectGraphics<MissingSnapshotMethod>);
+
+TEST(ObjectTest, RendererAndColliderBorrowTheSameConstModel)
+{
+	TrackedGraphics::reset();
+	Renderable character(characterBlueprint());
+	spk::Entity3D entity("character");
+	auto &renderer = entity.addComponent<spk::Model3DRenderer<TrackedGraphics>>();
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	renderer.bind(&character);
+	collider.bind(&character);
+	EXPECT_EQ(renderer.model(), &character);
+	EXPECT_EQ(collider.model(), &character);
+	const Renderable &readOnly = character;
+	spk::RenderSnapshot::Builder builder;
+	readOnly.buildRenderSnapshot(builder);
+	EXPECT_EQ(readOnly.graphicsCount(), 2u);
+	renderer.bind(nullptr);
+	collider.bind(nullptr);
+	EXPECT_EQ(renderer.model(), nullptr);
+	EXPECT_EQ(collider.model(), nullptr);
+}
+
+TEST(ObjectTest, VoxelModelAliasSharesPoseAndSupportsEmptyGeometry)
+{
+	Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", spk::Voxel::Geometry{}, spk::Palette{});
+	root.addAttachmentPoint("joint");
+	auto &part = root.attach<spk::Voxel::Model3DElement>("joint", "part", spk::Voxel::Geometry{}, spk::Palette{});
+	part.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
+	spk::Voxel::Model3D model(builder.build());
+	spk::Entity3D entity("voxel model");
+	auto &renderer = entity.addComponent<spk::Voxel::Model3DRenderer>();
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	renderer.bind(&model);
+	collider.bind(&model);
+	EXPECT_EQ(renderer.model(), &model);
+	EXPECT_EQ(collider.model(), &model);
+	EXPECT_TRUE(collider.hasGeometry());
+	model.synchronize();
+	EXPECT_EQ(model.graphicsCount(), 2u);
+	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
+	EXPECT_NEAR(collider.boundingBox().size().x, 2.0f, 0.0001f);
+}

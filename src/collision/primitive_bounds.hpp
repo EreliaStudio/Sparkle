@@ -45,4 +45,28 @@ namespace spk::PrimitiveBounds
 			{coordinate(0, false), coordinate(1, false), coordinate(2, false)},
 			{coordinate(0, true), coordinate(1, true), coordinate(2, true)}};
 	}
+
+	[[nodiscard]] inline Geometry::AxisAlignedBox box(const Matrix4x4 &matrix, const Vector3 &center, const Vector3 &size)
+	{
+		return worldBounds(matrix, center, [&](std::size_t row) {
+			return std::abs(matrix[0][row]) * (static_cast<double>(size.x) * 0.5) +
+				   std::abs(matrix[1][row]) * (static_cast<double>(size.y) * 0.5) +
+				   std::abs(matrix[2][row]) * (static_cast<double>(size.z) * 0.5);
+		});
+	}
+
+	[[nodiscard]] inline Geometry::AxisAlignedBox sphere(const Matrix4x4 &matrix, const Vector3 &center, float radius)
+	{
+		return worldBounds(matrix, center, [&](std::size_t row) {
+			return radius * std::hypot(static_cast<double>(matrix[0][row]), static_cast<double>(matrix[1][row]), static_cast<double>(matrix[2][row]));
+		});
+	}
+
+	[[nodiscard]] inline Geometry::AxisAlignedBox capsule(const Matrix4x4 &matrix, const Vector3 &center, float radius, float halfSegmentLength)
+	{
+		return worldBounds(matrix, center, [&](std::size_t row) {
+			return radius * std::hypot(static_cast<double>(matrix[0][row]), static_cast<double>(matrix[1][row]), static_cast<double>(matrix[2][row])) +
+				   halfSegmentLength * std::abs(static_cast<double>(matrix[1][row]));
+		});
+	}
 }
