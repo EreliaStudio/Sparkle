@@ -59,12 +59,12 @@ namespace spk::ShadowMap
 		return _onEditionContractProvider.subscribe(std::move(callback));
 	}
 
-	void Contributor::bind(const Mesh &mesh)
+	void Contributor::bind(const spk::Geometry::Mesh &mesh)
 	{
 		_meshFilter.bind(mesh);
 	}
 
-	void Contributor::bind(const Mesh &mesh, const Matrix4x4 &baseTransform)
+	void Contributor::bind(const spk::Geometry::Mesh &mesh, const Matrix4x4 &baseTransform)
 	{
 		_meshFilter.bind(mesh, baseTransform);
 	}

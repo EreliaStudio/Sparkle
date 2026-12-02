@@ -47,8 +47,8 @@ namespace spk::ShadowMap
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
 		// Convenience forwarding: every successful call generates one notification.
-		void bind(const Mesh &mesh);
-		void bind(const Mesh &mesh, const Matrix4x4 &baseTransform);
+		void bind(const spk::Geometry::Mesh &mesh);
+		void bind(const spk::Geometry::Mesh &mesh, const Matrix4x4 &baseTransform);
 		void bind(const MeshFilter::Collection &instances);
 		void bind(const MeshFilter::Collection &instances, const Matrix4x4 &baseTransform);
 		void unbind();

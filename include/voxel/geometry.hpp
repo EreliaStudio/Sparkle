@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh.hpp"
 #include "geometry/shadow_mesh.hpp"
 #include "math/vector2.hpp"
@@ -38,7 +39,7 @@ namespace spk::Voxel
 		{
 			SurfaceMesh opaque;
 			SurfaceMesh translucent;
-			spk::ShadowMap::Mesh depth;
+			spk::Geometry::Mesh depth;
 			std::vector<Definition::Slot> slots;
 			MaterialIndices materialIndices;
 		};
@@ -50,12 +51,12 @@ namespace spk::Voxel
 		Geometry(
 			SurfaceMesh opaque,
 			SurfaceMesh translucent,
-			spk::ShadowMap::Mesh depth,
+			spk::Geometry::Mesh depth,
 			std::vector<Definition::Slot> slots);
 
 		[[nodiscard]] const SurfaceMesh &opaqueMesh() const noexcept;
 		[[nodiscard]] const SurfaceMesh &transparentMesh() const noexcept;
-		[[nodiscard]] const spk::ShadowMap::Mesh &depthMesh() const noexcept;
+		[[nodiscard]] const spk::Geometry::Mesh &depthMesh() const noexcept;
 		[[nodiscard]] const std::vector<Definition::Slot> &materialSlots() const noexcept;
 		[[nodiscard]] const MaterialIndices &materialIndices() const noexcept;
 		[[nodiscard]] const Definition::Slot &materialSlot(std::uint32_t index) const;

@@ -3,21 +3,25 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 #include "exception.hpp"
+#include "geometry/geometric_mesh.hpp"
+#include "geometry/shadow_mesh.hpp"
 #include "mesh_test_utils.hpp"
 
 namespace
 {
 	using sparkle_test::makeSourceMesh;
-	using spk::ShadowMap::Mesh;
+	using spk::Geometry::Mesh;
+	static_assert(std::is_same_v<spk::ShadowMap::Mesh, Mesh>);
 
 	constexpr float NaN = std::numeric_limits<float>::quiet_NaN();
 	constexpr float Infinity = std::numeric_limits<float>::infinity();
 }
 
-TEST(ShadowMapMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVertices)
+TEST(GeometryMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVertices)
 {
 	const auto source = makeSourceMesh();
 	const auto shadow = Mesh::from(source, [](const spk::Texture3DVertex &vertex) {
@@ -43,7 +47,7 @@ TEST(ShadowMapMeshTest, FromGenericVerticesPreservesWindingIndicesAndSharedVerti
 	EXPECT_EQ(indices[5], 2u);
 }
 
-TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoordinates)
+TEST(GeometryMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoordinates)
 {
 	const auto extractor = [](const spk::Texture3DVertex &vertex) {
 		return vertex.position;
@@ -81,7 +85,7 @@ TEST(ShadowMapMeshTest, RejectsIncompleteTrianglesInvalidIndicesAndNonFiniteCoor
 	}
 }
 
-TEST(ShadowMapMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
+TEST(GeometryMeshTest, EmptyMeshIsAllowedAndCopiesKeepImmutableContentAlive)
 {
 	const spk::TextureMesh3D neverBuilt;
 	const auto empty = Mesh::from(neverBuilt, [](const spk::Texture3DVertex &v) {

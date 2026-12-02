@@ -5,5 +5,5 @@
 
 namespace spk::ShadowMap
 {
-	using MeshFilter = spk::MeshFilter<Mesh>;
+	using MeshFilter = spk::MeshFilter<spk::Geometry::Mesh>;
 }
