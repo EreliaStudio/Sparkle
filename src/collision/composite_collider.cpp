@@ -30,7 +30,7 @@ namespace spk
 			}
 		}
 
-		std::visit([](const auto &shape) {
+		const auto validateShape = [](const auto &shape) {
 			if (!PrimitiveBounds::finite(shape.center))
 			{
 				throw std::invalid_argument("CompositeCollider requires a finite child center");
@@ -57,13 +57,13 @@ namespace spk
 					}
 				}
 			}
-		},
-			child.shape);
+		};
+		std::visit(validateShape, child.shape);
 	}
 
 	Geometry::AxisAlignedBox CompositeCollider::_childBounds(const Child &child, const Matrix4x4 &world)
 	{
-		return std::visit([&](const auto &shape) {
+		const auto computeBounds = [&](const auto &shape) {
 			using TShape = std::decay_t<decltype(shape)>;
 			if constexpr (std::is_same_v<TShape, Box>)
 			{

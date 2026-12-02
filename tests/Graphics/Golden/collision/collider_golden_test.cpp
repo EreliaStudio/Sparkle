@@ -127,7 +127,7 @@ namespace
 			{
 				continue;
 			}
-			const auto mesh = std::visit([](const auto &shape) {
+			const auto buildMesh = [](const auto &shape) {
 				using TShape = std::decay_t<decltype(shape)>;
 				if constexpr (std::is_same_v<TShape, CompositeCollider::Box>)
 				{
@@ -141,8 +141,8 @@ namespace
 				{
 					return spk::Primitive3D::capsuleMesh(shape.center, shape.radius, shape.halfSegmentLength);
 				}
-			},
-				child.shape);
+			};
+			const auto mesh = std::visit(buildMesh, child.shape);
 			appendMesh(builder, mesh, child.localTransform);
 		}
 		return std::move(builder).build();
@@ -213,10 +213,7 @@ namespace
 		case Shape::Composite:
 		{
 			auto &composite = entity->addComponent<CompositeCollider>();
-			composite.setChildren({
-				{CompositeCollider::Box{{-1.35f, 0, 0}, {0.7f, 0.9f, 0.7f}}},
-				{CompositeCollider::Sphere{{1.35f, 0, 0}, 0.45f}},
-				{CompositeCollider::Capsule{{-1.35f, 0.65f, 0}, 0.28f, 0.3f}}});
+			composite.setChildren({{CompositeCollider::Box{{-1.35f, 0, 0}, {0.7f, 0.9f, 0.7f}}}, {CompositeCollider::Sphere{{1.35f, 0, 0}, 0.45f}}, {CompositeCollider::Capsule{{-1.35f, 0.65f, 0}, 0.28f, 0.3f}}});
 			collider = &composite;
 			mesh = compositeMesh(composite);
 			break;
