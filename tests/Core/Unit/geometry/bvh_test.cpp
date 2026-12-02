@@ -1056,3 +1056,41 @@ TEST(BVHTest, BranchStorageSurvivesGrowthRemovalAndReuse)
 	leaves.clear();
 	EXPECT_TRUE(tree.empty());
 }
+
+TEST(BVHTest, RayTraversalPrunesCategoriesAndStopsAtVisitorRequest)
+{
+	Tree tree;
+	TestLeaf first(at(0), 1);
+	TestLeaf second(at(3), 2);
+	TestLeaf outside(at(3, 5), 3);
+	first.editCategories(spk::CategoryMask{1}, spk::CategoryMask{2});
+	second.editCategories(spk::CategoryMask{2}, spk::CategoryMask{2});
+	outside.editCategories(spk::CategoryMask{1}, spk::CategoryMask{2});
+	tree.insert(first);
+	tree.insert(second);
+	tree.insert(outside);
+	const spk::Geometry::Ray ray({-1, 0.5f, 0.5f}, {1, 0, 0}, 6);
+	std::set<int> hits;
+	EXPECT_TRUE(tree.queryRay(ray, {}, [&](const Tree::Leaf &leaf) {
+		EXPECT_TRUE(hits.insert(static_cast<const TestLeaf &>(leaf).value).second);
+		return true;
+	}));
+	EXPECT_EQ(hits, (std::set<int>{1, 2}));
+	hits.clear();
+	Tree::Filter filter;
+	filter.layers = spk::CategoryMask{1};
+	filter.tags = spk::CategoryMask{2};
+	EXPECT_TRUE(tree.queryRay(ray, filter, [&](const Tree::Leaf &leaf) {
+		hits.insert(static_cast<const TestLeaf &>(leaf).value);
+		return true;
+	}));
+	EXPECT_EQ(hits, (std::set<int>{1}));
+	int visits = 0;
+	EXPECT_FALSE(tree.queryRay(ray, {}, [&](const Tree::Leaf &) {
+		++visits;
+		return false;
+	}));
+	EXPECT_EQ(visits, 1);
+	EXPECT_EQ(first.reads, 1u);
+	EXPECT_EQ(second.reads, 1u);
+}

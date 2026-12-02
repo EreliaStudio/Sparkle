@@ -2,14 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <memory>
 #include <random>
 #include <vector>
 
 #include "collision/box_collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "voxel/mesher.hpp"
 
 TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 {
@@ -114,4 +118,97 @@ TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveRefere
 			EXPECT_EQ(closest->participant.collider, colliders[reference.front().second]);
 		}
 	}
+}
+
+TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
+{
+	spk::Model3D::Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Model3D::Blueprint::Element>("root");
+	root.addAttachmentPoint("joint", {});
+	auto &arm = root.attach<spk::Model3D::Blueprint::Element>("joint", "arm");
+	arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+	spk::Model3D::ObjectHeadless model(builder.build());
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("character");
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	collider.bind(&model);
+	engine.addEntity(&entity);
+	int events = 0;
+	auto contract = collider.subscribeToCollisionEnter([&](const spk::CollisionHit &) {
+		++events;
+	});
+	const spk::Geometry::Ray ray({1, 0, 3}, {0, 0, -1}, 6);
+	EXPECT_FALSE(engine.raycastAny(ray));
+	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
+	const auto hit = engine.raycast(ray);
+	ASSERT_TRUE(hit);
+	EXPECT_EQ(hit->participant.elementName, "arm");
+	EXPECT_EQ(hit->participant.collider, &collider);
+	EXPECT_NEAR(hit->distance, 2.8, 1e-5);
+	EXPECT_EQ(events, 0);
+	model.attachment("root", "joint").setRotation(spk::Vector3{});
+	EXPECT_FALSE(engine.raycastAny(ray));
+}
+
+TEST(RaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds)
+{
+	spk::Voxel::Shape::Builder shapeBuilder;
+	shapeBuilder.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
+	const auto shape = shapeBuilder.build();
+	spk::Voxel::Definition::SlotMapping mapping;
+	for (const auto &slot : shape.slots())
+	{
+		mapping.emplace(slot.name, spk::Voxel::Definition::Slot{"glass", 0.5f});
+	}
+	spk::Voxel::Definition::Registry::Builder registry;
+	registry.add(1, spk::Voxel::Definition(shape, std::move(mapping)));
+	spk::Voxel::Volume::Builder volume({3, 1, 1});
+	volume.set({0, 0, 0}, 1, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive);
+	volume.set({2, 0, 0}, 1, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive);
+	const auto geometry = spk::Voxel::Mesher{}.bake(volume.build(), registry.build());
+	const auto surface = spk::Geometry::Mesh::optimizedFrom(geometry.transparentMesh(), [](const auto &vertex) {
+		return vertex.position;
+	});
+	ASSERT_GT(surface.indexCount(), 0u);
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("voxel chunk");
+	auto &collider = entity.addComponent<spk::MeshCollider>();
+	collider.bind(surface);
+	engine.addEntity(&entity);
+	const auto bounds = surface.bounds();
+	const auto center = bounds.center();
+	const float start = bounds.maximum.z + 2;
+	const float left = bounds.minimum.x + 0.5f;
+	const float right = bounds.maximum.x - 0.5f;
+	for (const float x : {left, right})
+	{
+		const auto hit = engine.raycast(spk::Geometry::Ray({x, center.y, start}, {0, 0, -1}, 5));
+		ASSERT_TRUE(hit);
+		EXPECT_EQ(hit->participant.collider, &collider);
+		EXPECT_NEAR(hit->distance, 2, 1e-5);
+	}
+	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({center.x, center.y, start}, {0, 0, -1}, 5)));
+}
+
+TEST(RaycastIntegrationTest, EmptySceneAndStableTies)
+{
+	spk::EngineHeadless engine;
+	const spk::Geometry::Ray ray({}, {0, 0, -1}, 10);
+	EXPECT_FALSE(engine.raycast(ray));
+	EXPECT_FALSE(engine.raycastAny(ray));
+	EXPECT_TRUE(engine.raycastAll(ray).empty());
+	spk::Entity3D first("first"), second("second");
+	first.addComponent<spk::BoxCollider>();
+	second.addComponent<spk::BoxCollider>();
+	first.transform().place({0, 0, -5});
+	second.transform().place({0, 0, -5});
+	engine.addEntity(&second);
+	engine.addEntity(&first);
+	const auto all = engine.raycastAll(ray);
+	ASSERT_EQ(all.size(), 2u);
+	EXPECT_EQ(all[0].distance, all[1].distance);
+	EXPECT_LT(all[0].participant.colliderId, all[1].participant.colliderId);
+	const auto closest = engine.raycast(ray);
+	ASSERT_TRUE(closest);
+	EXPECT_EQ(closest->participant.colliderId, all[0].participant.colliderId);
 }

@@ -26,13 +26,15 @@ A zero-length segment produces no draw.
   rotated box, capsule cylinder/caps/interior, two-sided and coplanar
   triangle, degenerate mesh and camera pose/viewport.
 - Core integration: category edits, activation, movement, registration,
-  and a seeded independent exhaustive sphere reference.
+  stable ties, articulated model movement, real transparent voxel geometry with a gap,
+  and a seeded independent exhaustive sphere reference. Direct BVH ray traversal
+  validates mask pruning, visitor termination and cached bounds.
 - Benchmarks: 1k/10k sparse leaves, 1k dense leaves, 1k/10k/100k mesh
   triangles; timing reported per query and correctness checked.
 - Graphics integration: widget-local picking, view layers, resizing,
   detached camera, actual ray draw, immutable snapshot and clear.
 - Golden GIF scenarios: primitive sweep and nearest/farther hits,
-  triangle-mesh gap, perspective picking from a second camera.
+  triangle-mesh gap, perspective and orthographic picking from a second camera.
   Gray = untouched, orange = farther hit, red = closest hit/ray,
   blue = miss, yellow = impact point. The floor is visual only.
 

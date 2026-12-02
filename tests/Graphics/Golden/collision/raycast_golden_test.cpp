@@ -134,6 +134,11 @@ namespace
 			add<spk::MeshCollider>({}, std::move(builder).build());
 		}
 
+		void useOrthographicPicking()
+		{
+			_camera.setOrthographic(-3.5f, 3.5f, -3.5f, 3.5f, 0.1f, 15);
+		}
+
 		spk::EngineView &addPickingView()
 		{
 			return _engine.addView("pick", &_camera, {201, 201});
@@ -311,4 +316,34 @@ TEST(RaycastGoldenTest, PerspectivePickingFromSecondCamera)
 	EXPECT_TRUE(sawMiss);
 	EXPECT_NE(frames.front().pixels, frames[8].pixels);
 	compare("PerspectivePicking", frames);
+}
+
+TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
+{
+	Scene scene;
+	scene.addPrimitives();
+	scene.useOrthographicPicking();
+	auto &view = scene.addPickingView();
+	std::vector<sparkle_test::FramebufferImage> frames;
+	bool sawHit = false, sawMiss = false;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		SCOPED_TRACE(frame);
+		const int x = 4 + 12 * step(frame);
+		const auto hits = scene.cast(scene.cameraRay(x));
+		const auto picked = view.pick({x, 100}, {.anchor = {0, 0}, .size = {201, 201}});
+		ASSERT_EQ(picked.has_value(), !hits.empty());
+		sawHit |= picked.has_value();
+		sawMiss |= !picked;
+		if (picked)
+		{
+			EXPECT_EQ(picked->participant.collider, hits.front().participant.collider);
+			EXPECT_DOUBLE_EQ(picked->distance, hits.front().distance);
+		}
+		frames.push_back(scene.capture());
+	}
+	EXPECT_TRUE(sawHit);
+	EXPECT_TRUE(sawMiss);
+	EXPECT_NE(frames.front().pixels, frames[8].pixels);
+	compare("OrthographicPicking", frames);
 }

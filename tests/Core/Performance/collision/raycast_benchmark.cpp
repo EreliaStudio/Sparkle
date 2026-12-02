@@ -47,7 +47,7 @@ namespace
 		EXPECT_NEAR(checksum, queries * (dense ? 1.5 : 4.5), 1e-6);
 	}
 
-	void measureMesh(int triangles, int queries)
+	double measureMesh(int triangles, int queries)
 	{
 		spk::Geometry::Mesh::Builder builder;
 		builder.reserve(3 * triangles, 3 * triangles);
@@ -81,6 +81,7 @@ namespace
 		const double elapsed = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
 		std::cout << "[Raycast mesh] triangles=" << triangles << " us/query=" << elapsed / queries << " hits=" << hits << '\n';
 		EXPECT_EQ(hits, static_cast<std::size_t>(queries));
+		return elapsed / 1000000.0;
 	}
 }
 
@@ -108,7 +109,5 @@ TEST(RaycastBenchmark, TriangleMeshScaling)
 TEST(RaycastBenchmark, SparsePerformanceRegression)
 {
 	// Broad initial safety ceiling, not a calibrated latency target.
-	const auto start = Clock::now();
-	measureMesh(10000, 2000);
-	EXPECT_LT(std::chrono::duration<double>(Clock::now() - start).count(), 15.0);
+	EXPECT_LT(measureMesh(10000, 2000), 15.0);
 }
