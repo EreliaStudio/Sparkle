@@ -48,7 +48,6 @@ namespace
 		Capsule
 	};
 
-	constexpr spk::RGB Gray{0.62f, 0.65f, 0.70f};
 	constexpr spk::RGB Blue{0.10f, 0.42f, 0.96f};
 	constexpr spk::RGB Orange{1.0f, 0.50f, 0.06f};
 	constexpr spk::RGB Red{0.94f, 0.08f, 0.12f};
@@ -58,19 +57,17 @@ namespace
 	private:
 		std::size_t _aabb = 0;
 		std::size_t _exact = 0;
-		bool _showExact;
 		std::vector<spk::Collider::ContactContract> _contracts;
 		spk::ColorMesh3DRenderer &_renderer;
 
 		void _refresh()
 		{
-			_renderer.setColor(_showExact && _exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
+			_renderer.setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
 		}
 
 	public:
 		template <typename T>
-		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer, bool showExact = true) :
-			_showExact(showExact),
+		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer) :
 			_renderer(renderer)
 		{
 			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
@@ -127,6 +124,7 @@ namespace
 		std::string name;
 		std::vector<BodySpec> bodies;
 		bool expectBroadPhase = true;
+		bool expectExact = true;
 	};
 
 	struct Body
@@ -267,8 +265,8 @@ namespace
 				result.push_back({fixedName + "Vs" + movingName, {{fixed}, {moving, {-4, 0, 0.25f}, {4, 0, 0.25f}, true}}});
 			}
 		}
-		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}});
-		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false});
+		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}, true, false});
+		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false, false});
 		result.push_back({"BoxFaceTangency", {{Shape::Box}, {Shape::Box, {-4, 0, 1.2f}, {4, 0, 1.2f}, true}}});
 		result.push_back({"VerticalSpherePass", {{Shape::Sphere}, {Shape::Sphere, {0.5f, -1.3f, 0}, {0.5f, 3.2f, 0}, true}}});
 		result.push_back({"RotatedBoxVsSphere", {{Shape::Box, {}, {}, false, {0, 35, 25}}, {Shape::Sphere, {-4, 0, 0.65f}, {4, 0, 0.65f}, true}}});
@@ -279,7 +277,7 @@ namespace
 		result.push_back({"TwoMovingOppositeDirections", {{Shape::Sphere, {-4, 0, 0.25f}, {4, 0, 0.25f}, true}, {Shape::Capsule, {4, 0, -0.25f}, {-4, 0, -0.25f}, true}}});
 		result.push_back({"CrossingMovingPaths", {{Shape::Box, {-4, 0, 0}, {4, 0, 0}, true}, {Shape::Sphere, {0, 0, -3}, {0, 0, 3}, true}}});
 		result.push_back({"MultipleMovingAndFixed", {{Shape::Capsule}, {Shape::Box, {-4, 0, 0.4f}, {4, 0, 0.4f}, true}, {Shape::Sphere, {0, 0, -3.5f}, {0, 0, 3.5f}, true}, {Shape::Box, {2.5f, 0, 2.0f}}}});
-		result.push_back({"TwoMovingNeverTouch", {{Shape::Box, {-4, 0, -2}, {4, 0, -2}, true}, {Shape::Sphere, {4, 0, 2}, {-4, 0, 2}, true}}, false});
+		result.push_back({"TwoMovingNeverTouch", {{Shape::Box, {-4, 0, -2}, {4, 0, -2}, true}, {Shape::Sphere, {4, 0, 2}, {-4, 0, 2}, true}}, false, false});
 		return result;
 	}
 }
@@ -298,15 +296,7 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 	{
 		bodies.push_back(createBody(spec));
 		auto &body = bodies.back();
-		// Preserve the previously approved broad-phase-only visual convention.
-		if (body.spec.moving)
-		{
-			colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer, false));
-		}
-		else
-		{
-			body.renderer->setColor(Gray);
-		}
+		colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer));
 		engine.addEntity(body.entity.get());
 	}
 	ASSERT_EQ(engine.registeredColliderCount(), bodies.size());
@@ -314,7 +304,8 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 	ColliderPreviewRenderer renderer(engine);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	bool sawBlue = false;
-	bool sawOrange = false;
+	bool sawOverlap = false;
+	bool sawExact = false;
 	for (int frame = 0; frame < 2 * HalfCycle; ++frame)
 	{
 		SCOPED_TRACE(frame);
@@ -330,12 +321,15 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 		for (const auto &color : colors)
 		{
 			sawBlue |= !color->overlapping();
-			sawOrange |= color->overlapping();
+			sawOverlap |= color->overlapping();
+			sawExact |= color->colliding();
+			EXPECT_TRUE(!color->colliding() || color->overlapping());
 		}
 		frames.push_back(renderer.capture());
 	}
 	EXPECT_TRUE(sawBlue);
-	EXPECT_EQ(sawOrange, scenario.expectBroadPhase);
+	EXPECT_EQ(sawOverlap, scenario.expectBroadPhase);
+	EXPECT_EQ(sawExact, scenario.expectExact);
 	ASSERT_EQ(frames.size(), static_cast<std::size_t>(2 * HalfCycle));
 	EXPECT_NE(frames.front().pixels, frames[HalfCycle].pixels);
 	EXPECT_EQ(frames[1].pixels, frames.back().pixels);
