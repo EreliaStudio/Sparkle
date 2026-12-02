@@ -21,10 +21,7 @@ namespace spk::MeshContact
 
 namespace spk::Geometry
 {
-	namespace Detail
-	{
-		class MeshBVH;
-	}
+	class MeshBVH;
 
 	class Mesh final : public spk::Mesh<spk::Vector3>
 	{
@@ -36,10 +33,10 @@ namespace spk::Geometry
 			std::once_flag once;
 			AxisAlignedBox value;
 			std::mutex collisionMutex;
-			std::weak_ptr<const Detail::MeshBVH> collisionIndex;
+			std::weak_ptr<const MeshBVH> collisionIndex;
 		};
 		std::shared_ptr<BoundsCache> _bounds;
-		std::shared_ptr<const Detail::MeshBVH> _collisionIndex;
+		std::shared_ptr<const MeshBVH> _collisionIndex;
 
 	public:
 		[[nodiscard]] const AxisAlignedBox &bounds() const

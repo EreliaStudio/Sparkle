@@ -20,11 +20,11 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/detail/bvh.hpp"
+#include "geometry/bvh.hpp"
 
 namespace
 {
-	using Tree = spk::Geometry::Detail::BVH;
+	using Tree = spk::Geometry::BVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Mask = spk::CategoryMask;
 	using Clock = std::chrono::steady_clock;

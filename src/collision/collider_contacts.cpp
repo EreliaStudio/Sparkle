@@ -13,7 +13,7 @@ namespace spk
 {
 	namespace
 	{
-		bool matches(const CollisionFilter &filter, const Collider &collider)
+		bool matches(const Geometry::BVH::Filter &filter, const Collider &collider)
 		{
 			return (!filter.layers || (*filter.layers & collider.layerMask()).any()) &&
 				   (!filter.tags || (*filter.tags & collider.tagMask()).any());
@@ -222,7 +222,7 @@ namespace spk
 		}
 	}
 
-	void Collider::setContactFilter(CollisionFilter filter)
+	void Collider::setContactFilter(Geometry::BVH::Filter filter)
 	{
 		if (_contactFilter.layers == filter.layers && _contactFilter.tags == filter.tags)
 		{

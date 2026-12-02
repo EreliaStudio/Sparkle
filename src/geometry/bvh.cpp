@@ -1,9 +1,9 @@
-#include "geometry/detail/bvh.hpp"
+#include "geometry/bvh.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 
-namespace spk::Geometry::Detail
+namespace spk::Geometry
 {
 	BVH::Object::Object() = default;
 

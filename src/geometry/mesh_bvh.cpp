@@ -1,10 +1,10 @@
-#include "geometry/detail/mesh_bvh.hpp"
+#include "geometry/mesh_bvh.hpp"
 
 #include <algorithm>
 #include <numeric>
 #include <utility>
 
-namespace spk::Geometry::Detail
+namespace spk::Geometry
 {
 	AxisAlignedBox MeshBVH::_triangleBounds(const Triangle &triangle) noexcept
 	{

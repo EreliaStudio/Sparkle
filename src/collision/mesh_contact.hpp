@@ -1,11 +1,13 @@
 #pragma once
 
 #include "collision/collision_geometry.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "math/matrix.hpp"
 
 namespace spk::MeshContact
 {
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::Mesh mesh);
+	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);
 	[[nodiscard]] bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba,

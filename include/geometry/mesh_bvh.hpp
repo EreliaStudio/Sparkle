@@ -16,7 +16,7 @@ namespace spk::MeshContact
 	struct Traversal;
 }
 
-namespace spk::Geometry::Detail
+namespace spk::Geometry
 {
 	class MeshBVH final
 	{

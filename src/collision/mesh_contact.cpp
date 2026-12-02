@@ -1,7 +1,7 @@
 #include "mesh_contact.hpp"
 
 #include "convex_contact.hpp"
-#include "geometry/detail/mesh_bvh.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "primitive_bounds.hpp"
 
 #include <algorithm>
@@ -17,7 +17,7 @@ namespace spk::MeshContact
 	{
 		using D = ConvexContact::D;
 		using ConvexContact::times;
-		using Tree = Geometry::Detail::MeshBVH;
+		using Tree = Geometry::MeshBVH;
 		using Bounds = Geometry::AxisAlignedBox;
 		using Triangle = std::array<D, 3>;
 
@@ -253,6 +253,17 @@ namespace spk::MeshContact
 			return mesh;
 		}
 
+		static Geometry::Mesh prepare(Tree index)
+		{
+			if (index.triangleCount() == 0)
+			{
+				return {};
+			}
+			auto mesh = index.mesh();
+			mesh._collisionIndex = std::make_shared<const Tree>(std::move(index));
+			return mesh;
+		}
+
 		static const Tree &index(const Geometry::Mesh &mesh)
 		{
 			return *mesh._collisionIndex;
@@ -335,6 +346,11 @@ namespace spk::MeshContact
 	};
 
 	Geometry::Mesh prepare(Geometry::Mesh mesh)
+	{
+		return Traversal::prepare(std::move(mesh));
+	}
+
+	Geometry::Mesh prepare(Geometry::MeshBVH mesh)
 	{
 		return Traversal::prepare(std::move(mesh));
 	}

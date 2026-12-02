@@ -17,6 +17,7 @@ namespace spk
 		explicit MeshCollider(const std::string &name = "Mesh collider");
 
 		void bind(Geometry::Mesh mesh);
+		void bind(Geometry::MeshBVH mesh);
 		void unbind();
 		[[nodiscard]] bool hasGeometry() const noexcept override;
 	};

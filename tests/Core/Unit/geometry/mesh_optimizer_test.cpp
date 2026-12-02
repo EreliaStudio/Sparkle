@@ -7,16 +7,16 @@
 #include <utility>
 
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/detail/mesh_bvh.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
 namespace
 {
 	using Mesh = spk::Mesh<spk::Vector3>;
 
-	spk::Geometry::Detail::MeshBVH buildIndex(const spk::Geometry::Mesh &mesh)
+	spk::Geometry::MeshBVH buildIndex(const spk::Geometry::Mesh &mesh)
 	{
-		spk::Geometry::Detail::MeshBVH::Builder builder;
+		spk::Geometry::MeshBVH::Builder builder;
 		builder.setMesh(mesh);
 		return std::move(builder).build();
 	}

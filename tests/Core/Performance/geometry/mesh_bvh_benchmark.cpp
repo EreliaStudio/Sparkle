@@ -9,11 +9,11 @@
 #include <vector>
 
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/detail/mesh_bvh.hpp"
+#include "geometry/mesh_bvh.hpp"
 
 TEST(BVHBenchmark, MeshBVHAutomaticTraversal)
 {
-	using Mesh = spk::Geometry::Detail::MeshBVH;
+	using Mesh = spk::Geometry::MeshBVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Clock = std::chrono::steady_clock;
 
@@ -62,7 +62,7 @@ TEST(BVHBenchmark, MeshBVHAutomaticTraversal)
 
 TEST(BVHBenchmark, MeshBVHLeafCapacity)
 {
-	using Mesh = spk::Geometry::Detail::MeshBVH;
+	using Mesh = spk::Geometry::MeshBVH;
 	using Clock = std::chrono::steady_clock;
 	spk::Geometry::Mesh::Builder builder;
 	for (std::size_t i = 0; i < 4096; ++i)
@@ -102,7 +102,7 @@ TEST(BVHBenchmark, MeshBVHLeafCapacity)
 
 namespace
 {
-	using Index = spk::Geometry::Detail::MeshBVH;
+	using Index = spk::Geometry::MeshBVH;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Clock = std::chrono::steady_clock;
 

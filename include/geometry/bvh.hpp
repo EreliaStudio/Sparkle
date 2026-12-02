@@ -11,7 +11,7 @@
 #include "container/named_mask.hpp"
 #include "geometry/axis_aligned_box.hpp"
 
-namespace spk::Geometry::Detail
+namespace spk::Geometry
 {
 	// Intrusive dynamic hierarchy. Leaves are externally owned and may
 	// belong to at most one BVH. Mutation and traversal require external

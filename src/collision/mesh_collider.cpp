@@ -18,6 +18,12 @@ namespace spk
 		_notifyEdition();
 	}
 
+	void MeshCollider::bind(Geometry::MeshBVH mesh)
+	{
+		_mesh = MeshContact::prepare(std::move(mesh));
+		_notifyEdition();
+	}
+
 	void MeshCollider::unbind()
 	{
 		if (hasGeometry())
