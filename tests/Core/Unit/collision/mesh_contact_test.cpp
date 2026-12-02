@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <utility>
+
+#include "voxel/mesher.hpp"
 
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
@@ -127,4 +130,61 @@ TEST(MeshContactTest, ModelElementAcceptsGeometryMeshDirectly)
 	EXPECT_EQ(b.collisionContactCount(), 1u);
 	a.bind(nullptr);
 	EXPECT_EQ(b.collisionContactCount(), 0u);
+}
+
+TEST(MeshContactTest, TransparentVoxelGeometryCanBePhysicallySolid)
+{
+	spk::Voxel::Shape::Builder shapeBuilder;
+	shapeBuilder.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
+	const auto shape = shapeBuilder.build();
+	spk::Voxel::Definition::SlotMapping mapping;
+	for (const auto &slot : shape.slots())
+	{
+		mapping.emplace(slot.name, spk::Voxel::Definition::Slot{"glass", 0.5f});
+	}
+	spk::Voxel::Definition::Registry::Builder registry;
+	registry.add(1, spk::Voxel::Definition(shape, std::move(mapping)));
+	spk::Voxel::Volume::Builder volume({1, 1, 1});
+	volume.set({0, 0, 0}, 1, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive);
+	const auto geometry = spk::Voxel::Mesher{}.bake(volume.build(), registry.build());
+	const auto surface = spk::Geometry::Mesh::optimizedFrom(geometry.transparentMesh(), [](const auto &vertex) {
+		return vertex.position;
+	});
+	ASSERT_GT(surface.indexCount(), 0u);
+	spk::EngineHeadless engine;
+	spk::Entity3D left("voxel"), right("sphere");
+	auto &mesh = left.addComponent<spk::MeshCollider>();
+	auto &sphere = right.addComponent<spk::SphereCollider>();
+	mesh.bind(surface);
+	sphere.setRadius(0.125f);
+	const auto bounds = surface.bounds();
+	const auto center = bounds.center();
+	right.transform().place(center);
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	EXPECT_EQ(mesh.aabbContactCount(), 1u);
+	EXPECT_EQ(mesh.collisionContactCount(), 0u);
+	right.transform().place({bounds.maximum.x, center.y, center.z});
+	EXPECT_EQ(mesh.collisionContactCount(), 1u);
+	EXPECT_EQ(sphere.collisionContactCount(), 1u);
+}
+
+TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
+{
+	spk::Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, 0, 0});
+	const auto b = builder.addVertex({1, 0, 0});
+	const auto c = builder.addVertex({2, 0, 0});
+	builder.addTriangle(a, b, c);
+	spk::EngineHeadless engine;
+	spk::Entity3D left("degenerate"), right("sphere");
+	auto &mesh = left.addComponent<spk::MeshCollider>();
+	auto &sphere = right.addComponent<spk::SphereCollider>();
+	mesh.bind(std::move(builder).build());
+	right.transform().place({1, 0, 0});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	EXPECT_EQ(mesh.aabbContactCount(), 1u);
+	EXPECT_EQ(mesh.collisionContactCount(), 0u);
+	EXPECT_EQ(sphere.collisionContactCount(), 0u);
 }

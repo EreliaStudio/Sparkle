@@ -277,7 +277,10 @@ namespace spk::MeshContact
 			const std::size_t count = direct ? tree.triangleCount() : data.nodes[index].count;
 			for (std::size_t i = first; i < first + count; ++i)
 			{
-				if (visitor(transform(tree.triangle(direct ? i : data.order[i]), matrix)))
+				const auto triangle = tree.triangle(direct ? i : data.order[i]);
+				const D a(triangle[0]), b(triangle[1]), c(triangle[2]);
+				const auto normal = (b - a).cross(c - a);
+				if (normal.dot(normal) != 0 && visitor(transform(triangle, matrix)))
 				{
 					return true;
 				}

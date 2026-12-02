@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include "collision/collider.hpp"
 
 namespace spk

@@ -14,7 +14,7 @@ namespace spk
 
 	void MeshCollider::bind(Geometry::Mesh mesh)
 	{
-		_mesh = MeshContact::prepare(std::move(mesh));
+		_mesh = mesh.indexCount() == 0 ? Geometry::Mesh{} : MeshContact::prepare(std::move(mesh));
 		_notifyEdition();
 	}
 
