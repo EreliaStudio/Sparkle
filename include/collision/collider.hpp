@@ -51,6 +51,8 @@ namespace spk
 
 		void attach(Entity *owner) override final;
 
+		// Empty geometry has no world bounds and is not indexed.
+		[[nodiscard]] virtual bool hasGeometry() const noexcept;
 		[[nodiscard]] const Geometry::AxisAlignedBox &boundingBox() const override final;
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);

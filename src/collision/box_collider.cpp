@@ -53,10 +53,6 @@ namespace spk
 	Geometry::AxisAlignedBox BoxCollider::_computeBoundingBox() const
 	{
 		const auto matrix = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
-		return PrimitiveBounds::worldBounds(matrix, _center, [&](std::size_t row) {
-			return std::abs(matrix[0][row]) * (static_cast<double>(_size.x) * 0.5) +
-				   std::abs(matrix[1][row]) * (static_cast<double>(_size.y) * 0.5) +
-				   std::abs(matrix[2][row]) * (static_cast<double>(_size.z) * 0.5);
-		});
+		return PrimitiveBounds::box(matrix, _center, _size);
 	}
 }

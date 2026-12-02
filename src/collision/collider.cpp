@@ -26,7 +26,7 @@ namespace spk
 		{
 			detachFromBVH();
 		}
-		if (newContext != nullptr && Component::owner() != nullptr)
+		if (newContext != nullptr && Component::owner() != nullptr && hasGeometry())
 		{
 			newContext->_collisionBVH.insert(*this);
 		}
@@ -140,6 +140,11 @@ namespace spk
 		}
 	}
 
+	bool Collider::hasGeometry() const noexcept
+	{
+		return true;
+	}
+
 	const Geometry::AxisAlignedBox &Collider::boundingBox() const
 	{
 		if (!_boundingBox.has_value())
@@ -161,7 +166,11 @@ namespace spk
 		{
 			// Invalid geometry is not a valid broad-phase candidate. A later
 			// valid edition restores automatic engine membership.
-			if (context() != nullptr && !context()->_collisionBVH.contains(*this))
+			if (!hasGeometry())
+			{
+				detachFromBVH();
+			}
+			else if (context() != nullptr && !context()->_collisionBVH.contains(*this))
 			{
 				detachFromBVH();
 				context()->_collisionBVH.insert(*this);
