@@ -33,6 +33,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -306,7 +307,7 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 		colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer));
 		engine.addEntity(body.entity.get());
 	}
-	ASSERT_EQ(engine.registeredColliderCount(), bodies.size());
+	ASSERT_EQ(spk::services(&engine)->colliders.lock()->count(), bodies.size());
 
 	ColliderPreviewRenderer renderer(engine);
 	std::vector<sparkle_test::FramebufferImage> frames;

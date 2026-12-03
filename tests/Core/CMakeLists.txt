@@ -59,6 +59,7 @@ string(JOIN ":" lifecycleCases
     "Model3DColliderTest.*"
     "RaycastIntegrationTest.*"
     "ShapeCastIntegrationTest.*"
+    "EngineServicesTest.*"
     "DiscreteContactRegressionTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")

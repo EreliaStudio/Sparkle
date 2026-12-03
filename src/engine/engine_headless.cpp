@@ -11,9 +11,10 @@
 namespace spk
 {
 	EngineHeadless::EngineHeadless() :
+		_colliderQueryService(new ColliderQueryService(_collisionBVH)),
 		_raycastService(new RaycastService(*this)),
 		_shapeCastService(new ShapeCastService(*this)),
-		_services(std::make_shared<const ServiceContainer>(ServiceContainer{_raycastService, _shapeCastService})),
+		_services(std::make_shared<const ServiceContainer>(ServiceContainer{_colliderQueryService, _raycastService, _shapeCastService})),
 		_root("EngineHeadless root")
 	{
 		_lightAdditionContract = Registry<Light::Contributor, EngineHeadless *>::instance().subscribeToAddition(
@@ -56,6 +57,7 @@ namespace spk
 		{
 			removeSystem(*systems().back());
 		}
+		_colliderQueryService->_index = nullptr;
 		_raycastService->_engine = nullptr;
 		_shapeCastService->_engine = nullptr;
 	}
@@ -97,50 +99,6 @@ namespace spk
 		unregisterSystem(system);
 	}
 
-	std::optional<RaycastHit> EngineHeadless::raycast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _raycastService->cast(ray, filter, excludedOwner);
-	}
-
-	bool EngineHeadless::raycastAny(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _raycastService->any(ray, filter, excludedOwner);
-	}
-
-	std::vector<RaycastHit> EngineHeadless::raycastAll(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _raycastService->all(ray, filter, excludedOwner);
-	}
-
-	ShapeCastReport EngineHeadless::shapeCastAll(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->all(shape, transform, displacement, filter, excludedOwner);
-	}
-
-	ShapeCastReport EngineHeadless::shapeCastAll(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->all(collider, displacement, filter, excludedOwner);
-	}
-
-	ShapeCastReport EngineHeadless::shapeCast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->cast(shape, transform, displacement, filter, excludedOwner);
-	}
-
-	ShapeCastReport EngineHeadless::shapeCast(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->cast(collider, displacement, filter, excludedOwner);
-	}
-
-	ShapeCastAnyResult EngineHeadless::shapeCastAny(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->any(shape, transform, displacement, filter, excludedOwner);
-	}
-
-	ShapeCastAnyResult EngineHeadless::shapeCastAny(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
-	{
-		return _shapeCastService->any(collider, displacement, filter, excludedOwner);
-	}
 
 	Entity &EngineHeadless::root() noexcept
 	{

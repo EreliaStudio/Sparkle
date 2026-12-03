@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "collision/collider.hpp"
@@ -38,6 +39,38 @@ namespace spk
 		Miss,
 		Hit,
 		Indeterminate
+	};
+
+	class ColliderQueryService final
+	{
+	private:
+		friend class EngineHeadless;
+		const Geometry::BVH *_index;
+		explicit ColliderQueryService(const Geometry::BVH &index) noexcept :
+			_index(&index)
+		{
+		}
+		[[nodiscard]] const Geometry::BVH &_requireIndex() const;
+
+	public:
+		ColliderQueryService(const ColliderQueryService &) = delete;
+		ColliderQueryService &operator=(const ColliderQueryService &) = delete;
+		[[nodiscard]] std::size_t count() const;
+
+		template <typename TVisitor>
+		bool query(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
+		{
+			return query(bounds, Geometry::BVH::Filter{}, std::forward<TVisitor>(visitor));
+		}
+
+		template <typename TVisitor>
+		bool query(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
+		{
+			return _requireIndex().query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
+				const auto &collider = static_cast<const Collider &>(leaf);
+				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
+			});
+		}
 	};
 
 	class RaycastService final

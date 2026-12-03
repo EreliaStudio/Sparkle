@@ -79,5 +79,4 @@ namespace spk
 		std::sort(result.begin(), result.end(), nearer);
 		return result;
 	}
-
 }

@@ -15,6 +15,7 @@ TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 	const auto a = spk::services(&first);
 	const auto b = spk::services(&second);
 	EXPECT_EQ(global, spk::services());
+	EXPECT_TRUE(global->colliders.expired());
 	EXPECT_TRUE(global->raycast.expired());
 	EXPECT_TRUE(global->shapeCast.expired());
 	EXPECT_EQ(a, spk::services(&first));
@@ -30,8 +31,10 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolatedAndExpire)
 	auto first = std::make_unique<spk::EngineHeadless>();
 	const auto a = spk::services(first.get());
 	const auto b = spk::services(&second);
+	auto colliders = a->colliders.lock();
 	auto raycast = a->raycast.lock();
 	auto shapeCast = a->shapeCast.lock();
+	ASSERT_TRUE(colliders);
 	ASSERT_TRUE(raycast);
 	ASSERT_TRUE(shapeCast);
 	EXPECT_NE(raycast, b->raycast.lock());
@@ -43,12 +46,17 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolatedAndExpire)
 	const spk::Geometry::Ray ray{{0, 0, 0}, {1, 0, 0}, 10};
 	const spk::CollisionGeometry::Sphere sphere{};
 	const auto identity = spk::Matrix4x4::identity();
+	EXPECT_EQ(colliders->count(), 1u);
+	EXPECT_EQ(b->colliders.lock()->count(), 0u);
 	EXPECT_TRUE(raycast->any(ray));
 	EXPECT_FALSE(b->raycast.lock()->any(ray));
 	EXPECT_EQ(shapeCast->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Hit);
 	EXPECT_EQ(b->shapeCast.lock()->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Miss);
 	EXPECT_THROW(static_cast<void>(b->shapeCast.lock()->cast(collider, {1, 0, 0})), std::invalid_argument);
 	first.reset();
+	EXPECT_THROW(static_cast<void>(colliders->count()), std::logic_error);
+	colliders.reset();
+	EXPECT_TRUE(a->colliders.expired());
 	EXPECT_THROW(static_cast<void>(raycast->cast(ray)), std::logic_error);
 	EXPECT_THROW(static_cast<void>(shapeCast->cast(sphere, identity, {10, 0, 0})), std::logic_error);
 	raycast.reset();

@@ -9,7 +9,7 @@ filters, and each snapshot owns its endpoint and color values.
 ```cpp
 auto &renderer = debugEntity.addComponent<spk::RayRenderer>();
 const spk::Geometry::Ray ray({0, 0, 5}, {0, 0, -1}, 10);
-const auto hit = engine.raycast(ray);
+const auto hit = spk::services(&engine)->raycast.lock()->cast(ray);
 renderer.bind(ray, hit ? hit->distance : ray.length());
 renderer.setColor(hit ? spk::RGB{1, 0, 0} : spk::RGB{0, 0.4f, 1});
 ```

@@ -9,6 +9,7 @@
 #include "engine/entity_attachment.hpp"
 #include "exception.hpp"
 #include "rendering/engine/engine.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -277,7 +278,7 @@ namespace spk
 		{
 			effective.layers = _layerMask;
 		}
-		return _engine->raycast(*ray, effective);
+		return spk::services(_engine)->raycast.lock()->cast(*ray, effective);
 	}
 
 	void EngineView::setCamera(CameraComponent3D *camera)

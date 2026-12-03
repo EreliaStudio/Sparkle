@@ -76,7 +76,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!_requireEngine().queryColliders(swept, filter, visitCandidate))
+			if (!_requireEngine()._colliderQueryService->query(swept, filter, visitCandidate))
 			{
 				return false;
 			}

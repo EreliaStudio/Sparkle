@@ -7,6 +7,7 @@
 
 #include "collision/collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -58,7 +59,7 @@ namespace
 		measure("registration", [&]() {
 			first.addEntity(&parent);
 		});
-		EXPECT_EQ(first.registeredColliderCount(), count);
+		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), count);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
@@ -66,8 +67,8 @@ namespace
 		measure("transfer", [&]() {
 			second.addEntity(&parent);
 		});
-		EXPECT_EQ(first.registeredColliderCount(), 0u);
-		EXPECT_EQ(second.registeredColliderCount(), count);
+		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), count);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
@@ -75,7 +76,7 @@ namespace
 		measure("removal", [&]() {
 			second.removeEntity(&parent);
 		});
-		EXPECT_EQ(second.registeredColliderCount(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), 0u);
