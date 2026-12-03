@@ -1351,17 +1351,17 @@ namespace spk::ShapeCasting
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &triangle) {
 				auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
-			if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
-			{
-				if (hit.status == Status::NonConvergent)
+				if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
 				{
-					const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
-					if (fallback)
+					if (hit.status == Status::NonConvergent)
 					{
-						hit = *fallback;
+						const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
+						if (fallback)
+						{
+							hit = *fallback;
+						}
 					}
 				}
-			}
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
