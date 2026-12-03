@@ -3,6 +3,10 @@
 #include <chrono>
 #include <cmath>
 #include <numbers>
+#include <string>
+#include <utility>
+
+#include "collision/mesh_collider.hpp"
 
 #include "collision/box_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -117,6 +121,83 @@ namespace
 		EXPECT_EQ(a.hits.front().geometry.time, b.hits.front().geometry.time);
 	}
 
+	TEST(AngularShapeCastIntegrationTest, CombinedOrbitAndTranslationMatchIndependentDistance)
+	{
+		EngineHeadless engine;
+		Entity3D source("orbit"), target("target");
+		auto &moving = source.addComponent<SphereCollider>();
+		target.addComponent<SphereCollider>();
+		source.transform().place({2, 0, 0});
+		target.transform().place({0, 2, 1});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const Motion motion{.translation = {0, 0, 2}, .rotation = {0, 0, Pi}};
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		double lo = 0, hi = 0.5;
+		for (int i = 0; i < 64; ++i)
+		{
+			const double t = (lo + hi) * 0.5;
+			const double dz = 2 * t - 1;
+			const double squared = 8 - 8 * std::sin(Pi * t) + dz * dz;
+			if (squared > 1)
+			{
+				lo = t;
+			}
+			else
+			{
+				hi = t;
+			}
+		}
+		const double time = report.hits.front().geometry.time;
+		EXPECT_NEAR(time, hi, 1e-6);
+		EXPECT_NEAR(report.hits.front().geometry.translation.z, 2 * hi, 1e-6);
+		const auto pose = transformAt(source.transform().modelMatrix(), motion, time);
+		EXPECT_NEAR(pose[3][0], 2 * std::cos(Pi * hi), 1e-6);
+		EXPECT_NEAR(pose[3][1], 2 * std::sin(Pi * hi), 1e-6);
+		EXPECT_NEAR(pose[3][2], 2 * hi, 1e-6);
+	}
+
+	TEST(AngularShapeCastIntegrationTest, RotatingSphereAgainstTriangleSurface)
+	{
+		EngineHeadless engine;
+		Entity3D source("orbit"), target("surface");
+		auto &moving = source.addComponent<SphereCollider>();
+		auto &surface = target.addComponent<MeshCollider>();
+		Geometry::Mesh::Builder builder;
+		const auto a = builder.addVertex({-4, 1.5f, -4});
+		const auto b = builder.addVertex({4, 1.5f, -4});
+		const auto c = builder.addVertex({0, 1.5f, 4});
+		builder.addTriangle(a, b, c);
+		surface.bind(std::move(builder).build());
+		source.transform().place({2, 0, 0});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, Motion{.rotation = {0, 0, Pi}});
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		EXPECT_NEAR(report.hits.front().geometry.time, 1.0 / 6, 1e-6);
+	}
+
+	TEST(AngularShapeCastIntegrationTest, InitialOverlapAndStationaryQuery)
+	{
+		EngineHeadless engine;
+		Entity3D source("source"), target("target");
+		auto &moving = source.addComponent<SphereCollider>();
+		target.addComponent<SphereCollider>();
+		target.transform().place({0.5f, 0, 0});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, Motion{.rotation = {0, Pi, 0}});
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		EXPECT_EQ(report.hits.front().geometry.status, Status::InitialOverlap);
+		EXPECT_EQ(report.hits.front().geometry.time, 0);
+		ASSERT_TRUE(report.hits.front().geometry.penetrationDepth);
+		EXPECT_NEAR(*report.hits.front().geometry.penetrationDepth, 0.5, 1e-6);
+	}
+
 	TEST(AngularShapeCastBenchmark, EngineQueries)
 	{
 		EngineHeadless engine;
@@ -138,7 +219,7 @@ namespace
 				hits += services->shapeCast->anyMotion(moving, motion) == ShapeCastAnyResult::Hit ? 1 : 0;
 			}
 			const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-			RecordProperty(motion.translation == Point{} ? "angular_ms_per_query" : "combined_ms_per_query", milliseconds / Count);
+			RecordProperty(motion.translation == Point{} ? "angular_ms_per_query" : "combined_ms_per_query", std::to_string(milliseconds / Count));
 			EXPECT_EQ(hits, Count);
 		}
 	}
