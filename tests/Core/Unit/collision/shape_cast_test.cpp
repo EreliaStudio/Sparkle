@@ -109,6 +109,45 @@ namespace
 		EXPECT_NEAR(hit.normal->x, 1, 1e-9);
 	}
 
+	TEST(ShapeCastTest, ShearedBoxPenetration)
+	{
+		auto shear = Matrix4x4::identity();
+		shear[1][0] = 0.5f;
+		const CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+		const auto overlap = cast(a, shear, b, shear, {});
+		ASSERT_EQ(overlap.status, Status::InitialOverlap);
+		ASSERT_TRUE(overlap.penetrationDepth);
+		ASSERT_TRUE(overlap.normal);
+		EXPECT_NEAR(*overlap.penetrationDepth, 0.5 / std::sqrt(1.25), 1e-6);
+		EXPECT_NEAR(overlap.normal->x, -1 / std::sqrt(1.25), 1e-6);
+		EXPECT_NEAR(overlap.normal->y, 0.5 / std::sqrt(1.25), 1e-6);
+	}
+
+	TEST(ShapeCastTest, PenetrationAcrossScales)
+	{
+		const auto identity = Matrix4x4::identity();
+		for (const float scale : {0.001f, 1.0f, 1000.0f})
+		{
+			SCOPED_TRACE(scale);
+			const CollisionGeometry::Box a{{}, {2 * scale, 2 * scale, 2 * scale}}, b{{1.5f * scale, 0, 0}, {2 * scale, 2 * scale, 2 * scale}};
+			const auto hit = cast(a, identity, b, identity, {});
+			ASSERT_EQ(hit.status, Status::InitialOverlap);
+			ASSERT_TRUE(hit.penetrationDepth);
+			EXPECT_NEAR(*hit.penetrationDepth, 0.5 * scale, 1e-6 * (std::max)(1.0f, scale));
+		}
+	}
+
+	TEST(ShapeCastTest, DegeneratePointAndPlane)
+	{
+		const auto identity = Matrix4x4::identity();
+		const CollisionGeometry::Sphere point{{}, 0};
+		const CollisionGeometry::Box plane{{}, {0, 2, 2}};
+		const auto hit = cast(point, Matrix4x4::translation(-1, 0, 0), plane, identity, {2, 0, 0});
+		ASSERT_EQ(hit.status, Status::Impact);
+		EXPECT_NEAR(hit.time, 0.5, 1e-9);
+		EXPECT_EQ(cast(point, Matrix4x4::translation(-1, 2, 0), plane, identity, {2, 0, 0}).status, Status::Miss);
+	}
+
 	TEST(ShapeCastTest, EngineQueriesDoNotChangeContactState)
 	{
 		EngineHeadless engine;

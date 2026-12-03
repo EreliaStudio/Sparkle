@@ -12,7 +12,7 @@ namespace spk::ShapeCasting
 	inline constexpr double DistanceTolerance = 1e-10;
 
 	template <typename A, typename B>
-	Distance convexDistance(const A &a, const B &b, const Point &translation)
+	Distance convexDistance(const A &a, const B &b, const Point &translation, Penetration::Seed *seed = nullptr)
 	{
 		using ConvexContact::times;
 		std::array<Point, 4> simplex{};
@@ -25,11 +25,12 @@ namespace spk::ShapeCasting
 		std::size_t count = 1;
 		Point closest = simplex[0];
 		Witness witness = witnesses[0];
+		Point previousNormal{};
 		Distance result;
 		for (int iteration = 0; iteration < 128; ++iteration)
 		{
 			const double upper = closest.length();
-			result = {0, upper, witness, {}, false};
+			result = {0, upper, witness, previousNormal, false};
 			if (!std::isfinite(upper))
 			{
 				return result;
@@ -37,10 +38,16 @@ namespace spk::ShapeCasting
 			if (upper <= DistanceTolerance)
 			{
 				result.converged = true;
+				if (seed != nullptr)
+				{
+					seed->vertices = witnesses;
+					seed->count = count;
+				}
 				return result;
 			}
 			const Point normal = times(closest, 1 / upper);
 			result.separatingNormal = normal;
+			previousNormal = normal;
 			const Witness next = support(-normal);
 			const Point difference = next.moving - next.obstacle;
 			const double lower = (std::max)(0.0, difference.dot(normal));
@@ -90,7 +97,8 @@ namespace spk::ShapeCasting
 		for (int iteration = 0; iteration < 128; ++iteration)
 		{
 			const auto translation = times(displacement, time);
-			const auto separation = convexDistance(a, b, translation);
+			Penetration::Seed seed;
+			const auto separation = convexDistance(a, b, translation, time == 0 && !surface ? &seed : nullptr);
 			if (std::isfinite(separation.upper) && separation.upper <= ContactTolerance)
 			{
 				result.status = time == 0 ? Status::InitialContact : Status::Impact;
@@ -99,7 +107,7 @@ namespace spk::ShapeCasting
 				result.distance = displacement.length() * time;
 				if (time == 0 && !surface)
 				{
-					return Penetration::solve(a, b, separation.witness, separation.separatingNormal);
+					return Penetration::solve(a, b, separation.witness, separation.separatingNormal, seed);
 				}
 				result.witness = separation.witness;
 				result.normal = lastNormal;

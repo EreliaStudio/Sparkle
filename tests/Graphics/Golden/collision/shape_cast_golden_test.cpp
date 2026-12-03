@@ -9,6 +9,7 @@
 
 #include "collision/box_collider.hpp"
 #include "collision/mesh_collider.hpp"
+#include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
 #include "primitive3d/mesh.hpp"
@@ -21,6 +22,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 
 namespace
 {
@@ -43,6 +45,7 @@ namespace
 		Engine _engine;
 		Entity3D _observer{"shape cast observer"};
 		Entity3D _preview{"shape cast preview"};
+		std::unique_ptr<Model3D::ObjectHeadless> _model;
 		std::vector<Body> _bodies;
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
@@ -113,6 +116,49 @@ namespace
 				return vertex.position;
 			}));
 			add(std::move(entity), collider, geometry);
+		}
+
+		void voxelOpening()
+		{
+			const auto geometry = sparkle_test::shape_cast::voxelOpening();
+			auto entity = std::make_unique<Entity3D>("voxel opening");
+			entity->transform().place({-0.5f, -2, -0.5f});
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(geometry.depthMesh());
+			Mesh3D::Builder visual;
+			for (const auto &vertex : geometry.opaqueMesh().vertices())
+			{
+				(void)visual.addVertex({vertex.position, vertex.normal});
+			}
+			visual.addIndices(geometry.opaqueMesh().indices());
+			add(std::move(entity), collider, std::move(visual).build());
+		}
+
+		void articulated()
+		{
+			Model3D::Blueprint::Builder builder;
+			auto &root = builder.setRoot<Model3D::Blueprint::Element>("torso");
+			root.addCollisionGeometry(CollisionGeometry::Box{{}, {0.5f, 2, 0.5f}});
+			root.addAttachmentPoint("joint", {});
+			auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
+			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
+			_model = std::make_unique<Model3D::ObjectHeadless>(builder.build());
+			_model->attachment("torso", "joint").setRotation(Vector3{0, 0, 90});
+			auto entity = std::make_unique<Entity3D>("articulated obstacle");
+			auto &collider = entity->addComponent<Model3DCollider>();
+			collider.bind(_model.get());
+			Mesh3D::Builder visual;
+			const auto append = [&](const Mesh3D &mesh) {
+				const auto vertices = mesh.vertices();
+				const auto indices = mesh.indices();
+				for (std::size_t i = 0; i < indices.size(); i += 3)
+				{
+					visual.addShape(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]);
+				}
+			};
+			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
+			append(Primitive3D::boxMesh({1, 0, 0}, {1, 0.4f, 0.4f}));
+			add(std::move(entity), collider, std::move(visual).build());
 		}
 
 		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
@@ -288,4 +334,35 @@ TEST(ShapeCastGoldenTest, UnobstructedMotion)
 	Scene scene;
 	scene.box({0, 0, 3}, {1, 1, 1});
 	sweep(scene, "UnobstructedMotion", CollisionGeometry::Sphere{}, {8, 0, 0}, false);
+}
+
+TEST(ShapeCastGoldenTest, Grazing)
+{
+	Scene scene;
+	scene.box({}, {1, 1, 1});
+	const CollisionGeometry::Sphere sphere{};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = 1.25f - step * 0.03125f;
+		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), height <= 1);
+		frames.push_back(scene.capture());
+	}
+	compare("Grazing", frames);
+}
+
+TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
+{
+	Scene scene;
+	scene.voxelOpening();
+	sweep(scene, "VoxelTerrainOpening", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
+}
+
+TEST(ShapeCastGoldenTest, ArticulatedModel)
+{
+	Scene scene;
+	scene.articulated();
+	sweep(scene, "ArticulatedModel", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0}, true, true);
 }

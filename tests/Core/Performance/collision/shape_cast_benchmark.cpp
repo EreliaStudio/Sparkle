@@ -62,8 +62,14 @@ namespace
 					checksum += report.hits.size();
 				}
 			}
-			std::cout << "[Shape cast scene] leaves=" << count << " dense=" << dense << " mode=" << mode << " construction_us=" << construction << " query_us=" << micros(queryStart) / queries << " checksum=" << checksum << '\n';
+			const double query = micros(queryStart) / queries;
+			std::cout << "[Shape cast scene] leaves=" << count << " dense=" << dense << " mode=" << mode << " construction_us=" << construction << " query_us=" << query << " checksum=" << checksum << '\n';
 			EXPECT_EQ(checksum, static_cast<std::size_t>(queries) * (dense && mode == 2 ? count : 1));
+#ifdef NDEBUG
+			// Provisional CI regression ceilings, with headroom for runner variance.
+			const double budget = !dense ? 25 : (mode == 2 ? 10000 : (mode == 0 ? 2000 : 25));
+			EXPECT_LT(query, budget);
+#endif
 		}
 	}
 }
@@ -115,6 +121,25 @@ TEST(ShapeCastBenchmark, TriangleMeshScaling)
 			ASSERT_EQ(hit.hits.size(), 1u);
 			EXPECT_NEAR(hit.hits[0].geometry.distance, 4.9, 1e-5);
 		}
-		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " query_us=" << micros(queryStart) / 200 << '\n';
+		const double query = micros(queryStart) / 200;
+		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " query_us=" << query << '\n';
+#ifdef NDEBUG
+		EXPECT_LT(query, 1500);
+#endif
 	}
+}
+
+TEST(ShapeCastBenchmark, ConvexPenetration)
+{
+	const spk::CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+	const auto identity = spk::Matrix4x4::identity();
+	const auto start = Clock::now();
+	for (int i = 0; i < 1000; ++i)
+	{
+		const auto result = spk::ShapeCasting::cast(a, identity, b, identity, {});
+		ASSERT_EQ(result.status, spk::ShapeCasting::Status::InitialOverlap);
+		ASSERT_TRUE(result.penetrationDepth);
+		EXPECT_NEAR(*result.penetrationDepth, 0.5, 1e-6);
+	}
+	std::cout << "[Shape cast EPA] query_us=" << micros(start) / 1000 << '\n';
 }

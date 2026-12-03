@@ -8,6 +8,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 
 namespace
 {
@@ -102,6 +103,41 @@ namespace
 		EXPECT_EQ(hit.hits[0].participant.elementName, "arm");
 		EXPECT_EQ(hit.hits[0].participant.collider, &collider);
 		EXPECT_NEAR(hit.hits[0].geometry.distance, 2.7, 1e-5);
+	}
+
+	TEST(ShapeCastIntegrationTest, BakedVoxelDepthMeshPreservesOpening)
+	{
+		const auto voxel = sparkle_test::shape_cast::voxelOpening();
+		ASSERT_FALSE(voxel.depthMesh().empty());
+		EngineHeadless engine;
+		Entity3D terrain("voxel terrain");
+		auto &collider = terrain.addComponent<MeshCollider>();
+		collider.bind(voxel.depthMesh());
+		engine.addEntity(&terrain);
+		const CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
+		const auto hit = engine.shapeCast(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0});
+		ASSERT_TRUE(hit.unresolved.empty());
+		ASSERT_EQ(hit.hits.size(), 1u);
+		EXPECT_EQ(hit.hits.front().participant.collider, &collider);
+		EXPECT_NEAR(hit.hits.front().geometry.distance, 2.75, 1e-6);
+		EXPECT_EQ(engine.shapeCastAny(box, Matrix4x4::translation(-3, 2, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
+		terrain.transform().move({0, 3, 0});
+		EXPECT_EQ(engine.shapeCastAny(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(ShapeCastIntegrationTest, CoplanarMeshSweepAndOpening)
+	{
+		Geometry::Mesh::Builder builder;
+		const auto a = builder.addVertex({0, 0, 0});
+		const auto b = builder.addVertex({1, 0, 0});
+		const auto c = builder.addVertex({0, 1, 0});
+		builder.addTriangle(a, b, c);
+		const auto triangle = std::move(builder).build();
+		const auto identity = Matrix4x4::identity();
+		const auto hit = cast(triangle, Matrix4x4::translation(-3, 0, 0), triangle, identity, {4, 0, 0});
+		ASSERT_EQ(hit.status, Status::Impact);
+		EXPECT_NEAR(hit.time, 0.5, 1e-9);
+		EXPECT_EQ(cast(triangle, Matrix4x4::translation(-3, 2, 0), triangle, identity, {4, 0, 0}).status, Status::Miss);
 	}
 
 	TEST(ShapeCastIntegrationTest, SeededSphereTimesMatchIndependentCrossSection)

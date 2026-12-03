@@ -11,6 +11,12 @@ namespace spk::ShapeCasting
 	{
 		inline constexpr double Tolerance = 1e-7;
 
+		struct Seed
+		{
+			std::array<Witness, 4> vertices{};
+			std::size_t count = 0;
+		};
+
 		struct Vertex
 		{
 			Witness witness;
@@ -62,16 +68,30 @@ namespace spk::ShapeCasting
 		}
 
 		template <typename A, typename B>
-		Result solve(const A &a, const B &b, const Witness &contact, const Point &hint)
+		Result solve(const A &a, const B &b, const Witness &contact, const Point &hint, const Seed &seed)
 		{
 			using ConvexContact::times;
 			Result result{.status = Status::NonConvergent};
 			std::vector<Vertex> samples;
-			samples.reserve(28);
+			samples.reserve(64);
 			const auto support = [&](const Point &direction) {
 				const Witness witness{a(direction), b(-direction)};
 				return Vertex{witness, witness.moving - witness.obstacle};
 			};
+			const auto add = [&](const Vertex &vertex) {
+				const auto equal = [&](const Vertex &existing) {
+					return existing.point == vertex.point;
+				};
+				if (std::none_of(samples.begin(), samples.end(), equal))
+				{
+					samples.push_back(vertex);
+				}
+			};
+			for (std::size_t i = 0; i < seed.count; ++i)
+			{
+				const auto &witness = seed.vertices[i];
+				add({witness, witness.moving - witness.obstacle});
+			}
 			const auto sample = [&](const Point &direction) {
 				const double length = direction.length();
 				if (length == 0)
@@ -88,17 +108,38 @@ namespace spk::ShapeCasting
 					result.penetrationDepth = 0;
 					return true;
 				}
-				if (std::none_of(samples.begin(), samples.end(), [&](const Vertex &existing) {
-						return existing.point == vertex.point;
-					}))
-				{
-					samples.push_back(vertex);
-				}
+				add(vertex);
 				return false;
 			};
 			if (sample(hint) || sample(-hint))
 			{
 				return result;
+			}
+			// A nearly touching affine shape can have an oblique support
+			// plane not represented by the fixed world-axis sample set.
+			for (std::size_t i = 0; i < seed.count; ++i)
+			{
+				for (std::size_t j = i + 1; j < seed.count; ++j)
+				{
+					const Point edge = (seed.vertices[j].moving - seed.vertices[j].obstacle) - (seed.vertices[i].moving - seed.vertices[i].obstacle);
+					for (const Point &axis : std::array<Point, 3>{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}})
+					{
+						const Point normal = edge.cross(axis);
+						if (sample(normal) || sample(-normal))
+						{
+							return result;
+						}
+					}
+					for (std::size_t k = j + 1; k < seed.count; ++k)
+					{
+						const Point other = (seed.vertices[k].moving - seed.vertices[k].obstacle) - (seed.vertices[i].moving - seed.vertices[i].obstacle);
+						const Point normal = edge.cross(other);
+						if (sample(normal) || sample(-normal))
+						{
+							return result;
+						}
+					}
+				}
 			}
 			for (int x = -1; x <= 1; ++x)
 			{
