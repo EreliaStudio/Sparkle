@@ -13,11 +13,12 @@
 #include <vector>
 
 #include "collision/collider.hpp"
-#include "collision/shape_cast.hpp"
 #include "engine/entity.hpp"
+#include "engine/spatial_query_services.hpp"
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -27,38 +28,6 @@ namespace spk
 	}
 	struct UpdateContext;
 
-	// One nearest surface hit per collision geometry. The collider pointer is
-	// borrowed until the next ECS edit; IDs are snapshots.
-	struct RaycastHit
-	{
-		CollisionParticipant participant;
-		Vector3 point;
-		Vector3 normal;
-		double distance;
-	};
-
-	struct ShapeCastHit
-	{
-		CollisionParticipant moving;
-		CollisionParticipant participant;
-		ShapeCasting::Result geometry;
-	};
-
-	struct ShapeCastReport
-	{
-		std::vector<ShapeCastHit> hits;
-		std::vector<ShapeCastHit> unresolved;
-	};
-
-	// Any queries expose only the existence result, not a traversal-dependent
-	// participant. An unresolved query is never reported as a definite miss.
-	enum class ShapeCastAnyResult
-	{
-		Miss,
-		Hit,
-		Indeterminate
-	};
-
 	class EngineHeadless : public SystemCollection
 	{
 	private:
@@ -66,13 +35,15 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
+		friend class RaycastService;
+		friend class ShapeCastService;
+		friend Services services(const EngineHeadless *engine);
 
-		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
-
-		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
-
-		// Outlives the root and its attachments during destruction.
 		Geometry::BVH _collisionBVH;
+		ColliderQueryService _colliderQueryService;
+		RaycastService _raycastService;
+		ShapeCastService _shapeCastService;
+		const Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
@@ -109,44 +80,6 @@ namespace spk
 		}
 
 		void removeSystem(System &system);
-
-		// Includes inactive colliders. Queries expose only effectively active ones.
-		[[nodiscard]] std::size_t registeredColliderCount() const noexcept
-		{
-			return _collisionBVH.size();
-		}
-
-		// Broad-phase candidates only, in unspecified order. Return false to
-		// stop traversal; the result reports completion, not a collision.
-		// Query only after originating ECS edits complete. Visitors must not
-		// mutate the spatial index. External synchronization is required.
-		template <typename TVisitor>
-		bool queryColliders(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
-		{
-			return queryColliders(bounds, Geometry::BVH::Filter{}, std::forward<TVisitor>(visitor));
-		}
-
-		template <typename TVisitor>
-		bool queryColliders(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
-		{
-			return _collisionBVH.query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
-				const auto &collider = static_cast<const Collider &>(leaf);
-				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
-			});
-		}
-
-		[[nodiscard]] std::optional<RaycastHit> raycast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] bool raycastAny(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] std::vector<RaycastHit> raycastAll(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-
-		// Reports unresolved candidates separately; an empty hits vector is not
-		// a proven miss when unresolved is nonempty. One impact per shape pair.
-		[[nodiscard]] ShapeCastReport shapeCastAll(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastReport shapeCastAll(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastReport shapeCast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastReport shapeCast(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastAnyResult shapeCastAny(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] ShapeCastAnyResult shapeCastAny(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 
 		[[nodiscard]] Entity &root() noexcept;
 		[[nodiscard]] const Entity &root() const noexcept;

@@ -20,6 +20,7 @@
 #include "geometry/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -456,6 +457,7 @@ namespace
 TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 {
 	spk::EngineHeadless engine;
+	const auto collidersService = spk::services(&engine)->colliders;
 	spk::Entity3D parent("parent");
 	constexpr std::size_t count = 512;
 	std::vector<std::unique_ptr<spk::Entity3D>> entities;
@@ -470,13 +472,13 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 		Tracking tracking;
 		engine.addEntity(&parent);
 	}
-	EXPECT_EQ(engine.registeredColliderCount(), count);
+	EXPECT_EQ(collidersService->count(), count);
 	// Report ECS, contact and BVH memory together without fixed usage ceilings.
 	std::cout << "[Collider lifecycle memory] registration | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 	std::size_t hits = 0;
 	{
 		Tracking tracking;
-		engine.queryColliders({{0, 0, 0}, {1, 1, 1}}, [&](const spk::Collider &) {
+		collidersService->query({{0, 0, 0}, {1, 1, 1}}, [&](const spk::Collider &) {
 			++hits;
 			return true;
 		});
@@ -487,7 +489,7 @@ TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 		Tracking tracking;
 		engine.removeEntity(&parent);
 	}
-	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_EQ(collidersService->count(), 0u);
 	std::cout << "[Collider lifecycle memory] removal | allocations=" << counters.allocations << " | peak=" << counters.peak << '\n';
 }
 
@@ -553,6 +555,7 @@ TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 {
 	spk::EngineHeadless engine;
+	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D target("target");
 	target.addComponent<spk::BoxCollider>();
 	target.transform().place({5, 0, 0});
@@ -569,15 +572,15 @@ TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 			{
 				if (mode == 0)
 				{
-					checksum += engine.shapeCast(sphere, identity, motion).hits.size();
+					checksum += shapeCastService->cast(sphere, identity, motion).hits.size();
 				}
 				else if (mode == 1)
 				{
-					checksum += engine.shapeCastAll(sphere, identity, motion).hits.size();
+					checksum += shapeCastService->all(sphere, identity, motion).hits.size();
 				}
 				else
 				{
-					checksum += engine.shapeCastAny(sphere, identity, motion) == spk::ShapeCastAnyResult::Hit;
+					checksum += shapeCastService->any(sphere, identity, motion) == spk::ShapeCastAnyResult::Hit;
 				}
 			}
 		};
@@ -617,6 +620,7 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 		builder.addTriangle(a, b, c);
 	}
 	spk::EngineHeadless engine;
+	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D entity("mesh");
 	entity.addComponent<spk::MeshCollider>().bind(std::move(builder).build());
 	engine.addEntity(&entity);
@@ -626,7 +630,7 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 		for (int i = 0; i < 1000; ++i)
 		{
 			const spk::CollisionGeometry::Sphere sphere{{3.0f * (i % 256) + 0.25f, 0.25f, 0}, 0.1f};
-			hits += engine.shapeCast(sphere, spk::Matrix4x4::identity(), {0, 0, -10}).hits.size();
+			hits += shapeCastService->cast(sphere, spk::Matrix4x4::identity(), {0, 0, -10}).hits.size();
 		}
 	};
 	phase("prepared_mesh_query", 256, 1, 1000, query);

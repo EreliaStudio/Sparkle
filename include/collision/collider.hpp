@@ -20,6 +20,8 @@ namespace spk
 {
 	class Collider;
 	class EngineHeadless;
+	class RaycastService;
+	class ShapeCastService;
 
 	// IDs and names are snapshots, valid even after an element is detached.
 	// Collider pointers are borrowed for the duration of a callback only;
@@ -89,6 +91,8 @@ namespace spk
 
 	private:
 		friend class EngineHeadless;
+		friend class RaycastService;
+		friend class ShapeCastService;
 
 		enum class ContactEvent
 		{

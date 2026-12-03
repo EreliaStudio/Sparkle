@@ -5,6 +5,15 @@
 
 namespace spk
 {
+	void ShapeCastService::_validateContext(const Collider &collider) const
+	{
+		const auto &engine = _engine;
+		if (collider.context() != nullptr && collider.context() != &engine)
+		{
+			throw std::invalid_argument("Collider belongs to a different engine");
+		}
+	}
+
 	namespace
 	{
 		bool nearer(const ShapeCastHit &a, const ShapeCastHit &b)
@@ -31,7 +40,7 @@ namespace spk
 		}
 	}
 
-	bool EngineHeadless::_visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const
+	bool ShapeCastService::_visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const
 	{
 		std::vector<Collider::ContactShape> obstacles;
 		for (const auto &source : moving)
@@ -58,7 +67,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!queryColliders(swept, filter, visitCandidate))
+			if (!_engine._colliderQueryService.query(swept, filter, visitCandidate))
 			{
 				return false;
 			}
@@ -66,7 +75,7 @@ namespace spk
 		return true;
 	}
 
-	ShapeCastReport EngineHeadless::shapeCastAll(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::all(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
@@ -77,8 +86,9 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport EngineHeadless::shapeCastAll(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::all(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
+		_validateContext(collider);
 		ShapeCastReport report;
 		std::vector<Collider::ContactShape> shapes;
 		if (collider.hasGeometry())
@@ -93,7 +103,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport EngineHeadless::shapeCast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		double maximumTime = 1;
@@ -113,8 +123,9 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport EngineHeadless::shapeCast(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::cast(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
+		_validateContext(collider);
 		ShapeCastReport report;
 		std::vector<Collider::ContactShape> shapes;
 		if (collider.hasGeometry())
@@ -138,7 +149,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastAnyResult EngineHeadless::shapeCastAny(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastAnyResult ShapeCastService::any(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		auto result = ShapeCastAnyResult::Miss;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
@@ -148,8 +159,9 @@ namespace spk
 		return result;
 	}
 
-	ShapeCastAnyResult EngineHeadless::shapeCastAny(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastAnyResult ShapeCastService::any(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
+		_validateContext(collider);
 		std::vector<Collider::ContactShape> shapes;
 		if (collider.hasGeometry())
 		{

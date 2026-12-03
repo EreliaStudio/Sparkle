@@ -9,6 +9,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -31,7 +32,7 @@ namespace
 		engine.addEntity(&first);
 		const CollisionGeometry::Sphere sphere{};
 		const auto identity = Matrix4x4::identity();
-		const auto all = engine.shapeCastAll(sphere, identity, {10, 0, 0});
+		const auto all = spk::services(&engine)->shapeCast->all(sphere, identity, {10, 0, 0});
 		ASSERT_TRUE(all.unresolved.empty());
 		ASSERT_EQ(all.hits.size(), 2u);
 		EXPECT_EQ(all.hits[0].participant.collider, &a);
@@ -39,25 +40,25 @@ namespace
 		Geometry::BVH::Filter filter;
 		filter.layers = second.layerMask();
 		filter.tags = second.tagMask();
-		const auto filtered = engine.shapeCast(sphere, identity, {10, 0, 0}, filter);
+		const auto filtered = spk::services(&engine)->shapeCast->cast(sphere, identity, {10, 0, 0}, filter);
 		ASSERT_TRUE(filtered.unresolved.empty());
 		ASSERT_EQ(filtered.hits.size(), 1u);
 		EXPECT_EQ(filtered.hits.front().participant.collider, &b);
 		first.addLayer("cast-second");
-		const auto expanded = engine.shapeCast(sphere, identity, {10, 0, 0}, filter);
+		const auto expanded = spk::services(&engine)->shapeCast->cast(sphere, identity, {10, 0, 0}, filter);
 		ASSERT_TRUE(expanded.unresolved.empty());
 		ASSERT_EQ(expanded.hits.size(), 1u);
 		EXPECT_EQ(expanded.hits.front().participant.collider, &a);
-		const auto excluded = engine.shapeCast(sphere, identity, {10, 0, 0}, filter, &first);
+		const auto excluded = spk::services(&engine)->shapeCast->cast(sphere, identity, {10, 0, 0}, filter, &first);
 		ASSERT_TRUE(excluded.unresolved.empty());
 		ASSERT_EQ(excluded.hits.size(), 1u);
 		EXPECT_EQ(excluded.hits.front().participant.collider, &b);
 		second.deactivate();
 		first.removeTag("cast-target");
-		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
 		first.addTag("cast-target");
 		first.transform().place({5, 5, 0});
-		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
 	}
 
 	TEST(ShapeCastIntegrationTest, MeshSurfaceAndReverseFrame)
@@ -104,9 +105,9 @@ namespace
 		engine.addEntity(&entity);
 		const CollisionGeometry::Sphere sphere{{1, 0, 3}, 0.1f};
 		const auto identity = Matrix4x4::identity();
-		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {0, 0, -6}), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(sphere, identity, {0, 0, -6}), ShapeCastAnyResult::Miss);
 		model.attachment("root", "joint").setRotation(Vector3{0, 0, 90});
-		const auto hit = engine.shapeCast(sphere, identity, {0, 0, -6});
+		const auto hit = spk::services(&engine)->shapeCast->cast(sphere, identity, {0, 0, -6});
 		ASSERT_TRUE(hit.unresolved.empty());
 		ASSERT_EQ(hit.hits.size(), 1u);
 		EXPECT_EQ(hit.hits[0].participant.elementName, "arm");
@@ -124,14 +125,14 @@ namespace
 		collider.bind(voxel.depthMesh());
 		engine.addEntity(&terrain);
 		const CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
-		const auto hit = engine.shapeCast(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0});
+		const auto hit = spk::services(&engine)->shapeCast->cast(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0});
 		ASSERT_TRUE(hit.unresolved.empty());
 		ASSERT_EQ(hit.hits.size(), 1u);
 		EXPECT_EQ(hit.hits.front().participant.collider, &collider);
 		EXPECT_NEAR(hit.hits.front().geometry.distance, 2.75, 1e-6);
-		EXPECT_EQ(engine.shapeCastAny(box, Matrix4x4::translation(-3, 2, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(box, Matrix4x4::translation(-3, 2, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
 		terrain.transform().move({0, 3, 0});
-		EXPECT_EQ(engine.shapeCastAny(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(box, Matrix4x4::translation(-3, 0.5f, 0.5f), {6, 0, 0}), ShapeCastAnyResult::Miss);
 	}
 
 	TEST(ShapeCastIntegrationTest, CoplanarMeshSweepAndOpening)
@@ -227,17 +228,17 @@ namespace
 		target.transform().place({4, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
-		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
 		model.attachment("root", "joint").setRotation(Vector3{0, 0, 90});
-		const auto hit = engine.shapeCastAll(moving, {6, 0, 0});
+		const auto hit = spk::services(&engine)->shapeCast->all(moving, {6, 0, 0});
 		ASSERT_TRUE(hit.unresolved.empty());
 		ASSERT_EQ(hit.hits.size(), 1u);
 		EXPECT_EQ(hit.hits.front().moving.collider, &moving);
 		EXPECT_EQ(hit.hits.front().moving.elementName, "arm");
 		EXPECT_EQ(hit.hits.front().participant.collider, &obstacle);
 		EXPECT_NEAR(hit.hits.front().geometry.distance, 2.3, 1e-5);
-		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Hit);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(moving, {6, 0, 0}), ShapeCastAnyResult::Hit);
 		target.deactivate();
-		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
 	}
 }

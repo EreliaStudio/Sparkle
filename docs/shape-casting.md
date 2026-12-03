@@ -13,10 +13,10 @@ Shape casting is a read-only translational continuous query over a fixed world a
 ## API
 
 ```cpp
-auto report = engine.shapeCast(spk::CollisionGeometry::Sphere{{}, 0.5f},
+auto report = spk::services(&engine)->shapeCast->cast(spk::CollisionGeometry::Sphere{{}, 0.5f},
     spk::Matrix4x4::identity(), {10, 0, 0});
-auto all = engine.shapeCastAll(capsuleCollider, {0, -5, 0}, filter, &owner);
-auto any = engine.shapeCastAny(boxCollider, {4, 0, 0});
+auto all = spk::services(&engine)->shapeCast->all(capsuleCollider, {0, -5, 0}, filter, &owner);
+auto any = spk::services(&engine)->shapeCast->any(boxCollider, {4, 0, 0});
 ```
 
 Reports contain hits and unresolved candidate pairs separately. Closest shortens subsequent per-candidate swept bounds using its current best time (the existing engine broad-phase traversal itself is unchanged), and cannot prove closest if unresolved pairs remain. Any returns Hit, Miss or Indeterminate and stops at first definite hit without exposing traversal-dependent identity. All and closest sort by time and stable participant identity. The collider overload excludes the collider itself; pass owner exclusion explicitly to exclude its sibling colliders. Participants are borrowed until next ECS edit. No parallel live mutation.

@@ -26,6 +26,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -258,7 +259,7 @@ namespace
 
 		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
 		{
-			return display(shape, transform, motion, _engine.shapeCastAll(shape, transform, motion));
+			return display(shape, transform, motion, spk::services(&_engine)->shapeCast->all(shape, transform, motion));
 		}
 
 		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
@@ -286,7 +287,7 @@ namespace
 					preview.addIndex(preview.addVertex(mesh.vertices()[index].position));
 				}
 			}
-			const auto report = _engine.shapeCastAll(*_sourceEntity->getComponent<Model3DCollider>(), motion);
+			const auto report = spk::services(&_engine)->shapeCast->all(*_sourceEntity->getComponent<Model3DCollider>(), motion);
 			return display(std::move(preview).build(), Matrix4x4::translation(position), motion, report);
 		}
 

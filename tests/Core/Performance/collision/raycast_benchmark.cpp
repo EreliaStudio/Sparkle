@@ -9,6 +9,7 @@
 #include "collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -17,6 +18,7 @@ namespace
 	void measureScene(int count, int queries, bool dense)
 	{
 		spk::EngineHeadless engine;
+		const auto raycastService = spk::services(&engine)->raycast;
 		std::vector<std::unique_ptr<spk::Entity3D>> bodies;
 		for (int i = 0; i < count; ++i)
 		{
@@ -34,7 +36,7 @@ namespace
 			const int index = i % count;
 			const spk::Vector3 origin = dense ? spk::Vector3{} : spk::Vector3{2.0f * (index % 100), 2.0f * (index / 100), 0};
 			const spk::Geometry::Ray ray(origin, {0, 0, -1}, dense ? 2.0 * count + 1 : 10);
-			const auto hit = engine.raycast(ray);
+			const auto hit = raycastService->cast(ray);
 			if (hit)
 			{
 				++hits;
@@ -61,6 +63,7 @@ namespace
 			builder.addTriangle(a, b, c);
 		}
 		spk::EngineHeadless engine;
+		const auto raycastService = spk::services(&engine)->raycast;
 		spk::Entity3D entity("mesh benchmark");
 		auto &collider = entity.addComponent<spk::MeshCollider>();
 		collider.bind(std::move(builder).build());
@@ -72,7 +75,7 @@ namespace
 			const int index = (i * 97) % triangles;
 			const float x = 3.0f * (index % 1000) + 0.25f;
 			const float y = 3.0f * (index / 1000) + 0.25f;
-			const auto hit = engine.raycast(spk::Geometry::Ray({x, y, 0}, {0, 0, -1}, 10));
+			const auto hit = raycastService->cast(spk::Geometry::Ray({x, y, 0}, {0, 0, -1}, 10));
 			if (hit && hit->distance == 5)
 			{
 				++hits;

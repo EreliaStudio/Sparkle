@@ -8,6 +8,7 @@
 #include "collision/capsule_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -27,7 +28,7 @@ namespace
 	std::size_t count(const spk::EngineHeadless &engine, const Box &bounds)
 	{
 		std::size_t result = 0;
-		EXPECT_TRUE(engine.queryColliders(bounds, [&](const spk::Collider &) {
+		EXPECT_TRUE(spk::services(&engine)->colliders->query(bounds, [&](const spk::Collider &) {
 			++result;
 			return true;
 		}));
@@ -140,7 +141,7 @@ TEST(PrimitiveColliderTest, EngineQueriesTrackShapeAndTransformEditions)
 	auto &capsule = entity.addComponent<spk::CapsuleCollider>();
 	engine.addEntity(&entity);
 	const Box origin{{-1, -1, -1}, {1, 1, 1}};
-	EXPECT_EQ(engine.registeredColliderCount(), 3u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 3u);
 	EXPECT_EQ(count(engine, origin), 3u);
 	box.setCenter({10, 0, 0});
 	sphere.setCenter({20, 0, 0});
@@ -154,7 +155,7 @@ TEST(PrimitiveColliderTest, EngineQueriesTrackShapeAndTransformEditions)
 	box.activate();
 	EXPECT_EQ(count(engine, origin), 1u);
 	engine.removeEntity(&entity);
-	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
 TEST(PrimitiveColliderTest, InvalidWorldBoundsDetachAndRecover)
@@ -166,8 +167,8 @@ TEST(PrimitiveColliderTest, InvalidWorldBoundsDetachAndRecover)
 	const float largest = (std::numeric_limits<float>::max)();
 	sphere.setRadius(2);
 	EXPECT_THROW(entity.transform().rescale({largest, 1, 1}), std::invalid_argument);
-	EXPECT_EQ(engine.registeredColliderCount(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 	entity.transform().rescale({1, 1, 1});
-	EXPECT_EQ(engine.registeredColliderCount(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	expectBounds(sphere.boundingBox(), {{-2, -2, -2}, {2, 2, 2}});
 }
