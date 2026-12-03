@@ -1,0 +1,113 @@
+#include <gtest/gtest.h>
+
+#include <random>
+
+#include "../../../Common/collision/shape_cast_oracles.hpp"
+#include "collision/box_collider.hpp"
+#include "collision/mesh_collider.hpp"
+#include "collision/sphere_collider.hpp"
+#include "engine/engine_headless.hpp"
+
+namespace
+{
+	using namespace spk;
+	using namespace sparkle_test::collision;
+
+	TEST(DiscreteContactRegressionTest, RotatedBoxesMatchIndependentSAT)
+	{
+		EngineHeadless engine;
+		Entity3D first("first"), second("second");
+		auto &a = first.addComponent<BoxCollider>();
+		auto &b = second.addComponent<BoxCollider>();
+		const CollisionGeometry::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
+		a.setSize(sa.size);
+		b.setSize(sb.size);
+		engine.addEntity(&first);
+		engine.addEntity(&second);
+		std::mt19937 random(0x73ac7u);
+		for (int i = 0; i < 1024; ++i)
+		{
+			SCOPED_TRACE(i);
+			const float x = static_cast<float>(static_cast<int>(random() % 65) - 32) / 16;
+			const float y = static_cast<float>(static_cast<int>(random() % 65) - 32) / 16;
+			first.transform().setEulerRotation({0, 0, static_cast<float>(random() % 360)});
+			second.transform().setEulerRotation({0, 0, static_cast<float>(random() % 360)});
+			second.transform().place({x, y, 0});
+			const bool expected = planarBoxSweep(sa, first.transform().modelMatrix(), sb, second.transform().modelMatrix(), {}).has_value();
+			EXPECT_EQ(a.collisionContactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(b.collisionContactCount(), static_cast<std::size_t>(expected));
+		}
+	}
+
+	TEST(DiscreteContactRegressionTest, ConcaveOpeningAndReversedWinding)
+	{
+		for (const bool reversed : {false, true})
+		{
+			EngineHeadless engine;
+			Entity3D wall("wall"), probe("probe");
+			auto &mesh = wall.addComponent<MeshCollider>();
+			auto &sphere = probe.addComponent<SphereCollider>();
+			mesh.bind(wallWithOpening(reversed));
+			sphere.setRadius(0.25f);
+			engine.addEntity(&wall);
+			engine.addEntity(&probe);
+			for (const float y : {-2.0f, -0.5f, 0.0f, 0.5f, 2.0f})
+			{
+				probe.transform().place({0, y, 0});
+				const bool expected = std::abs(y) >= 1;
+				EXPECT_EQ(mesh.aabbContactCount(), 1u);
+				EXPECT_EQ(mesh.collisionContactCount(), static_cast<std::size_t>(expected));
+				EXPECT_EQ(sphere.collisionContactCount(), static_cast<std::size_t>(expected));
+			}
+		}
+	}
+
+	TEST(DiscreteContactRegressionTest, MeshSeamDoesNotDuplicateColliderEvents)
+	{
+		EngineHeadless engine;
+		Entity3D wall("wall"), probe("probe");
+		auto &mesh = wall.addComponent<MeshCollider>();
+		auto &sphere = probe.addComponent<SphereCollider>();
+		mesh.bind(wallWithOpening());
+		probe.transform().place({2, -2, 0});
+		engine.addEntity(&wall);
+		engine.addEntity(&probe);
+		int enters = 0, exits = 0;
+		auto enter = sphere.subscribeToCollisionEnter([&](const CollisionHit &) {
+			++enters;
+		});
+		auto exit = sphere.subscribeToCollisionExit([&](const CollisionHit &) {
+			++exits;
+		});
+		for (const float y : {-2.5f, -2.0f, -1.5f})
+		{
+			probe.transform().place({0, y, 0});
+			EXPECT_EQ(mesh.collisionContactCount(), 1u);
+			EXPECT_EQ(sphere.collisionContactCount(), 1u);
+			EXPECT_EQ(enters, 1);
+			EXPECT_EQ(exits, 0);
+		}
+		probe.transform().place({0, 0, 0});
+		EXPECT_EQ(exits, 1);
+		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+	}
+
+	TEST(DiscreteContactRegressionTest, SignedScaleMeshStillUsesSurfaceGeometry)
+	{
+		EngineHeadless engine;
+		Entity3D wall("wall"), probe("probe");
+		auto &mesh = wall.addComponent<MeshCollider>();
+		auto &sphere = probe.addComponent<SphereCollider>();
+		mesh.bind(wallWithOpening());
+		wall.transform().rescale({-2, 2, 0.5f});
+		sphere.setRadius(0.25f);
+		engine.addEntity(&wall);
+		engine.addEntity(&probe);
+		probe.transform().place({0, 1, 0});
+		EXPECT_EQ(mesh.aabbContactCount(), 1u);
+		EXPECT_EQ(sphere.collisionContactCount(), 0u);
+		probe.transform().place({0, 4, 0});
+		EXPECT_EQ(mesh.collisionContactCount(), 1u);
+		EXPECT_EQ(sphere.collisionContactCount(), 1u);
+	}
+}
