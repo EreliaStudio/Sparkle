@@ -1,5 +1,7 @@
 #include "system/services.hpp"
 
+#include "engine/engine_headless.hpp"
+
 #include <mutex>
 #include <optional>
 
@@ -19,9 +21,9 @@ namespace
 	}
 }
 
-namespace spk::Services
+namespace spk
 {
-	void setWorkerCount(std::size_t count)
+	void Services::setWorkerCount(std::size_t count)
 	{
 		auto &state = service();
 		const std::scoped_lock lock(state.mutex);
@@ -32,7 +34,7 @@ namespace spk::Services
 		state.workerCount = count;
 	}
 
-	WorkerPool &workerPool()
+	WorkerPool &Services::workerPool()
 	{
 		auto &state = service();
 		const std::scoped_lock lock(state.mutex);
@@ -41,5 +43,35 @@ namespace spk::Services
 			state.pool.emplace(state.workerCount);
 		}
 		return *state.pool;
+	}
+
+	Services::Services(Data data) :
+		_data(std::make_shared<Data>(data))
+	{
+	}
+
+	Services::Services()
+	{
+		static const auto global = std::make_shared<Data>();
+		_data = global;
+	}
+
+	const Services::Data *Services::operator->() const noexcept
+	{
+		return _data.get();
+	}
+
+	WorkerPool &Services::Data::workerPool() const
+	{
+		return Services::workerPool();
+	}
+
+	Services services(const EngineHeadless *engine)
+	{
+		if (engine != nullptr)
+		{
+			return engine->_services;
+		}
+		return Services{};
 	}
 }

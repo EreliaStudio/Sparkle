@@ -467,7 +467,7 @@ namespace spk::World
 
 		[[nodiscard]] std::optional<TChunk> generate(const ChunkCoordinate &coordinate)
 		{
-			auto &pool = Services::workerPool();
+			auto &pool = spk::services()->workerPool();
 			if (pool.isWorkerThread())
 			{
 				throw Exception("Use generateAsync and co_await from a generation worker");

@@ -11,8 +11,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -31,6 +33,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -198,12 +201,15 @@ namespace
 			spk::Engine &engine,
 			const Vector3 &eye = {5, 6, 11},
 			const Vector3 &target = {0, -0.5f, 0},
-			float halfWidth = 7.0f) :
+			float halfWidth = 7.0f,
+			bool orbitLeft = true) :
 			_engine(engine)
 		{
 			auto &camera = _cameraEntity.addComponent<spk::CameraComponent3D>();
-			_cameraEntity.transform().place(eye);
-			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(eye, target));
+			const Vector3 offset = eye - target;
+			const Vector3 rotatedEye = orbitLeft ? target + Vector3{-offset.z, offset.y, offset.x} : eye;
+			_cameraEntity.transform().place(rotatedEye);
+			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(rotatedEye, target));
 			camera.setOrthographic(-halfWidth, halfWidth, -halfWidth * 0.75f, halfWidth * 0.75f, 0.1f, 40);
 			_engine.addEntity(&_cameraEntity);
 			_view = &_engine.addView("collision", &camera, ImageSize);
@@ -216,7 +222,7 @@ namespace
 			floor.setColor({0.32f, 0.35f, 0.39f});
 			_engine.addEntity(&_floorEntity);
 
-			const Vector3 lightPosition{-4.5f, 10, 5.5f};
+			const Vector3 lightPosition = orbitLeft ? Vector3{-6, 10, 3} : Vector3{3, 10, 6};
 			_lightEntity.transform().place(lightPosition);
 			_lightEntity.transform().setRotation(spk::Quaternion::lookAt(lightPosition, {}));
 			auto &light = _lightEntity.addComponent<spk::Light::Directional>();
@@ -268,6 +274,8 @@ namespace
 				result.push_back({fixedName + "Vs" + movingName, {{fixed}, {moving, {-4, 0, 0.25f}, {4, 0, 0.25f}, true}}});
 			}
 		}
+		result.push_back({"RotatedBoxPair", {{Shape::Box, {}, {}, false, {0, 0, -37}}, {Shape::Box, {-4, 0, 0}, {4, 0, 0}, true, {0, 0, 23}}}});
+		result.push_back({"CapsuleEndCapVsSphere", {{Shape::Capsule}, {Shape::Sphere, {-4, 0.9f, 0}, {4, 0.9f, 0}, true}}});
 		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}, true, false});
 		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false, false});
 		result.push_back({"BoxFaceTangency", {{Shape::Box}, {Shape::Box, {-4, 0, 1.2f}, {4, 0, 1.2f}, true}}});
@@ -302,7 +310,7 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 		colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer));
 		engine.addEntity(body.entity.get());
 	}
-	ASSERT_EQ(engine.registeredColliderCount(), bodies.size());
+	ASSERT_EQ(spk::services(&engine)->colliders->count(), bodies.size());
 
 	ColliderPreviewRenderer renderer(engine);
 	std::vector<sparkle_test::FramebufferImage> frames;
@@ -512,7 +520,7 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 	{
 		engine.addEntity(body.entity.get());
 	}
-	ColliderPreviewRenderer renderer(engine);
+	ColliderPreviewRenderer renderer(engine, {5, 6, 11}, {0, -0.5f, 0}, 7.0f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < 32; ++frame)
 	{
@@ -546,7 +554,7 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 		engine.addEntity(body.entity.get());
 	}
 	// View perpendicular to the plane of arm motion so the wall cannot hide the hand.
-	ColliderPreviewRenderer renderer(engine, {0.9f, 1.2f, 11}, {0.9f, 0.2f, 0}, 3.2f);
+	ColliderPreviewRenderer renderer(engine, {0.9f, 1.2f, 11}, {0.9f, 0.2f, 0}, 3.2f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	animator.play("raise");
 	for (int frame = 0; frame <= 32; ++frame)
@@ -595,7 +603,7 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	{
 		engine.addEntity(body.entity.get());
 	}
-	ColliderPreviewRenderer renderer(engine);
+	ColliderPreviewRenderer renderer(engine, {5, 6, 11}, {0, -0.5f, 0}, 7.0f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	firstAnimator.play("raise");
 	int firstEditions = 0;
@@ -651,4 +659,42 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	}
 	EXPECT_TRUE(sawPartContact);
 	saveColliderGolden("SequentialArticulatedHandContact", frames);
+}
+
+TEST(ColliderMeshGoldenTest, ConcaveOpeningAndTriangleSeam)
+{
+	spk::Engine engine;
+	spk::Entity3D wall("custom collision wall");
+	auto &mesh = wall.addComponent<spk::MeshCollider>();
+	const auto geometry = sparkle_test::collision::wallWithOpening(true);
+	mesh.bind(geometry);
+	Mesh3D::Builder visual;
+	const auto vertices = geometry.vertices();
+	const auto indices = geometry.indices();
+	for (const auto index : indices)
+	{
+		visual.addIndex(visual.addVertex({vertices[index], {-1, 0, 0}}));
+	}
+	auto &renderer = wall.addComponent<spk::ColorMesh3DRenderer>();
+	renderer.bind(std::move(visual).build());
+	ContactColor wallColor(mesh, renderer);
+	auto probe = createBody({Shape::Sphere, {0, -2.5f, 0}, {}, true, {}, {0.5f, 0.5f, 0.5f}});
+	ContactColor probeColor(*probe.collider, *probe.renderer);
+	engine.addEntity(&wall);
+	engine.addEntity(probe.entity.get());
+	ColliderPreviewRenderer preview(engine, {7, 1, 10}, {0, 0, 0}, 4.5f);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		const int step = frame <= 16 ? frame : 32 - frame;
+		const float height = -2.5f + 0.3125f * step;
+		probe.entity->transform().place({0, height, 0});
+		const bool exact = std::abs(height) >= 0.7f;
+		EXPECT_TRUE(probeColor.overlapping());
+		EXPECT_EQ(probeColor.colliding(), exact);
+		EXPECT_EQ(wallColor.colliding(), exact);
+		EXPECT_EQ(mesh.collisionContactCount(), exact ? 1u : 0u);
+		frames.push_back(preview.capture());
+	}
+	saveColliderGolden("ConcaveMeshOpeningAndSeam", frames);
 }

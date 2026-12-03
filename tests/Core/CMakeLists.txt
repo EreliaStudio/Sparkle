@@ -58,6 +58,9 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.AncestorDeactivationAndDestructionRemoveContacts"
     "Model3DColliderTest.*"
     "RaycastIntegrationTest.*"
+    "ShapeCastIntegrationTest.*"
+    "EngineServicesTest.*"
+    "DiscreteContactRegressionTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
@@ -79,7 +82,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:PrimitiveColliderBenchmark.*:RaycastBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:PrimitiveColliderBenchmark.*:RaycastBenchmark.*:ShapeCastBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
@@ -111,4 +114,4 @@ set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 # Existing CI explicitly builds SparkleCoreTestSuite.
 add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)
 sparkle_discover_category(SparkleBVHMemoryBenchmark Core
-    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
+    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*:ShapeCastMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)

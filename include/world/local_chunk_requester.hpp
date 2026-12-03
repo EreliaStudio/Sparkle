@@ -15,7 +15,7 @@ namespace spk::World
 
 	public:
 		explicit LocalChunkRequester(Generator<TChunk, TGenerationData> &generator) :
-			LocalChunkRequester(Services::workerPool(), generator)
+			LocalChunkRequester(spk::services()->workerPool(), generator)
 		{
 		}
 

@@ -14,9 +14,11 @@
 
 #include "collision/collider.hpp"
 #include "engine/entity.hpp"
+#include "engine/spatial_query_services.hpp"
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -26,16 +28,6 @@ namespace spk
 	}
 	struct UpdateContext;
 
-	// One nearest surface hit per collision geometry. The collider pointer is
-	// borrowed until the next ECS edit; IDs are snapshots.
-	struct RaycastHit
-	{
-		CollisionParticipant participant;
-		Vector3 point;
-		Vector3 normal;
-		double distance;
-	};
-
 	class EngineHeadless : public SystemCollection
 	{
 	private:
@@ -43,11 +35,15 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
+		friend class RaycastService;
+		friend class ShapeCastService;
+		friend Services services(const EngineHeadless *engine);
 
-		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
-
-		// Outlives the root and its attachments during destruction.
 		Geometry::BVH _collisionBVH;
+		ColliderQueryService _colliderQueryService;
+		RaycastService _raycastService;
+		ShapeCastService _shapeCastService;
+		const Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
@@ -84,35 +80,6 @@ namespace spk
 		}
 
 		void removeSystem(System &system);
-
-		// Includes inactive colliders. Queries expose only effectively active ones.
-		[[nodiscard]] std::size_t registeredColliderCount() const noexcept
-		{
-			return _collisionBVH.size();
-		}
-
-		// Broad-phase candidates only, in unspecified order. Return false to
-		// stop traversal; the result reports completion, not a collision.
-		// Query only after originating ECS edits complete. Visitors must not
-		// mutate the spatial index. External synchronization is required.
-		template <typename TVisitor>
-		bool queryColliders(const Geometry::AxisAlignedBox &bounds, TVisitor &&visitor) const
-		{
-			return queryColliders(bounds, Geometry::BVH::Filter{}, std::forward<TVisitor>(visitor));
-		}
-
-		template <typename TVisitor>
-		bool queryColliders(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
-		{
-			return _collisionBVH.query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
-				const auto &collider = static_cast<const Collider &>(leaf);
-				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
-			});
-		}
-
-		[[nodiscard]] std::optional<RaycastHit> raycast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] bool raycastAny(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
-		[[nodiscard]] std::vector<RaycastHit> raycastAll(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 
 		[[nodiscard]] Entity &root() noexcept;
 		[[nodiscard]] const Entity &root() const noexcept;

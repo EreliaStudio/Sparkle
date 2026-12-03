@@ -24,6 +24,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -151,10 +152,10 @@ namespace
 
 		std::vector<spk::RaycastHit> cast(const spk::Geometry::Ray &ray)
 		{
-			const auto all = _engine.raycastAll(ray);
-			const auto closest = _engine.raycast(ray);
+			const auto all = spk::services(&_engine)->raycast->all(ray);
+			const auto closest = spk::services(&_engine)->raycast->cast(ray);
 			EXPECT_EQ(closest.has_value(), !all.empty());
-			EXPECT_EQ(_engine.raycastAny(ray), !all.empty());
+			EXPECT_EQ(spk::services(&_engine)->raycast->any(ray), !all.empty());
 			for (auto &body : _bodies)
 			{
 				body.renderer->setColor(Gray);
