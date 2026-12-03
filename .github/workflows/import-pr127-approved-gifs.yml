@@ -1,0 +1,48 @@
+name: Stage approved PR127 shape cast GIFs
+on:
+  push:
+    branches: [chore/pr127-approved-gif-import-2815]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage the reviewed Release golden artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "c0c81b62c64c2da0245028c6549c55cbeca44b5e"
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15761739609/zip > "$RUNNER_TEMP/approved.zip"
+          echo "18fd5e1c0c108f332fce629176b2516a09c2377f8b97aae39caf2f92b61ca867  $RUNNER_TEMP/approved.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          names = """
+          AffineObstacle AngularBarImpact AngularBarMiss AngularSphereFullRevolution AngularSphereOffsetPivot ArticulatedModel BoxWall CapsuleEndCapGrazing CapsuleSphere CapsuleVoxelStairs CombinedBarImpact CombinedBarMiss CombinedBarObliqueAxisImpact CombinedBarRequiresBothMotions CombinedCapsuleClearance CombinedCapsuleEndImpact CombinedHelicalSphereImpact CombinedHelicalSphereMiss CombinedHelicalSphereMultipleObstacles CompositeSource ConvexPenetration CustomMeshOpening DynamicArticulation Grazing InitialPenetration MeshMeshSweep MeshSeamCrossing MinimumTranslationPreview MirroredScaledObstacle MultipleObstacles NarrowPassage PrimitiveMesh RotatedBoxPair SimultaneousImpacts SphereBox ThinWall UnobstructedMotion VoxelTerrainOpening
+          """.split()
+          assert len(names) == len(set(names)) == 38
+          source = "tests/Graphics/results/rendering/shape-casting/"
+          dest = pathlib.Path("tests/Graphics/resources/expectedImages/rendering/shape-casting")
+          dest.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(pathlib.Path(os.environ["RUNNER_TEMP"]) / "approved.zip") as archive:
+              assert archive.testzip() is None
+              assert {p for p in archive.namelist() if p.startswith(source) and p.endswith("_actual.gif")} == {source + name + "_actual.gif" for name in names}
+              for name in names:
+                  data = archive.read(source + name + "_actual.gif")
+                  assert data[:6] in (b"GIF87a", b"GIF89a")
+                  path = dest / (name + "_expected.gif")
+                  path.write_bytes(data)
+                  assert path.read_bytes() == data
+                  print(hashlib.sha256(data).hexdigest(), path)
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/shape-casting/*_expected.gif
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Stage 38 approved shape casting GIFs from CI 47178496615"
+          git push origin HEAD:refs/heads/chore/pr127-approved-gif-import-2815
