@@ -24,6 +24,7 @@
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/color_mesh_model_3d.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/shape_cast_renderer.hpp"
 #include "sparkle_test/gif_comparison.hpp"
@@ -51,7 +52,8 @@ namespace
 		Entity3D _preview{"shape cast preview"};
 		Entity3D _light{"shape cast light"};
 		Entity3D _linearSource{"linear cast source"};
-		std::unique_ptr<Model3D::ObjectHeadless> _model;
+		std::unique_ptr<ColorMeshModel3D> _model;
+		std::unique_ptr<Entity3D> _articulatedEntity;
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
 		std::vector<Body> _bodies;
@@ -218,37 +220,26 @@ namespace
 		void articulated()
 		{
 			Model3D::Blueprint::Builder builder;
-			auto &root = builder.setRoot<Model3D::Blueprint::Element>("torso");
+			auto &root = builder.setRoot<ColorMeshModelElement>("torso", Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), Gray);
 			root.addCollisionGeometry(CollisionGeometry::Box{{}, {0.5f, 2, 0.5f}});
 			root.addAttachmentPoint("joint", {});
-			auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
+			auto &arm = root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
 			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
-			_model = std::make_unique<Model3D::ObjectHeadless>(builder.build());
-			auto entity = std::make_unique<Entity3D>("articulated obstacle");
-			auto &collider = entity->addComponent<Model3DCollider>();
+			_model = std::make_unique<ColorMeshModel3D>(builder.build());
+			_articulatedEntity = std::make_unique<Entity3D>("articulated obstacle");
+			auto &collider = _articulatedEntity->addComponent<Model3DCollider>();
 			collider.bind(_model.get());
-			add(std::move(entity), Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
+			auto &renderer = _articulatedEntity->addComponent<ColorMeshModel3DRenderer>();
+			renderer.bind(_model.get());
+			EXPECT_EQ(collider.model(), _model.get());
+			EXPECT_EQ(renderer.model(), _model.get());
+			_engine.addEntity(_articulatedEntity.get());
 			poseArticulation(90);
 		}
 
 		void poseArticulation(float angle)
 		{
 			_model->attachment("torso", "joint").setRotation(Vector3{0, 0, angle});
-			Mesh3D::Builder visual;
-			const auto append = [&](const Mesh3D &mesh, const Matrix4x4 &matrix) {
-				const auto vertices = mesh.vertices();
-				const auto indices = mesh.indices();
-				for (const auto index : indices)
-				{
-					const auto &vertex = vertices[index];
-					const auto p = matrix * Vector4{vertex.position.x, vertex.position.y, vertex.position.z, 1};
-					const auto n = matrix * Vector4{vertex.normal.x, vertex.normal.y, vertex.normal.z, 0};
-					visual.addIndex(visual.addVertex({{p.x, p.y, p.z}, {n.x, n.y, n.z}}));
-				}
-			};
-			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), _model->element("torso").globalTransform());
-			append(Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), _model->element("arm").globalTransform());
-			_bodies.back().renderer->bind(std::move(visual).build());
 		}
 
 		ShapeCastReport display(const Collider &collider, const ShapeCasting::Point &motion, const ShapeCastReport &report)

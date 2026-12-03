@@ -77,13 +77,12 @@ namespace spk
 		};
 	}
 
-	ColorMesh3DRenderer::ColorMesh3DRenderer(const std::string &name) :
-		RenderingComponent3D(name),
+	ColorMesh3DGraphics::ColorMesh3DGraphics() :
 		_layout(MeshVertexLayout::mesh3D())
 	{
 	}
 
-	void ColorMesh3DRenderer::bind(Mesh3D mesh)
+	void ColorMesh3DGraphics::bind(Mesh3D mesh)
 	{
 		MeshBuffer layout(MeshVertexLayout::mesh3D());
 		if (!mesh.empty())
@@ -95,12 +94,12 @@ namespace spk
 		_layout = std::move(layout);
 	}
 
-	const Mesh3D &ColorMesh3DRenderer::mesh() const noexcept
+	const Mesh3D &ColorMesh3DGraphics::mesh() const noexcept
 	{
 		return _mesh;
 	}
 
-	void ColorMesh3DRenderer::setColor(RGB color)
+	void ColorMesh3DGraphics::setColor(RGB color)
 	{
 		if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || color.r < 0 || color.g < 0 || color.b < 0)
 		{
@@ -109,21 +108,54 @@ namespace spk
 		_color = color;
 	}
 
-	const RGB &ColorMesh3DRenderer::color() const noexcept
+	const RGB &ColorMesh3DGraphics::color() const noexcept
 	{
 		return _color;
 	}
 
-	void ColorMesh3DRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
+	void ColorMesh3DGraphics::buildRenderSnapshot(RenderSnapshot::Builder &builder, const Matrix4x4 &model, const EngineView::CaptureContext &context) const
 	{
-		if (owner() == nullptr || _mesh.empty() || !canContribute() || !context.isLayerMaskCompatible(effectiveLayerMask()))
+		if (_mesh.empty())
 		{
 			return;
 		}
 		const Light::Selection emptySelection;
 		const auto &selection = context.lightSelection ? *context.lightSelection : emptySelection;
 		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal);
-		builder.renderPass(EngineView::OpaquePassKey).emplace<DrawCommand>(_mesh, _layout, owner()->transform().modelMatrix(), context.viewProjectionMatrix, _color, lighting);
+		builder.renderPass(EngineView::OpaquePassKey).emplace<DrawCommand>(_mesh, _layout, model, context.viewProjectionMatrix, _color, lighting);
 	}
 
+	ColorMesh3DRenderer::ColorMesh3DRenderer(const std::string &name) :
+		RenderingComponent3D(name)
+	{
+	}
+
+	void ColorMesh3DRenderer::bind(Mesh3D mesh)
+	{
+		_graphics.bind(std::move(mesh));
+	}
+
+	const Mesh3D &ColorMesh3DRenderer::mesh() const noexcept
+	{
+		return _graphics.mesh();
+	}
+
+	void ColorMesh3DRenderer::setColor(RGB color)
+	{
+		_graphics.setColor(color);
+	}
+
+	const RGB &ColorMesh3DRenderer::color() const noexcept
+	{
+		return _graphics.color();
+	}
+
+	void ColorMesh3DRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
+	{
+		if (owner() == nullptr || !canContribute() || !context.isLayerMaskCompatible(effectiveLayerMask()))
+		{
+			return;
+		}
+		_graphics.buildRenderSnapshot(builder, owner()->transform().modelMatrix(), context);
+	}
 }
