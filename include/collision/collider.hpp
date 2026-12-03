@@ -93,6 +93,7 @@ namespace spk
 		friend class EngineHeadless;
 		friend class RaycastService;
 		friend class ShapeCastService;
+		friend class ShapeCastRenderer;
 
 		enum class ContactEvent
 		{

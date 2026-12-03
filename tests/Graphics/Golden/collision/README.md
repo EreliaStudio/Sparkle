@@ -11,3 +11,15 @@ Actual GIFs are written to results/rendering/collision. Expected GIFs belong to 
 Initial baseline: the maintainer approved all 22 collision GIFs from [Release CI run 46738204440](https://github.com/EreliaStudio/Sparkle/actions/runs/46738204440) (artifact 15538366232). The expected GIFs were imported byte-for-byte, with SHA-256 verification, in commit `82d9744`.
 
 The camera orbits 90 degrees to the left around its original target, preserving elevation, distance and orthographic framing, except for articulated tests which retain the original viewpoint. The existing ambient fill and directional lighting use the production engine; the key light follows the camera quadrant to reveal the visible faces. Existing references require renewed visual approval after this intentional viewpoint change; no expected GIF is changed automatically.
+
+## Engine-first shape cast validation
+
+All 38 Shape Casting Golden scenarios use registered source and obstacle colliders, the real Engine and its contextual ShapeCastService, and the production collider-bound ShapeCastRenderer. Every frame displays a complete independent pose-to-pose query. The requested translation and rotation remain fixed in sweep scenarios while source and destination poses move together; specialized cases vary the source geometry or obstacle articulation. No motion is shortened to animate a simulated trajectory.
+
+- Blue: initial pose (position and rotation).
+- Gray wireframe: requested destination pose, regardless of collision.
+- Red: first contact pose, only on impact or initial contact/overlap.
+- Yellow arrow: contact normal, when available.
+- Orange destination: unresolved query, never a miss.
+
+Obstacles remain solid gray. There is no green path or sampled trajectory. Rotating bars and capsules use asymmetric endpoint angles so the destination orientation is distinguishable; the full revolution case intentionally has coincident endpoint poses. If the endpoint and start outlines coincide, the start is drawn over the destination; the contact pose takes precedence on an exact overlap. The special minimum translation preview shows the requested separation pose while preserving the original overlap result. Existing numerical assertions and independent mathematical tests remain. Missing or changed references require maintainer approval. Unresolved queries fail the test and remain visible in actual GIFs, rather than being treated as misses.

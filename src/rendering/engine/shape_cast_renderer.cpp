@@ -8,13 +8,8 @@
 #include <type_traits>
 #include <utility>
 
-#include "graphics/internal/resource.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/state.hpp"
-#include "graphics/opengl/uniform.hpp"
+#include "collision/collider.hpp"
 #include "primitive3d/mesh.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {
@@ -22,38 +17,7 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 
-		constexpr std::array<RGB, 6> Colors{RGB{0.05f, 0.4f, 1}, RGB{0.35f, 0.5f, 0.65f}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{0.1f, 1, 0.2f}, RGB{1, 0.5f, 0.05f}};
-
-		class LineDrawCommand final : public RenderCommand
-		{
-		private:
-			Mesh3D _mesh;
-			MeshBuffer _layout;
-			Matrix4x4 _viewProjection;
-			RGB _color;
-
-		public:
-			LineDrawCommand(Mesh3D mesh, MeshBuffer layout, Matrix4x4 viewProjection, RGB color) :
-				_mesh(std::move(mesh)),
-				_layout(std::move(layout)),
-				_viewProjection(viewProjection),
-				_color(color)
-			{
-			}
-
-			void execute(RenderContext &context) const override
-			{
-				static Program program(std::string(resources::text("shaders/shape_cast.vert.glsl")), std::string(resources::text("shaders/ray.frag.glsl")));
-				OpenGL::State::DepthTest{}.apply(context);
-				OpenGL::State::Blend::disabled(context).apply(context);
-				OpenGL::State::Rasterization{.cullEnabled = false}.apply(context);
-				program.activate(context);
-				Uniform<Matrix4x4>("uViewProjection", _viewProjection).activate(context);
-				Uniform<Vector3>("uColor", {_color.r, _color.g, _color.b}).activate(context);
-				_layout.activate(context);
-				program.render(Program::Primitive::Lines, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
-			}
-		};
+		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
 
 		Vector3 renderPoint(const Point &point)
 		{
@@ -127,84 +91,91 @@ namespace spk
 				}
 			}
 		}
-
-		void marker(Mesh3D::Builder &builder, const Point &center)
-		{
-			for (std::size_t axis = 0; axis < 3; ++axis)
-			{
-				Point delta{};
-				delta.data[axis] = 0.1;
-				line(builder, center - delta, center + delta);
-			}
-		}
 	}
 
 	ShapeCastRenderer::ShapeCastRenderer(const std::string &name) :
-		RenderingComponent3D(name)
+		LineRenderer3D(name)
 	{
+		_worldSpace = true;
 	}
 
 	void ShapeCastRenderer::bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const Point &displacement, const ShapeCasting::Result &result)
 	{
+		bindMotion(shape, transform, ShapeCasting::Motion{.translation = displacement}, result);
+	}
+
+	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
+		_bindMotion(shape, transform, motion, result);
+	}
+
+	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
-		(void)ShapeCasting::sweptBounds(bounds, displacement);
+		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
-		const Point center(bounds.center());
-		outline(builders[0], mesh, transform, {});
-		outline(builders[1], mesh, transform, displacement);
-		line(builders[1], center, center + displacement);
+		// Draw the requested pose first, so an identical initial pose stays blue.
+		if (!result.hit())
+		{
+			const std::size_t destination = result.status == ShapeCasting::Status::Miss ? 0u : 4u;
+			outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+		}
+		outline(builders[1], mesh, transform, {});
 		if (result.hit())
 		{
-			outline(builders[2], mesh, transform, result.translation);
-			line(builders[0], center, center + result.translation);
-			if (result.witness)
+			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
+			if (result.witness && result.normal)
 			{
-				marker(builders[3], result.witness->moving);
-				marker(builders[3], result.witness->obstacle);
-				if (result.normal)
+				const Point origin = result.witness->obstacle;
+				const Point tip = origin + *result.normal * Point{0.7, 0.7, 0.7};
+				line(builders[3], origin, tip);
+				const Point axis = std::abs(result.normal->y) < 0.9 ? Point{0, 1, 0} : Point{1, 0, 0};
+				const Point cross = result.normal->cross(axis);
+				const double length = cross.length();
+				if (length > 0)
 				{
-					line(builders[4], result.witness->obstacle, result.witness->obstacle + *result.normal * Point{0.7, 0.7, 0.7});
+					const Point side = cross * Point{0.1 / length, 0.1 / length, 0.1 / length};
+					const Point back = tip - *result.normal * Point{0.18, 0.18, 0.18};
+					line(builders[3], tip, back + side);
+					line(builders[3], tip, back - side);
 				}
 			}
 		}
-		else if (result.status == ShapeCasting::Status::Miss)
-		{
-			line(builders[0], center, center + displacement);
-		}
-		else
-		{
-			line(builders[5], center, center + displacement);
-		}
+
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
 		{
-			auto geometry = std::move(builders[i]).build();
-			if (!geometry.empty())
+			_append(batches, std::move(builders[i]).build(), Colors[i]);
+		}
+		_batches = std::move(batches);
+	}
+
+	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
+		std::vector<Collider::ContactShape> shapes;
+		collider._collectContactShapes(shapes);
+		std::vector<Batch> batches;
+		bool drewNormal = false;
+		for (const auto &part : shapes)
+		{
+			if (!part.shape)
 			{
-				MeshBuffer layout(MeshVertexLayout::mesh3D());
-				layout.vertexBuffer().bind(geometry.vertexBuffer());
-				layout.indexBuffer().bind(geometry.indexBuffer());
-				batches.push_back({std::move(geometry), std::move(layout), Colors[i]});
+				continue;
+			}
+			auto partResult = result;
+			if (drewNormal)
+			{
+				partResult.normal.reset();
+			}
+			_bindMotion(*part.shape, part.transform, motion, partResult);
+			drewNormal = true;
+			for (auto &batch : _batches)
+			{
+				batches.push_back(std::move(batch));
 			}
 		}
 		_batches = std::move(batches);
 	}
 
-	void ShapeCastRenderer::clear() noexcept
-	{
-		_batches.clear();
-	}
-
-	void ShapeCastRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
-	{
-		if (owner() == nullptr || !canContribute() || !context.isLayerMaskCompatible(effectiveLayerMask()))
-		{
-			return;
-		}
-		for (const auto &batch : _batches)
-		{
-			builder.renderPass(EngineView::OpaquePassKey).emplace<LineDrawCommand>(batch.mesh, batch.layout, context.viewProjectionMatrix, batch.color);
-		}
-	}
 }
