@@ -191,6 +191,74 @@ namespace spk
 		_batches = std::move(batches);
 	}
 
+	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
+		const auto bounds = ShapeCasting::bounds(shape, transform);
+		(void)ShapeCasting::motionBounds(bounds, motion);
+		const auto mesh = previewMesh(shape);
+		auto colors = Colors;
+		colors[1] = {0.6f, 0.6f, 0.6f};
+		std::array<Mesh3D::Builder, Colors.size()> builders;
+		outline(builders[0], mesh, transform, {});
+		outline(builders[1], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+
+		double end = 1;
+		if (result.hit())
+		{
+			end = result.time;
+			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, end), {});
+			if (result.witness)
+			{
+				marker(builders[3], result.witness->moving);
+				marker(builders[3], result.witness->obstacle);
+			}
+		}
+
+		// Use the bounds center as the distance reference. For a centered pure
+		// rotation, use an off-axis vertex so the angular travel is visible.
+		Point reference(bounds.center());
+		if (motion.translation == Point{} && motion.rotation != Point{})
+		{
+			double radius = motion.rotation.cross(reference - motion.pivot).length();
+			if (radius <= 1e-8)
+			{
+				for (const auto &vertex : mesh.vertices())
+				{
+					const Point candidate = worldPoint(transform, vertex);
+					const double candidateRadius = motion.rotation.cross(candidate - motion.pivot).length();
+					if (candidateRadius > radius)
+					{
+						reference = candidate;
+						radius = candidateRadius;
+					}
+				}
+			}
+		}
+		const auto referenceTransform = Matrix4x4::translation(renderPoint(reference));
+		const auto pathPoint = [&](double time) {
+			return worldPoint(ShapeCasting::transformAt(referenceTransform, motion, time), {});
+		};
+		const std::size_t pathColor = result.hit() || result.status == ShapeCasting::Status::Miss ? 4u : 5u;
+		constexpr int Segments = 32;
+		for (int i = 0; i < Segments; ++i)
+		{
+			line(builders[pathColor], pathPoint(end * i / Segments), pathPoint(end * (i + 1) / Segments));
+		}
+		std::vector<Batch> batches;
+		for (std::size_t i = 0; i < builders.size(); ++i)
+		{
+			auto geometry = std::move(builders[i]).build();
+			if (!geometry.empty())
+			{
+				MeshBuffer layout(MeshVertexLayout::mesh3D());
+				layout.vertexBuffer().bind(geometry.vertexBuffer());
+				layout.indexBuffer().bind(geometry.indexBuffer());
+				batches.push_back({std::move(geometry), std::move(layout), colors[i]});
+			}
+		}
+		_batches = std::move(batches);
+	}
+
 	void ShapeCastRenderer::clear() noexcept
 	{
 		_batches.clear();

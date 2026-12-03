@@ -27,6 +27,8 @@ namespace spk
 		explicit ShapeCastRenderer(const std::string &name = "Shape cast renderer");
 
 		void bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const ShapeCasting::Result &result);
+		// Renders the initial, requested and first-contact poses of a continuous rigid motion.
+		void bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
 		void clear() noexcept;
 		void buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context) override;
 	};
