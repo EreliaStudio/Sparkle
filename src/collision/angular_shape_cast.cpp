@@ -211,7 +211,7 @@ namespace spk::ShapeCasting
 		const double speed = motion.translation.length() + motion.rotation.length() * radius(initialBounds, motion.pivot);
 		Result best;
 		std::optional<Result> unresolved;
-		std::visit([&](const auto &a, const auto &b) {
+		const auto visitPair = [&](const auto &a, const auto &b) {
 			visitSupports(a, movingTransform, [&](const auto &first) {
 				visitSupports(b, obstacleTransform, [&](const auto &second) {
 					const auto result = advance(first, second, motion, speed, best.hit() ? best.time : 1.0);
@@ -225,9 +225,8 @@ namespace spk::ShapeCasting
 					}
 				});
 			});
-		},
-			moving,
-			obstacle);
+		};
+		std::visit(visitPair, moving, obstacle);
 		if (unresolved && (!best.hit() || unresolved->time < best.time))
 		{
 			return *unresolved;

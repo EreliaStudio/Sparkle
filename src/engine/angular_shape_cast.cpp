@@ -43,30 +43,28 @@ namespace spk
 		for (const auto &source : moving)
 		{
 			const auto swept = ShapeCasting::motionBounds(source.bounds, motion);
-			if (!_engine._colliderQueryService.query(
-					swept,
-					filter,
-					[&](const Collider &candidate) {
-							if (&candidate == excludedCollider || (excludedOwner != nullptr && candidate.owner() == excludedOwner))
-							{
-								return true;
-							}
-							obstacles.clear();
-							candidate._collectContactShapes(obstacles);
-							for (const auto &target : obstacles)
-							{
-								if (!swept.overlaps(target.bounds))
-								{
-									continue;
-								}
-								const auto result = source.shape && target.shape ? ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
-								if (result.status != ShapeCasting::Status::Miss && !visitor({source.participant, target.participant, result}))
-								{
-									return false;
-								}
-							}
-							return true;
-					}))
+			const auto visitCandidate = [&](const Collider &candidate) {
+					if (&candidate == excludedCollider || (excludedOwner != nullptr && candidate.owner() == excludedOwner))
+					{
+						return true;
+					}
+					obstacles.clear();
+					candidate._collectContactShapes(obstacles);
+					for (const auto &target : obstacles)
+					{
+						if (!swept.overlaps(target.bounds))
+						{
+							continue;
+						}
+						const auto result = source.shape && target.shape ? ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
+						if (result.status != ShapeCasting::Status::Miss && !visitor({source.participant, target.participant, result}))
+						{
+							return false;
+						}
+					}
+					return true;
+			};
+			if (!_engine._colliderQueryService.query(swept, filter, visitCandidate))
 			{
 				return false;
 			}
