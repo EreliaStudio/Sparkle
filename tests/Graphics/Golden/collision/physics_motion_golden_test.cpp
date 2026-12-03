@@ -1,0 +1,214 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <memory>
+#include <numbers>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "collision/box_collider.hpp"
+#include "collision/sphere_collider.hpp"
+#include "core/context/update_context.hpp"
+#include "engine/physics_component3d.hpp"
+#include "engine/physics_system3d.hpp"
+#include "light/directional.hpp"
+#include "primitive3d/mesh.hpp"
+#include "rendering/command/draw_engine_view_command.hpp"
+#include "rendering/command/viewport_uniform_render_command.hpp"
+#include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/engine.hpp"
+#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/open_gl_test_context.hpp"
+#include "sparkle_test/paths.hpp"
+
+namespace
+{
+	using namespace spk;
+	constexpr Vector2UInt ImageSize{320, 240};
+	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
+
+	class Scene
+	{
+	private:
+		Engine _engine;
+		Entity3D _camera{"camera"};
+		Entity3D _light{"light"};
+		std::vector<std::unique_ptr<Entity3D>> _bodies;
+		EngineView *_view = nullptr;
+
+		Entity3D &add(Vector3 position, Mesh3D mesh)
+		{
+			auto body = std::make_unique<Entity3D>("physics body");
+			body->transform().place(position);
+			auto &renderer = body->addComponent<ColorMesh3DRenderer>();
+			renderer.bind(std::move(mesh));
+			renderer.setColor(Gray);
+			_engine.addEntity(body.get());
+			_bodies.push_back(std::move(body));
+			return *_bodies.back();
+		}
+
+		sparkle_test::FramebufferImage capture()
+		{
+			auto &gl = sparkle_test::OpenGLTestContext::instance();
+			gl.reset(ImageSize);
+			_engine.refreshRenderSnapshot();
+			const auto snapshot = _engine.latestRenderSnapshot();
+			if (!snapshot)
+			{
+				throw std::runtime_error("Missing physics render snapshot");
+			}
+			snapshot->execute(gl.renderContext());
+			ViewportUniformRenderCommand({.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
+			DrawEngineViewCommand(_view->output(), {.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
+			gl.requireNoErrors();
+			return gl.capture();
+		}
+
+	public:
+		Scene()
+		{
+			_engine.addSystem<PhysicsSystem3D>();
+			auto &camera = _camera.addComponent<CameraComponent3D>();
+			_camera.transform().place({0, 0, 12});
+			_camera.transform().setRotation(Quaternion::lookAt({0, 0, 12}, {}));
+			camera.setOrthographic(-6, 6, -4.5f, 4.5f, 0.1f, 40);
+			_engine.addEntity(&_camera);
+			_view = &_engine.addView("physics", &camera, ImageSize);
+			_view->setBackgroundColor({0.06f, 0.09f, 0.14f});
+			_view->ambientLight().setColor({1, 1, 1});
+			_view->ambientLight().setIntensity(0.45f);
+			const Vector3 lightPosition{-4, 6, 8};
+			_light.transform().place(lightPosition);
+			_light.transform().setRotation(Quaternion::lookAt(lightPosition, {}));
+			auto &light = _light.addComponent<Light::Directional>();
+			light.setColor({1, 1, 1});
+			light.setIntensity(0.85f);
+			_engine.addEntity(&_light);
+		}
+
+		~Scene()
+		{
+			_engine.removeView("physics");
+		}
+
+		Entity3D &box(Vector3 position, Vector3 size)
+		{
+			auto &body = add(position, Primitive3D::boxMesh({}, size));
+			body.addComponent<BoxCollider>().setSize(size);
+			return body;
+		}
+
+		Entity3D &sphere(Vector3 position, float radius)
+		{
+			auto &body = add(position, Primitive3D::sphereMesh({}, radius));
+			body.addComponent<SphereCollider>().setRadius(radius);
+			return body;
+		}
+
+		void record(const std::string &name)
+		{
+			std::vector<sparkle_test::FramebufferImage> frames;
+			const auto delta = std::chrono::milliseconds(50);
+			for (int i = 0; i < 41; ++i)
+			{
+				frames.push_back(capture());
+				UpdateContext context{delta * (i + 1), delta};
+				_engine.updateState(context);
+			}
+			EXPECT_NE(frames.front().pixels, frames[10].pixels);
+			const auto category = std::filesystem::path("rendering/physics-motion");
+			const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
+			const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
+			const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
+			sparkle_test::GifComparisonOptions options;
+			options.image.rgbTolerance = 24;
+			options.image.alphaTolerance = 8;
+			options.maximumDifferentPixelsPerFrame = 150;
+			options.frameDelayMs = 50;
+			if (!std::filesystem::exists(expected))
+			{
+				sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
+				ADD_FAILURE() << "Missing approved physics golden: " << expected << "; actual: " << actual;
+			}
+			else
+			{
+				const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
+				EXPECT_EQ(result.expectedFrames, result.actualFrames);
+				EXPECT_TRUE(result.matches) << actual;
+			}
+			sparkle_test::OpenGLTestContext::instance().reset();
+		}
+	};
+
+	TEST(PhysicsMotionGoldenTest, FrontalStop)
+	{
+		Scene scene;
+		auto &sphere = scene.sphere({-4, 0, 0}, 0.5f);
+		scene.box({}, {0.5f, 5, 1});
+		sphere.addComponent<PhysicsComponent3D>().setVelocity({5, 0, 0});
+		scene.record("FrontalStop");
+		EXPECT_NEAR(sphere.transform().position().x, -0.75, 1e-3);
+	}
+
+	TEST(PhysicsMotionGoldenTest, WallSlide)
+	{
+		Scene scene;
+		auto &sphere = scene.sphere({-4, -2, 0}, 0.5f);
+		scene.box({}, {0.5f, 7, 1});
+		sphere.addComponent<PhysicsComponent3D>().setVelocity({4, 2, 0});
+		scene.record("WallSlide");
+		EXPECT_NEAR(sphere.transform().position().x, -0.75, 1e-3);
+		EXPECT_GT(sphere.transform().position().y, 1.5f);
+	}
+
+	TEST(PhysicsMotionGoldenTest, OpposingDiagonals)
+	{
+		Scene scene;
+		auto &a = scene.sphere({-4, -2, 0}, 0.5f);
+		auto &b = scene.sphere({4, -2, 0}, 0.5f);
+		a.addComponent<PhysicsComponent3D>().setVelocity({5, 2, 0});
+		b.addComponent<PhysicsComponent3D>().setVelocity({-5, 2, 0});
+		scene.record("OpposingDiagonals");
+		EXPECT_NEAR(a.transform().position().x, -0.5, 1e-3);
+		EXPECT_NEAR(b.transform().position().x, 0.5, 1e-3);
+		EXPECT_NEAR(a.transform().position().y, b.transform().position().y, 1e-3);
+	}
+
+	TEST(PhysicsMotionGoldenTest, AngularStop)
+	{
+		Scene scene;
+		auto &bar = scene.box({}, {4, 0.2f, 0.2f});
+		scene.sphere({0, 1.5f, 0}, 0.25f);
+		auto &physics = bar.addComponent<PhysicsComponent3D>();
+		physics.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		scene.record("AngularStop");
+		EXPECT_EQ(physics.angularVelocity(), Vector3{});
+	}
+
+	TEST(PhysicsMotionGoldenTest, CombinedMotion)
+	{
+		Scene scene;
+		auto &bar = scene.box({-3, -1, 0}, {3, 0.25f, 0.25f});
+		scene.sphere({0, 0, 0}, 0.5f);
+		auto &physics = bar.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({3, 0, 0});
+		physics.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		scene.record("CombinedMotion");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TriggerCrossing)
+	{
+		Scene scene;
+		auto &body = scene.sphere({-4, 0, 0}, 0.5f);
+		scene.box({}, {0.5f, 3, 1}).addComponent<PhysicsComponent3D>().setTrigger(true);
+		body.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
+		scene.record("TriggerCrossing");
+		EXPECT_GT(body.transform().position().x, 3.5f);
+	}
+}
