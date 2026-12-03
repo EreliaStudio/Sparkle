@@ -309,7 +309,8 @@ namespace
 					}
 					return *component;
 				}
-			}, shape);
+			},
+				shape);
 			const auto service = spk::services(&_engine);
 			const auto report = service->shapeCast->all(collider, motion);
 			for (const auto &hit : report.hits)

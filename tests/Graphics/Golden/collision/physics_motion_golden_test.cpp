@@ -214,7 +214,6 @@ namespace
 		scene.record("CombinedMotion");
 	}
 
-
 	TEST(PhysicsMotionGoldenTest, MovingCapsuleStopsAtWall)
 	{
 		Scene scene;
