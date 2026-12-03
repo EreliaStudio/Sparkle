@@ -9,6 +9,7 @@
 #include "collision/mesh_collider.hpp"
 
 #include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
@@ -266,6 +267,82 @@ namespace
 		EXPECT_EQ(report.hits.front().geometry.time, 0);
 		ASSERT_TRUE(report.hits.front().geometry.penetrationDepth);
 		EXPECT_NEAR(*report.hits.front().geometry.penetrationDepth, 0.5, 1e-6);
+	}
+
+	// Distance to the capsule's rotating unit segment, plus the axial
+	// translation along Z, gives an independent first-contact oracle.
+	TEST(AngularShapeCastIntegrationTest, CombinedCapsuleAgainstSphereAnalyticContact)
+	{
+		EngineHeadless engine;
+		Entity3D source("capsule"), target("sphere");
+		auto &moving = source.addComponent<CapsuleCollider>();
+		moving.setRadius(0.2f);
+		moving.setHalfSegmentLength(1);
+		target.addComponent<SphereCollider>().setRadius(0.25f);
+		target.transform().place({1, 0, 1.5f});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const Motion motion{.translation = {0, 0, 3}, .rotation = {0, 0, Pi}};
+		const auto service = spk::services(&engine);
+		const auto report = service->shapeCast->castMotion(moving, motion);
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		double lo = 0, hi = 0.5;
+		const double radius = static_cast<double>(moving.radius()) + 0.25;
+		for (int i = 0; i < 60; ++i)
+		{
+			const double t = (lo + hi) / 2;
+			const double lateral = std::cos(Pi * t);
+			const double axial = 1.5 - 3 * t;
+			if (lateral * lateral + axial * axial > radius * radius)
+			{
+				lo = t;
+			}
+			else
+			{
+				hi = t;
+			}
+		}
+		EXPECT_NEAR(report.hits.front().geometry.time, hi, 1e-6);
+		EXPECT_NEAR(report.hits.front().geometry.translation.z, 3 * hi, 1e-6);
+		ASSERT_TRUE(report.hits.front().geometry.witness);
+		EXPECT_NEAR((report.hits.front().geometry.witness->moving - report.hits.front().geometry.witness->obstacle).length(), 0, 1e-6);
+		EXPECT_EQ(service->shapeCast->any(moving, motion.translation), ShapeCastAnyResult::Miss);
+		EXPECT_EQ(service->shapeCast->anyMotion(moving, Motion{.rotation = motion.rotation}), ShapeCastAnyResult::Miss);
+		target.transform().place({1.8f, 0, 1.5f});
+		EXPECT_EQ(service->shapeCast->anyMotion(moving, motion), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(AngularShapeCastIntegrationTest, CombinedMotionOrdersObstaclesByFirstContact)
+	{
+		EngineHeadless engine;
+		Entity3D source("source"), late("late"), early("early");
+		auto &moving = source.addComponent<SphereCollider>();
+		auto &lateCollider = late.addComponent<SphereCollider>();
+		auto &earlyCollider = early.addComponent<SphereCollider>();
+		moving.setRadius(0.25f);
+		lateCollider.setRadius(0.25f);
+		earlyCollider.setRadius(0.25f);
+		source.transform().place({2, 0, 0});
+		late.transform().place({-1.41421356f, 1.41421356f, 2.25f});
+		early.transform().place({1.41421356f, 1.41421356f, 0.75f});
+		engine.addEntity(&source);
+		engine.addEntity(&late);
+		engine.addEntity(&early);
+		const Motion motion{.translation = {0, 0, 3}, .rotation = {0, 0, Pi}};
+		const auto service = spk::services(&engine);
+		const auto all = service->shapeCast->allMotion(moving, motion);
+		ASSERT_TRUE(all.unresolved.empty());
+		ASSERT_EQ(all.hits.size(), 2u);
+		EXPECT_EQ(all.hits[0].participant.collider, &earlyCollider);
+		EXPECT_EQ(all.hits[1].participant.collider, &lateCollider);
+		EXPECT_NEAR(all.hits[1].geometry.time - all.hits[0].geometry.time, 0.5, 1e-6);
+		const auto nearest = service->shapeCast->castMotion(moving, motion);
+		ASSERT_EQ(nearest.hits.size(), 1u);
+		EXPECT_EQ(nearest.hits.front().participant.collider, &earlyCollider);
+		EXPECT_EQ(service->shapeCast->anyMotion(moving, motion), ShapeCastAnyResult::Hit);
+		EXPECT_EQ(moving.collisionContactCount(), 0u);
+		EXPECT_EQ(source.transform().position(), Vector3(2, 0, 0));
 	}
 
 	TEST(AngularShapeCastBenchmark, EngineQueries)
