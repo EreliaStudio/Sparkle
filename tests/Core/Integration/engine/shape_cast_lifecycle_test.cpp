@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 
 #include "../../../Common/collision/shape_cast_oracles.hpp"
@@ -239,6 +240,46 @@ namespace
 		EXPECT_EQ(engine.shapeCastAny(box, start, motion), ShapeCastAnyResult::Hit);
 		mesh.bind(opening.depthMesh());
 		EXPECT_EQ(engine.shapeCastAny(box, start, motion), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(ShapeCastIntegrationTest, CapsuleVoxelStairsAllGoldenHeights)
+	{
+		EngineHeadless engine;
+		Entity3D terrain("stairs");
+		auto &mesh = terrain.addComponent<MeshCollider>();
+		const auto geometry = sparkle_test::shape_cast::voxelStairs();
+		mesh.bind(geometry.depthMesh());
+		terrain.transform().place({-1.5f, -1.5f, -1.5f});
+		engine.addEntity(&terrain);
+		const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+		const Point motion{8, 0, 0};
+		for (int step = 0; step <= 12; ++step)
+		{
+			const float height = 2.875f - 0.25f * step;
+			SCOPED_TRACE(height);
+			const auto start = Matrix4x4::translation(-4, height, 0);
+			const auto report = engine.shapeCastAll(capsule, start, motion);
+			ASSERT_TRUE(report.unresolved.empty());
+			EXPECT_EQ(!report.hits.empty(), height < 2.25f);
+			if (!report.hits.empty())
+			{
+				// Independently sweep against the three solid columns. The
+				// source starts outside, so first surface and solid entry agree.
+				double first = 1;
+				for (int x = 0; x < 3; ++x)
+				{
+					const CollisionGeometry::Box column{{}, {1, static_cast<float>(x + 1), 3}};
+					const auto transform = Matrix4x4::translation(static_cast<float>(x) - 1, -1.5f + 0.5f * static_cast<float>(x + 1), 0);
+					const auto expected = cast(capsule, start, column, transform, motion);
+					if (expected.hit())
+					{
+						first = (std::min)(first, expected.time);
+					}
+				}
+				EXPECT_LT(first, 1);
+				EXPECT_NEAR(report.hits.front().geometry.time, first, 1e-5);
+			}
+		}
 	}
 
 	TEST(ShapeCastIntegrationTest, ContinuousImpactAgreesWithDiscreteContact)

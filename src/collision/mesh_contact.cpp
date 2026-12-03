@@ -1053,6 +1053,183 @@ namespace spk::ShapeCasting
 			};
 		}
 
+		// Exact closest features of a segment and a triangle. This avoids
+		// ill-conditioned simplex reduction at grazing capsule end caps.
+		Witness segmentTriangleWitness(const Point &a, const Point &b, const std::array<Point, 3> &triangle)
+		{
+			using ConvexContact::times;
+			Witness best{a, triangle[0]};
+			double bestSquared = (a - triangle[0]).dot(a - triangle[0]);
+			const auto consider = [&](const Point &moving, const Point &obstacle) {
+				const Point delta = moving - obstacle;
+				const double squared = delta.dot(delta);
+				if (squared < bestSquared)
+				{
+					bestSquared = squared;
+					best = {moving, obstacle};
+				}
+			};
+			const auto project = [](const Point &p, const Point &start, const Point &end) {
+				const Point direction = end - start;
+				const double squared = direction.dot(direction);
+				return start + times(direction, squared == 0 ? 0 : std::clamp((p - start).dot(direction) / squared, 0.0, 1.0));
+			};
+			const Point normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+			const double normalSquared = normal.dot(normal);
+			if (normalSquared > 0)
+			{
+				const double da = (a - triangle[0]).dot(normal), db = (b - triangle[0]).dot(normal);
+				if (((da <= 0 && db >= 0) || (da >= 0 && db <= 0)) && da != db)
+				{
+					const Point intersection = a + times(b - a, da / (da - db));
+					if (MeshContact::inside(intersection, triangle, normal))
+					{
+						return {intersection, intersection};
+					}
+				}
+				for (const Point &p : {a, b})
+				{
+					const Point projected = p - times(normal, (p - triangle[0]).dot(normal) / normalSquared);
+					if (MeshContact::inside(projected, triangle, normal))
+					{
+						consider(p, projected);
+					}
+				}
+			}
+			const Point u = b - a;
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				const Point &c = triangle[i], &d = triangle[(i + 1) % 3];
+				consider(a, project(a, c, d));
+				consider(b, project(b, c, d));
+				consider(project(c, a, b), c);
+				consider(project(d, a, b), d);
+				const Point v = d - c, w = a - c;
+				const Point axis = u.cross(v);
+				const double denominator = axis.dot(axis);
+				if (denominator > 0)
+				{
+					const double s = v.cross(w).dot(axis) / denominator;
+					const double t = u.cross(w).dot(axis) / denominator;
+					if (s >= 0 && s <= 1 && t >= 0 && t <= 1)
+					{
+						consider(a + times(u, s), c + times(v, t));
+					}
+				}
+			}
+			return best;
+		}
+
+		// For a similarity capsule, squared distance of its moving core to a
+		// fixed triangle is convex and differentiable. Its derivative is
+		// twice the nearest-pair difference dotted with the displacement.
+		// Bracket the minimum and then the first radius crossing. A positive
+		// lower bound is required before reporting a miss near tangency.
+		std::optional<Result> capsuleTriangleFallback(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const std::array<Point, 3> &triangle, const Point &motion)
+		{
+			using ConvexContact::times;
+			const auto sphere = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
+			if (!sphere)
+			{
+				return std::nullopt;
+			}
+			const Point half = times(Point{matrix[1][0], matrix[1][1], matrix[1][2]}, shape.halfSegmentLength);
+			const auto sample = [&](double t) {
+				const Point center = sphere->center + times(motion, t);
+				return segmentTriangleWitness(center - half, center + half, triangle);
+			};
+			const auto length = [](const Witness &w) {
+				return (w.moving - w.obstacle).length();
+			};
+			const auto derivative = [&](const Witness &w) {
+				return (w.moving - w.obstacle).dot(motion);
+			};
+			const auto contact = [&](double time, Witness witness) {
+				Result result;
+				result.status = time == 0 ? Status::InitialContact : Status::Impact;
+				result.time = time;
+				result.translation = times(motion, time);
+				result.distance = motion.length() * time;
+				const double separation = length(witness);
+				if (separation > 0)
+				{
+					const Point normal = times(witness.moving - witness.obstacle, 1 / separation);
+					result.normal = normal;
+					witness.moving -= times(normal, sphere->radius);
+				}
+				result.witness = witness;
+				return result;
+			};
+			const Witness initial = sample(0);
+			const double toleranceRadius = sphere->radius + ContactTolerance;
+			if (length(initial) <= toleranceRadius)
+			{
+				return contact(0, initial);
+			}
+			if (derivative(initial) >= 0)
+			{
+				return Result{};
+			}
+			double lo = 0, hi = 1;
+			Witness minimum = sample(1);
+			if (derivative(minimum) > 0)
+			{
+				for (int i = 0; i < 64; ++i)
+				{
+					const double mid = lo + (hi - lo) * 0.5;
+					if (mid == lo || mid == hi)
+					{
+						break;
+					}
+					const Witness candidate = sample(mid);
+					if (derivative(candidate) < 0)
+					{
+						lo = mid;
+					}
+					else
+					{
+						hi = mid;
+						minimum = candidate;
+					}
+				}
+			}
+			else
+			{
+				lo = hi;
+			}
+			const double minimumDistance = length(minimum);
+			if (minimumDistance > toleranceRadius)
+			{
+				// Distance is 1-Lipschitz in the translated position.
+				if (minimumDistance - motion.length() * (hi - lo) > toleranceRadius)
+				{
+					return Result{};
+				}
+				return Result{.status = Status::NonConvergent};
+			}
+			const double radius = minimumDistance <= sphere->radius ? sphere->radius : toleranceRadius;
+			lo = 0;
+			for (int i = 0; i < 64; ++i)
+			{
+				const double mid = lo + (hi - lo) * 0.5;
+				if (mid == lo || mid == hi)
+				{
+					break;
+				}
+				const Witness candidate = sample(mid);
+				if (length(candidate) <= radius)
+				{
+					hi = mid;
+					minimum = candidate;
+				}
+				else
+				{
+					lo = mid;
+				}
+			}
+			return contact(hi, minimum);
+		}
+
 		// Continuous SAT: the overlap of all projected time intervals is
 		// the intersection interval for translating nondegenerate triangles.
 		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion)
@@ -1173,7 +1350,18 @@ namespace spk::ShapeCasting
 			const auto prepared = MeshContact::prepare(mesh);
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &triangle) {
-				const auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+				auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+			if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
+			{
+				if (hit.status == Status::NonConvergent)
+				{
+					const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
+					if (fallback)
+					{
+						hit = *fallback;
+					}
+				}
+			}
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
