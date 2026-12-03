@@ -9,6 +9,7 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "math/camera_3d.hpp"
+#include "system/services.hpp"
 
 TEST(RaycastGeometryTest, RayPointAndClosedDistanceRange)
 {
@@ -20,12 +21,12 @@ TEST(RaycastGeometryTest, RayPointAndClosedDistanceRange)
 	auto &box = body.addComponent<spk::BoxCollider>();
 	body.transform().place({0, 0, -3});
 	engine.addEntity(&body);
-	const auto hit = engine.raycast(spk::Geometry::Ray({}, {0, 0, -2}, 2.5));
+	const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({}, {0, 0, -2}, 2.5));
 	ASSERT_TRUE(hit);
 	EXPECT_EQ(hit->participant.collider, &box);
 	EXPECT_EQ(hit->point, spk::Vector3(0, 0, -2.5f));
 	EXPECT_EQ(hit->normal, spk::Vector3(0, 0, 1));
-	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({}, {0, 0, -1}, 2.49)));
+	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({}, {0, 0, -1}, 2.49)));
 }
 
 TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
@@ -36,16 +37,16 @@ TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
 	sphere.setRadius(1);
 	body.transform().rescale({-2, 1, 0.5f});
 	engine.addEntity(&body);
-	const auto hit = engine.raycast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
+	const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
 	ASSERT_TRUE(hit);
 	EXPECT_DOUBLE_EQ(hit->distance, 3);
 	EXPECT_EQ(hit->normal, spk::Vector3(-1, 0, 0));
-	const auto tangent = engine.raycast(spk::Geometry::Ray({-5, 1, 0}, {1, 0, 0}, 10));
+	const auto tangent = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-5, 1, 0}, {1, 0, 0}, 10));
 	ASSERT_TRUE(tangent);
 	EXPECT_NEAR(tangent->distance, 5, 1e-8);
 	EXPECT_EQ(tangent->normal, spk::Vector3(0, 1, 0));
-	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({-5, 1.01f, 0}, {1, 0, 0}, 10)));
-	const auto oblique = engine.raycast(spk::Geometry::Ray({-5, 0.6f, 0}, {1, 0, 0}, 10));
+	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({-5, 1.01f, 0}, {1, 0, 0}, 10)));
+	const auto oblique = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-5, 0.6f, 0}, {1, 0, 0}, 10));
 	ASSERT_TRUE(oblique);
 	EXPECT_NEAR(oblique->distance, 3.4, 1e-6);
 	EXPECT_NEAR(oblique->normal.x, -0.4 / std::sqrt(0.52), 1e-6);
@@ -60,9 +61,9 @@ TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 	capsule.setRadius(1);
 	capsule.setHalfSegmentLength(2);
 	engine.addEntity(&body);
-	const auto side = engine.raycast(spk::Geometry::Ray({-4, 0, 0}, {1, 0, 0}, 10));
-	const auto cap = engine.raycast(spk::Geometry::Ray({0, 5, 0}, {0, -1, 0}, 10));
-	const auto inside = engine.raycast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
+	const auto side = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-4, 0, 0}, {1, 0, 0}, 10));
+	const auto cap = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({0, 5, 0}, {0, -1, 0}, 10));
+	const auto inside = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
 	ASSERT_TRUE(side);
 	ASSERT_TRUE(cap);
 	ASSERT_TRUE(inside);
@@ -72,7 +73,7 @@ TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 	EXPECT_EQ(side->normal, spk::Vector3(-1, 0, 0));
 	EXPECT_EQ(cap->normal, spk::Vector3(0, 1, 0));
 	EXPECT_EQ(inside->normal, spk::Vector3(0, 1, 0));
-	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({-4, 2.9f, 0.9f}, {1, 0, 0}, 10)));
+	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({-4, 2.9f, 0.9f}, {1, 0, 0}, 10)));
 }
 
 TEST(RaycastGeometryTest, RotatedBoxAndInteriorExit)
@@ -83,8 +84,8 @@ TEST(RaycastGeometryTest, RotatedBoxAndInteriorExit)
 	box.setSize({4, 2, 1});
 	body.transform().setEulerRotation({0, 0, 90});
 	engine.addEntity(&body);
-	const auto hit = engine.raycast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
-	const auto inside = engine.raycast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
+	const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
+	const auto inside = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
 	ASSERT_TRUE(hit);
 	ASSERT_TRUE(inside);
 	EXPECT_NEAR(hit->distance, 4, 1e-5);
@@ -110,15 +111,15 @@ TEST(RaycastGeometryTest, MeshTwoSidedCoplanarAndDegenerate)
 	engine.addEntity(&body);
 	for (const float sign : {-1.0f, 1.0f})
 	{
-		const auto hit = engine.raycast(spk::Geometry::Ray({0.25f, 0.25f, sign}, {0, 0, -sign}, 2));
+		const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({0.25f, 0.25f, sign}, {0, 0, -sign}, 2));
 		ASSERT_TRUE(hit);
 		EXPECT_DOUBLE_EQ(hit->distance, 1);
 		EXPECT_EQ(hit->normal, spk::Vector3(0, 0, sign));
 	}
-	const auto coplanar = engine.raycast(spk::Geometry::Ray({-1, 0.25f, 0}, {1, 0, 0}, 5));
+	const auto coplanar = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({-1, 0.25f, 0}, {1, 0, 0}, 5));
 	ASSERT_TRUE(coplanar);
 	EXPECT_DOUBLE_EQ(coplanar->distance, 1);
-	EXPECT_FALSE(engine.raycastAny(spk::Geometry::Ray({5, 0, 1}, {0, 0, -1}, 2)));
+	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({5, 0, 1}, {0, 0, -1}, 2)));
 }
 
 TEST(RaycastGeometryTest, CameraOffCenterAndWorldRotation)
