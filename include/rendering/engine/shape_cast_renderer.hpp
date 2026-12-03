@@ -17,7 +17,7 @@ namespace spk
 	class ShapeCastRenderer : public LineRenderer3D
 	{
 	private:
-		void _bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, bool showGizmo);
+		void _bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
 
 	public:
 		explicit ShapeCastRenderer(const std::string &name = "Shape cast renderer");
@@ -26,7 +26,7 @@ namespace spk
 		// Yellow: contact normal, if available. Orange: unresolved destination.
 		// No trajectory is drawn: all previews show poses, not paths.
 		void bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const ShapeCasting::Result &result);
-		// Renders the initial, requested and first-contact poses of a continuous rigid motion.
+		// Renders the initial pose and either the reachable destination or first contact.
 		void bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
 		void bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
 	};

@@ -82,7 +82,12 @@ namespace spk
 			line(builder, tip, tip - scale(axis, radius * 0.15f) + scale(u, radius * 0.06f));
 			line(builder, tip, tip - scale(axis, radius * 0.15f) - scale(u, radius * 0.06f));
 			ring(builder, pivot, u, v, radius);
-			// Only put a cursor on a principal ring for a rotation about that axis.
+			// A local reference marker follows the owner's transform, even
+			// when no explicit rotation preview is supplied.
+			const auto marker = pivot + scale(u, radius);
+			line(builder, marker, marker - scale(u, radius * 0.16f) + scale(v, radius * 0.07f));
+			line(builder, marker, marker - scale(u, radius * 0.16f) - scale(v, radius * 0.07f));
+			// Only put a preview cursor on a principal ring for a rotation about that axis.
 			if (angle > 0 && std::abs(rotation.data[i]) == angle)
 			{
 				const auto cursor = radial(u, v, rotation.data[i]);

@@ -26,6 +26,7 @@
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/shape_cast_renderer.hpp"
+#include "rendering/engine/transform_gizmo_3d.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -802,6 +803,12 @@ namespace
 	{
 		const auto service = spk::services(&_engine);
 		const auto initial = body.transform().modelMatrix();
+		// The requested rotation is shown by a real renderer on an independent
+		// entity. It has no collider and does not participate in the cast.
+		Entity3D gizmoEntity("requested rotation");
+		gizmoEntity.transform().place(Vector3(motion.pivot));
+		gizmoEntity.addComponent<TransformGizmo3D>().setRadius(1.4f);
+		_engine.addEntity(&gizmoEntity);
 		std::vector<sparkle_test::FramebufferImage> frames;
 		for (int frame = 0; frame < FrameCount; ++frame)
 		{
@@ -811,6 +818,11 @@ namespace
 			auto request = motion;
 			request.translation = motion.translation * ShapeCasting::Point{fraction, fraction, fraction};
 			request.rotation = motion.rotation * ShapeCasting::Point{fraction, fraction, fraction};
+			const auto angle = request.rotation.length();
+			const auto requestedRotation = angle == 0 ? Quaternion::identity() : Quaternion::fromAxisAngle(Vector3(request.rotation), static_cast<float>(angle * 180 / std::numbers::pi_v<double>));
+			// The pivot is fixed in world space; the gizmo follows the requested
+			// rotation, regardless of the first contact returned by the cast.
+			gizmoEntity.transform().setRotation(requestedRotation);
 			const auto report = query(collider, request);
 			if (step == 12)
 			{
@@ -831,6 +843,8 @@ namespace
 				}
 			}
 			EXPECT_EQ(body.transform().modelMatrix(), initial);
+			EXPECT_EQ(gizmoEntity.transform().position(), Vector3(motion.pivot));
+			EXPECT_NEAR(std::abs(gizmoEntity.transform().rotation().dot(requestedRotation)), 1.0f, 1e-5f);
 			frames.push_back(capture());
 		}
 		EXPECT_NE(frames.front().pixels, frames[6].pixels);

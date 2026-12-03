@@ -10,7 +10,6 @@
 
 #include "collision/collider.hpp"
 #include "primitive3d/mesh.hpp"
-#include "rendering/engine/transform_gizmo_3d.hpp"
 
 namespace spk
 {
@@ -19,7 +18,6 @@ namespace spk
 		using Point = ShapeCasting::Point;
 
 		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
-
 
 		Vector3 renderPoint(const Point &point)
 		{
@@ -108,10 +106,10 @@ namespace spk
 
 	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
 	{
-		_bindMotion(shape, transform, motion, result, true);
+		_bindMotion(shape, transform, motion, result);
 	}
 
-	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, bool showGizmo)
+	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
 	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
 		(void)ShapeCasting::motionBounds(bounds, motion);
@@ -150,13 +148,6 @@ namespace spk
 		{
 			_append(batches, std::move(builders[i]).build(), Colors[i]);
 		}
-		if (showGizmo && motion.rotation != Point{})
-		{
-			for (auto &part : TransformGizmo3D::geometry(1.0f, renderPoint(motion.rotation), renderPoint(motion.pivot)))
-			{
-				_append(batches, std::move(part.mesh), part.color);
-			}
-		}
 		_batches = std::move(batches);
 	}
 
@@ -177,7 +168,7 @@ namespace spk
 			{
 				partResult.normal.reset();
 			}
-			_bindMotion(*part.shape, part.transform, motion, partResult, !drewNormal);
+			_bindMotion(*part.shape, part.transform, motion, partResult);
 			drewNormal = true;
 			for (auto &batch : _batches)
 			{
