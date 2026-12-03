@@ -204,8 +204,10 @@ namespace
 			_engine(engine)
 		{
 			auto &camera = _cameraEntity.addComponent<spk::CameraComponent3D>();
-			_cameraEntity.transform().place(eye);
-			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(eye, target));
+			const Vector3 offset = eye - target;
+			const Vector3 rotatedEye = target + Vector3{-offset.z, offset.y, offset.x};
+			_cameraEntity.transform().place(rotatedEye);
+			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(rotatedEye, target));
 			camera.setOrthographic(-halfWidth, halfWidth, -halfWidth * 0.75f, halfWidth * 0.75f, 0.1f, 40);
 			_engine.addEntity(&_cameraEntity);
 			_view = &_engine.addView("collision", &camera, ImageSize);

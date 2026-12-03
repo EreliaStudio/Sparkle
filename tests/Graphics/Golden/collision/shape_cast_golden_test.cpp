@@ -31,13 +31,10 @@ namespace
 	using namespace spk;
 	constexpr Vector2UInt ImageSize{320, 240};
 	constexpr RGB Gray{0.45f, 0.48f, 0.53f};
-	constexpr RGB Orange{1, 0.5f, 0.05f};
-	constexpr RGB Red{1, 0.06f, 0.08f};
 
 	struct Body
 	{
 		std::unique_ptr<Entity3D> entity;
-		const Collider *collider;
 		ColorMesh3DRenderer *renderer;
 	};
 
@@ -54,13 +51,13 @@ namespace
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
 
-		void add(std::unique_ptr<Entity3D> entity, const Collider &collider, Mesh3D mesh)
+		void add(std::unique_ptr<Entity3D> entity, Mesh3D mesh)
 		{
 			auto &renderer = entity->addComponent<ColorMesh3DRenderer>();
 			renderer.bind(std::move(mesh));
 			renderer.setColor(Gray);
 			_engine.addEntity(entity.get());
-			_bodies.push_back({std::move(entity), &collider, &renderer});
+			_bodies.push_back({std::move(entity), &renderer});
 		}
 
 	public:
@@ -68,7 +65,7 @@ namespace
 			_renderer(_preview.addComponent<ShapeCastRenderer>())
 		{
 			auto &observer = _observer.addComponent<CameraComponent3D>();
-			const Vector3 eye{5, 5, 10};
+			const Vector3 eye{-10, 5, 5};
 			_observer.transform().place(eye);
 			_observer.transform().setRotation(Quaternion::lookAt(eye, {}));
 			observer.setOrthographic(-6, 6, -4.5f, 4.5f, 0.1f, 40);
@@ -96,7 +93,7 @@ namespace
 			}
 			auto &collider = entity->addComponent<BoxCollider>();
 			collider.setSize(size);
-			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
 		void sphere(Vector3 position, float radius)
@@ -105,7 +102,7 @@ namespace
 			entity->transform().place(position);
 			auto &collider = entity->addComponent<SphereCollider>();
 			collider.setRadius(radius);
-			add(std::move(entity), collider, Primitive3D::sphereMesh({}, radius));
+			add(std::move(entity), Primitive3D::sphereMesh({}, radius));
 		}
 
 		void mesh()
@@ -119,7 +116,7 @@ namespace
 			collider.bind(Geometry::Mesh::from(geometry, [](const Mesh3DVertex &vertex) {
 				return vertex.position;
 			}));
-			add(std::move(entity), collider, geometry);
+			add(std::move(entity), geometry);
 		}
 
 		void voxelGeometry(const Voxel::Geometry &geometry, Vector3 position)
@@ -134,7 +131,7 @@ namespace
 				(void)visual.addVertex({vertex.position, vertex.normal});
 			}
 			visual.addIndices(geometry.opaqueMesh().indices());
-			add(std::move(entity), collider, std::move(visual).build());
+			add(std::move(entity), std::move(visual).build());
 		}
 
 		void voxelOpening()
@@ -165,7 +162,7 @@ namespace
 				visual.addIndex(visual.addVertex({b, normal}));
 				visual.addIndex(visual.addVertex({c, normal}));
 			}
-			add(std::move(entity), collider, std::move(visual).build());
+			add(std::move(entity), std::move(visual).build());
 		}
 
 		void rotatedBox(Vector3 position, Vector3 size, float angle)
@@ -175,7 +172,7 @@ namespace
 			entity->transform().setEulerRotation({0, 0, angle});
 			auto &collider = entity->addComponent<BoxCollider>();
 			collider.setSize(size);
-			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
 		void mirroredBox(Vector3 position, Vector3 size)
@@ -185,7 +182,7 @@ namespace
 			entity->transform().rescale({-2, 0.5f, 1});
 			auto &collider = entity->addComponent<BoxCollider>();
 			collider.setSize(size);
-			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
 		void previewSeparation(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Result &result)
@@ -209,7 +206,7 @@ namespace
 			auto entity = std::make_unique<Entity3D>("articulated obstacle");
 			auto &collider = entity->addComponent<Model3DCollider>();
 			collider.bind(_model.get());
-			add(std::move(entity), collider, Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
+			add(std::move(entity), Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
 			poseArticulation(90);
 		}
 
@@ -236,18 +233,6 @@ namespace
 		ShapeCastReport display(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion, const ShapeCastReport &report)
 		{
 			EXPECT_TRUE(report.unresolved.empty());
-			const auto swept = ShapeCasting::sweptBounds(ShapeCasting::bounds(shape, transform), motion);
-			for (auto &body : _bodies)
-			{
-				body.renderer->setColor(swept.overlaps(body.collider->boundingBox()) ? Orange : Gray);
-				for (const auto &hit : report.hits)
-				{
-					if (hit.participant.collider == body.collider)
-					{
-						body.renderer->setColor(Red);
-					}
-				}
-			}
 			ShapeCasting::Result result;
 			if (!report.hits.empty())
 			{
