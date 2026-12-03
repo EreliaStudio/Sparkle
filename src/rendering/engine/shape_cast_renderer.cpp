@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "collision/collider.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
@@ -254,6 +255,44 @@ namespace spk
 				layout.vertexBuffer().bind(geometry.vertexBuffer());
 				layout.indexBuffer().bind(geometry.indexBuffer());
 				batches.push_back({std::move(geometry), std::move(layout), colors[i]});
+			}
+		}
+		_batches = std::move(batches);
+	}
+
+	void ShapeCastRenderer::bind(const Collider &collider, const Point &displacement, const ShapeCasting::Result &result)
+	{
+		std::vector<Collider::ContactShape> shapes;
+		collider._collectContactShapes(shapes);
+		std::vector<Batch> batches;
+		for (const auto &part : shapes)
+		{
+			if (part.shape)
+			{
+				bind(*part.shape, part.transform, displacement, result);
+				for (auto &batch : _batches)
+				{
+					batches.push_back(std::move(batch));
+				}
+			}
+		}
+		_batches = std::move(batches);
+	}
+
+	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
+		std::vector<Collider::ContactShape> shapes;
+		collider._collectContactShapes(shapes);
+		std::vector<Batch> batches;
+		for (const auto &part : shapes)
+		{
+			if (part.shape)
+			{
+				bindMotion(*part.shape, part.transform, motion, result);
+				for (auto &batch : _batches)
+				{
+					batches.push_back(std::move(batch));
+				}
 			}
 		}
 		_batches = std::move(batches);
