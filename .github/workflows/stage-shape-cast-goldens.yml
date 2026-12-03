@@ -1,0 +1,36 @@
+name: Stage approved shape cast GIFs
+on:
+  push:
+    branches:
+      - chore/stage-shape-cast-goldens-125
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import reviewed CI GIFs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15667975194/zip > /tmp/shape-cast.zip
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          names = ['AffineObstacle','BoxWall','CapsuleSphere','InitialPenetration','MultipleObstacles','PrimitiveMesh','SimultaneousImpacts','SphereBox','UnobstructedMotion']
+          target = Path('tests/Graphics/resources/expectedImages/rendering/shape-casting')
+          target.mkdir(parents=True, exist_ok=True)
+          with ZipFile('/tmp/shape-cast.zip') as archive:
+              for name in names:
+                  data = archive.read('tests/Graphics/results/rendering/shape-casting/' + name + '_actual.gif')
+                  assert data[:6] in (b'GIF87a', b'GIF89a')
+                  (target / (name + '_expected.gif')).write_bytes(data)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/Graphics/resources/expectedImages/rendering/shape-casting
+          git commit -m "Stage nine reviewed shape cast golden GIFs"
+          git push origin HEAD:refs/heads/chore/stage-shape-cast-goldens-125
