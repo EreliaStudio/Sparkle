@@ -201,12 +201,15 @@ namespace
 			spk::Engine &engine,
 			const Vector3 &eye = {5, 6, 11},
 			const Vector3 &target = {0, -0.5f, 0},
-			float halfWidth = 7.0f) :
+			float halfWidth = 7.0f,
+			bool orbitLeft = true) :
 			_engine(engine)
 		{
 			auto &camera = _cameraEntity.addComponent<spk::CameraComponent3D>();
-			_cameraEntity.transform().place(eye);
-			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(eye, target));
+			const Vector3 offset = eye - target;
+			const Vector3 rotatedEye = orbitLeft ? target + Vector3{-offset.z, offset.y, offset.x} : eye;
+			_cameraEntity.transform().place(rotatedEye);
+			_cameraEntity.transform().setRotation(spk::Quaternion::lookAt(rotatedEye, target));
 			camera.setOrthographic(-halfWidth, halfWidth, -halfWidth * 0.75f, halfWidth * 0.75f, 0.1f, 40);
 			_engine.addEntity(&_cameraEntity);
 			_view = &_engine.addView("collision", &camera, ImageSize);
@@ -219,7 +222,7 @@ namespace
 			floor.setColor({0.32f, 0.35f, 0.39f});
 			_engine.addEntity(&_floorEntity);
 
-			const Vector3 lightPosition{-4.5f, 10, 5.5f};
+			const Vector3 lightPosition = orbitLeft ? Vector3{-6, 10, 3} : Vector3{3, 10, 6};
 			_lightEntity.transform().place(lightPosition);
 			_lightEntity.transform().setRotation(spk::Quaternion::lookAt(lightPosition, {}));
 			auto &light = _lightEntity.addComponent<spk::Light::Directional>();
@@ -517,7 +520,7 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 	{
 		engine.addEntity(body.entity.get());
 	}
-	ColliderPreviewRenderer renderer(engine);
+	ColliderPreviewRenderer renderer(engine, {5, 6, 11}, {0, -0.5f, 0}, 7.0f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < 32; ++frame)
 	{
@@ -551,7 +554,7 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 		engine.addEntity(body.entity.get());
 	}
 	// View perpendicular to the plane of arm motion so the wall cannot hide the hand.
-	ColliderPreviewRenderer renderer(engine, {0.9f, 1.2f, 11}, {0.9f, 0.2f, 0}, 3.2f);
+	ColliderPreviewRenderer renderer(engine, {0.9f, 1.2f, 11}, {0.9f, 0.2f, 0}, 3.2f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	animator.play("raise");
 	for (int frame = 0; frame <= 32; ++frame)
@@ -600,7 +603,7 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	{
 		engine.addEntity(body.entity.get());
 	}
-	ColliderPreviewRenderer renderer(engine);
+	ColliderPreviewRenderer renderer(engine, {5, 6, 11}, {0, -0.5f, 0}, 7.0f, false);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	firstAnimator.play("raise");
 	int firstEditions = 0;
