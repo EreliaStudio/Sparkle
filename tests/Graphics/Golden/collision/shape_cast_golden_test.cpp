@@ -6,6 +6,7 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -52,6 +53,7 @@ namespace
 		std::unique_ptr<Model3D::ObjectHeadless> _model;
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
+		std::unique_ptr<Entity3D> _probe;
 		std::vector<Body> _bodies;
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
@@ -95,7 +97,7 @@ namespace
 			_engine.removeView("preview");
 		}
 
-		void animateMotion(const std::string &name, Entity3D &body, const Collider &collider, const CollisionGeometry::Shape &shape, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth = false);
+		void sweepMotion(const std::string &name, Entity3D &body, const Collider &collider, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth = false);
 		void angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth = false);
 		void sphereMotion(const std::string &name, Vector3 start, const std::vector<Vector3> &targets, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth = false);
 		void capsuleMotion(const std::string &name, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth = false);
@@ -203,12 +205,12 @@ namespace
 			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
-		void previewSeparation(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Result &result)
+		void previewSeparation(const ShapeCasting::Result &result)
 		{
 			if (result.normal && result.penetrationDepth)
 			{
 				const double depth = *result.penetrationDepth;
-				_renderer.bind(shape, transform, *result.normal * ShapeCasting::Point{depth, depth, depth}, result);
+				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), {.translation = *result.normal * ShapeCasting::Point{depth, depth, depth}}, result);
 			}
 		}
 
@@ -248,25 +250,82 @@ namespace
 			_bodies.back().renderer->bind(std::move(visual).build());
 		}
 
-		ShapeCastReport display(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion, const ShapeCastReport &report)
+		// Every frame is one complete query: a real registered source pose,
+		// an entire requested motion, and the engine's first contact result.
+		ShapeCastReport query(const Collider &collider, const ShapeCasting::Motion &motion)
 		{
+			const auto service = spk::services(&_engine)->shapeCast;
+			const auto report = motion.rotation == ShapeCasting::Point{} ? service->all(collider, motion.translation) : service->allMotion(collider, motion);
 			EXPECT_TRUE(report.unresolved.empty());
-			ShapeCasting::Result result;
-			if (!report.hits.empty())
+			for (const auto &hit : report.hits)
 			{
-				result = report.hits.front().geometry;
+				EXPECT_EQ(hit.moving.collider, &collider);
+				EXPECT_NE(hit.participant.collider, &collider);
+				EXPECT_GE(hit.geometry.time, 0);
+				EXPECT_LE(hit.geometry.time, 1);
 			}
-			else if (!report.unresolved.empty())
+			ShapeCasting::Result result;
+			if (!report.unresolved.empty() && (report.hits.empty() || report.unresolved.front().geometry.time <= report.hits.front().geometry.time))
 			{
 				result = report.unresolved.front().geometry;
 			}
-			_renderer.bind(shape, transform, motion, result);
+			else if (!report.hits.empty())
+			{
+				result = report.hits.front().geometry;
+			}
+			_renderer.bindMotion(collider, motion, result);
 			return report;
 		}
 
-		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
+		ShapeCastReport cast(const CollisionGeometry::Shape &shape, Vector3 position, const ShapeCasting::Point &motion, const Quaternion &rotation = Quaternion::identity())
 		{
-			return display(shape, transform, motion, spk::services(&_engine)->shapeCast->all(shape, transform, motion));
+			const bool create = !_probe;
+			if (create)
+			{
+				_probe = std::make_unique<Entity3D>("shape cast source");
+			}
+			_probe->transform().place(position);
+			_probe->transform().setRotation(rotation);
+			const auto select = [&](const auto &value) -> Collider & {
+				using T = std::decay_t<decltype(value)>;
+				if constexpr (std::is_same_v<T, CollisionGeometry::Box>)
+				{
+					auto &component = create ? _probe->addComponent<BoxCollider>() : *_probe->getComponent<BoxCollider>();
+					component.setCenter(value.center);
+					component.setSize(value.size);
+					return component;
+				}
+				else if constexpr (std::is_same_v<T, CollisionGeometry::Sphere>)
+				{
+					auto &component = create ? _probe->addComponent<SphereCollider>() : *_probe->getComponent<SphereCollider>();
+					component.setCenter(value.center);
+					component.setRadius(value.radius);
+					return component;
+				}
+				else if constexpr (std::is_same_v<T, CollisionGeometry::Capsule>)
+				{
+					auto &component = create ? _probe->addComponent<CapsuleCollider>() : *_probe->getComponent<CapsuleCollider>();
+					component.setCenter(value.center);
+					component.setRadius(value.radius);
+					component.setHalfSegmentLength(value.halfSegmentLength);
+					return component;
+				}
+				else
+				{
+					auto &component = create ? _probe->addComponent<MeshCollider>() : *_probe->getComponent<MeshCollider>();
+					if (create)
+					{
+						component.bind(value);
+					}
+					return component;
+				}
+			};
+			auto &collider = std::visit(select, shape);
+			if (create)
+			{
+				_engine.addEntity(_probe.get());
+			}
+			return query(collider, {.translation = motion});
 		}
 
 		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
@@ -285,17 +344,7 @@ namespace
 				_engine.addEntity(_sourceEntity.get());
 			}
 			_sourceEntity->transform().place(position);
-			Geometry::Mesh::Builder preview;
-			for (const float x : {-0.75f, 0.75f})
-			{
-				const auto mesh = Primitive3D::boxMesh({x, 0, 0}, {0.5f, 0.5f, 0.5f});
-				for (const auto index : mesh.indices())
-				{
-					preview.addIndex(preview.addVertex(mesh.vertices()[index].position));
-				}
-			}
-			const auto report = spk::services(&_engine)->shapeCast->all(*_sourceEntity->getComponent<Model3DCollider>(), motion);
-			return display(std::move(preview).build(), Matrix4x4::translation(position), motion, report);
+			return query(*_sourceEntity->getComponent<Model3DCollider>(), {.translation = motion});
 		}
 
 		sparkle_test::FramebufferImage capture()
@@ -349,8 +398,8 @@ namespace
 		{
 			SCOPED_TRACE(frame);
 			const int step = frame <= 12 ? frame : 24 - frame;
-			const auto transform = initial ? Matrix4x4::translation(-1.5f + 0.125f * step, 0, 0) : Matrix4x4::translation(-4, -1.8f + 0.3f * step, 0);
-			const auto report = scene.cast(shape, transform, motion);
+			const Vector3 position = initial ? Vector3{-1.5f + 0.125f * step, 0, 0} : Vector3{-4, -1.8f + 0.3f * step, 0};
+			const auto report = scene.cast(shape, position, motion);
 			sawHit |= !report.hits.empty();
 			sawMultiple |= report.hits.size() > 1;
 			for (const auto &hit : report.hits)
@@ -454,7 +503,7 @@ TEST(ShapeCastGoldenTest, Grazing)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = 1.25f - step * 0.03125f;
-		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height <= 1);
 		frames.push_back(scene.capture());
 	}
@@ -485,7 +534,7 @@ TEST(ShapeCastGoldenTest, ConvexPenetration)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float x = -1.5f + 0.0625f * step;
-		const auto report = scene.cast(box, Matrix4x4::translation(x, 0, 0), {});
+		const auto report = scene.cast(box, {x, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &geometry = report.hits.front().geometry;
 		EXPECT_EQ(geometry.status, step == 0 ? ShapeCasting::Status::InitialContact : ShapeCasting::Status::InitialOverlap);
@@ -512,7 +561,7 @@ TEST(ShapeCastGoldenTest, MeshMeshSweep)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float y = -2 + 0.25f * step;
-		const auto report = scene.cast(triangle, Matrix4x4::translation(-4, y, 0), {8, 0, 0});
+		const auto report = scene.cast(triangle, {-4, y, 0}, {8, 0, 0});
 		const bool intersects = y >= -1.4f && y <= 1.4f;
 		ASSERT_EQ(report.hits.size(), intersects ? 1u : 0u);
 		if (intersects)
@@ -539,7 +588,7 @@ TEST(ShapeCastGoldenTest, RotatedBoxPair)
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const auto start = Matrix4x4::translation(-4, -2.5f + 0.4f * step, 0) * Matrix4x4::rotation(0, 0, 23);
 		const auto expected = sparkle_test::collision::planarBoxSweep(a, start, b, target, motion);
-		const auto report = scene.cast(a, start, motion);
+		const auto report = scene.cast(a, {-4, -2.5f + 0.4f * step, 0}, motion, Quaternion::fromEuler({0, 0, 23}));
 		ASSERT_EQ(report.hits.size(), expected ? 1u : 0u);
 		if (expected)
 		{
@@ -560,7 +609,7 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = 2.875f - 0.25f * step;
-		const auto report = scene.cast(capsule, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
 		frames.push_back(scene.capture());
 	}
@@ -594,7 +643,7 @@ TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const auto start = Matrix4x4::translation(-1.4375f + 0.0625f * step, 0, 0);
-		const auto report = scene.cast(box, start, {});
+		const auto report = scene.cast(box, {-1.4375f + 0.0625f * step, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &geometry = report.hits.front().geometry;
 		ASSERT_EQ(geometry.status, ShapeCasting::Status::InitialOverlap);
@@ -604,7 +653,7 @@ TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
 		const auto displacement = *geometry.normal * ShapeCasting::Point{depth + 0.001, depth + 0.001, depth + 0.001};
 		const auto separated = Matrix4x4::translation(Vector3(displacement)) * start;
 		EXPECT_EQ(ShapeCasting::cast(box, separated, CollisionGeometry::Box{{}, {2, 2, 2}}, Matrix4x4::identity(), {}).status, ShapeCasting::Status::Miss);
-		scene.previewSeparation(box, start, geometry);
+		scene.previewSeparation(geometry);
 		frames.push_back(scene.capture());
 	}
 	compare("MinimumTranslationPreview", frames);
@@ -643,7 +692,7 @@ TEST(ShapeCastGoldenTest, CustomMeshOpening)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = -2.25f + 0.375f * step;
-		const auto report = scene.cast(box, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(box, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), std::abs(height) >= 0.75f);
 		frames.push_back(scene.capture());
 	}
@@ -660,7 +709,7 @@ TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = 1.5f - 0.125f * step;
-		const auto report = scene.cast(capsule, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), height <= 1.25f ? 1u : 0u);
 		if (!report.hits.empty())
 		{
@@ -682,7 +731,7 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = -1.5f + 0.25f * step;
-		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1 ? 1u : 0u);
 		if (!report.hits.empty())
 		{
@@ -704,7 +753,7 @@ TEST(ShapeCastGoldenTest, DynamicArticulation)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		scene.poseArticulation(7.5f * step);
-		const auto report = scene.cast(sphere, Matrix4x4::translation(1, 0, 3), {0, 0, -6});
+		const auto report = scene.cast(sphere, {1, 0, 3}, {0, 0, -6});
 		if (step == 0)
 		{
 			EXPECT_TRUE(report.hits.empty());
@@ -733,7 +782,7 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 	{
 		const int step = frame <= 12 ? frame : 24 - frame;
 		const float height = -0.75f + 0.125f * step;
-		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), 1u);
 		EXPECT_NEAR(report.hits.front().geometry.distance, 3.5, 1e-5);
 		frames.push_back(scene.capture());
@@ -743,47 +792,42 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 
 namespace
 {
-	void Scene::animateMotion(const std::string &name, Entity3D &body, const Collider &collider, const CollisionGeometry::Shape &shape, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth)
+	void Scene::sweepMotion(const std::string &name, Entity3D &body, const Collider &collider, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth)
 	{
 		const auto service = spk::services(&_engine);
-		const auto report = service->shapeCast->allMotion(collider, motion);
-		ASSERT_TRUE(report.unresolved.empty());
-		ASSERT_EQ(report.hits.size(), expectedHits);
-		const auto nearest = service->shapeCast->castMotion(collider, motion);
-		ASSERT_TRUE(nearest.unresolved.empty());
-		ASSERT_EQ(nearest.hits.size(), expectedHits == 0 ? 0u : 1u);
-		if (expectedHits != 0)
-		{
-			EXPECT_EQ(nearest.hits.front().participant.collider, report.hits.front().participant.collider);
-			EXPECT_DOUBLE_EQ(nearest.hits.front().geometry.time, report.hits.front().geometry.time);
-		}
-		if (requireBoth)
-		{
-			EXPECT_EQ(service->shapeCast->any(collider, motion.translation), ShapeCastAnyResult::Miss);
-			const ShapeCasting::Motion rotationOnly{.rotation = motion.rotation, .pivot = motion.pivot};
-			EXPECT_EQ(service->shapeCast->anyMotion(collider, rotationOnly), ShapeCastAnyResult::Miss);
-		}
-		const double end = nearest.hits.empty() ? 1.0 : nearest.hits.front().geometry.time;
-		EXPECT_GT(end, 0);
-		EXPECT_LE(end, 1);
-		const auto initial = body.transform().modelMatrix();
+		const auto basePosition = body.transform().position();
 		std::vector<sparkle_test::FramebufferImage> frames;
 		for (int frame = 0; frame < 24; ++frame)
 		{
+			SCOPED_TRACE(frame);
 			const int step = frame <= 12 ? frame : 24 - frame;
-			const double fraction = static_cast<double>(step) / 12;
-			const ShapeCasting::Point scale{fraction, fraction, fraction};
-			const ShapeCasting::Motion partial{motion.translation * scale, motion.rotation * scale, motion.pivot};
-			// The prefix of a resolved full motion has the same first contact
-			// once it reaches that contact. Reparameterize the confirmed result
-			// rather than solving a different numerical query for each frame.
-			ShapeCasting::Result result;
-			if (!nearest.hits.empty() && fraction >= end && fraction > 0)
+			// Sweep the initial and destination positions together, just as
+			// in the linear cases. The full requested rotation and translation
+			// stay constant; this is not an animation of a shortened cast.
+			const Vector3 offset{0, 0, 0.6f * (12 - step) / 12.0f};
+			body.transform().place(basePosition + offset);
+			auto request = motion;
+			request.pivot += ShapeCasting::Point(offset);
+			const auto initial = body.transform().modelMatrix();
+			const auto report = query(collider, request);
+			if (step == 12)
 			{
-				result = nearest.hits.front().geometry;
-				result.time = end / fraction;
+				EXPECT_EQ(report.hits.size(), expectedHits);
+				const auto nearest = service->shapeCast->castMotion(collider, request);
+				EXPECT_TRUE(nearest.unresolved.empty());
+				EXPECT_EQ(nearest.hits.size(), expectedHits == 0 ? 0u : 1u);
+				if (!nearest.hits.empty() && !report.hits.empty())
+				{
+					EXPECT_EQ(nearest.hits.front().participant.collider, report.hits.front().participant.collider);
+					EXPECT_DOUBLE_EQ(nearest.hits.front().geometry.time, report.hits.front().geometry.time);
+				}
+				if (requireBoth)
+				{
+					EXPECT_EQ(service->shapeCast->any(collider, request.translation), ShapeCastAnyResult::Miss);
+					const ShapeCasting::Motion rotationOnly{.rotation = request.rotation, .pivot = request.pivot};
+					EXPECT_EQ(service->shapeCast->anyMotion(collider, rotationOnly), ShapeCastAnyResult::Miss);
+				}
 			}
-			_renderer.bindMotion(shape, initial, partial, result);
 			EXPECT_EQ(body.transform().modelMatrix(), initial);
 			frames.push_back(capture());
 		}
@@ -800,7 +844,7 @@ namespace
 		collider.setSize(size);
 		_engine.addEntity(entity.get());
 		sphere(target, 0.25f);
-		animateMotion(name, *entity, collider, CollisionGeometry::Box{collider.center(), collider.size()}, motion, expectHit ? 1u : 0u, requireBoth);
+		sweepMotion(name, *entity, collider, motion, expectHit ? 1u : 0u, requireBoth);
 	}
 
 	void Scene::sphereMotion(const std::string &name, Vector3 start, const std::vector<Vector3> &targets, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth)
@@ -814,7 +858,7 @@ namespace
 		{
 			sphere(target, 0.25f);
 		}
-		animateMotion(name, *entity, collider, CollisionGeometry::Sphere{collider.center(), collider.radius()}, motion, expectedHits, requireBoth);
+		sweepMotion(name, *entity, collider, motion, expectedHits, requireBoth);
 	}
 
 	void Scene::capsuleMotion(const std::string &name, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth)
@@ -825,44 +869,44 @@ namespace
 		collider.setHalfSegmentLength(1.0f);
 		_engine.addEntity(entity.get());
 		sphere(target, 0.25f);
-		animateMotion(name, *entity, collider, CollisionGeometry::Capsule{collider.center(), collider.radius(), collider.halfSegmentLength()}, motion, expectHit ? 1u : 0u, requireBoth);
+		sweepMotion(name, *entity, collider, motion, expectHit ? 1u : 0u, requireBoth);
 	}
 }
 
 TEST(ShapeCastGoldenTest, AngularBarImpact)
 {
 	Scene scene(false);
-	scene.angularSweep("AngularBarImpact", {}, {0, 1.5f, 0}, {.rotation = {0, 0, std::numbers::pi_v<double>}}, true);
+	scene.angularSweep("AngularBarImpact", {}, {0, 1.5f, 0}, {.rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, true);
 }
 
 TEST(ShapeCastGoldenTest, AngularBarMiss)
 {
 	Scene scene(false);
-	scene.angularSweep("AngularBarMiss", {}, {0, 3, 0}, {.rotation = {0, 0, std::numbers::pi_v<double>}}, false);
+	scene.angularSweep("AngularBarMiss", {}, {0, 3, 0}, {.rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
 }
 
 TEST(ShapeCastGoldenTest, CombinedBarImpact)
 {
 	Scene scene(false);
-	scene.angularSweep("CombinedBarImpact", {}, {0, 1.5f, 0}, {.translation = {0.1, 0, 0}, .rotation = {0, 0, std::numbers::pi_v<double>}}, true);
+	scene.angularSweep("CombinedBarImpact", {}, {0, 1.5f, 0}, {.translation = {0.075, 0, 0}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, true);
 }
 
 TEST(ShapeCastGoldenTest, CombinedBarMiss)
 {
 	Scene scene(false);
-	scene.angularSweep("CombinedBarMiss", {}, {0, 3, 0}, {.translation = {1, 0, 0}, .rotation = {0, 0, std::numbers::pi_v<double>}}, false);
+	scene.angularSweep("CombinedBarMiss", {}, {0, 3, 0}, {.translation = {2, 0, 0}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
 }
 
 TEST(ShapeCastGoldenTest, CombinedBarRequiresBothMotions)
 {
 	Scene scene(false);
-	scene.angularSweep("CombinedBarRequiresBothMotions", {}, {0, 1.5f, 1.5f}, {.translation = {0, 0, 3}, .rotation = {0, 0, std::numbers::pi_v<double>}}, true, true);
+	scene.angularSweep("CombinedBarRequiresBothMotions", {}, {0, 1.5f, 1.5f}, {.translation = {0, 0, 2.25}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, true, true);
 }
 
 TEST(ShapeCastGoldenTest, CombinedBarObliqueAxisImpact)
 {
 	Scene scene(false);
-	scene.angularSweep("CombinedBarObliqueAxisImpact", {}, {0.75f, 1, -1}, {.translation = {1.5, 0, 0}, .rotation = {0, std::numbers::pi_v<double> / std::sqrt(2.0), std::numbers::pi_v<double> / std::sqrt(2.0)}}, true);
+	scene.angularSweep("CombinedBarObliqueAxisImpact", {}, {0.75f, 1, -1}, {.translation = {1.125, 0, 0}, .rotation = {0, 0.75 * std::numbers::pi_v<double> / std::sqrt(2.0), 0.75 * std::numbers::pi_v<double> / std::sqrt(2.0)}}, true);
 }
 
 TEST(ShapeCastGoldenTest, AngularSphereOffsetPivot)
@@ -898,11 +942,11 @@ TEST(ShapeCastGoldenTest, CombinedHelicalSphereMultipleObstacles)
 TEST(ShapeCastGoldenTest, CombinedCapsuleEndImpact)
 {
 	Scene scene(false);
-	scene.capsuleMotion("CombinedCapsuleEndImpact", {1, 0, 1.5f}, {.translation = {0, 0, 3}, .rotation = {0, 0, std::numbers::pi_v<double>}}, true, true);
+	scene.capsuleMotion("CombinedCapsuleEndImpact", {1, 0, 1.5f}, {.translation = {0, 0, 2.25}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, true, true);
 }
 
 TEST(ShapeCastGoldenTest, CombinedCapsuleClearance)
 {
 	Scene scene(false);
-	scene.capsuleMotion("CombinedCapsuleClearance", {1.8f, 0, 1.5f}, {.translation = {0, 0, 3}, .rotation = {0, 0, std::numbers::pi_v<double>}}, false);
+	scene.capsuleMotion("CombinedCapsuleClearance", {1.8f, 0, 1.5f}, {.translation = {0, 0, 2.25}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
 }

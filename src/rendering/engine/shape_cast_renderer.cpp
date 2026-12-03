@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "collision/collider.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
@@ -22,7 +23,7 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 
-		constexpr std::array<RGB, 6> Colors{RGB{0.05f, 0.4f, 1}, RGB{0.6f, 0.6f, 0.6f}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{0.1f, 1, 0.2f}, RGB{1, 0.5f, 0.05f}};
+		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
 
 		class LineDrawCommand final : public RenderCommand
 		{
@@ -128,15 +129,7 @@ namespace spk
 			}
 		}
 
-		void marker(Mesh3D::Builder &builder, const Point &center)
-		{
-			for (std::size_t axis = 0; axis < 3; ++axis)
-			{
-				Point delta{};
-				delta.data[axis] = 0.1;
-				line(builder, center - delta, center + delta);
-			}
-		}
+
 	}
 
 	ShapeCastRenderer::ShapeCastRenderer(const std::string &name) :
@@ -155,14 +148,13 @@ namespace spk
 		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
-		outline(builders[0], mesh, transform, {});
-		outline(builders[1], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
-
-		double end = 1;
+		// Draw the requested pose first, so an identical initial pose stays blue.
+		const std::size_t destination = result.hit() || result.status == ShapeCasting::Status::Miss ? 0u : 4u;
+		outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+		outline(builders[1], mesh, transform, {});
 		if (result.hit())
 		{
-			end = result.time;
-			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, end), {});
+			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
 			if (result.witness && result.normal)
 			{
 				const Point origin = result.witness->obstacle;
@@ -181,41 +173,6 @@ namespace spk
 			}
 		}
 
-		// Track a fixed material point. For translations use the initial bounds
-		// center; for every rotational motion use the mesh vertex farthest
-		// from the rotation axis, including simultaneous translation.
-		Point reference(bounds.center());
-		const double angle = motion.rotation.length();
-		if (angle > 0)
-		{
-			const Point axis = motion.rotation * Point{1 / angle, 1 / angle, 1 / angle};
-			double radius = -1;
-			for (const auto &vertex : mesh.vertices())
-			{
-				const Point candidate = worldPoint(transform, vertex);
-				const double candidateRadius = axis.cross(candidate - motion.pivot).length();
-				if (candidateRadius > radius)
-				{
-					reference = candidate;
-					radius = candidateRadius;
-				}
-			}
-		}
-		const auto referenceTransform = Matrix4x4::translation(renderPoint(reference));
-		const auto pathPoint = [&](double time) {
-			return worldPoint(ShapeCasting::transformAt(referenceTransform, motion, time), {});
-		};
-		const std::size_t pathColor = result.hit() || result.status == ShapeCasting::Status::Miss ? 4u : 5u;
-		constexpr int Segments = 64;
-		if (end > 0 && (motion.translation != Point{} || motion.rotation != Point{}))
-		{
-			for (int i = 0; i < Segments; ++i)
-			{
-				line(builders[pathColor], pathPoint(end * i / Segments), pathPoint(end * (i + 1) / Segments));
-			}
-			marker(builders[pathColor], pathPoint(0));
-			marker(builders[pathColor], pathPoint(end));
-		}
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
 		{
@@ -226,6 +183,33 @@ namespace spk
 				layout.vertexBuffer().bind(geometry.vertexBuffer());
 				layout.indexBuffer().bind(geometry.indexBuffer());
 				batches.push_back({std::move(geometry), std::move(layout), Colors[i]});
+			}
+		}
+		_batches = std::move(batches);
+	}
+
+	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
+		std::vector<Collider::ContactShape> shapes;
+		collider._collectContactShapes(shapes);
+		std::vector<Batch> batches;
+		bool drewNormal = false;
+		for (const auto &part : shapes)
+		{
+			if (!part.shape)
+			{
+				continue;
+			}
+			auto partResult = result;
+			if (drewNormal)
+			{
+				partResult.normal.reset();
+			}
+			bindMotion(*part.shape, part.transform, motion, partResult);
+			drewNormal = true;
+			for (auto &batch : _batches)
+			{
+				batches.push_back(std::move(batch));
 			}
 		}
 		_batches = std::move(batches);
