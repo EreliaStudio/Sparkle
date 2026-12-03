@@ -53,7 +53,7 @@ namespace spk
 		return Services::workerPool();
 	}
 
-	std::shared_ptr<const ServiceContainer> services(EngineHeadless *engine)
+	std::shared_ptr<const ServiceContainer> services(const EngineHeadless *engine)
 	{
 		if (engine != nullptr)
 		{

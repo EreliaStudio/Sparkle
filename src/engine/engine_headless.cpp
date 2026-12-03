@@ -99,7 +99,6 @@ namespace spk
 		unregisterSystem(system);
 	}
 
-
 	Entity &EngineHeadless::root() noexcept
 	{
 		return _root;

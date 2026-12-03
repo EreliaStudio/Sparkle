@@ -38,7 +38,8 @@ namespace spk
 		friend class Collider;
 		friend class RaycastService;
 		friend class ShapeCastService;
-		friend std::shared_ptr<const ServiceContainer> services(EngineHeadless *engine);
+		friend std::shared_ptr<const ServiceContainer> services(const EngineHeadless *engine);
+
 		Geometry::BVH _collisionBVH;
 		std::shared_ptr<ColliderQueryService> _colliderQueryService;
 		std::shared_ptr<RaycastService> _raycastService;

@@ -22,5 +22,5 @@ namespace spk
 		[[nodiscard]] WorkerPool &workerPool() const;
 	};
 
-	[[nodiscard]] std::shared_ptr<const ServiceContainer> services(EngineHeadless *engine = nullptr);
+	[[nodiscard]] std::shared_ptr<const ServiceContainer> services(const EngineHeadless *engine = nullptr);
 }

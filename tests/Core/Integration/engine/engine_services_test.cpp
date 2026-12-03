@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <memory>
+#include <new>
 #include <stdexcept>
 
 #include "collision/box_collider.hpp"
@@ -19,6 +21,8 @@ TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 	EXPECT_TRUE(global->raycast.expired());
 	EXPECT_TRUE(global->shapeCast.expired());
 	EXPECT_EQ(a, spk::services(&first));
+	const spk::EngineHeadless &readOnly = first;
+	EXPECT_EQ(a, spk::services(&readOnly));
 	EXPECT_NE(a, b);
 	EXPECT_EQ(&global->workerPool(), &a->workerPool());
 	EXPECT_EQ(&a->workerPool(), &b->workerPool());
@@ -64,4 +68,25 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolatedAndExpire)
 	EXPECT_TRUE(a->raycast.expired());
 	EXPECT_TRUE(a->shapeCast.expired());
 	EXPECT_EQ(&a->workerPool(), &b->workerPool());
+}
+
+TEST(EngineServicesTest, ReusingEngineAddressDoesNotReviveOldServices)
+{
+	alignas(spk::EngineHeadless) std::byte storage[sizeof(spk::EngineHeadless)];
+	auto *first = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
+	const auto old = spk::services(first);
+	std::destroy_at(first);
+	EXPECT_TRUE(old->colliders.expired());
+	EXPECT_TRUE(old->raycast.expired());
+	EXPECT_TRUE(old->shapeCast.expired());
+	auto *second = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
+	const auto current = spk::services(second);
+	EXPECT_NE(old, current);
+	EXPECT_TRUE(old->colliders.expired());
+	EXPECT_TRUE(old->raycast.expired());
+	EXPECT_TRUE(old->shapeCast.expired());
+	EXPECT_FALSE(current->colliders.expired());
+	EXPECT_FALSE(current->raycast.expired());
+	EXPECT_FALSE(current->shapeCast.expired());
+	std::destroy_at(second);
 }
