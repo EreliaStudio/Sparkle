@@ -80,6 +80,76 @@ namespace
 		EXPECT_NEAR(report.hits.front().geometry.translation.x, 4, 1e-5);
 	}
 
+	// The moving sphere follows a helix. Both angular and linear displacement
+	// change the first contact time; a translation-only implementation cannot hit.
+	TEST(AngularShapeCastIntegrationTest, CombinedHelicalMotionAnalyticFirstContact)
+	{
+		EngineHeadless engine;
+		Entity3D source("source"), target("target");
+		auto &moving = source.addComponent<SphereCollider>();
+		auto &obstacle = target.addComponent<SphereCollider>();
+		moving.setRadius(0.25f);
+		obstacle.setRadius(0.25f);
+		source.transform().place({2, 0, 0});
+		target.transform().place({0, 2, 1.5f});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const Motion motion{.translation = {0, 0, 3}, .rotation = {0, 0, Pi}};
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		const auto &hit = report.hits.front();
+		EXPECT_EQ(hit.participant.collider, &obstacle);
+		double low = 0, high = 0.5;
+		for (int i = 0; i < 60; ++i)
+		{
+			const double t = (low + high) / 2;
+			const double dz = 3 * t - 1.5;
+			const double squaredDistance = 8 * (1 - std::sin(Pi * t)) + dz * dz;
+			if (squaredDistance > 0.25)
+			{
+				low = t;
+			}
+			else
+			{
+				high = t;
+			}
+		}
+		EXPECT_NEAR(hit.geometry.time, high, 1e-6);
+		EXPECT_NEAR(hit.geometry.translation.z, 3 * high, 1e-6);
+		ASSERT_TRUE(hit.geometry.witness);
+		EXPECT_NEAR((hit.geometry.witness->moving - hit.geometry.witness->obstacle).length(), 0, 1e-6);
+		EXPECT_EQ(source.transform().position(), Vector3(2, 0, 0));
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(moving, motion.translation), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(AngularShapeCastIntegrationTest, OffsetWorldPivotAndCombinedPose)
+	{
+		EngineHeadless engine;
+		Entity3D source("source"), target("target");
+		auto &moving = source.addComponent<SphereCollider>();
+		target.addComponent<SphereCollider>().setRadius(0.25f);
+		moving.setRadius(0.25f);
+		source.transform().place({3, 0, 0});
+		target.transform().place({1, 2, 0});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const Motion motion{.rotation = {0, 0, Pi}, .pivot = {1, 0, 0}};
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(report.hits.size(), 1u);
+		const double expected = (Pi / 2 - 2 * std::asin(0.125)) / Pi;
+		EXPECT_NEAR(report.hits.front().geometry.time, expected, 1e-6);
+		const auto initial = Matrix4x4::translation(3, 0, 0) * Matrix4x4::scale(2, 1, 1);
+		const auto pose = transformAt(initial, Motion{.translation = {0, 0, 4}, .rotation = motion.rotation, .pivot = motion.pivot}, 0.5);
+		EXPECT_NEAR(pose[3][0], 1, 1e-6);
+		EXPECT_NEAR(pose[3][1], 2, 1e-6);
+		EXPECT_NEAR(pose[3][2], 2, 1e-6);
+		EXPECT_NEAR(pose[0][0], 0, 1e-6);
+		EXPECT_NEAR(pose[0][1], 2, 1e-6);
+		EXPECT_EQ(transformAt(initial, motion, 0), initial);
+	}
+
 	TEST(AngularShapeCastIntegrationTest, NegativeRotationAndFilter)
 	{
 		EngineHeadless engine;
