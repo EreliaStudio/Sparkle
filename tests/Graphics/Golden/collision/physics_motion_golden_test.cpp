@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
@@ -25,6 +26,7 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -111,8 +113,18 @@ namespace
 			return body;
 		}
 
+		Entity3D &capsule(Vector3 position, float radius, float halfSegmentLength)
+		{
+			auto &body = add(position, Primitive3D::capsuleMesh({}, radius, halfSegmentLength));
+			auto &collider = body.addComponent<CapsuleCollider>();
+			collider.setRadius(radius);
+			collider.setHalfSegmentLength(halfSegmentLength);
+			return body;
+		}
+
 		void record(const std::string &name)
 		{
+			ASSERT_EQ(spk::services(&_engine)->colliders->count(), _bodies.size());
 			std::vector<sparkle_test::FramebufferImage> frames;
 			const auto delta = std::chrono::milliseconds(50);
 			for (int i = 0; i < 41; ++i)
@@ -202,4 +214,31 @@ namespace
 		scene.record("CombinedMotion");
 	}
 
+
+	TEST(PhysicsMotionGoldenTest, MovingCapsuleStopsAtWall)
+	{
+		Scene scene;
+		auto &capsule = scene.capsule({-4, 0, 0}, 0.5f, 0.75f);
+		scene.box({}, {0.5f, 5, 1});
+		auto &physics = capsule.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({5, 0, 0});
+		scene.record("MovingCapsuleStopsAtWall");
+		EXPECT_NEAR(capsule.transform().position().x, -0.75, 1e-3);
+		EXPECT_NEAR(physics.velocity().length(), 0, 1e-5);
+	}
+
+	TEST(PhysicsMotionGoldenTest, StationaryPhysicsBodyRemainsAnObstacle)
+	{
+		Scene scene;
+		auto &moving = scene.sphere({-4, 0, 0}, 0.5f);
+		auto &stationary = scene.sphere({}, 0.5f);
+		auto &movingPhysics = moving.addComponent<PhysicsComponent3D>();
+		auto &stationaryPhysics = stationary.addComponent<PhysicsComponent3D>();
+		movingPhysics.setVelocity({4, 0, 0});
+		scene.record("StationaryPhysicsBodyRemainsAnObstacle");
+		EXPECT_NEAR(moving.transform().position().x, -1, 1e-3);
+		EXPECT_EQ(stationary.transform().position(), Vector3{});
+		EXPECT_NEAR(movingPhysics.velocity().length(), 0, 1e-5);
+		EXPECT_EQ(stationaryPhysics.velocity(), Vector3{});
+	}
 }

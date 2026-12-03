@@ -19,3 +19,5 @@ Integration, end-to-end regression, engine-scale benchmarks and Golden scenarios
 SPK-59: Shape Casting Golden sources are live registered colliders, including composite sources. The production renderer can bind a Collider directly and obtains its real world-space collision geometry, including all model elements. The test only supplies the requested movement and the returned contact result. The separation check also uses the registered source and engine query service.
 
 Articulated collision and Shape Casting Goldens now share the production ColorMeshModel3D between Model3DCollider and ColorMeshModel3DRenderer. Part meshes are built once; pose updates are handled by the model graph and production snapshot traversal. Contact colors remain driven by actual collider subscriptions.
+
+Raycast Goldens also cover a registered collider moving into/out of a real ray and activation changes; physics Goldens cover a moving capsule and an inactive-motion (zero velocity) physical body as an obstacle. All physics poses are produced by actual Engine update cycles.
