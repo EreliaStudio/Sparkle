@@ -11,13 +11,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Stage the reviewed Release golden artifact
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "c0c81b62c64c2da0245028c6549c55cbeca44b5e"
+          git merge-base --is-ancestor "c0c81b62c64c2da0245028c6549c55cbeca44b5e" HEAD
+          test -z "$(git diff --name-only "c0c81b62c64c2da0245028c6549c55cbeca44b5e" HEAD -- . ':!.github/workflows/import-pr127-approved-gifs.yml')"
           gh api repos/EreliaStudio/Sparkle/actions/artifacts/15761739609/zip > "$RUNNER_TEMP/approved.zip"
           echo "18fd5e1c0c108f332fce629176b2516a09c2377f8b97aae39caf2f92b61ca867  $RUNNER_TEMP/approved.zip" | sha256sum --check
           python - <<'PY'
