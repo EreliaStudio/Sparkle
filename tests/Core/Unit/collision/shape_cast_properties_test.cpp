@@ -30,7 +30,7 @@ namespace
 					{
 						continue;
 					}
-					SCOPED_TRACE(i);
+					SCOPED_TRACE(::testing::Message() << "pair=" << a.shape.index() << ',' << b.shape.index() << " sample=" << i << " offset=" << offset);
 					const auto shifted = Matrix4x4::translation(offset);
 					const auto actual = distance(a.shape, identity, b.shape, shifted);
 					ASSERT_TRUE(actual);
@@ -81,12 +81,12 @@ namespace
 				const double radius = a.radius + b.radius;
 				for (int i = 0; i < 128; ++i)
 				{
-					SCOPED_TRACE(i);
 					const float y = static_cast<float>(static_cast<int>(random() % 65) - 32) / 16;
 					const float z = static_cast<float>(static_cast<int>(random() % 65) - 32) / 16;
 					const double dy = (std::max)(0.0, std::abs(static_cast<double>(y)) - half.y);
 					const double dz = (std::max)(0.0, std::abs(static_cast<double>(z)) - half.z);
 					const double remaining = radius * radius - dy * dy - dz * dz;
+					SCOPED_TRACE(::testing::Message() << "pair=" << a.shape.index() << ',' << b.shape.index() << " sample=" << i << " y=" << y << " z=" << z);
 					const auto start = Matrix4x4::translation(-5, y, z);
 					const auto hit = cast(a.shape, start, b.shape, identity, {10, 0, 0});
 					if (remaining < 0)
@@ -232,6 +232,56 @@ namespace
 				ASSERT_EQ(hit.status, Status::Impact);
 				const double cap = (std::max)(0.0, static_cast<double>(height) - 1);
 				EXPECT_NEAR(hit.distance, 5 - std::sqrt(0.5625 - cap * cap), 2e-4);
+			}
+		}
+	}
+
+	TEST(ShapeCastPropertyTest, AffineGJKDistanceAgainstParallelFace)
+	{
+		auto affine = Matrix4x4::identity();
+		affine[0][0] = 2;
+		affine[1][1] = 0.5f;
+		affine[1][0] = 0.25f;
+		const CollisionGeometry::Box box{{}, {2, 2, 2}};
+		const auto target = Matrix4x4::translation(0, 0, 5);
+		const auto result = distance(box, affine, box, target);
+		ASSERT_TRUE(result);
+		EXPECT_TRUE(result->converged);
+		EXPECT_NEAR(result->lower, 3, 1e-8);
+		EXPECT_NEAR(result->upper, 3, 1e-8);
+		EXPECT_NEAR(result->separatingNormal.z, -1, 1e-8);
+	}
+
+	TEST(ShapeCastPropertyTest, AlmostParallelBoxesPreserveImpactTime)
+	{
+		const CollisionGeometry::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
+		const auto ma = Matrix4x4::translation(-5, 0.25f, 0);
+		for (const float angle : {0.0001f, 0.001f, 0.01f, 0.1f})
+		{
+			const auto mb = Matrix4x4::rotation(0, 0, angle);
+			const Point motion{10, 0, 0};
+			const auto expected = planarBoxSweep(a, ma, b, mb, motion);
+			ASSERT_TRUE(expected);
+			const auto actual = cast(a, ma, b, mb, motion);
+			ASSERT_EQ(actual.status, Status::Impact);
+			EXPECT_NEAR(actual.time, *expected, 1e-6);
+		}
+	}
+
+	TEST(ShapeCastPropertyTest, PrimitiveWitnessesBelongToTheirSurfaces)
+	{
+		const auto identity = Matrix4x4::identity();
+		const RoundedCore point{CollisionGeometry::Sphere{{}, 0}, {}, 0};
+		for (const auto &a : Cores)
+		{
+			for (const auto &b : Cores)
+			{
+				const Point offset{5, 0.25, 0.125};
+				const auto transform = Matrix4x4::translation(Vector3(offset));
+				const auto result = distance(a.shape, identity, b.shape, transform);
+				ASSERT_TRUE(result && result->converged);
+				EXPECT_NEAR(signedDistance(a, point, result->witness.moving), 0, 1e-7);
+				EXPECT_NEAR(signedDistance(b, point, result->witness.obstacle - offset), 0, 1e-7);
 			}
 		}
 	}

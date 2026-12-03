@@ -895,6 +895,130 @@ namespace spk::ShapeCasting
 			return {};
 		}
 
+		// Axis-aligned boxes, similarity spheres and axis-aligned similarity
+		// capsules are rounded rectangular cores. Their Minkowski sum is
+		// another rounded box, so both separated distance and translation
+		// have analytic solutions without grazing GJK iteration error.
+		struct RoundedCore
+		{
+			Point center;
+			Point half;
+			double radius;
+		};
+
+		template <typename Shape>
+		std::optional<RoundedCore> roundedCore(const Shape &shape, const Matrix4x4 &matrix)
+		{
+			if constexpr (std::is_same_v<Shape, CollisionGeometry::Box>)
+			{
+				const auto box = worldBox(shape, matrix);
+				if (!box)
+				{
+					return std::nullopt;
+				}
+				return RoundedCore{ConvexContact::times(box->minimum + box->maximum, 0.5), ConvexContact::times(box->maximum - box->minimum, 0.5), 0};
+			}
+			else
+			{
+				const auto sphere = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
+				if (!sphere)
+				{
+					return std::nullopt;
+				}
+				Point half{};
+				if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
+				{
+					unsigned nonzero = 0;
+					for (std::size_t axis = 0; axis < 3; ++axis)
+					{
+						const double coordinate = matrix[1][axis];
+						nonzero += coordinate != 0;
+						half.data[axis] = std::abs(coordinate) * shape.halfSegmentLength;
+					}
+					if (nonzero > 1)
+					{
+						return std::nullopt;
+					}
+				}
+				return RoundedCore{sphere->center, half, sphere->radius};
+			}
+		}
+
+		Witness nearestCores(const RoundedCore &a, const RoundedCore &b, const Point &translation)
+		{
+			Witness witness{};
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				const double amin = a.center.data[axis] + translation.data[axis] - a.half.data[axis];
+				const double amax = a.center.data[axis] + translation.data[axis] + a.half.data[axis];
+				const double bmin = b.center.data[axis] - b.half.data[axis];
+				const double bmax = b.center.data[axis] + b.half.data[axis];
+				if (amax < bmin)
+				{
+					witness.moving.data[axis] = amax;
+					witness.obstacle.data[axis] = bmin;
+				}
+				else if (bmax < amin)
+				{
+					witness.moving.data[axis] = amin;
+					witness.obstacle.data[axis] = bmax;
+				}
+				else
+				{
+					const double common = ((std::max)(amin, bmin) + (std::min)(amax, bmax)) * 0.5;
+					witness.moving.data[axis] = common;
+					witness.obstacle.data[axis] = common;
+				}
+			}
+			return witness;
+		}
+
+		std::optional<Distance> separatedRoundedDistance(const RoundedCore &a, const RoundedCore &b)
+		{
+			auto witness = nearestCores(a, b, {});
+			const Point offset = witness.moving - witness.obstacle;
+			const double length = offset.length();
+			const double gap = length - a.radius - b.radius;
+			if (gap <= 0)
+			{
+				return std::nullopt;
+			}
+			const auto normal = ConvexContact::times(offset, 1 / length);
+			witness.moving -= ConvexContact::times(normal, a.radius);
+			witness.obstacle += ConvexContact::times(normal, b.radius);
+			return Distance{gap, gap, witness, normal, true};
+		}
+
+		Result roundedCast(const RoundedCore &a, const RoundedCore &b, const Point &motion)
+		{
+			const Point half = a.half + b.half;
+			auto result = sphereBoxCast({a.center, a.radius + b.radius}, {b.center - half, b.center + half}, motion);
+			if (!result.hit() || !result.normal)
+			{
+				return result;
+			}
+			const auto normal = *result.normal;
+			auto witness = nearestCores(a, b, result.translation);
+			// If cores intersect, the minimum translation is through the
+			// selected face of their Minkowski box. Use opposed core faces.
+			if (witness.moving == witness.obstacle && result.time == 0)
+			{
+				for (std::size_t axis = 0; axis < 3; ++axis)
+				{
+					const double direction = normal.data[axis];
+					if (direction != 0)
+					{
+						witness.moving.data[axis] = a.center.data[axis] - direction * a.half.data[axis];
+						witness.obstacle.data[axis] = b.center.data[axis] + direction * b.half.data[axis];
+					}
+				}
+			}
+			witness.moving -= ConvexContact::times(normal, a.radius);
+			witness.obstacle += ConvexContact::times(normal, b.radius);
+			result.witness = witness;
+			return result;
+		}
+
 		Result reverseFrame(Result result, const Point &displacement)
 		{
 			result.translation = ConvexContact::times(displacement, result.time);
@@ -1141,6 +1265,16 @@ namespace spk::ShapeCasting
 			}
 			else
 			{
+				const auto first = roundedCore(a, movingTransform);
+				const auto second = roundedCore(b, obstacleTransform);
+				if (first && second)
+				{
+					const auto exact = separatedRoundedDistance(*first, *second);
+					if (exact)
+					{
+						return exact;
+					}
+				}
 				return convexDistance(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), {});
 			}
 		};
@@ -1198,6 +1332,15 @@ namespace spk::ShapeCasting
 					if (sphere && box)
 					{
 						return reverseFrame(sphereBoxCast(*sphere, *box, -displacement), displacement);
+					}
+				}
+				if constexpr (std::is_same_v<A, CollisionGeometry::Capsule> || std::is_same_v<B, CollisionGeometry::Capsule>)
+				{
+					const auto first = roundedCore(a, movingTransform);
+					const auto second = roundedCore(b, obstacleTransform);
+					if (first && second)
+					{
+						return roundedCast(*first, *second, displacement);
 					}
 				}
 				return convexCast(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), displacement);
