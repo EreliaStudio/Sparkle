@@ -183,6 +183,7 @@ namespace
 		nearCollider.deactivate();
 		EXPECT_EQ(engine.shapeCastAll(moving, {10, 0, 0}).hits.size(), 1u);
 	}
+
 	// Analytic rounded-box cross-section, independent of the production
 	// interval solver. Include the face, edge, corner and clear-miss regions.
 	TEST(ShapeCastTest, SphereBoxCrossSectionsAndReverseWitnesses)
