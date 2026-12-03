@@ -153,7 +153,12 @@ namespace
 				const auto indices = mesh.indices();
 				for (std::size_t i = 0; i < indices.size(); i += 3)
 				{
-					visual.addShape(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]);
+					const auto a = visual.addVertex(vertices[indices[i]]);
+					const auto b = visual.addVertex(vertices[indices[i + 1]]);
+					const auto c = visual.addVertex(vertices[indices[i + 2]]);
+					visual.addIndex(a);
+					visual.addIndex(b);
+					visual.addIndex(c);
 				}
 			};
 			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
