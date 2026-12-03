@@ -329,4 +329,83 @@ namespace
 			}
 		}
 	}
+
+	TEST(ShapeCastPropertyTest, GeneralAffineBoxesMatchFifteenAxisOracle)
+	{
+		const CollisionGeometry::Box a{{0.125f, 0, 0}, {1, 2, 1}}, b{{}, {2, 1, 1}};
+		std::mt19937 random(0x15a715u);
+		auto shear = Matrix4x4::identity();
+		shear[1][0] = 0.25f;
+		shear[2][1] = -0.125f;
+		const auto angle = [&] {
+			return static_cast<float>(random() % 360);
+		};
+		const auto coordinate = [&] {
+			return static_cast<float>(static_cast<int>(random() % 65) - 32) / 16;
+		};
+		for (int i = 0; i < 512; ++i)
+		{
+			SCOPED_TRACE(i);
+			const auto ma = Matrix4x4::translation(-5, coordinate(), coordinate()) * Matrix4x4::rotation(angle(), angle(), angle()) * shear;
+			const auto mb = Matrix4x4::rotation(angle(), angle(), angle()) * Matrix4x4::scale(-1.5f, 0.5f, 2);
+			const Point motion{10, coordinate(), coordinate()};
+			const auto expected = affineBoxSweep(a, ma, b, mb, motion);
+			const auto actual = cast(a, ma, b, mb, motion);
+			if (expected)
+			{
+				ASSERT_EQ(actual.status, Status::Impact);
+				EXPECT_NEAR(actual.time, *expected, 1e-6);
+			}
+			else
+			{
+				EXPECT_EQ(actual.status, Status::Miss);
+			}
+		}
+	}
+
+	TEST(ShapeCastPropertyTest, RotatedPrimitiveDistanceUsesGeneralSupport)
+	{
+		const auto frame = Matrix4x4::rotation(19, 23, 37);
+		for (const auto &a : Cores)
+		{
+			for (const auto &b : Cores)
+			{
+				SCOPED_TRACE(::testing::Message() << "pair=" << a.shape.index() << ',' << b.shape.index());
+				const Point offset{5, 0.25, 0.125};
+				const auto shifted = frame * Matrix4x4::translation(Vector3(offset));
+				const auto actual = distance(a.shape, frame, b.shape, shifted);
+				ASSERT_TRUE(actual);
+				const double expected = signedDistance(a, b, offset);
+				EXPECT_LE(actual->lower, expected + 1e-6);
+				EXPECT_GE(actual->upper, expected - 1e-6);
+				EXPECT_NEAR(actual->upper, expected, 1e-6);
+				EXPECT_NEAR(actual->lower, expected, 1e-6);
+				EXPECT_NEAR((actual->witness.moving - actual->witness.obstacle).length(), expected, 1e-6);
+			}
+		}
+	}
+
+	TEST(ShapeCastPropertyTest, RotatedPrimitivePenetrationUsesGeneralEPA)
+	{
+		const auto frame = Matrix4x4::rotation(19, 23, 37);
+		for (const auto &a : Cores)
+		{
+			for (const auto &b : Cores)
+			{
+				SCOPED_TRACE(::testing::Message() << "pair=" << a.shape.index() << ',' << b.shape.index());
+				const float offset = static_cast<float>(a.half.x + b.half.x + a.radius + b.radius - 0.125);
+				const auto shifted = frame * Matrix4x4::translation(offset, 0, 0);
+				const auto hit = cast(a.shape, frame, b.shape, shifted, {});
+				ASSERT_EQ(hit.status, Status::InitialOverlap);
+				ASSERT_TRUE(hit.normal && hit.penetrationDepth && hit.witness);
+				EXPECT_NEAR(*hit.penetrationDepth, 0.125, 1e-5);
+				const auto direction = frame * Vector4{-1, 0, 0, 0};
+				EXPECT_NEAR(hit.normal->dot(Point{direction.x, direction.y, direction.z}), 1, 1e-5);
+				const double depth = *hit.penetrationDepth;
+				const auto translation = *hit.normal * Point{depth + 0.001, depth + 0.001, depth + 0.001};
+				const auto separated = Matrix4x4::translation(Vector3(translation)) * frame;
+				EXPECT_EQ(cast(a.shape, separated, b.shape, shifted, {}).status, Status::Miss);
+			}
+		}
+	}
 }

@@ -110,4 +110,36 @@ namespace
 		EXPECT_EQ(mesh.collisionContactCount(), 1u);
 		EXPECT_EQ(sphere.collisionContactCount(), 1u);
 	}
+
+	TEST(DiscreteContactRegressionTest, GeneralThreeDimensionalBoxesMatchSAT)
+	{
+		EngineHeadless engine;
+		Entity3D parent("parent"), first("first", &parent), second("second");
+		auto &a = first.addComponent<BoxCollider>();
+		auto &b = second.addComponent<BoxCollider>();
+		const CollisionGeometry::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
+		a.setSize(sa.size);
+		b.setSize(sb.size);
+		parent.transform().rescale({1.5f, 0.5f, 2});
+		second.transform().rescale({-1, 2, 0.75f});
+		engine.addEntity(&parent);
+		engine.addEntity(&second);
+		std::mt19937 random(0xa7715u);
+		const auto coordinate = [&] {
+			return static_cast<float>(static_cast<int>(random() % 129) - 64) / 16;
+		};
+		const auto angle = [&] {
+			return static_cast<float>(random() % 360);
+		};
+		for (int i = 0; i < 512; ++i)
+		{
+			SCOPED_TRACE(i);
+			first.transform().setEulerRotation({angle(), angle(), angle()});
+			second.transform().setEulerRotation({angle(), angle(), angle()});
+			second.transform().place({coordinate(), coordinate(), coordinate()});
+			const bool expected = affineBoxSweep(sa, first.transform().modelMatrix(), sb, second.transform().modelMatrix(), {}).has_value();
+			EXPECT_EQ(a.collisionContactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(b.collisionContactCount(), static_cast<std::size_t>(expected));
+		}
+	}
 }
