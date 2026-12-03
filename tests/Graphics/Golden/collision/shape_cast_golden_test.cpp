@@ -3,6 +3,7 @@
 #include <cmath>
 #include <filesystem>
 #include <memory>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -92,6 +93,8 @@ namespace
 		{
 			_engine.removeView("preview");
 		}
+
+		void angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit);
 
 		void box(Vector3 position, Vector3 size, bool rotated = false)
 		{
@@ -732,4 +735,62 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 		frames.push_back(scene.capture());
 	}
 	compare("MeshSeamCrossing", frames);
+}
+
+namespace
+{
+	void Scene::angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit)
+	{
+		auto entity = std::make_unique<Entity3D>("moving angular bar");
+		entity->transform().place(start);
+		auto &collider = entity->addComponent<BoxCollider>();
+		const Vector3 size{4, 0.2f, 0.2f};
+		collider.setSize(size);
+		auto *body = entity.get();
+		add(std::move(entity), Primitive3D::boxMesh({}, size));
+		sphere(target, 0.25f);
+		const auto report = spk::services(&_engine)->shapeCast->castMotion(collider, motion);
+		ASSERT_TRUE(report.unresolved.empty());
+		ASSERT_EQ(!report.hits.empty(), expectHit);
+		const double end = report.hits.empty() ? 1.0 : report.hits.front().geometry.time;
+		const auto initial = body->transform().modelMatrix();
+		const double radians = motion.rotation.length();
+		const Vector3 axis = radians == 0 ? Vector3{0, 0, 1} : Vector3{motion.rotation / ShapeCasting::Point{radians, radians, radians}};
+		std::vector<sparkle_test::FramebufferImage> frames;
+		for (int frame = 0; frame < 24; ++frame)
+		{
+			const int step = frame <= 12 ? frame : 24 - frame;
+			const double time = end * step / 12;
+			const auto pose = ShapeCasting::transformAt(initial, motion, time);
+			body->transform().place({pose[3][0], pose[3][1], pose[3][2]});
+			body->transform().setRotation(Quaternion::fromAxisAngle(axis, static_cast<float>(radians * time * 180 / std::numbers::pi_v<double>)));
+			frames.push_back(capture());
+		}
+		EXPECT_NE(frames.front().pixels, frames[6].pixels);
+		compare(name, frames);
+	}
+}
+
+TEST(ShapeCastGoldenTest, AngularBarImpact)
+{
+	Scene scene(false);
+	scene.angularSweep("AngularBarImpact", {}, {0, 1.5f, 0}, {.rotation = {0, 0, std::numbers::pi_v<double>}}, true);
+}
+
+TEST(ShapeCastGoldenTest, AngularBarMiss)
+{
+	Scene scene(false);
+	scene.angularSweep("AngularBarMiss", {}, {0, 3, 0}, {.rotation = {0, 0, std::numbers::pi_v<double>}}, false);
+}
+
+TEST(ShapeCastGoldenTest, CombinedBarImpact)
+{
+	Scene scene(false);
+	scene.angularSweep("CombinedBarImpact", {}, {0, 1.5f, 0}, {.translation = {0.1, 0, 0}, .rotation = {0, 0, std::numbers::pi_v<double>}}, true);
+}
+
+TEST(ShapeCastGoldenTest, CombinedBarMiss)
+{
+	Scene scene(false);
+	scene.angularSweep("CombinedBarMiss", {}, {0, 3, 0}, {.translation = {1, 0, 0}, .rotation = {0, 0, std::numbers::pi_v<double>}}, false);
 }

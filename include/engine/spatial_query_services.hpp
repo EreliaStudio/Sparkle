@@ -104,9 +104,17 @@ namespace spk
 		void _validateContext(const Collider &collider) const;
 		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
 
+		bool _visitMotionCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const std::function<bool(const ShapeCastHit &)> &visitor) const;
+
 	public:
 		ShapeCastService(const ShapeCastService &) = delete;
 		ShapeCastService &operator=(const ShapeCastService &) = delete;
+		[[nodiscard]] ShapeCastReport allMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastReport allMotion(const Collider &collider, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastReport castMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastReport castMotion(const Collider &collider, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastAnyResult anyMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+		[[nodiscard]] ShapeCastAnyResult anyMotion(const Collider &collider, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] ShapeCastReport all(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] ShapeCastReport all(const Collider &collider, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;

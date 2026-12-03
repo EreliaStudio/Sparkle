@@ -20,6 +20,16 @@ namespace spk::ShapeCasting
 		NonConvergent
 	};
 
+	// World-space rigid motion of the initial affine shape.
+	// The rotation vector is axis * signed angle in radians, not Euler angles.
+	// At time t, a point p becomes pivot + R(t)(p - pivot) + translation * t.
+	struct Motion
+	{
+		Point translation{};
+		Point rotation{};
+		Point pivot{};
+	};
+
 	struct Witness
 	{
 		Point moving;
@@ -55,6 +65,11 @@ namespace spk::ShapeCasting
 			return status == Status::Impact || status == Status::InitialContact || status == Status::InitialOverlap;
 		}
 	};
+
+	// Rotation-aware queries use distinct names to preserve calls with {}.
+	[[nodiscard]] Matrix4x4 transformAt(const Matrix4x4 &initial, const Motion &motion, double time);
+	[[nodiscard]] Geometry::AxisAlignedBox motionBounds(const Geometry::AxisAlignedBox &initial, const Motion &motion);
+	[[nodiscard]] Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion);
 
 	// Meshes are triangle surfaces, not implicit solid volumes. Mesh distance
 	// is currently unsupported.
