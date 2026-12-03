@@ -5,14 +5,16 @@
 #include <new>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 
 #include "collision/box_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
 
-static_assert(std::is_same_v<decltype(spk::services()), const spk::ServiceContainer *>);
-static_assert(std::is_same_v<decltype(spk::ServiceContainer::shapeCast), const spk::ShapeCastService *>);
+static_assert(std::is_same_v<decltype(spk::services()), std::shared_ptr<const spk::Services::Data>>);
+static_assert(std::is_same_v<decltype(spk::Services::Data::shapeCast), spk::ShapeCastService *>);
+static_assert(!std::is_assignable_v<decltype((std::declval<const spk::Services::Data &>().shapeCast)), spk::ShapeCastService *>);
 
 TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 {
@@ -62,6 +64,10 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolated)
 	EXPECT_EQ(b->shapeCast->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Miss);
 	EXPECT_THROW(static_cast<void>(b->shapeCast->cast(collider, {1, 0, 0})), std::invalid_argument);
 	first.reset();
+	EXPECT_EQ(a->colliders, nullptr);
+	EXPECT_EQ(a->raycast, nullptr);
+	EXPECT_EQ(a->shapeCast, nullptr);
+	EXPECT_EQ(&a->workerPool(), &b->workerPool());
 	EXPECT_EQ(b, spk::services(&second));
 	EXPECT_EQ(b->colliders->count(), 0u);
 	EXPECT_FALSE(b->raycast->any(ray));
@@ -75,12 +81,23 @@ TEST(EngineServicesTest, ReconstructingEngineAtSameAddressStartsWithEmptyIndex)
 	spk::Entity3D target("target");
 	target.addComponent<spk::BoxCollider>();
 	first->addEntity(&target);
-	EXPECT_EQ(spk::services(first)->colliders->count(), 1u);
+	const auto old = spk::services(first);
+	EXPECT_EQ(old->colliders->count(), 1u);
 	std::destroy_at(first);
+	EXPECT_EQ(old->colliders, nullptr);
+	EXPECT_EQ(old->raycast, nullptr);
+	EXPECT_EQ(old->shapeCast, nullptr);
 	auto *second = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
 	const auto current = spk::services(second);
+	EXPECT_NE(old, current);
+	EXPECT_EQ(old->colliders, nullptr);
+	EXPECT_EQ(old->raycast, nullptr);
+	EXPECT_EQ(old->shapeCast, nullptr);
 	EXPECT_EQ(current->colliders->count(), 0u);
 	EXPECT_NE(current->raycast, nullptr);
 	EXPECT_NE(current->shapeCast, nullptr);
 	std::destroy_at(second);
+	EXPECT_EQ(current->colliders, nullptr);
+	EXPECT_EQ(current->raycast, nullptr);
+	EXPECT_EQ(current->shapeCast, nullptr);
 }

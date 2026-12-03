@@ -14,7 +14,7 @@ namespace spk
 		_colliderQueryService(_collisionBVH),
 		_raycastService(*this),
 		_shapeCastService(*this),
-		_services{&_colliderQueryService, &_raycastService, &_shapeCastService},
+		_services(std::make_shared<Services::Data>()),
 		_root("EngineHeadless root")
 	{
 		_lightAdditionContract = Registry<Light::Contributor, EngineHeadless *>::instance().subscribeToAddition(
@@ -26,10 +26,16 @@ namespace spk
 				_lastLightRegistrationOrder = nextOrder;
 			});
 		_root.changeContext(this);
+		_services->colliders = &_colliderQueryService;
+		_services->raycast = &_raycastService;
+		_services->shapeCast = &_shapeCastService;
 	}
 
 	EngineHeadless::~EngineHeadless()
 	{
+		_services->colliders = nullptr;
+		_services->raycast = nullptr;
+		_services->shapeCast = nullptr;
 		while (!_root.children().empty())
 		{
 			try

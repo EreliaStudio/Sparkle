@@ -48,18 +48,18 @@ namespace spk::Services
 
 namespace spk
 {
-	WorkerPool &ServiceContainer::workerPool() const
+	WorkerPool &Services::Data::workerPool() const
 	{
 		return Services::workerPool();
 	}
 
-	const ServiceContainer *services(const EngineHeadless *engine) noexcept
+	std::shared_ptr<const Services::Data> services(const EngineHeadless *engine)
 	{
 		if (engine != nullptr)
 		{
-			return &engine->_services;
+			return engine->_services;
 		}
-		static const ServiceContainer global;
-		return &global;
+		static const auto global = std::make_shared<const Services::Data>();
+		return global;
 	}
 }
