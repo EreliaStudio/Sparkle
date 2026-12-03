@@ -493,7 +493,7 @@ TEST(ColliderTest, AutomaticMembershipAcrossIndependentEngines)
 	const spk::Geometry::AxisAlignedBox bounds{{0, 0, 0}, {1, 1, 1}};
 	const auto count = [&](const spk::EngineHeadless &engine) {
 		std::size_t hits = 0;
-		spk::services(&engine)->colliders.lock()->query(bounds, [&](const spk::Collider &candidate) {
+		spk::services(&engine)->colliders->query(bounds, [&](const spk::Collider &candidate) {
 			EXPECT_EQ(&candidate, &collider);
 			++hits;
 			return true;
@@ -502,17 +502,17 @@ TEST(ColliderTest, AutomaticMembershipAcrossIndependentEngines)
 	};
 	EXPECT_EQ(count(first), 0u);
 	first.addEntity(&entity);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 1u);
 	EXPECT_EQ(count(first), 1u);
 	EXPECT_EQ(count(second), 0u);
 	first.addEntity(&entity);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 1u);
 	second.addEntity(&entity);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 0u);
 	EXPECT_EQ(count(first), 0u);
 	EXPECT_EQ(count(second), 1u);
 	second.removeEntity(&entity);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 	EXPECT_EQ(count(second), 0u);
 }
 
@@ -523,25 +523,25 @@ TEST(ColliderTest, ExistingEngineEntityAddsAndRemovesMultipleColliders)
 	engine.addEntity(&entity);
 	auto &first = entity.addComponent<WorldCollider>();
 	auto &second = entity.addComponent<WorldCollider>();
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 2u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 2u);
 	std::size_t hits = 0;
 	const spk::Geometry::AxisAlignedBox bounds{{0, 0, 0}, {1, 1, 1}};
-	EXPECT_FALSE(spk::services(&engine)->colliders.lock()->query(bounds, [&](const spk::Collider &) {
+	EXPECT_FALSE(spk::services(&engine)->colliders->query(bounds, [&](const spk::Collider &) {
 		++hits;
 		return false;
 	}));
 	EXPECT_EQ(hits, 1u);
 	entity.removeComponent(first);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	hits = 0;
-	EXPECT_TRUE(spk::services(&engine)->colliders.lock()->query(bounds, [&](const spk::Collider &candidate) {
+	EXPECT_TRUE(spk::services(&engine)->colliders->query(bounds, [&](const spk::Collider &candidate) {
 		EXPECT_EQ(&candidate, &second);
 		++hits;
 		return true;
 	}));
 	EXPECT_EQ(hits, 1u);
 	entity.removeComponent(second);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, ReparentingAndAncestorTransformsRefreshEngineQueries)
@@ -559,7 +559,7 @@ TEST(ColliderTest, ReparentingAndAncestorTransformsRefreshEngineQueries)
 	auto &collider = grandchild.addComponent<WorldCollider>();
 	const auto countAt = [&](const spk::EngineHeadless &engine, float x) {
 		std::size_t hits = 0;
-		spk::services(&engine)->colliders.lock()->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &candidate) {
+		spk::services(&engine)->colliders->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &candidate) {
 			EXPECT_EQ(&candidate, &collider);
 			++hits;
 			return true;
@@ -571,12 +571,12 @@ TEST(ColliderTest, ReparentingAndAncestorTransformsRefreshEngineQueries)
 	EXPECT_EQ(countAt(first, 10), 0u);
 	EXPECT_EQ(countAt(first, 20), 1u);
 	child.setParent(right);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 1u);
 	EXPECT_EQ(countAt(second, 20), 0u);
 	EXPECT_EQ(countAt(second, 40), 1u);
 	child.clearParent();
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 	EXPECT_EQ(collider.context(), nullptr);
 }
 
@@ -595,19 +595,19 @@ TEST(ColliderTest, ReattachingExternalColliderTransfersRegistration)
 	WorldCollider collider;
 	collider.attach(&left);
 	collider.attach(&middle);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 1u);
 	std::size_t hits = 0;
-	spk::services(&first)->colliders.lock()->query({{10, 0, 0}, {11, 1, 1}}, [&](const spk::Collider &candidate) {
+	spk::services(&first)->colliders->query({{10, 0, 0}, {11, 1, 1}}, [&](const spk::Collider &candidate) {
 		EXPECT_EQ(&candidate, &collider);
 		++hits;
 		return true;
 	});
 	EXPECT_EQ(hits, 1u);
 	collider.attach(&right);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 1u);
 	collider.attach(nullptr);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, InactiveCollidersStayIndexedButAreExcludedFromQueries)
@@ -619,7 +619,7 @@ TEST(ColliderTest, InactiveCollidersStayIndexedButAreExcludedFromQueries)
 	auto &collider = child.addComponent<WorldCollider>();
 	const auto count = [&](float x) {
 		std::size_t hits = 0;
-		spk::services(&engine)->colliders.lock()->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &) {
+		spk::services(&engine)->colliders->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &) {
 			++hits;
 			return true;
 		});
@@ -627,7 +627,7 @@ TEST(ColliderTest, InactiveCollidersStayIndexedButAreExcludedFromQueries)
 	};
 	EXPECT_EQ(count(0), 1u);
 	parent.deactivate();
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	EXPECT_EQ(count(0), 0u);
 	parent.transform().place({10, 0, 0});
 	collider.deactivate();
@@ -655,7 +655,7 @@ TEST(ColliderTest, CategoryChangesAndGeometryAreVisibleBeforeEditionNotification
 	const auto mask = spk::NamedMaskRegistry::layers().registerName("engine-collider-layer");
 	const auto count = [&](float x, const spk::Geometry::BVH::Filter &filter) {
 		std::size_t hits = 0;
-		spk::services(&engine)->colliders.lock()->query({{x, 0, 0}, {x + 1, 1, 1}}, filter, [&](const spk::Collider &) {
+		spk::services(&engine)->colliders->query({{x, 0, 0}, {x + 1, 1, 1}}, filter, [&](const spk::Collider &) {
 			++hits;
 			return true;
 		});
@@ -682,15 +682,15 @@ TEST(ColliderTest, EngineAndOwnerDestructionDetachSurvivingCollider)
 		spk::EngineHeadless engine;
 		engine.addEntity(entity.get());
 		collider.attach(entity.get());
-		EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+		EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	}
 	EXPECT_EQ(collider.context(), nullptr);
 	EXPECT_EQ(collider.owner(), entity.get());
 	spk::EngineHeadless second;
 	second.addEntity(entity.get());
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 1u);
 	entity.reset();
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 	EXPECT_EQ(collider.owner(), nullptr);
 	EXPECT_EQ(collider.context(), nullptr);
 	EXPECT_NO_THROW(collider.setLocalBounds({{1, 1, 1}, {2, 2, 2}}));
@@ -707,9 +707,9 @@ TEST(ColliderTest, ExternalColliderDestructionAndStandaloneIndexTransfer)
 		standalone.insert(collider);
 		engine.addEntity(&entity);
 		EXPECT_TRUE(standalone.empty());
-		EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+		EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	}
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, RepeatedContextCyclesWithLargePopulation)
@@ -730,18 +730,18 @@ TEST(ColliderTest, RepeatedContextCyclesWithLargePopulation)
 	for (int cycle = 0; cycle < 4; ++cycle)
 	{
 		first.addEntity(&parent);
-		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), count);
+		EXPECT_EQ(spk::services(&first)->colliders->count(), count);
 		second.addEntity(&parent);
-		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
-		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), count);
+		EXPECT_EQ(spk::services(&first)->colliders->count(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders->count(), count);
 		std::size_t hits = 0;
-		spk::services(&second)->colliders.lock()->query({{0, 0, 0}, {1024, 1, 1}}, [&](const spk::Collider &) {
+		spk::services(&second)->colliders->query({{0, 0, 0}, {1024, 1, 1}}, [&](const spk::Collider &) {
 			++hits;
 			return true;
 		});
 		EXPECT_EQ(hits, count);
 		second.removeEntity(&parent);
-		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 	}
 }
 
@@ -752,16 +752,16 @@ TEST(ColliderTest, EngineDestroyedBeforeEntityAndOwnedCollider)
 	{
 		spk::EngineHeadless engine;
 		engine.addEntity(&entity);
-		EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+		EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	}
 	EXPECT_EQ(entity.context(), nullptr);
 	EXPECT_EQ(collider.context(), nullptr);
 	EXPECT_EQ(collider.owner(), &entity);
 	spk::EngineHeadless next;
 	next.addEntity(&entity);
-	EXPECT_EQ(spk::services(&next)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&next)->colliders->count(), 1u);
 	entity.removeComponent(collider);
-	EXPECT_EQ(spk::services(&next)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&next)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, DestroyingParentDetachesSurvivingChildHierarchy)
@@ -771,14 +771,14 @@ TEST(ColliderTest, DestroyingParentDetachesSurvivingChildHierarchy)
 	spk::Entity3D child("child", parent.get());
 	auto &collider = child.addComponent<WorldCollider>();
 	engine.addEntity(parent.get());
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	parent.reset();
 	EXPECT_EQ(child.parent(), nullptr);
 	EXPECT_EQ(child.context(), nullptr);
 	EXPECT_EQ(collider.context(), nullptr);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 	engine.addEntity(&child);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 }
 
 TEST(ColliderTest, IndependentEnginesContainOnlyTheirOwnColliders)
@@ -794,8 +794,8 @@ TEST(ColliderTest, IndependentEnginesContainOnlyTheirOwnColliders)
 	const spk::Geometry::AxisAlignedBox bounds{{0, 0, 0}, {1, 1, 1}};
 	const auto verify = [&](const spk::EngineHeadless &engine, const spk::Collider &expected) {
 		std::size_t hits = 0;
-		EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
-		EXPECT_TRUE(spk::services(&engine)->colliders.lock()->query(bounds, [&](const spk::Collider &candidate) {
+		EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
+		EXPECT_TRUE(spk::services(&engine)->colliders->query(bounds, [&](const spk::Collider &candidate) {
 			EXPECT_EQ(&candidate, &expected);
 			++hits;
 			return true;
@@ -819,7 +819,7 @@ TEST(ColliderTest, ReparentWithinEngineRefreshesGeometryAndInheritedActivation)
 	child.addComponent<WorldCollider>();
 	const auto count = [&](float x) {
 		std::size_t hits = 0;
-		spk::services(&engine)->colliders.lock()->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &) {
+		spk::services(&engine)->colliders->query({{x, 0, 0}, {x + 1, 1, 1}}, [&](const spk::Collider &) {
 			++hits;
 			return true;
 		});
@@ -827,13 +827,13 @@ TEST(ColliderTest, ReparentWithinEngineRefreshesGeometryAndInheritedActivation)
 	};
 	EXPECT_EQ(count(0), 1u);
 	child.setParent(second);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	EXPECT_EQ(count(0), 0u);
 	EXPECT_EQ(count(20), 0u);
 	second.activate();
 	EXPECT_EQ(count(20), 1u);
 	child.setParent(first);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	EXPECT_EQ(count(0), 1u);
 	EXPECT_EQ(count(20), 0u);
 }
@@ -850,7 +850,7 @@ TEST(ColliderTest, CollectionOwnedColliderCannotBeReattached)
 	EXPECT_THROW(collider.attach(nullptr), std::logic_error);
 	EXPECT_EQ(first.getComponent<spk::Collider>(), &collider);
 	EXPECT_EQ(second.getComponent<spk::Collider>(), nullptr);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 }
 
 TEST(ColliderTest, IndependentContextChangeIsRejectedThroughBase)
@@ -863,8 +863,8 @@ TEST(ColliderTest, IndependentContextChangeIsRejectedThroughBase)
 	auto &contextual = static_cast<spk::ContextualizableTrait<spk::EngineHeadless *> &>(collider);
 	EXPECT_THROW(contextual.changeContext(&second), std::logic_error);
 	EXPECT_EQ(collider.context(), &first);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 1u);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 1u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, WrongEngineRemovalDoesNotChangeMembership)
@@ -876,8 +876,8 @@ TEST(ColliderTest, WrongEngineRemovalDoesNotChangeMembership)
 	entity.addComponent<WorldCollider>();
 	second.removeEntity(&entity);
 	EXPECT_EQ(entity.context(), &first);
-	EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 1u);
-	EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&first)->colliders->count(), 1u);
+	EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, BoundingBoxCacheIsSharedByQueriesAndShapeReads)
@@ -906,10 +906,10 @@ TEST(ColliderTest, ThrowingContextObserverDoesNotInterruptMembership)
 	EXPECT_THROW(engine.addEntity(&entity), std::runtime_error);
 	EXPECT_EQ(entity.context(), &engine);
 	EXPECT_EQ(collider.context(), &engine);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	failing.resign();
 	engine.removeEntity(&entity);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
 TEST(ColliderTest, ThrowingTransformObserverDoesNotInterruptSiblingOrDescendantUpdates)
@@ -926,7 +926,7 @@ TEST(ColliderTest, ThrowingTransformObserverDoesNotInterruptSiblingOrDescendantU
 	child.addComponent<WorldCollider>();
 	EXPECT_THROW(parent.transform().place({10, 0, 0}), std::runtime_error);
 	std::size_t hits = 0;
-	spk::services(&engine)->colliders.lock()->query({{10, 0, 0}, {11, 1, 1}}, [&](const spk::Collider &) {
+	spk::services(&engine)->colliders->query({{10, 0, 0}, {11, 1, 1}}, [&](const spk::Collider &) {
 		++hits;
 		return true;
 	});
@@ -940,10 +940,10 @@ TEST(ColliderTest, InvalidBoundsLeaveIndexAndValidEditionRestoresMembership)
 	engine.addEntity(&entity);
 	auto &collider = entity.addComponent<WorldCollider>();
 	EXPECT_THROW(collider.setLocalBounds({{3, 0, 0}, {1, 1, 1}}), std::invalid_argument);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 	EXPECT_EQ(collider.context(), &engine);
 	collider.setLocalBounds({{2, 0, 0}, {3, 1, 1}});
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 }
 
 TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)

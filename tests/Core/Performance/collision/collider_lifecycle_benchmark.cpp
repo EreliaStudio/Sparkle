@@ -59,7 +59,7 @@ namespace
 		measure("registration", [&]() {
 			first.addEntity(&parent);
 		});
-		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), count);
+		EXPECT_EQ(spk::services(&first)->colliders->count(), count);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
@@ -67,8 +67,8 @@ namespace
 		measure("transfer", [&]() {
 			second.addEntity(&parent);
 		});
-		EXPECT_EQ(spk::services(&first)->colliders.lock()->count(), 0u);
-		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), count);
+		EXPECT_EQ(spk::services(&first)->colliders->count(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders->count(), count);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
@@ -76,7 +76,7 @@ namespace
 		measure("removal", [&]() {
 			second.removeEntity(&parent);
 		});
-		EXPECT_EQ(spk::services(&second)->colliders.lock()->count(), 0u);
+		EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 		for (const auto &entity : entities)
 		{
 			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), 0u);

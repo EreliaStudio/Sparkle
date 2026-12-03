@@ -24,19 +24,19 @@ TEST(RaycastTest, FindsExactPrimitiveHitsInDistanceOrder)
 	engine.addEntity(&nearEntity);
 	engine.addEntity(&capsule);
 	const spk::Geometry::Ray ray({}, {0, 0, -1}, 10);
-	const auto hit = spk::services(&engine)->raycast.lock()->cast(ray);
+	const auto hit = spk::services(&engine)->raycast->cast(ray);
 	ASSERT_TRUE(hit.has_value());
 	EXPECT_EQ(hit->participant.collider, &b);
 	EXPECT_NEAR(hit->distance, 1.5, 1e-6);
 	EXPECT_EQ(hit->normal, spk::Vector3(0, 0, 1));
-	const auto hits = spk::services(&engine)->raycast.lock()->all(ray);
+	const auto hits = spk::services(&engine)->raycast->all(ray);
 	ASSERT_EQ(hits.size(), 3u);
 	EXPECT_EQ(hits[1].participant.collider, &a);
 	EXPECT_EQ(hits[2].participant.collider, &c);
-	EXPECT_TRUE(spk::services(&engine)->raycast.lock()->any(ray));
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({}, {0, 0, 1}, 10)));
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({}, {0, 0, -1}, 1)));
-	const auto excluded = spk::services(&engine)->raycast.lock()->cast(ray, {}, &nearEntity);
+	EXPECT_TRUE(spk::services(&engine)->raycast->any(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {0, 0, 1}, 10)));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {0, 0, -1}, 1)));
+	const auto excluded = spk::services(&engine)->raycast->cast(ray, {}, &nearEntity);
 	ASSERT_TRUE(excluded.has_value());
 	EXPECT_EQ(excluded->participant.collider, &a);
 }
@@ -57,11 +57,11 @@ TEST(RaycastTest, RejectsMeshBoundsFalsePositiveAndUsesNearestTriangle)
 	}
 	collider.bind(std::move(builder).build());
 	engine.addEntity(&object);
-	const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({0.25f, 0.25f, 0}, {0, 0, -1}, 10));
+	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({0.25f, 0.25f, 0}, {0, 0, -1}, 10));
 	ASSERT_TRUE(hit.has_value());
 	EXPECT_EQ(hit->participant.collider, &collider);
 	EXPECT_DOUBLE_EQ(hit->distance, 2);
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({1.9f, 1.9f, 0}, {0, 0, -1}, 10)));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({1.9f, 1.9f, 0}, {0, 0, -1}, 10)));
 }
 
 TEST(RaycastTest, CameraPixelPicksNearestObject)
@@ -78,7 +78,7 @@ TEST(RaycastTest, CameraPixelPicksNearestObject)
 		camera.setProjectionMode(mode);
 		const auto ray = camera.ray({60, 70}, viewport);
 		ASSERT_TRUE(ray.has_value());
-		const auto hit = spk::services(&engine)->raycast.lock()->cast(*ray);
+		const auto hit = spk::services(&engine)->raycast->cast(*ray);
 		ASSERT_TRUE(hit.has_value());
 		EXPECT_EQ(hit->participant.collider, &collider);
 		EXPECT_NEAR(hit->point.z, -4.5, 1e-5);
@@ -100,7 +100,7 @@ TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
 	object.transform().place({0, 0, -3});
 	engine.addEntity(&object);
 	const spk::Geometry::Ray ray({}, {0, 0, -1}, 10);
-	const auto hits = spk::services(&engine)->raycast.lock()->all(ray);
+	const auto hits = spk::services(&engine)->raycast->all(ray);
 	ASSERT_EQ(hits.size(), 2u);
 	EXPECT_EQ(hits[0].participant.collider, &collider);
 	EXPECT_EQ(hits[0].participant.elementName, "surface");
@@ -109,11 +109,11 @@ TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
 	EXPECT_NEAR(hits[0].distance, 2.5, 1e-6);
 	EXPECT_NEAR(hits[1].distance, 4.5, 1e-6);
 	collider.deactivate();
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 	collider.activate();
-	EXPECT_TRUE(spk::services(&engine)->raycast.lock()->any(ray));
+	EXPECT_TRUE(spk::services(&engine)->raycast->any(ray));
 	collider.bind(nullptr);
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 }
 
 TEST(RaycastTest, InsideSphereReturnsForwardSurface)
@@ -123,9 +123,9 @@ TEST(RaycastTest, InsideSphereReturnsForwardSurface)
 	auto &collider = object.addComponent<spk::SphereCollider>();
 	collider.setRadius(2);
 	engine.addEntity(&object);
-	const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({}, {1, 0, 0}, 3));
+	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {1, 0, 0}, 3));
 	ASSERT_TRUE(hit.has_value());
 	EXPECT_DOUBLE_EQ(hit->distance, 2);
 	EXPECT_EQ(hit->normal, spk::Vector3(1, 0, 0));
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({}, {1, 0, 0}, 1)));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 0, 0}, 1)));
 }

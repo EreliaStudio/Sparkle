@@ -7,18 +7,9 @@
 
 namespace spk
 {
-	EngineHeadless &RaycastService::_requireEngine() const
-	{
-		if (_engine == nullptr)
-		{
-			throw std::logic_error("Engine service is no longer attached to a live engine");
-		}
-		return *_engine;
-	}
-
 	bool RaycastService::_visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const
 	{
-		return _requireEngine()._collisionBVH.queryRay(ray, filter, [&](const Geometry::BVH::Leaf &leaf) {
+		return _engine._collisionBVH.queryRay(ray, filter, [&](const Geometry::BVH::Leaf &leaf) {
 			const auto &collider = static_cast<const Collider &>(leaf);
 			if (!collider.isEffectivelyActive() || (excludedOwner != nullptr && collider.owner() == excludedOwner))
 			{

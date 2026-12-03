@@ -4,11 +4,15 @@
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <type_traits>
 
 #include "collision/box_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
+
+static_assert(std::is_same_v<decltype(spk::services()), const spk::ServiceContainer *>);
+static_assert(std::is_same_v<decltype(spk::ServiceContainer::shapeCast), const spk::ShapeCastService *>);
 
 TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 {
@@ -17,9 +21,9 @@ TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 	const auto a = spk::services(&first);
 	const auto b = spk::services(&second);
 	EXPECT_EQ(global, spk::services());
-	EXPECT_TRUE(global->colliders.expired());
-	EXPECT_TRUE(global->raycast.expired());
-	EXPECT_TRUE(global->shapeCast.expired());
+	EXPECT_TRUE(global->colliders == nullptr);
+	EXPECT_TRUE(global->raycast == nullptr);
+	EXPECT_TRUE(global->shapeCast == nullptr);
 	EXPECT_EQ(a, spk::services(&first));
 	const spk::EngineHeadless &readOnly = first;
 	EXPECT_EQ(a, spk::services(&readOnly));
@@ -29,20 +33,20 @@ TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 	EXPECT_EQ(&global->workerPool(), &spk::Services::workerPool());
 }
 
-TEST(EngineServicesTest, SpatialQueriesAreIsolatedAndExpire)
+TEST(EngineServicesTest, SpatialQueriesAreIsolated)
 {
 	spk::EngineHeadless second;
 	auto first = std::make_unique<spk::EngineHeadless>();
 	const auto a = spk::services(first.get());
 	const auto b = spk::services(&second);
-	auto colliders = a->colliders.lock();
-	auto raycast = a->raycast.lock();
-	auto shapeCast = a->shapeCast.lock();
+	auto colliders = a->colliders;
+	auto raycast = a->raycast;
+	auto shapeCast = a->shapeCast;
 	ASSERT_TRUE(colliders);
 	ASSERT_TRUE(raycast);
 	ASSERT_TRUE(shapeCast);
-	EXPECT_NE(raycast, b->raycast.lock());
-	EXPECT_NE(shapeCast, b->shapeCast.lock());
+	EXPECT_NE(raycast, b->raycast);
+	EXPECT_NE(shapeCast, b->shapeCast);
 	spk::Entity3D target("target");
 	auto &collider = target.addComponent<spk::BoxCollider>();
 	target.transform().place({5, 0, 0});
@@ -51,42 +55,32 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolatedAndExpire)
 	const spk::CollisionGeometry::Sphere sphere{};
 	const auto identity = spk::Matrix4x4::identity();
 	EXPECT_EQ(colliders->count(), 1u);
-	EXPECT_EQ(b->colliders.lock()->count(), 0u);
+	EXPECT_EQ(b->colliders->count(), 0u);
 	EXPECT_TRUE(raycast->any(ray));
-	EXPECT_FALSE(b->raycast.lock()->any(ray));
+	EXPECT_FALSE(b->raycast->any(ray));
 	EXPECT_EQ(shapeCast->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Hit);
-	EXPECT_EQ(b->shapeCast.lock()->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Miss);
-	EXPECT_THROW(static_cast<void>(b->shapeCast.lock()->cast(collider, {1, 0, 0})), std::invalid_argument);
+	EXPECT_EQ(b->shapeCast->any(sphere, identity, {10, 0, 0}), spk::ShapeCastAnyResult::Miss);
+	EXPECT_THROW(static_cast<void>(b->shapeCast->cast(collider, {1, 0, 0})), std::invalid_argument);
 	first.reset();
-	EXPECT_THROW(static_cast<void>(colliders->count()), std::logic_error);
-	colliders.reset();
-	EXPECT_TRUE(a->colliders.expired());
-	EXPECT_THROW(static_cast<void>(raycast->cast(ray)), std::logic_error);
-	EXPECT_THROW(static_cast<void>(shapeCast->cast(sphere, identity, {10, 0, 0})), std::logic_error);
-	raycast.reset();
-	shapeCast.reset();
-	EXPECT_TRUE(a->raycast.expired());
-	EXPECT_TRUE(a->shapeCast.expired());
-	EXPECT_EQ(&a->workerPool(), &b->workerPool());
+	EXPECT_EQ(b, spk::services(&second));
+	EXPECT_EQ(b->colliders->count(), 0u);
+	EXPECT_FALSE(b->raycast->any(ray));
+	EXPECT_EQ(&spk::services()->workerPool(), &b->workerPool());
 }
 
-TEST(EngineServicesTest, ReusingEngineAddressDoesNotReviveOldServices)
+TEST(EngineServicesTest, ReconstructingEngineAtSameAddressStartsWithEmptyIndex)
 {
 	alignas(spk::EngineHeadless) std::byte storage[sizeof(spk::EngineHeadless)];
 	auto *first = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
-	const auto old = spk::services(first);
+	spk::Entity3D target("target");
+	target.addComponent<spk::BoxCollider>();
+	first->addEntity(&target);
+	EXPECT_EQ(spk::services(first)->colliders->count(), 1u);
 	std::destroy_at(first);
-	EXPECT_TRUE(old->colliders.expired());
-	EXPECT_TRUE(old->raycast.expired());
-	EXPECT_TRUE(old->shapeCast.expired());
 	auto *second = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
 	const auto current = spk::services(second);
-	EXPECT_NE(old, current);
-	EXPECT_TRUE(old->colliders.expired());
-	EXPECT_TRUE(old->raycast.expired());
-	EXPECT_TRUE(old->shapeCast.expired());
-	EXPECT_FALSE(current->colliders.expired());
-	EXPECT_FALSE(current->raycast.expired());
-	EXPECT_FALSE(current->shapeCast.expired());
+	EXPECT_EQ(current->colliders->count(), 0u);
+	EXPECT_NE(current->raycast, nullptr);
+	EXPECT_NE(current->shapeCast, nullptr);
 	std::destroy_at(second);
 }

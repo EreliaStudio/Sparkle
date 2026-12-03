@@ -172,7 +172,7 @@ namespace spk
 		std::vector<ContactShape> ownShapes;
 		std::vector<ContactShape> otherShapes;
 		bool collected = false;
-		engine->_colliderQueryService->query(boundingBox(), _contactFilter, [&](const Collider &other) {
+		engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
 			if (&other == this || !matches(other._contactFilter, *this))
 			{
 				return true;

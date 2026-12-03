@@ -53,13 +53,13 @@ namespace spk
 		return Services::workerPool();
 	}
 
-	std::shared_ptr<const ServiceContainer> services(const EngineHeadless *engine)
+	const ServiceContainer *services(const EngineHeadless *engine) noexcept
 	{
 		if (engine != nullptr)
 		{
-			return engine->_services;
+			return &engine->_services;
 		}
-		static const auto global = std::make_shared<const ServiceContainer>();
-		return global;
+		static const ServiceContainer global;
+		return &global;
 	}
 }

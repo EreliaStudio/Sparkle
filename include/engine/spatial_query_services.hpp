@@ -46,12 +46,11 @@ namespace spk
 	{
 	private:
 		friend class EngineHeadless;
-		const Geometry::BVH *_index;
+		const Geometry::BVH &_index;
 		explicit ColliderQueryService(const Geometry::BVH &index) noexcept :
-			_index(&index)
+			_index(index)
 		{
 		}
-		[[nodiscard]] const Geometry::BVH &_requireIndex() const;
 
 	public:
 		ColliderQueryService(const ColliderQueryService &) = delete;
@@ -67,7 +66,7 @@ namespace spk
 		template <typename TVisitor>
 		bool query(const Geometry::AxisAlignedBox &bounds, const Geometry::BVH::Filter &filter, TVisitor &&visitor) const
 		{
-			return _requireIndex().query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
+			return _index.query(bounds, filter, [&](const Geometry::BVH::Leaf &leaf) {
 				const auto &collider = static_cast<const Collider &>(leaf);
 				return !collider.isEffectivelyActive() || std::invoke(visitor, collider);
 			});
@@ -78,12 +77,11 @@ namespace spk
 	{
 	private:
 		friend class EngineHeadless;
-		EngineHeadless *_engine;
+		EngineHeadless &_engine;
 		explicit RaycastService(EngineHeadless &engine) noexcept :
-			_engine(&engine)
+			_engine(engine)
 		{
 		}
-		[[nodiscard]] EngineHeadless &_requireEngine() const;
 		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
 
 	public:
@@ -98,12 +96,11 @@ namespace spk
 	{
 	private:
 		friend class EngineHeadless;
-		EngineHeadless *_engine;
+		EngineHeadless &_engine;
 		explicit ShapeCastService(EngineHeadless &engine) noexcept :
-			_engine(&engine)
+			_engine(engine)
 		{
 		}
-		[[nodiscard]] EngineHeadless &_requireEngine() const;
 		void _validateContext(const Collider &collider) const;
 		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
 

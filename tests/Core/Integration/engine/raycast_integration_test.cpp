@@ -34,28 +34,28 @@ TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 	spk::Geometry::BVH::Filter filter;
 	filter.layers = b.layerMask();
 	filter.tags = b.tagMask();
-	const auto far = spk::services(&engine)->raycast.lock()->cast(ray, filter);
+	const auto far = spk::services(&engine)->raycast->cast(ray, filter);
 	ASSERT_TRUE(far);
 	EXPECT_EQ(far->participant.collider, &farBox);
 	a.addLayer("raycast-far");
-	const auto near = spk::services(&engine)->raycast.lock()->cast(ray, filter);
+	const auto near = spk::services(&engine)->raycast->cast(ray, filter);
 	ASSERT_TRUE(near);
 	EXPECT_EQ(near->participant.collider, &nearBox);
 	a.removeTag("raycast-target");
-	EXPECT_EQ(spk::services(&engine)->raycast.lock()->all(ray, filter).size(), 1u);
+	EXPECT_EQ(spk::services(&engine)->raycast->all(ray, filter).size(), 1u);
 	b.deactivate();
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray, filter));
 	b.activate();
 	b.transform().place({3, 0, -6});
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray, filter));
 	b.transform().place({0, 0, -6});
-	EXPECT_TRUE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_TRUE(spk::services(&engine)->raycast->any(ray, filter));
 	engine.removeEntity(&b);
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray, filter));
 	engine.addEntity(&b);
-	EXPECT_TRUE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_TRUE(spk::services(&engine)->raycast->any(ray, filter));
 	filter.layers = spk::CategoryMask{};
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray, filter));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray, filter));
 }
 
 TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveReference)
@@ -104,16 +104,16 @@ TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveRefere
 			}
 		}
 		std::sort(reference.begin(), reference.end());
-		const auto all = spk::services(&engine)->raycast.lock()->all(ray);
+		const auto all = spk::services(&engine)->raycast->all(ray);
 		ASSERT_EQ(all.size(), reference.size());
 		for (std::size_t j = 0; j < all.size(); ++j)
 		{
 			EXPECT_NEAR(all[j].distance, reference[j].first, 1e-9);
 			EXPECT_EQ(all[j].participant.collider, colliders[reference[j].second]);
 		}
-		const auto closest = spk::services(&engine)->raycast.lock()->cast(ray);
+		const auto closest = spk::services(&engine)->raycast->cast(ray);
 		EXPECT_EQ(closest.has_value(), !reference.empty());
-		EXPECT_EQ(spk::services(&engine)->raycast.lock()->any(ray), !reference.empty());
+		EXPECT_EQ(spk::services(&engine)->raycast->any(ray), !reference.empty());
 		if (closest && !reference.empty())
 		{
 			EXPECT_EQ(closest->participant.collider, colliders[reference.front().second]);
@@ -139,16 +139,16 @@ TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
 		++events;
 	});
 	const spk::Geometry::Ray ray({1, 0, 3}, {0, 0, -1}, 6);
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 	model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, 90});
-	const auto hit = spk::services(&engine)->raycast.lock()->cast(ray);
+	const auto hit = spk::services(&engine)->raycast->cast(ray);
 	ASSERT_TRUE(hit);
 	EXPECT_EQ(hit->participant.elementName, "arm");
 	EXPECT_EQ(hit->participant.collider, &collider);
 	EXPECT_NEAR(hit->distance, 2.8, 1e-5);
 	EXPECT_EQ(events, 0);
 	model.attachment("root", "joint").setRotation(spk::Vector3{});
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 }
 
 TEST(RaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds)
@@ -183,21 +183,21 @@ TEST(RaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds
 	const float right = bounds.maximum.x - 0.5f;
 	for (const float x : {left, right})
 	{
-		const auto hit = spk::services(&engine)->raycast.lock()->cast(spk::Geometry::Ray({x, center.y, start}, {0, 0, -1}, 5));
+		const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({x, center.y, start}, {0, 0, -1}, 5));
 		ASSERT_TRUE(hit);
 		EXPECT_EQ(hit->participant.collider, &collider);
 		EXPECT_NEAR(hit->distance, 2, 1e-5);
 	}
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(spk::Geometry::Ray({center.x, center.y, start}, {0, 0, -1}, 5)));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({center.x, center.y, start}, {0, 0, -1}, 5)));
 }
 
 TEST(RaycastIntegrationTest, EmptySceneAndStableTies)
 {
 	spk::EngineHeadless engine;
 	const spk::Geometry::Ray ray({}, {0, 0, -1}, 10);
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->cast(ray));
-	EXPECT_FALSE(spk::services(&engine)->raycast.lock()->any(ray));
-	EXPECT_TRUE(spk::services(&engine)->raycast.lock()->all(ray).empty());
+	EXPECT_FALSE(spk::services(&engine)->raycast->cast(ray));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
+	EXPECT_TRUE(spk::services(&engine)->raycast->all(ray).empty());
 	spk::Entity3D first("first"), second("second");
 	first.addComponent<spk::BoxCollider>();
 	second.addComponent<spk::BoxCollider>();
@@ -205,11 +205,11 @@ TEST(RaycastIntegrationTest, EmptySceneAndStableTies)
 	second.transform().place({0, 0, -5});
 	engine.addEntity(&second);
 	engine.addEntity(&first);
-	const auto all = spk::services(&engine)->raycast.lock()->all(ray);
+	const auto all = spk::services(&engine)->raycast->all(ray);
 	ASSERT_EQ(all.size(), 2u);
 	EXPECT_EQ(all[0].distance, all[1].distance);
 	EXPECT_LT(all[0].participant.colliderId, all[1].participant.colliderId);
-	const auto closest = spk::services(&engine)->raycast.lock()->cast(ray);
+	const auto closest = spk::services(&engine)->raycast->cast(ray);
 	ASSERT_TRUE(closest);
 	EXPECT_EQ(closest->participant.colliderId, all[0].participant.colliderId);
 }

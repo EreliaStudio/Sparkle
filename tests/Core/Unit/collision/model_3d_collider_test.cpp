@@ -25,7 +25,7 @@ namespace
 	bool contains(const EngineHeadless &engine, const Collider &collider, const Geometry::AxisAlignedBox &box)
 	{
 		bool found = false;
-		EXPECT_TRUE(spk::services(&engine)->colliders.lock()->query(box, [&](const Collider &candidate) {
+		EXPECT_TRUE(spk::services(&engine)->colliders->query(box, [&](const Collider &candidate) {
 			found |= &candidate == &collider;
 			return true;
 		}));
@@ -40,9 +40,9 @@ TEST(Model3DColliderTest, ArticulationUpdatesRegisteredBounds)
 	spk::Entity3D entity("character");
 	auto &collider = entity.addComponent<spk::Model3DCollider>();
 	engine.addEntity(&entity);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 	collider.bind(&model);
-	ASSERT_EQ(spk::services(&engine)->colliders.lock()->count(), 1u);
+	ASSERT_EQ(spk::services(&engine)->colliders->count(), 1u);
 	const spk::Geometry::AxisAlignedBox wall{{1.65f, 0.6f, -0.2f}, {1.8f, 0.9f, 0.2f}};
 	EXPECT_FALSE(contains(engine, collider, wall));
 	model.attachment("torso", "shoulder").setRotation(spk::Vector3{0, 0, 90});
@@ -52,7 +52,7 @@ TEST(Model3DColliderTest, ArticulationUpdatesRegisteredBounds)
 	entity.transform().move({0, 5, 0});
 	EXPECT_FALSE(contains(engine, collider, wall));
 	collider.bind(nullptr);
-	EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
 TEST(Model3DColliderTest, IndependentPosesAndStationaryFirstModel)

@@ -1,21 +1,15 @@
 # Contextual engine services (SPK-57)
 
-`spk::services(&engine)` returns a reusable shared handle to a read-only container. ColliderQuery, Raycast and ShapeCast are distinct service objects owned by the engine. The container stores weak references to them, so retaining it does not extend engine lifetime. Lock a weak reference before use; a retained strong service reference throws on query after engine destruction. Engine lifetime and ECS mutation must be externally synchronized; locking a service does not pin the engine.
+`spk::services(&engine)` returns a borrowed pointer to the engine's read-only service container. ColliderQuery, Raycast and ShapeCast are direct members of the engine, with no separate allocation or reference counting. The container exposes non-owning const pointers. They are valid only during the engine's lifetime. Do not retain or use the container or service pointers after engine destruction; acquiring a service does not pin the engine. Engine lifetime and ECS mutation must be externally synchronized.
 
 ```cpp
 auto services = spk::services(&engine);
-if (auto raycast = services->raycast.lock()) {
-    auto hit = raycast->cast(ray);
-}
-if (auto shapeCast = services->shapeCast.lock()) {
-    auto hit = shapeCast->cast(collider, displacement);
-}
-if (auto colliders = services->colliders.lock()) {
-    auto count = colliders->count();
-}
+auto hit = services->raycast->cast(ray);
+auto report = services->shapeCast->cast(collider, displacement);
+auto count = services->colliders->count();
 auto& pool = spk::services()->workerPool();
 ```
 
-The WorkerPool remains the single process-wide lazily initialized instance. All containers, including the null-engine container, access the same pool. Its pre-initialization configuration API remains unchanged. Retrieving a container or constructing an engine does not start workers. The null-engine container has empty spatial service references.
+The WorkerPool remains the single process-wide lazily initialized instance. All containers, including the static null-engine container, access the same pool. Its pre-initialization configuration API remains unchanged. Retrieving a container or constructing an engine does not start workers. The null-engine container has null spatial service pointers.
 
-The engine retains the single collision BVH and its event-driven registration lifecycle. ColliderQuery exposes broad-phase traversal of effectively active colliders (the count includes inactive registered colliders); visitors must not mutate the index and return false to stop traversal. Raycast and ShapeCast preserve exact queries, filters, ordering and results. The engine no longer exposes spatial query methods. No new collision algorithm or golden reference change is intended.
+The engine retains the single collision BVH and its event-driven registration lifecycle. ColliderQuery exposes broad-phase traversal of effectively active colliders (the count includes inactive registered colliders); visitors must not mutate the index and return false to stop traversal. Raycast and ShapeCast preserve exact queries, filters, ordering and results. The engine no longer exposes spatial query methods.

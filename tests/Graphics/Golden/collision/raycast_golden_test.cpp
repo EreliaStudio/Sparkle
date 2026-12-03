@@ -152,10 +152,10 @@ namespace
 
 		std::vector<spk::RaycastHit> cast(const spk::Geometry::Ray &ray)
 		{
-			const auto all = spk::services(&_engine)->raycast.lock()->all(ray);
-			const auto closest = spk::services(&_engine)->raycast.lock()->cast(ray);
+			const auto all = spk::services(&_engine)->raycast->all(ray);
+			const auto closest = spk::services(&_engine)->raycast->cast(ray);
 			EXPECT_EQ(closest.has_value(), !all.empty());
-			EXPECT_EQ(spk::services(&_engine)->raycast.lock()->any(ray), !all.empty());
+			EXPECT_EQ(spk::services(&_engine)->raycast->any(ray), !all.empty());
 			for (auto &body : _bodies)
 			{
 				body.renderer->setColor(Gray);

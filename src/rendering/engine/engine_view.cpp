@@ -278,7 +278,7 @@ namespace spk
 		{
 			effective.layers = _layerMask;
 		}
-		return spk::services(_engine)->raycast.lock()->cast(*ray, effective);
+		return spk::services(_engine)->raycast->cast(*ray, effective);
 	}
 
 	void EngineView::setCamera(CameraComponent3D *camera)

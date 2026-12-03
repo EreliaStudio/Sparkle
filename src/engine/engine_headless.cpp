@@ -11,10 +11,10 @@
 namespace spk
 {
 	EngineHeadless::EngineHeadless() :
-		_colliderQueryService(new ColliderQueryService(_collisionBVH)),
-		_raycastService(new RaycastService(*this)),
-		_shapeCastService(new ShapeCastService(*this)),
-		_services(std::make_shared<const ServiceContainer>(ServiceContainer{_colliderQueryService, _raycastService, _shapeCastService})),
+		_colliderQueryService(_collisionBVH),
+		_raycastService(*this),
+		_shapeCastService(*this),
+		_services{&_colliderQueryService, &_raycastService, &_shapeCastService},
 		_root("EngineHeadless root")
 	{
 		_lightAdditionContract = Registry<Light::Contributor, EngineHeadless *>::instance().subscribeToAddition(
@@ -57,9 +57,6 @@ namespace spk
 		{
 			removeSystem(*systems().back());
 		}
-		_colliderQueryService->_index = nullptr;
-		_raycastService->_engine = nullptr;
-		_shapeCastService->_engine = nullptr;
 	}
 
 	void EngineHeadless::addEntity(Entity *entity)

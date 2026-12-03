@@ -310,7 +310,7 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 		colors.push_back(std::make_unique<ContactColor>(*body.collider, *body.renderer));
 		engine.addEntity(body.entity.get());
 	}
-	ASSERT_EQ(spk::services(&engine)->colliders.lock()->count(), bodies.size());
+	ASSERT_EQ(spk::services(&engine)->colliders->count(), bodies.size());
 
 	ColliderPreviewRenderer renderer(engine);
 	std::vector<sparkle_test::FramebufferImage> frames;

@@ -5,18 +5,9 @@
 
 namespace spk
 {
-	EngineHeadless &ShapeCastService::_requireEngine() const
-	{
-		if (_engine == nullptr)
-		{
-			throw std::logic_error("Engine service is no longer attached to a live engine");
-		}
-		return *_engine;
-	}
-
 	void ShapeCastService::_validateContext(const Collider &collider) const
 	{
-		const auto &engine = _requireEngine();
+		const auto &engine = _engine;
 		if (collider.context() != nullptr && collider.context() != &engine)
 		{
 			throw std::invalid_argument("Collider belongs to a different engine");
@@ -76,7 +67,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!_requireEngine()._colliderQueryService->query(swept, filter, visitCandidate))
+			if (!_engine._colliderQueryService.query(swept, filter, visitCandidate))
 			{
 				return false;
 			}
@@ -86,7 +77,6 @@ namespace spk
 
 	ShapeCastReport ShapeCastService::all(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		static_cast<void>(_requireEngine());
 		ShapeCastReport report;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
 			append(report, hit);
@@ -115,7 +105,6 @@ namespace spk
 
 	ShapeCastReport ShapeCastService::cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		static_cast<void>(_requireEngine());
 		ShapeCastReport report;
 		double maximumTime = 1;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, maximumTime, [&](const ShapeCastHit &hit) {
@@ -162,7 +151,6 @@ namespace spk
 
 	ShapeCastAnyResult ShapeCastService::any(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		static_cast<void>(_requireEngine());
 		auto result = ShapeCastAnyResult::Miss;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
 			result = hit.geometry.hit() ? ShapeCastAnyResult::Hit : ShapeCastAnyResult::Indeterminate;

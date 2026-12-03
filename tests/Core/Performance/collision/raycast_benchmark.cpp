@@ -18,7 +18,7 @@ namespace
 	void measureScene(int count, int queries, bool dense)
 	{
 		spk::EngineHeadless engine;
-		const auto raycastService = spk::services(&engine)->raycast.lock();
+		const auto raycastService = spk::services(&engine)->raycast;
 		std::vector<std::unique_ptr<spk::Entity3D>> bodies;
 		for (int i = 0; i < count; ++i)
 		{
@@ -63,7 +63,7 @@ namespace
 			builder.addTriangle(a, b, c);
 		}
 		spk::EngineHeadless engine;
-		const auto raycastService = spk::services(&engine)->raycast.lock();
+		const auto raycastService = spk::services(&engine)->raycast;
 		spk::Entity3D entity("mesh benchmark");
 		auto &collider = entity.addComponent<spk::MeshCollider>();
 		collider.bind(std::move(builder).build());

@@ -457,7 +457,7 @@ namespace
 TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 {
 	spk::EngineHeadless engine;
-	const auto collidersService = spk::services(&engine)->colliders.lock();
+	const auto collidersService = spk::services(&engine)->colliders;
 	spk::Entity3D parent("parent");
 	constexpr std::size_t count = 512;
 	std::vector<std::unique_ptr<spk::Entity3D>> entities;
@@ -555,7 +555,7 @@ TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 {
 	spk::EngineHeadless engine;
-	const auto shapeCastService = spk::services(&engine)->shapeCast.lock();
+	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D target("target");
 	target.addComponent<spk::BoxCollider>();
 	target.transform().place({5, 0, 0});
@@ -620,7 +620,7 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 		builder.addTriangle(a, b, c);
 	}
 	spk::EngineHeadless engine;
-	const auto shapeCastService = spk::services(&engine)->shapeCast.lock();
+	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D entity("mesh");
 	entity.addComponent<spk::MeshCollider>().bind(std::move(builder).build());
 	engine.addEntity(&entity);

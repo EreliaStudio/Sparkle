@@ -18,6 +18,7 @@
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -26,8 +27,6 @@ namespace spk
 		class Contributor;
 	}
 	struct UpdateContext;
-
-	struct ServiceContainer;
 
 	class EngineHeadless : public SystemCollection
 	{
@@ -38,13 +37,13 @@ namespace spk
 		friend class Collider;
 		friend class RaycastService;
 		friend class ShapeCastService;
-		friend std::shared_ptr<const ServiceContainer> services(const EngineHeadless *engine);
+		friend const ServiceContainer *services(const EngineHeadless *engine) noexcept;
 
 		Geometry::BVH _collisionBVH;
-		std::shared_ptr<ColliderQueryService> _colliderQueryService;
-		std::shared_ptr<RaycastService> _raycastService;
-		std::shared_ptr<ShapeCastService> _shapeCastService;
-		std::shared_ptr<const ServiceContainer> _services;
+		const ColliderQueryService _colliderQueryService;
+		const RaycastService _raycastService;
+		const ShapeCastService _shapeCastService;
+		const ServiceContainer _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
