@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "collision/box_collider.hpp"
 #include "collision/collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "geometry/bvh.hpp"
@@ -546,4 +547,59 @@ TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 			EXPECT_EQ(counters.live, 0u);
 		}
 	}
+}
+
+TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D target("target");
+	target.addComponent<spk::BoxCollider>();
+	target.transform().place({5, 0, 0});
+	engine.addEntity(&target);
+	const spk::CollisionGeometry::Sphere sphere{};
+	const auto identity = spk::Matrix4x4::identity();
+	const spk::ShapeCasting::Point motion{10, 0, 0};
+	for (int mode = 0; mode < 3; ++mode)
+	{
+		const auto before = counters.live;
+		std::size_t checksum = 0;
+		const auto query = [&] {
+			for (int i = 0; i < 1000; ++i)
+			{
+				if (mode == 0)
+				{
+					checksum += engine.shapeCast(sphere, identity, motion).hits.size();
+				}
+				else if (mode == 1)
+				{
+					checksum += engine.shapeCastAll(sphere, identity, motion).hits.size();
+				}
+				else
+				{
+					checksum += engine.shapeCastAny(sphere, identity, motion) == spk::ShapeCastAnyResult::Hit;
+				}
+			}
+		};
+		phase("shape_cast_query", 1, 1, 1000, query);
+		EXPECT_EQ(checksum, 1000u);
+		EXPECT_EQ(counters.live, before);
+	}
+}
+
+TEST(ShapeCastMemoryBenchmark, PenetrationAllocationsAreReleased)
+{
+	const spk::CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+	const auto identity = spk::Matrix4x4::identity();
+	const auto before = counters.live;
+	std::size_t checksum = 0;
+	const auto query = [&] {
+		for (int i = 0; i < 1000; ++i)
+		{
+			const auto hit = spk::ShapeCasting::cast(a, identity, b, identity, {});
+			checksum += hit.status == spk::ShapeCasting::Status::InitialOverlap;
+		}
+	};
+	phase("epa_query", 0, 0, 1000, query);
+	EXPECT_EQ(checksum, 1000u);
+	EXPECT_EQ(counters.live, before);
 }

@@ -59,6 +59,7 @@ string(JOIN ":" lifecycleCases
     "Model3DColliderTest.*"
     "RaycastIntegrationTest.*"
     "ShapeCastIntegrationTest.*"
+    "DiscreteContactRegressionTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
@@ -112,4 +113,4 @@ set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 # Existing CI explicitly builds SparkleCoreTestSuite.
 add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)
 sparkle_discover_category(SparkleBVHMemoryBenchmark Core
-    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
+    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*:ShapeCastMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
