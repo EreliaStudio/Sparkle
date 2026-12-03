@@ -15,6 +15,7 @@
 
 #include "collision/box_collider.hpp"
 #include "collision/collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "geometry/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
@@ -601,5 +602,34 @@ TEST(ShapeCastMemoryBenchmark, PenetrationAllocationsAreReleased)
 	};
 	phase("epa_query", 0, 0, 1000, query);
 	EXPECT_EQ(checksum, 1000u);
+	EXPECT_EQ(counters.live, before);
+}
+
+TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
+{
+	spk::Geometry::Mesh::Builder builder;
+	for (int i = 0; i < 256; ++i)
+	{
+		const float x = 3.0f * i;
+		const auto a = builder.addVertex({x, 0, -5});
+		const auto b = builder.addVertex({x + 1, 0, -5});
+		const auto c = builder.addVertex({x, 1, -5});
+		builder.addTriangle(a, b, c);
+	}
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("mesh");
+	entity.addComponent<spk::MeshCollider>().bind(std::move(builder).build());
+	engine.addEntity(&entity);
+	const auto before = counters.live;
+	std::size_t hits = 0;
+	const auto query = [&] {
+		for (int i = 0; i < 1000; ++i)
+		{
+			const spk::CollisionGeometry::Sphere sphere{{3.0f * (i % 256) + 0.25f, 0.25f, 0}, 0.1f};
+			hits += engine.shapeCast(sphere, spk::Matrix4x4::identity(), {0, 0, -10}).hits.size();
+		}
+	};
+	phase("prepared_mesh_query", 256, 1, 1000, query);
+	EXPECT_EQ(hits, 1000u);
 	EXPECT_EQ(counters.live, before);
 }
