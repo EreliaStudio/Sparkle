@@ -801,20 +801,16 @@ namespace
 	void Scene::sweepMotion(const std::string &name, Entity3D &body, const Collider &collider, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth)
 	{
 		const auto service = spk::services(&_engine);
-		const auto basePosition = body.transform().position();
+		const auto initial = body.transform().modelMatrix();
 		std::vector<sparkle_test::FramebufferImage> frames;
 		for (int frame = 0; frame < FrameCount; ++frame)
 		{
 			SCOPED_TRACE(frame);
 			const int step = sweepStep(frame);
-			// Sweep the initial and destination positions together, just as
-			// in the linear cases. The full requested rotation and translation
-			// stay constant; this is not an animation of a shortened cast.
-			const Vector3 offset{0, 0, 0.6f * (12 - step) / 12.0f};
-			body.transform().place(basePosition + offset);
+			const double fraction = static_cast<double>(step) / (FrameCount / 2);
 			auto request = motion;
-			request.pivot += ShapeCasting::Point(offset);
-			const auto initial = body.transform().modelMatrix();
+			request.translation = motion.translation * ShapeCasting::Point{fraction, fraction, fraction};
+			request.rotation = motion.rotation * ShapeCasting::Point{fraction, fraction, fraction};
 			const auto report = query(collider, request);
 			if (step == 12)
 			{

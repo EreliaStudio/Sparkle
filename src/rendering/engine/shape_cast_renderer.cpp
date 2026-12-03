@@ -9,13 +9,8 @@
 #include <utility>
 
 #include "collision/collider.hpp"
-#include "graphics/internal/resource.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/state.hpp"
-#include "graphics/opengl/uniform.hpp"
 #include "primitive3d/mesh.hpp"
-#include "rendering/render_command.hpp"
+#include "rendering/engine/transform_gizmo_3d.hpp"
 
 namespace spk
 {
@@ -25,36 +20,6 @@ namespace spk
 
 		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
 
-		class LineDrawCommand final : public RenderCommand
-		{
-		private:
-			Mesh3D _mesh;
-			MeshBuffer _layout;
-			Matrix4x4 _viewProjection;
-			RGB _color;
-
-		public:
-			LineDrawCommand(Mesh3D mesh, MeshBuffer layout, Matrix4x4 viewProjection, RGB color) :
-				_mesh(std::move(mesh)),
-				_layout(std::move(layout)),
-				_viewProjection(viewProjection),
-				_color(color)
-			{
-			}
-
-			void execute(RenderContext &context) const override
-			{
-				static Program program(std::string(resources::text("shaders/shape_cast.vert.glsl")), std::string(resources::text("shaders/ray.frag.glsl")));
-				OpenGL::State::DepthTest{}.apply(context);
-				OpenGL::State::Blend::disabled(context).apply(context);
-				OpenGL::State::Rasterization{.cullEnabled = false}.apply(context);
-				program.activate(context);
-				Uniform<Matrix4x4>("uViewProjection", _viewProjection).activate(context);
-				Uniform<Vector3>("uColor", {_color.r, _color.g, _color.b}).activate(context);
-				_layout.activate(context);
-				program.render(Program::Primitive::Lines, IndexBuffer::Type::UnsignedInt, 0, _mesh.indexCount());
-			}
-		};
 
 		Vector3 renderPoint(const Point &point)
 		{
@@ -131,8 +96,9 @@ namespace spk
 	}
 
 	ShapeCastRenderer::ShapeCastRenderer(const std::string &name) :
-		RenderingComponent3D(name)
+		LineRenderer3D(name)
 	{
+		_worldSpace = true;
 	}
 
 	void ShapeCastRenderer::bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const Point &displacement, const ShapeCasting::Result &result)
@@ -142,13 +108,21 @@ namespace spk
 
 	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
 	{
+		_bindMotion(shape, transform, motion, result, true);
+	}
+
+	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, bool showGizmo)
+	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
 		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
 		// Draw the requested pose first, so an identical initial pose stays blue.
-		const std::size_t destination = result.hit() || result.status == ShapeCasting::Status::Miss ? 0u : 4u;
-		outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+		if (!result.hit())
+		{
+			const std::size_t destination = result.status == ShapeCasting::Status::Miss ? 0u : 4u;
+			outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+		}
 		outline(builders[1], mesh, transform, {});
 		if (result.hit())
 		{
@@ -174,13 +148,13 @@ namespace spk
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
 		{
-			auto geometry = std::move(builders[i]).build();
-			if (!geometry.empty())
+			_append(batches, std::move(builders[i]).build(), Colors[i]);
+		}
+		if (showGizmo && motion.rotation != Point{})
+		{
+			for (auto &part : TransformGizmo3D::geometry(1.0f, renderPoint(motion.rotation), renderPoint(motion.pivot)))
 			{
-				MeshBuffer layout(MeshVertexLayout::mesh3D());
-				layout.vertexBuffer().bind(geometry.vertexBuffer());
-				layout.indexBuffer().bind(geometry.indexBuffer());
-				batches.push_back({std::move(geometry), std::move(layout), Colors[i]});
+				_append(batches, std::move(part.mesh), part.color);
 			}
 		}
 		_batches = std::move(batches);
@@ -203,7 +177,7 @@ namespace spk
 			{
 				partResult.normal.reset();
 			}
-			bindMotion(*part.shape, part.transform, motion, partResult);
+			_bindMotion(*part.shape, part.transform, motion, partResult, !drewNormal);
 			drewNormal = true;
 			for (auto &batch : _batches)
 			{
@@ -213,20 +187,4 @@ namespace spk
 		_batches = std::move(batches);
 	}
 
-	void ShapeCastRenderer::clear() noexcept
-	{
-		_batches.clear();
-	}
-
-	void ShapeCastRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
-	{
-		if (owner() == nullptr || !canContribute() || !context.isLayerMaskCompatible(effectiveLayerMask()))
-		{
-			return;
-		}
-		for (const auto &batch : _batches)
-		{
-			builder.renderPass(EngineView::OpaquePassKey).emplace<LineDrawCommand>(batch.mesh, batch.layout, context.viewProjectionMatrix, batch.color);
-		}
-	}
 }
