@@ -39,10 +39,19 @@ namespace
 		Geometry::BVH::Filter filter;
 		filter.layers = second.layerMask();
 		filter.tags = second.tagMask();
-		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter).hits.front().participant.collider, &b);
+		const auto filtered = engine.shapeCast(sphere, identity, {10, 0, 0}, filter);
+		ASSERT_TRUE(filtered.unresolved.empty());
+		ASSERT_EQ(filtered.hits.size(), 1u);
+		EXPECT_EQ(filtered.hits.front().participant.collider, &b);
 		first.addLayer("cast-second");
-		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter).hits.front().participant.collider, &a);
-		EXPECT_EQ(engine.shapeCast(sphere, identity, {10, 0, 0}, filter, &first).hits.front().participant.collider, &b);
+		const auto expanded = engine.shapeCast(sphere, identity, {10, 0, 0}, filter);
+		ASSERT_TRUE(expanded.unresolved.empty());
+		ASSERT_EQ(expanded.hits.size(), 1u);
+		EXPECT_EQ(expanded.hits.front().participant.collider, &a);
+		const auto excluded = engine.shapeCast(sphere, identity, {10, 0, 0}, filter, &first);
+		ASSERT_TRUE(excluded.unresolved.empty());
+		ASSERT_EQ(excluded.hits.size(), 1u);
+		EXPECT_EQ(excluded.hits.front().participant.collider, &b);
 		second.deactivate();
 		first.removeTag("cast-target");
 		EXPECT_EQ(engine.shapeCastAny(sphere, identity, {10, 0, 0}, filter), ShapeCastAnyResult::Miss);
@@ -162,5 +171,72 @@ namespace
 				EXPECT_NEAR(result.distance, 5 - std::sqrt(remaining), 1e-9);
 			}
 		}
+	}
+	TEST(ShapeCastIntegrationTest, MeshPairSelectsEarliestTriangleAndReverseFrame)
+	{
+		Geometry::Mesh::Builder sourceBuilder;
+		const auto a = sourceBuilder.addVertex({0, -0.5f, -0.5f});
+		const auto b = sourceBuilder.addVertex({0, 0.5f, -0.5f});
+		const auto c = sourceBuilder.addVertex({0, 0, 0.5f});
+		sourceBuilder.addTriangle(a, b, c);
+		const auto source = std::move(sourceBuilder).build();
+		Geometry::Mesh::Builder targetBuilder;
+		for (const float x : {7.0f, 3.0f})
+		{
+			const auto i = targetBuilder.addVertex({x, -2, -2});
+			const auto j = targetBuilder.addVertex({x, 2, -2});
+			const auto k = targetBuilder.addVertex({x, 0, 2});
+			targetBuilder.addTriangle(i, j, k);
+		}
+		const auto target = std::move(targetBuilder).build();
+		const auto identity = Matrix4x4::identity();
+		const Point motion{10, 0, 0};
+		const auto forward = cast(source, identity, target, identity, motion);
+		const auto reverse = cast(target, identity, source, identity, -motion);
+		ASSERT_EQ(forward.status, Status::Impact);
+		ASSERT_EQ(reverse.status, Status::Impact);
+		EXPECT_NEAR(forward.time, 0.3, 1e-9);
+		EXPECT_NEAR(reverse.time, forward.time, 1e-9);
+		ASSERT_TRUE(forward.normal && reverse.normal);
+		EXPECT_NEAR(forward.normal->x, -1, 1e-9);
+		EXPECT_NEAR(reverse.normal->x, 1, 1e-9);
+		ASSERT_TRUE(forward.witness && reverse.witness);
+		EXPECT_NEAR(forward.witness->moving.x, 3, 1e-9);
+		EXPECT_NEAR(forward.witness->obstacle.x, 3, 1e-9);
+		EXPECT_NEAR(reverse.witness->moving.x, 0, 1e-9);
+		EXPECT_NEAR(reverse.witness->obstacle.x, 0, 1e-9);
+		EXPECT_FALSE(forward.penetrationDepth);
+		EXPECT_FALSE(distance(source, identity, target, identity));
+	}
+
+	TEST(ShapeCastIntegrationTest, MovingArticulatedColliderPreservesSourceIdentity)
+	{
+		Model3D::Blueprint::Builder builder;
+		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
+		root.addCollisionGeometry(CollisionGeometry::Box{{0, 3, 0}, {1, 1, 1}});
+		root.addAttachmentPoint("joint", {});
+		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
+		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		Model3D::ObjectHeadless model(builder.build());
+		EngineHeadless engine;
+		Entity3D source("moving model"), target("target");
+		auto &moving = source.addComponent<Model3DCollider>();
+		moving.bind(&model);
+		auto &obstacle = target.addComponent<BoxCollider>();
+		target.transform().place({4, 0, 0});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
+		model.attachment("root", "joint").setRotation(Vector3{0, 0, 90});
+		const auto hit = engine.shapeCastAll(moving, {6, 0, 0});
+		ASSERT_TRUE(hit.unresolved.empty());
+		ASSERT_EQ(hit.hits.size(), 1u);
+		EXPECT_EQ(hit.hits.front().moving.collider, &moving);
+		EXPECT_EQ(hit.hits.front().moving.elementName, "arm");
+		EXPECT_EQ(hit.hits.front().participant.collider, &obstacle);
+		EXPECT_NEAR(hit.hits.front().geometry.distance, 2.3, 1e-5);
+		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Hit);
+		target.deactivate();
+		EXPECT_EQ(engine.shapeCastAny(moving, {6, 0, 0}), ShapeCastAnyResult::Miss);
 	}
 }

@@ -143,3 +143,49 @@ TEST(ShapeCastBenchmark, ConvexPenetration)
 	}
 	std::cout << "[Shape cast EPA] query_us=" << micros(start) / 1000 << '\n';
 }
+
+TEST(ShapeCastBenchmark, MeshMeshScaling)
+{
+	spk::Geometry::Mesh::Builder sourceBuilder;
+	const auto a = sourceBuilder.addVertex({0.1f, 0.1f, 0});
+	const auto b = sourceBuilder.addVertex({0.5f, 0.1f, 0});
+	const auto c = sourceBuilder.addVertex({0.1f, 0.5f, 0});
+	sourceBuilder.addTriangle(a, b, c);
+	const auto source = std::move(sourceBuilder).build();
+	for (const int count : {1000, 10000, 100000})
+	{
+		SCOPED_TRACE(count);
+		spk::Geometry::Mesh::Builder builder;
+		builder.reserve(3 * count, 3 * count);
+		for (int i = 0; i < count; ++i)
+		{
+			const float x = 3.0f * (i % 1000), y = 3.0f * (i / 1000);
+			const auto first = builder.addVertex({x, y, -5});
+			const auto second = builder.addVertex({x + 1, y, -5});
+			const auto third = builder.addVertex({x, y + 1, -5});
+			builder.addTriangle(first, second, third);
+		}
+		const auto target = std::move(builder).build();
+		spk::EngineHeadless engine;
+		spk::Entity3D entity("mesh target");
+		auto &collider = entity.addComponent<spk::MeshCollider>();
+		collider.bind(target);
+		engine.addEntity(&entity);
+		const auto start = Clock::now();
+		for (int i = 0; i < 200; ++i)
+		{
+			const int index = (i * 97) % count;
+			const auto transform = spk::Matrix4x4::translation(3.0f * (index % 1000), 3.0f * (index / 1000), 0);
+			const auto report = engine.shapeCast(source, transform, {0, 0, -10});
+			ASSERT_TRUE(report.unresolved.empty());
+			ASSERT_EQ(report.hits.size(), 1u);
+			EXPECT_NEAR(report.hits.front().geometry.time, 0.5, 1e-9);
+		}
+		const double query = micros(start) / 200;
+		const auto geometryBytes = target.vertices().size() * sizeof(spk::Vector3) + target.indices().size() * sizeof(target.indices()[0]);
+		std::cout << "[Shape cast mesh pair] triangles=" << count << " query_us=" << query << " geometry_payload_bytes=" << geometryBytes << '\n';
+#ifdef NDEBUG
+		EXPECT_LT(query, 2000);
+#endif
+	}
+}

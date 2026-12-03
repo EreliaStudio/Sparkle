@@ -366,3 +366,54 @@ TEST(ShapeCastGoldenTest, ArticulatedModel)
 	scene.articulated();
 	sweep(scene, "ArticulatedModel", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0}, true, true);
 }
+
+TEST(ShapeCastGoldenTest, ConvexPenetration)
+{
+	Scene scene;
+	scene.box({}, {2, 2, 2});
+	const CollisionGeometry::Box box{};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float x = -1.5f + 0.0625f * step;
+		const auto report = scene.cast(box, Matrix4x4::translation(x, 0, 0), {});
+		ASSERT_EQ(report.hits.size(), 1u);
+		const auto &geometry = report.hits.front().geometry;
+		EXPECT_EQ(geometry.status, step == 0 ? ShapeCasting::Status::InitialContact : ShapeCasting::Status::InitialOverlap);
+		ASSERT_TRUE(geometry.penetrationDepth);
+		EXPECT_NEAR(*geometry.penetrationDepth, 0.0625 * step, 1e-6);
+		frames.push_back(scene.capture());
+	}
+	EXPECT_NE(frames.front().pixels, frames[6].pixels);
+	compare("ConvexPenetration", frames);
+}
+
+TEST(ShapeCastGoldenTest, MeshMeshSweep)
+{
+	Scene scene;
+	scene.mesh();
+	Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, -0.4f, -0.4f});
+	const auto b = builder.addVertex({0, 0.4f, -0.4f});
+	const auto c = builder.addVertex({0, 0, 0.4f});
+	builder.addTriangle(a, b, c);
+	const auto triangle = std::move(builder).build();
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float y = -2 + 0.25f * step;
+		const auto report = scene.cast(triangle, Matrix4x4::translation(-4, y, 0), {8, 0, 0});
+		const bool intersects = y >= -1.4f && y <= 1.4f;
+		ASSERT_EQ(report.hits.size(), intersects ? 1u : 0u);
+		if (intersects)
+		{
+			EXPECT_NEAR(report.hits.front().geometry.time, 0.5, 1e-9);
+			EXPECT_EQ(report.hits.front().geometry.status, ShapeCasting::Status::Impact);
+		}
+		frames.push_back(scene.capture());
+	}
+	EXPECT_NE(frames.front().pixels, frames[6].pixels);
+	compare("MeshMeshSweep", frames);
+}
