@@ -1,4 +1,4 @@
-name: Stage approved shape cast GIFs
+name: Stage reviewed collision and shape cast GIFs
 on:
   push:
     branches:
@@ -11,26 +11,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Import reviewed CI GIFs
+      - name: Import all 53 approved CI GIFs byte-for-byte
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15667975194/zip > /tmp/shape-cast.zip
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15705375835 > /tmp/artifact.json
+          python - <<'PY'
+          import json
+          a = json.load(open('/tmp/artifact.json'))
+          assert a['workflow_run']['id'] == 47075339959
+          assert a['workflow_run']['head_sha'] == '4732810a1f2fa7aa9ef4ee8b70ddaf490a103fcd'
+          assert a['name'] == 'graphics-unit-tests-Golden-Release'
+          assert not a['expired']
+          PY
+          gh api repos/EreliaStudio/Sparkle/actions/artifacts/15705375835/zip > /tmp/reviewed-goldens.zip
           python - <<'PY'
           from zipfile import ZipFile
-          from pathlib import Path
-          names = ['AffineObstacle','BoxWall','CapsuleSphere','InitialPenetration','MultipleObstacles','PrimitiveMesh','SimultaneousImpacts','SphereBox','UnobstructedMotion']
-          target = Path('tests/Graphics/resources/expectedImages/rendering/shape-casting')
-          target.mkdir(parents=True, exist_ok=True)
-          with ZipFile('/tmp/shape-cast.zip') as archive:
-              for name in names:
-                  data = archive.read('tests/Graphics/results/rendering/shape-casting/' + name + '_actual.gif')
-                  assert data[:6] in (b'GIF87a', b'GIF89a')
-                  (target / (name + '_expected.gif')).write_bytes(data)
+          from pathlib import Path, PurePosixPath
+          from hashlib import sha256
+          categories = {'collision': 28, 'shape-casting': 25}
+          prefix = 'tests/Graphics/results/rendering/'
+          with ZipFile('/tmp/reviewed-goldens.zip') as archive:
+              assert archive.testzip() is None
+              for category, count in categories.items():
+                  names = sorted(n for n in archive.namelist() if n.startswith(prefix + category + '/') and n.endswith('_actual.gif') and len(PurePosixPath(n).parts) == 6)
+                  assert len(names) == count, (category, len(names))
+                  folder = Path('tests/Graphics/resources/expectedImages/rendering') / category
+                  folder.mkdir(parents=True, exist_ok=True)
+                  for name in names:
+                      data = archive.read(name)
+                      assert data[:6] in (b'GIF87a', b'GIF89a')
+                      dest = folder / (PurePosixPath(name).name.replace('_actual.gif', '_expected.gif'))
+                      dest.write_bytes(data)
+                      assert sha256(dest.read_bytes()).digest() == sha256(data).digest()
+                      print(sha256(data).hexdigest(), dest)
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tests/Graphics/resources/expectedImages/rendering/shape-casting
-          git commit -m "Stage nine reviewed shape cast golden GIFs"
+          git add tests/Graphics/resources/expectedImages/rendering/collision tests/Graphics/resources/expectedImages/rendering/shape-casting
+          git commit -m "Stage 53 approved collision and shape cast GIFs from CI 47075339959"
           git push origin HEAD:refs/heads/chore/stage-shape-cast-goldens-125
