@@ -12,9 +12,11 @@
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
 
-static_assert(std::is_same_v<decltype(spk::services()), std::shared_ptr<const spk::Services::Data>>);
-static_assert(std::is_same_v<decltype(spk::Services::Data::shapeCast), spk::ShapeCastService *>);
-static_assert(!std::is_assignable_v<decltype((std::declval<const spk::Services::Data &>().shapeCast)), spk::ShapeCastService *>);
+static_assert(std::is_same_v<decltype(spk::services()), spk::Services>);
+static_assert(std::is_copy_constructible_v<spk::Services>);
+static_assert(std::is_copy_assignable_v<spk::Services>);
+static_assert(std::is_same_v<decltype(std::declval<const spk::Services &>()->shapeCast), spk::ShapeCastService *>);
+static_assert(!std::is_assignable_v<decltype((std::declval<const spk::Services &>()->shapeCast)), spk::ShapeCastService *>);
 
 TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 {
@@ -23,6 +25,7 @@ TEST(EngineServicesTest, GlobalWorkerPoolIsSharedAcrossContexts)
 	const auto a = spk::services(&first);
 	const auto b = spk::services(&second);
 	EXPECT_EQ(global, spk::services());
+	EXPECT_EQ(global, spk::Services{});
 	EXPECT_TRUE(global->colliders == nullptr);
 	EXPECT_TRUE(global->raycast == nullptr);
 	EXPECT_TRUE(global->shapeCast == nullptr);
@@ -41,6 +44,12 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolated)
 	auto first = std::make_unique<spk::EngineHeadless>();
 	const auto a = spk::services(first.get());
 	const auto b = spk::services(&second);
+	const spk::Services copy = a;
+	spk::Services assigned;
+	assigned = copy;
+	EXPECT_EQ(a, copy);
+	EXPECT_EQ(a, assigned);
+	EXPECT_EQ(copy->shapeCast, a->shapeCast);
 	auto colliders = a->colliders;
 	auto raycast = a->raycast;
 	auto shapeCast = a->shapeCast;
@@ -67,6 +76,12 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolated)
 	EXPECT_EQ(a->colliders, nullptr);
 	EXPECT_EQ(a->raycast, nullptr);
 	EXPECT_EQ(a->shapeCast, nullptr);
+	EXPECT_EQ(copy->colliders, nullptr);
+	EXPECT_EQ(copy->raycast, nullptr);
+	EXPECT_EQ(copy->shapeCast, nullptr);
+	EXPECT_EQ(assigned->colliders, nullptr);
+	EXPECT_EQ(assigned->raycast, nullptr);
+	EXPECT_EQ(assigned->shapeCast, nullptr);
 	EXPECT_EQ(&a->workerPool(), &b->workerPool());
 	EXPECT_EQ(b, spk::services(&second));
 	EXPECT_EQ(b->colliders->count(), 0u);

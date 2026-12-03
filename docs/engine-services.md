@@ -1,9 +1,10 @@
 # Contextual engine services (SPK-57)
 
-`spk::services(&engine)` returns a `std::shared_ptr<const Services::Data>`. The engine owns the mutable data and the three spatial services directly. The shared data contains non-owning pointers to mutable service objects; clients cannot replace these pointers through their const view. On destruction the engine clears all three fields before detaching its entities and destroying its systems. Retained data handles remain valid and expose null spatial pointers. A new engine, even at the same address, has distinct data.
+`spk::services(&engine)` returns a copyable `spk::Services` value. The class encapsulates its shared data privately; no smart pointer is exposed in the public API. The engine owns the mutable data and the three spatial services directly. The shared data contains non-owning pointers to mutable service objects; `operator->` exposes a const view so clients cannot replace these pointers. Copies and assignments of a Services handle observe the same data. A default-constructed Services handle refers to the global context. On destruction the engine clears all three fields before detaching its entities and destroying its systems. Retained data handles remain valid and expose null spatial pointers. A new engine, even at the same address, has distinct data.
 
 ```cpp
-auto services = spk::services(&engine);
+spk::Services services = spk::services(&engine);
+spk::Services copy = services;
 auto hit = services->raycast->cast(ray);
 auto report = services->shapeCast->cast(collider, displacement);
 auto count = services->colliders->count();

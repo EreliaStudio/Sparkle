@@ -21,9 +21,9 @@ namespace
 	}
 }
 
-namespace spk::Services
+namespace spk
 {
-	void setWorkerCount(std::size_t count)
+	void Services::setWorkerCount(std::size_t count)
 	{
 		auto &state = service();
 		const std::scoped_lock lock(state.mutex);
@@ -34,7 +34,7 @@ namespace spk::Services
 		state.workerCount = count;
 	}
 
-	WorkerPool &workerPool()
+	WorkerPool &Services::workerPool()
 	{
 		auto &state = service();
 		const std::scoped_lock lock(state.mutex);
@@ -44,22 +44,34 @@ namespace spk::Services
 		}
 		return *state.pool;
 	}
-}
 
-namespace spk
-{
+	Services::Services(Data data) :
+		_data(std::make_shared<Data>(data))
+	{
+	}
+
+	Services::Services()
+	{
+		static const auto global = std::make_shared<Data>();
+		_data = global;
+	}
+
+	const Services::Data *Services::operator->() const noexcept
+	{
+		return _data.get();
+	}
+
 	WorkerPool &Services::Data::workerPool() const
 	{
 		return Services::workerPool();
 	}
 
-	std::shared_ptr<const Services::Data> services(const EngineHeadless *engine)
+	Services services(const EngineHeadless *engine)
 	{
 		if (engine != nullptr)
 		{
 			return engine->_services;
 		}
-		static const auto global = std::make_shared<const Services::Data>();
-		return global;
+		return Services{};
 	}
 }

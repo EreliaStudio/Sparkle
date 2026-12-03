@@ -37,13 +37,13 @@ namespace spk
 		friend class Collider;
 		friend class RaycastService;
 		friend class ShapeCastService;
-		friend std::shared_ptr<const Services::Data> services(const EngineHeadless *engine);
+		friend Services services(const EngineHeadless *engine);
 
 		Geometry::BVH _collisionBVH;
 		ColliderQueryService _colliderQueryService;
 		RaycastService _raycastService;
 		ShapeCastService _shapeCastService;
-		const std::shared_ptr<Services::Data> _services;
+		const Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
