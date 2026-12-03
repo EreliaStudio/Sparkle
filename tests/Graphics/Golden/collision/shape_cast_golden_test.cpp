@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/mesh_collider.hpp"
@@ -118,11 +119,10 @@ namespace
 			add(std::move(entity), collider, geometry);
 		}
 
-		void voxelOpening()
+		void voxelGeometry(const Voxel::Geometry &geometry, Vector3 position)
 		{
-			const auto geometry = sparkle_test::shape_cast::voxelOpening();
-			auto entity = std::make_unique<Entity3D>("voxel opening");
-			entity->transform().place({-0.5f, -2, -0.5f});
+			auto entity = std::make_unique<Entity3D>("voxel geometry");
+			entity->transform().place(position);
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(geometry.depthMesh());
 			Mesh3D::Builder visual;
@@ -132,6 +132,56 @@ namespace
 			}
 			visual.addIndices(geometry.opaqueMesh().indices());
 			add(std::move(entity), collider, std::move(visual).build());
+		}
+
+		void voxelOpening()
+		{
+			voxelGeometry(sparkle_test::shape_cast::voxelOpening(), {-0.5f, -2, -0.5f});
+		}
+
+		void voxelStairs()
+		{
+			voxelGeometry(sparkle_test::shape_cast::voxelStairs(), {-1.5f, -1.5f, -1.5f});
+		}
+
+		void customMesh(const Geometry::Mesh &geometry)
+		{
+			auto entity = std::make_unique<Entity3D>("custom mesh");
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(geometry);
+			Mesh3D::Builder visual;
+			const auto vertices = geometry.vertices();
+			const auto indices = geometry.indices();
+			for (std::size_t i = 0; i < indices.size(); i += 3)
+			{
+				const auto a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
+				const auto cross = (b - a).cross(c - a);
+				const auto length = static_cast<float>(cross.length());
+				const auto normal = cross / Vector3{length, length, length};
+				visual.addIndex(visual.addVertex({a, normal}));
+				visual.addIndex(visual.addVertex({b, normal}));
+				visual.addIndex(visual.addVertex({c, normal}));
+			}
+			add(std::move(entity), collider, std::move(visual).build());
+		}
+
+		void rotatedBox(Vector3 position, Vector3 size, float angle)
+		{
+			auto entity = std::make_unique<Entity3D>("rotated box");
+			entity->transform().place(position);
+			entity->transform().setEulerRotation({0, 0, angle});
+			auto &collider = entity->addComponent<BoxCollider>();
+			collider.setSize(size);
+			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+		}
+
+		void previewSeparation(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Result &result)
+		{
+			if (result.normal && result.penetrationDepth)
+			{
+				const double depth = *result.penetrationDepth;
+				_renderer.bind(shape, transform, *result.normal * ShapeCasting::Point{depth, depth, depth}, result);
+			}
 		}
 
 		void articulated()
@@ -166,9 +216,8 @@ namespace
 			add(std::move(entity), collider, std::move(visual).build());
 		}
 
-		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
+		ShapeCastReport display(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion, const ShapeCastReport &report)
 		{
-			const auto report = _engine.shapeCastAll(shape, transform, motion);
 			EXPECT_TRUE(report.unresolved.empty());
 			const auto swept = ShapeCasting::sweptBounds(ShapeCasting::bounds(shape, transform), motion);
 			for (auto &body : _bodies)
@@ -193,6 +242,36 @@ namespace
 			}
 			_renderer.bind(shape, transform, motion, result);
 			return report;
+		}
+
+		ShapeCastReport cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion)
+		{
+			return display(shape, transform, motion, _engine.shapeCastAll(shape, transform, motion));
+		}
+
+		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
+		{
+			Model3D::Blueprint::Builder builder;
+			auto &root = builder.setRoot<Model3D::Blueprint::Element>("source");
+			Geometry::Mesh::Builder preview;
+			for (const float x : {-0.75f, 0.75f})
+			{
+				root.addCollisionGeometry(CollisionGeometry::Box{{x, 0, 0}, {0.5f, 0.5f, 0.5f}});
+				const auto mesh = Primitive3D::boxMesh({x, 0, 0}, {0.5f, 0.5f, 0.5f});
+				for (const auto index : mesh.indices())
+				{
+					preview.addIndex(preview.addVertex(mesh.vertices()[index].position));
+				}
+			}
+			Model3D::ObjectHeadless model(builder.build());
+			Entity3D source("moving composite");
+			source.transform().place(position);
+			auto &collider = source.addComponent<Model3DCollider>();
+			collider.bind(&model);
+			_engine.addEntity(&source);
+			const auto report = _engine.shapeCastAll(collider, motion);
+			_engine.removeEntity(&source);
+			return display(std::move(preview).build(), Matrix4x4::translation(position), motion, report);
 		}
 
 		sparkle_test::FramebufferImage capture()
@@ -421,4 +500,128 @@ TEST(ShapeCastGoldenTest, MeshMeshSweep)
 	}
 	EXPECT_NE(frames.front().pixels, frames[6].pixels);
 	compare("MeshMeshSweep", frames);
+}
+
+TEST(ShapeCastGoldenTest, RotatedBoxPair)
+{
+	Scene scene;
+	const CollisionGeometry::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
+	scene.rotatedBox({}, b.size, -37);
+	const auto target = Matrix4x4::rotation(0, 0, -37);
+	const ShapeCasting::Point motion{8, 0, 0};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const auto start = Matrix4x4::translation(-4, -2.5f + 0.4f * step, 0) * Matrix4x4::rotation(0, 0, 23);
+		const auto expected = sparkle_test::collision::planarBoxSweep(a, start, b, target, motion);
+		const auto report = scene.cast(a, start, motion);
+		ASSERT_EQ(report.hits.size(), expected ? 1u : 0u);
+		if (expected)
+		{
+			EXPECT_NEAR(report.hits.front().geometry.time, *expected, 1e-6);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("RotatedBoxPair", frames);
+}
+
+TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
+{
+	Scene scene;
+	scene.voxelStairs();
+	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = 2.875f - 0.25f * step;
+		const auto report = scene.cast(capsule, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
+		frames.push_back(scene.capture());
+	}
+	compare("CapsuleVoxelStairs", frames);
+}
+
+TEST(ShapeCastGoldenTest, NarrowPassage)
+{
+	Scene scene;
+	scene.box({0, -1.25f, 0}, {2, 1.5f, 2});
+	scene.box({0, 1.25f, 0}, {2, 1.5f, 2});
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float radius = 0.25f + 0.0625f * step;
+		const auto report = scene.cast(CollisionGeometry::Sphere{{}, radius}, Matrix4x4::translation(-4, 0, 0), {8, 0, 0});
+		EXPECT_EQ(report.hits.size(), radius >= 0.5f ? 2u : 0u);
+		frames.push_back(scene.capture());
+	}
+	compare("NarrowPassage", frames);
+}
+
+TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
+{
+	Scene scene;
+	scene.box({}, {2, 2, 2});
+	const CollisionGeometry::Box box{};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const auto start = Matrix4x4::translation(-1.4375f + 0.0625f * step, 0, 0);
+		const auto report = scene.cast(box, start, {});
+		ASSERT_EQ(report.hits.size(), 1u);
+		const auto &geometry = report.hits.front().geometry;
+		ASSERT_EQ(geometry.status, ShapeCasting::Status::InitialOverlap);
+		ASSERT_TRUE(geometry.normal && geometry.penetrationDepth);
+		const double depth = *geometry.penetrationDepth;
+		EXPECT_NEAR(depth, 0.0625 * (step + 1), 1e-6);
+		const auto displacement = *geometry.normal * ShapeCasting::Point{depth + 0.001, depth + 0.001, depth + 0.001};
+		const auto separated = Matrix4x4::translation(Vector3(displacement)) * start;
+		EXPECT_EQ(ShapeCasting::cast(box, separated, CollisionGeometry::Box{{}, {2, 2, 2}}, Matrix4x4::identity(), {}).status, ShapeCasting::Status::Miss);
+		scene.previewSeparation(box, start, geometry);
+		frames.push_back(scene.capture());
+	}
+	compare("MinimumTranslationPreview", frames);
+}
+
+TEST(ShapeCastGoldenTest, CompositeSource)
+{
+	Scene scene;
+	scene.box({}, {0.5f, 2, 2});
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = -1.75f + 0.25f * step;
+		const auto report = scene.castComposite({-4, height, 0}, {8, 0, 0});
+		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1.25f ? 2u : 0u);
+		if (!report.hits.empty())
+		{
+			EXPECT_EQ(report.hits[0].moving.geometryIndex, 1u);
+			EXPECT_EQ(report.hits[1].moving.geometryIndex, 0u);
+			EXPECT_NEAR(report.hits[0].geometry.distance, 2.75, 1e-6);
+			EXPECT_NEAR(report.hits[1].geometry.distance, 4.25, 1e-6);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("CompositeSource", frames);
+}
+
+TEST(ShapeCastGoldenTest, CustomMeshOpening)
+{
+	Scene scene;
+	scene.customMesh(sparkle_test::collision::wallWithOpening(true));
+	const CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = -2.25f + 0.375f * step;
+		const auto report = scene.cast(box, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), std::abs(height) >= 0.75f);
+		frames.push_back(scene.capture());
+	}
+	compare("CustomMeshOpening", frames);
 }

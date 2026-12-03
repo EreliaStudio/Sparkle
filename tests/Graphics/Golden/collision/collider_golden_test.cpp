@@ -268,6 +268,8 @@ namespace
 				result.push_back({fixedName + "Vs" + movingName, {{fixed}, {moving, {-4, 0, 0.25f}, {4, 0, 0.25f}, true}}});
 			}
 		}
+		result.push_back({"RotatedBoxPair", {{Shape::Box, {}, {}, false, {0, 0, -37}}, {Shape::Box, {-4, 0, 0}, {4, 0, 0}, true, {0, 0, 23}}}});
+		result.push_back({"CapsuleEndCapVsSphere", {{Shape::Capsule}, {Shape::Sphere, {-4, 0.9f, 0}, {4, 0.9f, 0}, true}}});
 		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}, true, false});
 		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false, false});
 		result.push_back({"BoxFaceTangency", {{Shape::Box}, {Shape::Box, {-4, 0, 1.2f}, {4, 0, 1.2f}, true}}});

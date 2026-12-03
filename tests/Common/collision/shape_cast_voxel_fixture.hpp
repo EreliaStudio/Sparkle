@@ -7,9 +7,7 @@
 
 namespace sparkle_test::shape_cast
 {
-	// Two opaque voxel blocks separated by a two-cell opening. Use the
-	// production mesher and the same depth geometry consumed by colliders.
-	inline spk::Voxel::Geometry voxelOpening(bool filled = false)
+	inline auto opaqueVoxelRegistry()
 	{
 		spk::Voxel::Shape::Builder shapeBuilder;
 		shapeBuilder.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
@@ -21,7 +19,13 @@ namespace sparkle_test::shape_cast
 		}
 		spk::Voxel::Definition::Registry::Builder registryBuilder;
 		registryBuilder.add(1, spk::Voxel::Definition(shape, std::move(mapping)));
-		const auto registry = registryBuilder.build();
+		return registryBuilder.build();
+	}
+
+	// Two opaque voxel blocks separated by a two-cell opening.
+	inline spk::Voxel::Geometry voxelOpening(bool filled = false)
+	{
+		const auto registry = opaqueVoxelRegistry();
 		spk::Voxel::Volume::Builder volume({1, 4, 1});
 		volume.bind(registry);
 		volume.set({0, 0, 0}, 1);
@@ -30,6 +34,23 @@ namespace sparkle_test::shape_cast
 		{
 			volume.set({0, 1, 0}, 1);
 			volume.set({0, 2, 0}, 1);
+		}
+		return spk::Voxel::Mesher{}.bake(volume.build(), registry);
+	}
+	inline spk::Voxel::Geometry voxelStairs()
+	{
+		const auto registry = opaqueVoxelRegistry();
+		spk::Voxel::Volume::Builder volume({3, 3, 3});
+		volume.bind(registry);
+		for (unsigned x = 0; x < 3; ++x)
+		{
+			for (unsigned y = 0; y <= x; ++y)
+			{
+				for (unsigned z = 0; z < 3; ++z)
+				{
+					volume.set({x, y, z}, 1);
+				}
+			}
 		}
 		return spk::Voxel::Mesher{}.bake(volume.build(), registry);
 	}
