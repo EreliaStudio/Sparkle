@@ -128,8 +128,6 @@ namespace spk
 				}
 			}
 		}
-
-
 	}
 
 	ShapeCastRenderer::ShapeCastRenderer(const std::string &name) :

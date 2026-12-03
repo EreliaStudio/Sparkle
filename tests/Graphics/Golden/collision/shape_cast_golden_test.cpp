@@ -35,7 +35,13 @@ namespace
 {
 	using namespace spk;
 	constexpr Vector2UInt ImageSize{320, 240};
-	constexpr RGB Gray{0.45f, 0.48f, 0.53f};
+	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
+	constexpr int FrameCount = 24;
+
+	int sweepStep(int frame)
+	{
+		return frame <= FrameCount / 2 ? frame : FrameCount - frame;
+	}
 
 	struct Body
 	{
@@ -98,7 +104,7 @@ namespace
 		}
 
 		void sweepMotion(const std::string &name, Entity3D &body, const Collider &collider, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth = false);
-		void angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth = false);
+		void angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth = false, Vector3 initialRotation = {});
 		void sphereMotion(const std::string &name, Vector3 start, const std::vector<Vector3> &targets, const ShapeCasting::Motion &motion, std::size_t expectedHits, bool requireBoth = false);
 		void capsuleMotion(const std::string &name, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth = false);
 
@@ -394,10 +400,10 @@ namespace
 	{
 		std::vector<sparkle_test::FramebufferImage> frames;
 		bool sawHit = false, sawMultiple = false, sawInitial = false;
-		for (int frame = 0; frame < 24; ++frame)
+		for (int frame = 0; frame < FrameCount; ++frame)
 		{
 			SCOPED_TRACE(frame);
-			const int step = frame <= 12 ? frame : 24 - frame;
+			const int step = sweepStep(frame);
 			const Vector3 position = initial ? Vector3{-1.5f + 0.125f * step, 0, 0} : Vector3{-4, -1.8f + 0.3f * step, 0};
 			const auto report = scene.cast(shape, position, motion);
 			sawHit |= !report.hits.empty();
@@ -499,9 +505,9 @@ TEST(ShapeCastGoldenTest, Grazing)
 	scene.box({}, {1, 1, 1});
 	const CollisionGeometry::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = 1.25f - step * 0.03125f;
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height <= 1);
@@ -530,9 +536,9 @@ TEST(ShapeCastGoldenTest, ConvexPenetration)
 	scene.box({}, {2, 2, 2});
 	const CollisionGeometry::Box box{};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float x = -1.5f + 0.0625f * step;
 		const auto report = scene.cast(box, {x, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
@@ -557,9 +563,9 @@ TEST(ShapeCastGoldenTest, MeshMeshSweep)
 	builder.addTriangle(a, b, c);
 	const auto triangle = std::move(builder).build();
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float y = -2 + 0.25f * step;
 		const auto report = scene.cast(triangle, {-4, y, 0}, {8, 0, 0});
 		const bool intersects = y >= -1.4f && y <= 1.4f;
@@ -583,9 +589,9 @@ TEST(ShapeCastGoldenTest, RotatedBoxPair)
 	const auto target = Matrix4x4::rotation(0, 0, -37);
 	const ShapeCasting::Point motion{8, 0, 0};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const auto start = Matrix4x4::translation(-4, -2.5f + 0.4f * step, 0) * Matrix4x4::rotation(0, 0, 23);
 		const auto expected = sparkle_test::collision::planarBoxSweep(a, start, b, target, motion);
 		const auto report = scene.cast(a, {-4, -2.5f + 0.4f * step, 0}, motion, Quaternion::fromEuler({0, 0, 23}));
@@ -605,9 +611,9 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 	scene.voxelStairs();
 	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = 2.875f - 0.25f * step;
 		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
@@ -622,11 +628,11 @@ TEST(ShapeCastGoldenTest, NarrowPassage)
 	scene.box({0, -1.25f, 0}, {2, 1.5f, 2});
 	scene.box({0, 1.25f, 0}, {2, 1.5f, 2});
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float radius = 0.25f + 0.0625f * step;
-		const auto report = scene.cast(CollisionGeometry::Sphere{{}, radius}, Matrix4x4::translation(-4, 0, 0), {8, 0, 0});
+		const auto report = scene.cast(CollisionGeometry::Sphere{{}, radius}, {-4, 0, 0}, {8, 0, 0});
 		EXPECT_EQ(report.hits.size(), radius >= 0.5f ? 2u : 0u);
 		frames.push_back(scene.capture());
 	}
@@ -639,9 +645,9 @@ TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
 	scene.box({}, {2, 2, 2});
 	const CollisionGeometry::Box box{};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const auto start = Matrix4x4::translation(-1.4375f + 0.0625f * step, 0, 0);
 		const auto report = scene.cast(box, {-1.4375f + 0.0625f * step, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
@@ -664,9 +670,9 @@ TEST(ShapeCastGoldenTest, CompositeSource)
 	Scene scene;
 	scene.box({}, {0.5f, 2, 2});
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = -1.75f + 0.25f * step;
 		const auto report = scene.castComposite({-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1.25f ? 2u : 0u);
@@ -688,9 +694,9 @@ TEST(ShapeCastGoldenTest, CustomMeshOpening)
 	scene.customMesh(sparkle_test::collision::wallWithOpening(true));
 	const CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = -2.25f + 0.375f * step;
 		const auto report = scene.cast(box, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), std::abs(height) >= 0.75f);
@@ -705,9 +711,9 @@ TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
 	scene.sphere({}, 0.5f);
 	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = 1.5f - 0.125f * step;
 		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), height <= 1.25f ? 1u : 0u);
@@ -727,9 +733,9 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 	scene.mirroredBox({}, {1, 2, 2});
 	const CollisionGeometry::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = -1.5f + 0.25f * step;
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1 ? 1u : 0u);
@@ -749,9 +755,9 @@ TEST(ShapeCastGoldenTest, DynamicArticulation)
 	scene.articulated();
 	const CollisionGeometry::Sphere sphere{{}, 0.1f};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		scene.poseArticulation(7.5f * step);
 		const auto report = scene.cast(sphere, {1, 0, 3}, {0, 0, -6});
 		if (step == 0)
@@ -778,9 +784,9 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 	scene.mesh();
 	const CollisionGeometry::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 24; ++frame)
+	for (int frame = 0; frame < FrameCount; ++frame)
 	{
-		const int step = frame <= 12 ? frame : 24 - frame;
+		const int step = sweepStep(frame);
 		const float height = -0.75f + 0.125f * step;
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), 1u);
@@ -797,10 +803,10 @@ namespace
 		const auto service = spk::services(&_engine);
 		const auto basePosition = body.transform().position();
 		std::vector<sparkle_test::FramebufferImage> frames;
-		for (int frame = 0; frame < 24; ++frame)
+		for (int frame = 0; frame < FrameCount; ++frame)
 		{
 			SCOPED_TRACE(frame);
-			const int step = frame <= 12 ? frame : 24 - frame;
+			const int step = sweepStep(frame);
 			// Sweep the initial and destination positions together, just as
 			// in the linear cases. The full requested rotation and translation
 			// stay constant; this is not an animation of a shortened cast.
@@ -835,10 +841,11 @@ namespace
 		compare(name, frames);
 	}
 
-	void Scene::angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth)
+	void Scene::angularSweep(const std::string &name, Vector3 start, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth, Vector3 initialRotation)
 	{
 		auto entity = std::make_unique<Entity3D>("moving angular bar");
 		entity->transform().place(start);
+		entity->transform().setEulerRotation(initialRotation);
 		auto &collider = entity->addComponent<BoxCollider>();
 		const Vector3 size{4, 0.2f, 0.2f};
 		collider.setSize(size);
@@ -894,7 +901,7 @@ TEST(ShapeCastGoldenTest, CombinedBarImpact)
 TEST(ShapeCastGoldenTest, CombinedBarMiss)
 {
 	Scene scene(false);
-	scene.angularSweep("CombinedBarMiss", {}, {0, 3, 0}, {.translation = {2, 0, 0}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
+	scene.angularSweep("CombinedBarMiss", {}, {0, 3, 0}, {.translation = {2, 0, 0}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false, false, {0, 0, 20});
 }
 
 TEST(ShapeCastGoldenTest, CombinedBarRequiresBothMotions)
