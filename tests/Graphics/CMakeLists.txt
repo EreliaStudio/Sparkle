@@ -125,6 +125,7 @@ string(JOIN ":" goldenSuites
     "EngineViewFirstImageTest.*"
     "*/ColliderGoldenTest.*"
     "ColliderArticulationGoldenTest.*"
+    "ColliderMeshGoldenTest.*"
     "RaycastGoldenTest.*"
     "ShapeCastGoldenTest.*"
 )

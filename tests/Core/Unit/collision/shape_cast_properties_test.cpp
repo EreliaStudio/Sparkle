@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <random>
 
+#include "../../../../src/collision/shape_cast_algorithm.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 
 namespace
@@ -282,6 +284,48 @@ namespace
 				ASSERT_TRUE(result && result->converged);
 				EXPECT_NEAR(signedDistance(a, point, result->witness.moving), 0, 1e-7);
 				EXPECT_NEAR(signedDistance(b, point, result->witness.obstacle - offset), 0, 1e-7);
+			}
+		}
+	}
+
+	// Fault-injection test of the internal support-map failure boundary.
+	// Public inputs remain validated and cannot supply this invalid map.
+	TEST(ShapeCastPropertyTest, InvalidSupportDoesNotBecomeAFalseMiss)
+	{
+		const auto invalid = [](const Point &) {
+			return Point{std::numeric_limits<double>::quiet_NaN(), 0, 0};
+		};
+		const auto origin = [](const Point &) {
+			return Point{};
+		};
+		const auto query = convexDistance(invalid, origin, {});
+		EXPECT_FALSE(query.converged);
+		EXPECT_EQ(convexCast(invalid, origin, {1, 0, 0}).status, Status::NonConvergent);
+	}
+
+	TEST(ShapeCastPropertyTest, SeededObliqueSweepsMatchSAT)
+	{
+		const CollisionGeometry::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
+		std::mt19937 random(0x5a77u);
+		for (int i = 0; i < 512; ++i)
+		{
+			SCOPED_TRACE(i);
+			const auto coordinate = [&] {
+				return static_cast<float>(static_cast<int>(random() % 129) - 64) / 16;
+			};
+			const auto ma = Matrix4x4::translation(-5, coordinate(), coordinate()) * Matrix4x4::rotation(0, 0, static_cast<float>(random() % 360));
+			const auto mb = Matrix4x4::rotation(0, 0, static_cast<float>(random() % 360));
+			const Point motion{10, coordinate(), coordinate()};
+			const auto expected = planarBoxSweep(a, ma, b, mb, motion);
+			const auto actual = cast(a, ma, b, mb, motion);
+			if (expected)
+			{
+				ASSERT_EQ(actual.status, Status::Impact);
+				EXPECT_NEAR(actual.time, *expected, 1e-6);
+			}
+			else
+			{
+				EXPECT_EQ(actual.status, Status::Miss);
 			}
 		}
 	}

@@ -11,8 +11,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -653,4 +655,42 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 	}
 	EXPECT_TRUE(sawPartContact);
 	saveColliderGolden("SequentialArticulatedHandContact", frames);
+}
+
+TEST(ColliderMeshGoldenTest, ConcaveOpeningAndTriangleSeam)
+{
+	spk::Engine engine;
+	spk::Entity3D wall("custom collision wall");
+	auto &mesh = wall.addComponent<spk::MeshCollider>();
+	const auto geometry = sparkle_test::collision::wallWithOpening(true);
+	mesh.bind(geometry);
+	Mesh3D::Builder visual;
+	const auto vertices = geometry.vertices();
+	const auto indices = geometry.indices();
+	for (const auto index : indices)
+	{
+		visual.addIndex(visual.addVertex({vertices[index], {-1, 0, 0}}));
+	}
+	auto &renderer = wall.addComponent<spk::ColorMesh3DRenderer>();
+	renderer.bind(std::move(visual).build());
+	ContactColor wallColor(mesh, renderer);
+	auto probe = createBody({Shape::Sphere, {0, -2.5f, 0}, {}, true, {}, {0.5f, 0.5f, 0.5f}});
+	ContactColor probeColor(*probe.collider, *probe.renderer);
+	engine.addEntity(&wall);
+	engine.addEntity(probe.entity.get());
+	ColliderPreviewRenderer preview(engine, {7, 1, 10}, {0, 0, 0}, 4.5f);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		const int step = frame <= 16 ? frame : 32 - frame;
+		const float height = -2.5f + 0.3125f * step;
+		probe.entity->transform().place({0, height, 0});
+		const bool exact = std::abs(height) >= 0.7f;
+		EXPECT_TRUE(probeColor.overlapping());
+		EXPECT_EQ(probeColor.colliding(), exact);
+		EXPECT_EQ(wallColor.colliding(), exact);
+		EXPECT_EQ(mesh.collisionContactCount(), exact ? 1u : 0u);
+		frames.push_back(preview.capture());
+	}
+	saveColliderGolden("ConcaveMeshOpeningAndSeam", frames);
 }

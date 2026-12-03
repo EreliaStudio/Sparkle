@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -47,6 +48,8 @@ namespace
 		Entity3D _observer{"shape cast observer"};
 		Entity3D _preview{"shape cast preview"};
 		std::unique_ptr<Model3D::ObjectHeadless> _model;
+		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
+		std::unique_ptr<Entity3D> _sourceEntity;
 		std::vector<Body> _bodies;
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
@@ -175,6 +178,16 @@ namespace
 			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
 		}
 
+		void mirroredBox(Vector3 position, Vector3 size)
+		{
+			auto entity = std::make_unique<Entity3D>("mirrored box");
+			entity->transform().place(position);
+			entity->transform().rescale({-2, 0.5f, 1});
+			auto &collider = entity->addComponent<BoxCollider>();
+			collider.setSize(size);
+			add(std::move(entity), collider, Primitive3D::boxMesh({}, size));
+		}
+
 		void previewSeparation(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Result &result)
 		{
 			if (result.normal && result.penetrationDepth)
@@ -193,27 +206,31 @@ namespace
 			auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
 			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
 			_model = std::make_unique<Model3D::ObjectHeadless>(builder.build());
-			_model->attachment("torso", "joint").setRotation(Vector3{0, 0, 90});
 			auto entity = std::make_unique<Entity3D>("articulated obstacle");
 			auto &collider = entity->addComponent<Model3DCollider>();
 			collider.bind(_model.get());
+			add(std::move(entity), collider, Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
+			poseArticulation(90);
+		}
+
+		void poseArticulation(float angle)
+		{
+			_model->attachment("torso", "joint").setRotation(Vector3{0, 0, angle});
 			Mesh3D::Builder visual;
-			const auto append = [&](const Mesh3D &mesh) {
+			const auto append = [&](const Mesh3D &mesh, const Matrix4x4 &matrix) {
 				const auto vertices = mesh.vertices();
 				const auto indices = mesh.indices();
-				for (std::size_t i = 0; i < indices.size(); i += 3)
+				for (const auto index : indices)
 				{
-					const auto a = visual.addVertex(vertices[indices[i]]);
-					const auto b = visual.addVertex(vertices[indices[i + 1]]);
-					const auto c = visual.addVertex(vertices[indices[i + 2]]);
-					visual.addIndex(a);
-					visual.addIndex(b);
-					visual.addIndex(c);
+					const auto &vertex = vertices[index];
+					const auto p = matrix * Vector4{vertex.position.x, vertex.position.y, vertex.position.z, 1};
+					const auto n = matrix * Vector4{vertex.normal.x, vertex.normal.y, vertex.normal.z, 0};
+					visual.addIndex(visual.addVertex({{p.x, p.y, p.z}, {n.x, n.y, n.z}}));
 				}
 			};
-			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
-			append(Primitive3D::boxMesh({1, 0, 0}, {1, 0.4f, 0.4f}));
-			add(std::move(entity), collider, std::move(visual).build());
+			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), _model->element("torso").globalTransform());
+			append(Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), _model->element("arm").globalTransform());
+			_bodies.back().renderer->bind(std::move(visual).build());
 		}
 
 		ShapeCastReport display(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &motion, const ShapeCastReport &report)
@@ -251,26 +268,30 @@ namespace
 
 		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
 		{
-			Model3D::Blueprint::Builder builder;
-			auto &root = builder.setRoot<Model3D::Blueprint::Element>("source");
+			if (!_sourceModel)
+			{
+				Model3D::Blueprint::Builder builder;
+				auto &root = builder.setRoot<Model3D::Blueprint::Element>("source");
+				for (const float x : {-0.75f, 0.75f})
+				{
+					root.addCollisionGeometry(CollisionGeometry::Box{{x, 0, 0}, {0.5f, 0.5f, 0.5f}});
+				}
+				_sourceModel = std::make_unique<Model3D::ObjectHeadless>(builder.build());
+				_sourceEntity = std::make_unique<Entity3D>("moving composite");
+				_sourceEntity->addComponent<Model3DCollider>().bind(_sourceModel.get());
+				_engine.addEntity(_sourceEntity.get());
+			}
+			_sourceEntity->transform().place(position);
 			Geometry::Mesh::Builder preview;
 			for (const float x : {-0.75f, 0.75f})
 			{
-				root.addCollisionGeometry(CollisionGeometry::Box{{x, 0, 0}, {0.5f, 0.5f, 0.5f}});
 				const auto mesh = Primitive3D::boxMesh({x, 0, 0}, {0.5f, 0.5f, 0.5f});
 				for (const auto index : mesh.indices())
 				{
 					preview.addIndex(preview.addVertex(mesh.vertices()[index].position));
 				}
 			}
-			Model3D::ObjectHeadless model(builder.build());
-			Entity3D source("moving composite");
-			source.transform().place(position);
-			auto &collider = source.addComponent<Model3DCollider>();
-			collider.bind(&model);
-			_engine.addEntity(&source);
-			const auto report = _engine.shapeCastAll(collider, motion);
-			_engine.removeEntity(&source);
+			const auto report = _engine.shapeCastAll(*_sourceEntity->getComponent<Model3DCollider>(), motion);
 			return display(std::move(preview).build(), Matrix4x4::translation(position), motion, report);
 		}
 
@@ -624,4 +645,95 @@ TEST(ShapeCastGoldenTest, CustomMeshOpening)
 		frames.push_back(scene.capture());
 	}
 	compare("CustomMeshOpening", frames);
+}
+
+TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
+{
+	Scene scene;
+	scene.sphere({}, 0.5f);
+	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = 1.5f - 0.125f * step;
+		const auto report = scene.cast(capsule, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		ASSERT_EQ(report.hits.size(), height <= 1.25f ? 1u : 0u);
+		if (!report.hits.empty())
+		{
+			const double cap = (std::max)(0.0, static_cast<double>(height) - 0.5);
+			EXPECT_NEAR(report.hits.front().geometry.distance, 4 - std::sqrt(0.5625 - cap * cap), 1e-8);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("CapsuleEndCapGrazing", frames);
+}
+
+TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
+{
+	Scene scene;
+	scene.mirroredBox({}, {1, 2, 2});
+	const CollisionGeometry::Sphere sphere{};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = -1.5f + 0.25f * step;
+		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1 ? 1u : 0u);
+		if (!report.hits.empty())
+		{
+			const double dy = (std::max)(0.0, std::abs(static_cast<double>(height)) - 0.5);
+			EXPECT_NEAR(report.hits.front().geometry.distance, 3 - std::sqrt(0.25 - dy * dy), 1e-8);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("MirroredScaledObstacle", frames);
+}
+
+TEST(ShapeCastGoldenTest, DynamicArticulation)
+{
+	Scene scene;
+	scene.articulated();
+	const CollisionGeometry::Sphere sphere{{}, 0.1f};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		scene.poseArticulation(7.5f * step);
+		const auto report = scene.cast(sphere, Matrix4x4::translation(1, 0, 3), {0, 0, -6});
+		if (step == 0)
+		{
+			EXPECT_TRUE(report.hits.empty());
+		}
+		if (step == 12)
+		{
+			ASSERT_EQ(report.hits.size(), 1u);
+			EXPECT_NEAR(report.hits.front().geometry.distance, 2.7, 1e-5);
+		}
+		for (const auto &hit : report.hits)
+		{
+			EXPECT_EQ(hit.participant.elementName, "arm");
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("DynamicArticulation", frames);
+}
+
+TEST(ShapeCastGoldenTest, MeshSeamCrossing)
+{
+	Scene scene;
+	scene.mesh();
+	const CollisionGeometry::Sphere sphere{};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 24; ++frame)
+	{
+		const int step = frame <= 12 ? frame : 24 - frame;
+		const float height = -0.75f + 0.125f * step;
+		const auto report = scene.cast(sphere, Matrix4x4::translation(-4, height, 0), {8, 0, 0});
+		ASSERT_EQ(report.hits.size(), 1u);
+		EXPECT_NEAR(report.hits.front().geometry.distance, 3.5, 1e-5);
+		frames.push_back(scene.capture());
+	}
+	compare("MeshSeamCrossing", frames);
 }
