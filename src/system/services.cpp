@@ -1,5 +1,7 @@
 #include "system/services.hpp"
 
+#include "engine/engine_headless.hpp"
+
 #include <mutex>
 #include <optional>
 
@@ -41,5 +43,23 @@ namespace spk::Services
 			state.pool.emplace(state.workerCount);
 		}
 		return *state.pool;
+	}
+}
+
+namespace spk
+{
+	WorkerPool &ServiceContainer::workerPool() const
+	{
+		return Services::workerPool();
+	}
+
+	std::shared_ptr<const ServiceContainer> services(EngineHeadless *engine)
+	{
+		if (engine != nullptr)
+		{
+			return engine->_services;
+		}
+		static const auto global = std::make_shared<const ServiceContainer>();
+		return global;
 	}
 }

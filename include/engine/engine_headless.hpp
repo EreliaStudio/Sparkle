@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "collision/collider.hpp"
-#include "collision/shape_cast.hpp"
+#include "engine/spatial_query_services.hpp"
 #include "engine/entity.hpp"
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
@@ -27,37 +27,7 @@ namespace spk
 	}
 	struct UpdateContext;
 
-	// One nearest surface hit per collision geometry. The collider pointer is
-	// borrowed until the next ECS edit; IDs are snapshots.
-	struct RaycastHit
-	{
-		CollisionParticipant participant;
-		Vector3 point;
-		Vector3 normal;
-		double distance;
-	};
-
-	struct ShapeCastHit
-	{
-		CollisionParticipant moving;
-		CollisionParticipant participant;
-		ShapeCasting::Result geometry;
-	};
-
-	struct ShapeCastReport
-	{
-		std::vector<ShapeCastHit> hits;
-		std::vector<ShapeCastHit> unresolved;
-	};
-
-	// Any queries expose only the existence result, not a traversal-dependent
-	// participant. An unresolved query is never reported as a definite miss.
-	enum class ShapeCastAnyResult
-	{
-		Miss,
-		Hit,
-		Indeterminate
-	};
+	struct ServiceContainer;
 
 	class EngineHeadless : public SystemCollection
 	{
@@ -66,13 +36,16 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
+		friend class RaycastService;
+		friend class ShapeCastService;
+		friend std::shared_ptr<const ServiceContainer> services(EngineHeadless *engine);
 
-		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
-
-		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
 
 		// Outlives the root and its attachments during destruction.
 		Geometry::BVH _collisionBVH;
+		std::shared_ptr<RaycastService> _raycastService;
+		std::shared_ptr<ShapeCastService> _shapeCastService;
+		std::shared_ptr<const ServiceContainer> _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
