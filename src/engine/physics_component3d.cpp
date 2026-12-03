@@ -95,9 +95,13 @@ namespace spk
 		_refreshRegistration();
 	}
 
-	void PhysicsComponent3D::setTrigger(bool value) noexcept
+	void PhysicsComponent3D::setCollisionMode(CollisionMode mode)
 	{
-		_trigger = value;
+		if (mode != CollisionMode::Physics)
+		{
+			throw std::invalid_argument("Unsupported collision mode");
+		}
+		_collisionMode = mode;
 	}
 
 	const Vector3 &PhysicsComponent3D::velocity() const noexcept
@@ -110,9 +114,9 @@ namespace spk
 		return _angularVelocity;
 	}
 
-	bool PhysicsComponent3D::isTrigger() const noexcept
+	PhysicsComponent3D::CollisionMode PhysicsComponent3D::collisionMode() const noexcept
 	{
-		return _trigger;
+		return _collisionMode;
 	}
 
 	bool PhysicsComponent3D::hasMotion() const noexcept

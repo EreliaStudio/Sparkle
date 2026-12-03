@@ -202,13 +202,4 @@ namespace
 		scene.record("CombinedMotion");
 	}
 
-	TEST(PhysicsMotionGoldenTest, TriggerCrossing)
-	{
-		Scene scene;
-		auto &body = scene.sphere({-4, 0, 0}, 0.5f);
-		scene.box({}, {0.5f, 3, 1}).addComponent<PhysicsComponent3D>().setTrigger(true);
-		body.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
-		scene.record("TriggerCrossing");
-		EXPECT_GT(body.transform().position().x, 3.5f);
-	}
 }

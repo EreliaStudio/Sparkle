@@ -37,12 +37,6 @@ namespace spk
 			return Quaternion(static_cast<float>(rotation.x * factor), static_cast<float>(rotation.y * factor), static_cast<float>(rotation.z * factor), static_cast<float>(std::cos(angle / 2)));
 		}
 
-		bool trigger(const Entity *entity)
-		{
-			const auto *physics = entity == nullptr ? nullptr : entity->getComponent<PhysicsComponent3D>();
-			return physics != nullptr && physics->isEffectivelyActive() && physics->isTrigger();
-		}
-
 		constexpr double ContactEpsilon = 1e-8;
 	}
 
@@ -56,7 +50,6 @@ namespace spk
 		Point velocity;
 		Point angular;
 		std::vector<Collider::ContactShape> shapes;
-		bool isTrigger;
 
 		[[nodiscard]] ShapeCasting::Motion motion(double dt) const
 		{
@@ -117,7 +110,7 @@ namespace spk
 				throw std::logic_error("Physics motion currently requires a leaf entity without a parent Transform3D");
 			}
 			auto &transform = entity->transform();
-			MotionState state{component, component->_lifetime, entity, Point(transform.position()), transform.rotation(), Point(component->velocity()), Point(component->angularVelocity()), {}, component->isTrigger()};
+			MotionState state{component, component->_lifetime, entity, Point(transform.position()), transform.rotation(), Point(component->velocity()), Point(component->angularVelocity()), {}};
 			for (const auto *collider : entity->getComponents<Collider>())
 			{
 				if (collider->isEffectivelyActive() && collider->hasGeometry())
@@ -187,7 +180,7 @@ namespace spk
 			for (std::size_t i = 0; i < states.size(); ++i)
 			{
 				auto &state = states[i];
-				if (state.isTrigger || state.shapes.empty())
+				if (state.shapes.empty())
 				{
 					continue;
 				}
@@ -202,7 +195,7 @@ namespace spk
 						continue;
 					}
 					query->query(swept, [&](const Collider &candidate) {
-						if (moving.contains(candidate.owner()) || trigger(candidate.owner()))
+						if (moving.contains(candidate.owner()))
 						{
 							return true;
 						}

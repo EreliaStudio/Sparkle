@@ -102,19 +102,11 @@ namespace
 		EXPECT_EQ(pb.velocity(), Vector3(0, 1, 0));
 	}
 
-	TEST(PhysicsMotionIntegrationTest, TriggerDoesNotBlock)
+	TEST(PhysicsMotionIntegrationTest, PhysicsIsTheDefaultCollisionMode)
 	{
-		EngineHeadless engine;
-		engine.addSystem<PhysicsSystem3D>();
-		Entity3D a("body"), b("trigger");
-		a.addComponent<SphereCollider>().setRadius(0.5f);
-		b.addComponent<SphereCollider>().setRadius(0.5f);
-		b.transform().place({2, 0, 0});
-		b.addComponent<PhysicsComponent3D>().setTrigger(true);
-		a.addComponent<PhysicsComponent3D>().setVelocity({5, 0, 0});
-		engine.addEntity(&a);
-		engine.addEntity(&b);
-		step(engine);
-		EXPECT_EQ(a.transform().position(), Vector3(5, 0, 0));
+		PhysicsComponent3D physics;
+		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
+		physics.setCollisionMode(PhysicsComponent3D::CollisionMode::Physics);
+		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
 	}
 }
