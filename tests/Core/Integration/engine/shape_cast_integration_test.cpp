@@ -70,7 +70,13 @@ namespace
 		ASSERT_TRUE(reverse.normal);
 		EXPECT_NEAR(forward.normal->x, -1, 1e-5);
 		EXPECT_NEAR(reverse.normal->x, 1, 1e-5);
-		EXPECT_EQ(cast(mesh, identity, mesh, identity, {}).status, Status::Unsupported);
+		EXPECT_EQ(cast(mesh, identity, mesh, identity, {}).status, Status::InitialContact);
+		const auto meshHit = cast(mesh, Matrix4x4::translation(-5, 0, 0), mesh, identity, {10, 0, 0});
+		ASSERT_EQ(meshHit.status, Status::Impact);
+		EXPECT_NEAR(meshHit.time, 0.5, 1e-9);
+		ASSERT_TRUE(meshHit.normal);
+		EXPECT_NEAR(meshHit.normal->x, -1, 1e-9);
+		EXPECT_EQ(cast(mesh, Matrix4x4::translation(-5, 20, 0), mesh, identity, {10, 0, 0}).status, Status::Miss);
 	}
 
 	TEST(ShapeCastIntegrationTest, ArticulatedGeometryIdentityFollowsPose)

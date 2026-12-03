@@ -60,6 +60,55 @@ namespace
 		}
 	}
 
+	TEST(ShapeCastTest, GrazingThinWallRegression)
+	{
+		const auto identity = Matrix4x4::identity();
+		const CollisionGeometry::Box wall{{}, {0.02f, 2, 2}};
+		const CollisionGeometry::Sphere sphere{};
+		for (const float height : {-1.8f + 0.3f, -1.5f, 1.5f})
+		{
+			const auto hit = cast(sphere, Matrix4x4::translation(-4, height, 0), wall, identity, {9, 0, 0});
+			ASSERT_EQ(hit.status, Status::Impact);
+			EXPECT_NEAR(hit.distance, 3.99, 5e-4);
+			ASSERT_TRUE(hit.normal);
+			EXPECT_NEAR(std::abs(hit.normal->y), 1, 1e-4);
+			ASSERT_TRUE(hit.witness);
+			EXPECT_LT((hit.witness->moving - hit.witness->obstacle).length(), 1e-6);
+		}
+		EXPECT_EQ(cast(sphere, Matrix4x4::translation(-4, -1.5001f, 0), wall, identity, {9, 0, 0}).status, Status::Miss);
+	}
+
+	TEST(ShapeCastTest, ConvexPenetrationDepthAndWitness)
+	{
+		const auto identity = Matrix4x4::identity();
+		const CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+		const auto overlap = cast(a, identity, b, identity, {});
+		ASSERT_EQ(overlap.status, Status::InitialOverlap);
+		ASSERT_TRUE(overlap.penetrationDepth);
+		ASSERT_TRUE(overlap.normal);
+		ASSERT_TRUE(overlap.witness);
+		EXPECT_NEAR(*overlap.penetrationDepth, 0.5, 1e-6);
+		EXPECT_NEAR(overlap.normal->x, -1, 1e-6);
+		EXPECT_NEAR((overlap.witness->moving - overlap.witness->obstacle).length(), 0.5, 1e-6);
+		const auto touch = cast(a, identity, b, Matrix4x4::translation(0.5f, 0, 0), {});
+		EXPECT_EQ(touch.status, Status::InitialContact);
+		ASSERT_TRUE(touch.penetrationDepth);
+		EXPECT_NEAR(*touch.penetrationDepth, 0, 1e-6);
+	}
+
+	TEST(ShapeCastTest, SphereInsideBoxHasSeparationGeometry)
+	{
+		const auto identity = Matrix4x4::identity();
+		const CollisionGeometry::Box box{{}, {4, 6, 8}};
+		const CollisionGeometry::Sphere sphere{{0.5f, 0, 0}, 0.5f};
+		const auto hit = cast(sphere, identity, box, identity, {});
+		ASSERT_EQ(hit.status, Status::InitialOverlap);
+		ASSERT_TRUE(hit.normal);
+		ASSERT_TRUE(hit.penetrationDepth);
+		EXPECT_NEAR(*hit.penetrationDepth, 2, 1e-9);
+		EXPECT_NEAR(hit.normal->x, 1, 1e-9);
+	}
+
 	TEST(ShapeCastTest, EngineQueriesDoNotChangeContactState)
 	{
 		EngineHeadless engine;

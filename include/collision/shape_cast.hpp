@@ -46,7 +46,8 @@ namespace spk::ShapeCasting
 		std::optional<Witness> witness;
 		// From obstacle toward moving shape. Absent when not reliably defined.
 		std::optional<Point> normal;
-		// Present only when an analytic penetration solution is available.
+		// Present when a penetration solution is available. Mesh surfaces do not
+		// expose a global solid penetration depth.
 		std::optional<double> penetrationDepth;
 
 		[[nodiscard]] bool hit() const noexcept
@@ -55,8 +56,8 @@ namespace spk::ShapeCasting
 		}
 	};
 
-	// Meshes are triangle surfaces, not implicit solid volumes. Mesh/mesh
-	// casting and mesh distance are currently unsupported.
+	// Meshes are triangle surfaces, not implicit solid volumes. Mesh distance
+	// is currently unsupported.
 	[[nodiscard]] Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform);
 	[[nodiscard]] Geometry::AxisAlignedBox sweptBounds(const Geometry::AxisAlignedBox &initial, const Point &displacement);
 	// Empty optional means unsupported mesh distance. A nonconverged distance

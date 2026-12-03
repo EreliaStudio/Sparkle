@@ -2,6 +2,7 @@
 
 #include "collision/shape_cast.hpp"
 #include "convex_contact.hpp"
+#include "penetration.hpp"
 
 namespace spk::ShapeCasting
 {
@@ -80,7 +81,7 @@ namespace spk::ShapeCasting
 	}
 
 	template <typename A, typename B>
-	Result convexCast(const A &a, const B &b, const Point &displacement)
+	Result convexCast(const A &a, const B &b, const Point &displacement, bool surface = false)
 	{
 		using ConvexContact::times;
 		Result result;
@@ -96,14 +97,15 @@ namespace spk::ShapeCasting
 				result.time = time;
 				result.translation = translation;
 				result.distance = displacement.length() * time;
-				if (time != 0)
+				if (time == 0 && !surface)
 				{
-					result.witness = separation.witness;
-					result.normal = lastNormal;
+					return Penetration::solve(a, b, separation.witness, separation.separatingNormal);
 				}
+				result.witness = separation.witness;
+				result.normal = lastNormal;
 				return result;
 			}
-			if (!separation.converged || separation.lower <= 0)
+			if (separation.lower <= ContactTolerance * 0.5)
 			{
 				result.status = Status::NonConvergent;
 				return result;

@@ -388,6 +388,38 @@ namespace spk::MeshContact
 			});
 		}
 
+		template <typename Visitor>
+		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor)
+		{
+			const auto ba = ShapeCasting::sweptBounds(bounds(a, ia, ma), motion);
+			const auto bb = bounds(b, ib, mb);
+			if (!ba.overlaps(bb))
+			{
+				return false;
+			}
+			const bool splitA = branch(a, ia), splitB = branch(b, ib);
+			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
+			{
+				return sweepPair(a, ia + 1, ma, b, ib, mb, motion, visitor) || sweepPair(a, a._data->nodes[ia].first, ma, b, ib, mb, motion, visitor);
+			}
+			if (splitB)
+			{
+				return sweepPair(a, ia, ma, b, ib + 1, mb, motion, visitor) || sweepPair(a, ia, ma, b, b._data->nodes[ib].first, mb, motion, visitor);
+			}
+			const auto visitA = [&](const Triangle &ta) {
+				const auto swept = ShapeCasting::sweptBounds(triangleBounds(ta), motion);
+				if (!swept.overlaps(bb))
+				{
+					return false;
+				}
+				const auto visitB = [&](const Triangle &tb) {
+					return swept.overlaps(triangleBounds(tb)) && visitor(ta, tb);
+				};
+				return visitLeaf(b, ib, mb, visitB);
+			};
+			return visitLeaf(a, ia, ma, visitA);
+		}
+
 		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb)
 		{
 			const auto ba = bounds(a, ia, ma), bb = bounds(b, ib, mb);
@@ -711,12 +743,299 @@ namespace spk::ShapeCasting
 			return result;
 		}
 
+		// Axis-aligned affine boxes and world spheres admit a piecewise
+		// quadratic sweep. The center-to-box distance changes polynomial
+		// only when a coordinate crosses one of the six face planes.
+		struct WorldBox
+		{
+			Point minimum;
+			Point maximum;
+		};
+
+		std::optional<WorldBox> worldBox(const CollisionGeometry::Box &box, const Matrix4x4 &matrix)
+		{
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				for (std::size_t j = 0; j < 3; ++j)
+				{
+					if (i != j && matrix[i][j] != 0)
+					{
+						return std::nullopt;
+					}
+				}
+			}
+			WorldBox result;
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				const double scale = matrix[i][i];
+				const double center = scale * box.center.data[i] + matrix[3][i];
+				const double half = std::abs(scale) * box.size.data[i] * 0.5;
+				result.minimum.data[i] = center - half;
+				result.maximum.data[i] = center + half;
+			}
+			return result;
+		}
+
+		Result sphereBoxCast(const WorldSphere &sphere, const WorldBox &box, const Point &motion)
+		{
+			using ConvexContact::times;
+			const auto nearest = [&](const Point &center) {
+				Point point;
+				for (std::size_t i = 0; i < 3; ++i)
+				{
+					point.data[i] = std::clamp(center.data[i], box.minimum.data[i], box.maximum.data[i]);
+				}
+				return point;
+			};
+			const auto contact = [&](double time) {
+				Result result;
+				result.time = time;
+				result.translation = times(motion, time);
+				result.distance = motion.length() * time;
+				const Point center = sphere.center + result.translation;
+				Point obstacle = nearest(center);
+				const Point offset = center - obstacle;
+				const double length = offset.length();
+				Point normal{};
+				double depth = sphere.radius - length;
+				if (length > 0)
+				{
+					normal = times(offset, 1 / length);
+				}
+				else
+				{
+					double margin = (std::numeric_limits<double>::infinity)();
+					for (std::size_t axis = 0; axis < 3; ++axis)
+					{
+						for (const double sign : {-1.0, 1.0})
+						{
+							const double plane = sign < 0 ? box.minimum.data[axis] : box.maximum.data[axis];
+							const double distance = std::abs(center.data[axis] - plane);
+							if (distance < margin)
+							{
+								margin = distance;
+								normal = {};
+								normal.data[axis] = sign;
+							}
+						}
+					}
+					obstacle = center + times(normal, margin);
+					depth = sphere.radius + margin;
+				}
+				result.status = time != 0 ? Status::Impact : (depth > ContactTolerance ? Status::InitialOverlap : Status::InitialContact);
+				result.normal = normal;
+				result.witness = Witness{center - times(normal, sphere.radius), obstacle};
+				if (time == 0)
+				{
+					result.penetrationDepth = (std::max)(0.0, depth);
+				}
+				return result;
+			};
+			const Point initial = sphere.center - nearest(sphere.center);
+			const double radiusSquared = sphere.radius * sphere.radius;
+			if (initial.dot(initial) <= radiusSquared)
+			{
+				return contact(0);
+			}
+			std::array<double, 8> cuts{0, 1};
+			std::size_t count = 2;
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				if (motion.data[axis] == 0)
+				{
+					continue;
+				}
+				for (const double plane : {box.minimum.data[axis], box.maximum.data[axis]})
+				{
+					const double time = (plane - sphere.center.data[axis]) / motion.data[axis];
+					if (time > 0 && time < 1)
+					{
+						cuts[count++] = time;
+					}
+				}
+			}
+			std::sort(cuts.begin(), cuts.begin() + static_cast<std::ptrdiff_t>(count));
+			for (std::size_t i = 1; i < count; ++i)
+			{
+				const double start = cuts[i - 1], end = cuts[i];
+				const Point midpoint = sphere.center + times(motion, (start + end) * 0.5);
+				const Point center = sphere.center + times(motion, start);
+				Point offset{}, velocity{};
+				for (std::size_t axis = 0; axis < 3; ++axis)
+				{
+					if (midpoint.data[axis] < box.minimum.data[axis] || midpoint.data[axis] > box.maximum.data[axis])
+					{
+						offset.data[axis] = center.data[axis] - std::clamp(midpoint.data[axis], box.minimum.data[axis], box.maximum.data[axis]);
+						velocity.data[axis] = motion.data[axis];
+					}
+				}
+				const double c = offset.dot(offset) - radiusSquared;
+				if (c <= 0)
+				{
+					return contact(start);
+				}
+				const double a = velocity.dot(velocity), b = offset.dot(velocity);
+				if (a == 0 || b >= 0)
+				{
+					continue;
+				}
+				const Point perpendicular = offset - times(velocity, b / a);
+				const double remaining = radiusSquared - perpendicular.dot(perpendicular);
+				if (remaining < 0)
+				{
+					continue;
+				}
+				const double denominator = -b + std::sqrt(a * remaining);
+				const double step = c / denominator;
+				if (step <= end - start)
+				{
+					return contact(start + step);
+				}
+			}
+			return {};
+		}
+
+		Result reverseFrame(Result result, const Point &displacement)
+		{
+			result.translation = ConvexContact::times(displacement, result.time);
+			if (result.witness)
+			{
+				std::swap(result.witness->moving, result.witness->obstacle);
+				result.witness->moving += result.translation;
+				result.witness->obstacle += result.translation;
+			}
+			if (result.normal)
+			{
+				*result.normal = -*result.normal;
+			}
+			return result;
+		}
+
 		template <typename Shape>
 		auto primitiveSupport(const Shape &shape, const Matrix4x4 &matrix)
 		{
 			return [&](const Point &direction) {
 				return ConvexContact::support(shape, matrix, direction);
 			};
+		}
+
+		auto triangleSupport(const std::array<Point, 3> &triangle)
+		{
+			return [&](const Point &direction) {
+				const auto compare = [&](const Point &a, const Point &b) {
+					return a.dot(direction) < b.dot(direction);
+				};
+				return *std::max_element(triangle.begin(), triangle.end(), compare);
+			};
+		}
+
+		// Continuous SAT: the overlap of all projected time intervals is
+		// the intersection interval for translating nondegenerate triangles.
+		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion)
+		{
+			using ConvexContact::times;
+			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
+			const std::array<Point, 3> eb{b[1] - b[0], b[2] - b[1], b[0] - b[2]};
+			const Point na = ea[0].cross(ea[1]), nb = eb[0].cross(eb[1]);
+			if (na.length() == 0 || nb.length() == 0)
+			{
+				return convexCast(triangleSupport(a), triangleSupport(b), motion, true);
+			}
+			double entry = 0, exit = 1;
+			std::optional<Point> normal;
+			const auto clip = [&](const Point &axis) {
+				const double magnitude = axis.length();
+				if (magnitude == 0)
+				{
+					return true;
+				}
+				const Point n = times(axis, 1 / magnitude);
+				const auto aminmax = std::minmax({a[0].dot(n), a[1].dot(n), a[2].dot(n)});
+				const auto bminmax = std::minmax({b[0].dot(n), b[1].dot(n), b[2].dot(n)});
+				const double velocity = motion.dot(n);
+				if (velocity == 0)
+				{
+					return aminmax.second >= bminmax.first && bminmax.second >= aminmax.first;
+				}
+				double first = (bminmax.first - aminmax.second) / velocity;
+				double last = (bminmax.second - aminmax.first) / velocity;
+				if (first > last)
+				{
+					std::swap(first, last);
+				}
+				if (first > entry)
+				{
+					entry = first;
+					normal = velocity > 0 ? -n : n;
+				}
+				exit = (std::min)(exit, last);
+				return entry <= exit;
+			};
+			if (!clip(na) || !clip(nb))
+			{
+				return {};
+			}
+			for (const auto &x : ea)
+			{
+				if (!clip(na.cross(x)))
+				{
+					return {};
+				}
+				for (const auto &y : eb)
+				{
+					if (!clip(x.cross(y)))
+					{
+						return {};
+					}
+				}
+			}
+			for (const auto &y : eb)
+			{
+				if (!clip(nb.cross(y)))
+				{
+					return {};
+				}
+			}
+			const Point translation = times(motion, entry);
+			const auto distance = convexDistance(triangleSupport(a), triangleSupport(b), translation);
+			if (!std::isfinite(distance.upper) || distance.upper > ContactTolerance)
+			{
+				return Result{.status = Status::NonConvergent};
+			}
+			Result result;
+			result.status = entry == 0 ? Status::InitialContact : Status::Impact;
+			result.time = entry;
+			result.distance = motion.length() * entry;
+			result.translation = translation;
+			result.normal = normal;
+			result.witness = distance.witness;
+			return result;
+		}
+
+		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::Mesh &b, const Matrix4x4 &mb, const Point &motion)
+		{
+			if (a.empty() || b.empty())
+			{
+				return {};
+			}
+			const auto first = MeshContact::prepare(a), second = MeshContact::prepare(b);
+			Result best;
+			bool unresolved = false;
+			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
+				const auto hit = triangleCast(ta, tb, motion);
+				unresolved |= hit.status == Status::NonConvergent;
+				if (hit.hit() && (!best.hit() || hit.time < best.time))
+				{
+					best = hit;
+				}
+				return best.hit() && best.time == 0;
+			};
+			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, visitor);
+			if (unresolved && (!best.hit() || best.time > 0))
+			{
+				return Result{.status = Status::NonConvergent};
+			}
+			return best;
 		}
 
 		template <typename Shape>
@@ -730,12 +1049,7 @@ namespace spk::ShapeCasting
 			const auto prepared = MeshContact::prepare(mesh);
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &triangle) {
-				const auto triangleSupport = [&](const Point &direction) {
-					return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
-						return a.dot(direction) < b.dot(direction);
-					});
-				};
-				const auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport, displacement);
+				const auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
@@ -847,7 +1161,7 @@ namespace spk::ShapeCasting
 			using B = std::decay_t<decltype(b)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
 			{
-				return Result{.status = Status::Unsupported};
+				return meshMesh(a, movingTransform, b, obstacleTransform, displacement);
 			}
 			else if constexpr (std::is_same_v<B, Geometry::Mesh>)
 			{
@@ -855,19 +1169,7 @@ namespace spk::ShapeCasting
 			}
 			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
 			{
-				auto result = primitiveMesh(b, obstacleTransform, a, movingTransform, -displacement, sweptBounds(bBounds, -displacement));
-				result.translation = ConvexContact::times(displacement, result.time);
-				if (result.witness)
-				{
-					std::swap(result.witness->moving, result.witness->obstacle);
-					result.witness->moving += result.translation;
-					result.witness->obstacle += result.translation;
-				}
-				if (result.normal)
-				{
-					*result.normal = -*result.normal;
-				}
-				return result;
+				return reverseFrame(primitiveMesh(b, obstacleTransform, a, movingTransform, -displacement, sweptBounds(bBounds, -displacement)), displacement);
 			}
 			else
 			{
@@ -878,6 +1180,24 @@ namespace spk::ShapeCasting
 					if (wa && wb)
 					{
 						return sphereCast(*wa, *wb, displacement);
+					}
+				}
+				if constexpr (std::is_same_v<A, CollisionGeometry::Sphere> && std::is_same_v<B, CollisionGeometry::Box>)
+				{
+					const auto sphere = worldSphere(a, movingTransform);
+					const auto box = worldBox(b, obstacleTransform);
+					if (sphere && box)
+					{
+						return sphereBoxCast(*sphere, *box, displacement);
+					}
+				}
+				if constexpr (std::is_same_v<A, CollisionGeometry::Box> && std::is_same_v<B, CollisionGeometry::Sphere>)
+				{
+					const auto sphere = worldSphere(b, obstacleTransform);
+					const auto box = worldBox(a, movingTransform);
+					if (sphere && box)
+					{
+						return reverseFrame(sphereBoxCast(*sphere, *box, -displacement), displacement);
 					}
 				}
 				return convexCast(primitiveSupport(a, movingTransform), primitiveSupport(b, obstacleTransform), displacement);
