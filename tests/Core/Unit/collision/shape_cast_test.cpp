@@ -9,6 +9,7 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -169,19 +170,19 @@ namespace
 			++notifications;
 		});
 		const auto before = moving.boundingBox();
-		const auto hits = engine.shapeCastAll(moving, {10, 0, 0});
+		const auto hits = spk::services(&engine)->shapeCast.lock()->all(moving, {10, 0, 0});
 		ASSERT_TRUE(hits.unresolved.empty());
 		ASSERT_EQ(hits.hits.size(), 2u);
 		EXPECT_EQ(hits.hits.front().participant.collider, &nearCollider);
 		EXPECT_NEAR(hits.hits.front().geometry.distance, 2, 1e-6);
-		EXPECT_EQ(engine.shapeCast(moving, {10, 0, 0}).hits.size(), 1u);
-		EXPECT_EQ(engine.shapeCastAny(moving, {10, 0, 0}), ShapeCastAnyResult::Hit);
+		EXPECT_EQ(spk::services(&engine)->shapeCast.lock()->cast(moving, {10, 0, 0}).hits.size(), 1u);
+		EXPECT_EQ(spk::services(&engine)->shapeCast.lock()->any(moving, {10, 0, 0}), ShapeCastAnyResult::Hit);
 		EXPECT_EQ(moving.boundingBox(), before);
 		EXPECT_EQ(moving.collisionContactCount(), 0u);
 		EXPECT_EQ(notifications, 0);
-		EXPECT_EQ(engine.registeredColliderCount(), 3u);
+		EXPECT_EQ(spk::services(&engine)->colliders.lock()->count(), 3u);
 		nearCollider.deactivate();
-		EXPECT_EQ(engine.shapeCastAll(moving, {10, 0, 0}).hits.size(), 1u);
+		EXPECT_EQ(spk::services(&engine)->shapeCast.lock()->all(moving, {10, 0, 0}).hits.size(), 1u);
 	}
 
 	// Analytic rounded-box cross-section, independent of the production
