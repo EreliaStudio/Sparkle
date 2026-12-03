@@ -13,8 +13,8 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "voxel/mesher.hpp"
 #include "system/services.hpp"
+#include "voxel/mesher.hpp"
 
 TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 {
