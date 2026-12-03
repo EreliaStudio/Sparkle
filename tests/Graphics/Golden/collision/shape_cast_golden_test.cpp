@@ -15,6 +15,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
+#include "light/directional.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -44,6 +45,7 @@ namespace
 		Engine _engine;
 		Entity3D _observer{"shape cast observer"};
 		Entity3D _preview{"shape cast preview"};
+		Entity3D _light{"shape cast light"};
 		std::unique_ptr<Model3D::ObjectHeadless> _model;
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
@@ -61,11 +63,11 @@ namespace
 		}
 
 	public:
-		Scene() :
+		explicit Scene(bool orbitLeft = true) :
 			_renderer(_preview.addComponent<ShapeCastRenderer>())
 		{
 			auto &observer = _observer.addComponent<CameraComponent3D>();
-			const Vector3 eye{-10, 5, 5};
+			const Vector3 eye = orbitLeft ? Vector3{-10, 5, 5} : Vector3{5, 5, 10};
 			_observer.transform().place(eye);
 			_observer.transform().setRotation(Quaternion::lookAt(eye, {}));
 			observer.setOrthographic(-6, 6, -4.5f, 4.5f, 0.1f, 40);
@@ -74,7 +76,15 @@ namespace
 			_view = &_engine.addView("preview", &observer, ImageSize);
 			_view->setBackgroundColor({0.06f, 0.09f, 0.14f});
 			_view->ambientLight().setColor({1, 1, 1});
-			_view->ambientLight().setIntensity(1);
+			_view->ambientLight().setIntensity(0.45f);
+
+			const Vector3 lightPosition = orbitLeft ? Vector3{-6, 9, 3} : Vector3{3, 9, 6};
+			_light.transform().place(lightPosition);
+			_light.transform().setRotation(Quaternion::lookAt(lightPosition, {}));
+			auto &light = _light.addComponent<Light::Directional>();
+			light.setColor({1, 1, 1});
+			light.setIntensity(0.85f);
+			_engine.addEntity(&_light);
 		}
 
 		~Scene()
@@ -452,7 +462,7 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 
 TEST(ShapeCastGoldenTest, ArticulatedModel)
 {
-	Scene scene;
+	Scene scene(false);
 	scene.articulated();
 	sweep(scene, "ArticulatedModel", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0}, true, true);
 }
@@ -678,7 +688,7 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 
 TEST(ShapeCastGoldenTest, DynamicArticulation)
 {
-	Scene scene;
+	Scene scene(false);
 	scene.articulated();
 	const CollisionGeometry::Sphere sphere{{}, 0.1f};
 	std::vector<sparkle_test::FramebufferImage> frames;

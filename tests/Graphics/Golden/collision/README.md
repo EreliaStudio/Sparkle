@@ -10,4 +10,4 @@ Actual GIFs are written to results/rendering/collision. Expected GIFs belong to 
 
 Initial baseline: the maintainer approved all 22 collision GIFs from [Release CI run 46738204440](https://github.com/EreliaStudio/Sparkle/actions/runs/46738204440) (artifact 15538366232). The expected GIFs were imported byte-for-byte, with SHA-256 verification, in commit `82d9744`.
 
-The camera orbits 90 degrees to the left around its original target, preserving elevation, distance and orthographic framing. Existing references require renewed visual approval after this intentional viewpoint change; no expected GIF is changed automatically.
+The camera orbits 90 degrees to the left around its original target, preserving elevation, distance and orthographic framing, except for articulated tests which retain the original viewpoint. The existing ambient fill and directional lighting use the production engine; the key light follows the camera quadrant to reveal the visible faces. Existing references require renewed visual approval after this intentional viewpoint change; no expected GIF is changed automatically.
