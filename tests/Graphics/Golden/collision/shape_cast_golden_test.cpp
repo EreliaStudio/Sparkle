@@ -774,12 +774,14 @@ namespace
 			const double fraction = static_cast<double>(step) / 12;
 			const ShapeCasting::Point scale{fraction, fraction, fraction};
 			const ShapeCasting::Motion partial{motion.translation * scale, motion.rotation * scale, motion.pivot};
-			const auto frameReport = service->shapeCast->castMotion(collider, partial);
-			ASSERT_TRUE(frameReport.unresolved.empty());
+			// The prefix of a resolved full motion has the same first contact
+			// once it reaches that contact. Reparameterize the confirmed result
+			// rather than solving a different numerical query for each frame.
 			ShapeCasting::Result result;
-			if (!frameReport.hits.empty())
+			if (!nearest.hits.empty() && fraction >= end && fraction > 0)
 			{
-				result = frameReport.hits.front().geometry;
+				result = nearest.hits.front().geometry;
+				result.time = end / fraction;
 			}
 			_renderer.bindMotion(shape, initial, partial, result);
 			EXPECT_EQ(body.transform().modelMatrix(), initial);

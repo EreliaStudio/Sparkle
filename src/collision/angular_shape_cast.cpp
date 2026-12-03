@@ -225,7 +225,9 @@ namespace spk::ShapeCasting
 					}
 				});
 			});
-		}, moving, obstacle);
+		},
+			moving,
+			obstacle);
 		if (unresolved && (!best.hit() || unresolved->time < best.time))
 		{
 			return *unresolved;

@@ -22,7 +22,7 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 
-		constexpr std::array<RGB, 6> Colors{RGB{0.05f, 0.4f, 1}, RGB{0.35f, 0.5f, 0.65f}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{0.1f, 1, 0.2f}, RGB{1, 0.5f, 0.05f}};
+		constexpr std::array<RGB, 6> Colors{RGB{0.05f, 0.4f, 1}, RGB{0.6f, 0.6f, 0.6f}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{0.1f, 1, 0.2f}, RGB{1, 0.5f, 0.05f}};
 
 		class LineDrawCommand final : public RenderCommand
 		{
@@ -146,35 +146,75 @@ namespace spk
 
 	void ShapeCastRenderer::bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const Point &displacement, const ShapeCasting::Result &result)
 	{
+		bindMotion(shape, transform, ShapeCasting::Motion{.translation = displacement}, result);
+	}
+
+	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
-		(void)ShapeCasting::sweptBounds(bounds, displacement);
+		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
-		const Point center(bounds.center());
 		outline(builders[0], mesh, transform, {});
-		outline(builders[1], mesh, transform, displacement);
-		line(builders[1], center, center + displacement);
+		outline(builders[1], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
+
+		double end = 1;
 		if (result.hit())
 		{
-			outline(builders[2], mesh, transform, result.translation);
-			line(builders[0], center, center + result.translation);
-			if (result.witness)
+			end = result.time;
+			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, end), {});
+			if (result.witness && result.normal)
 			{
-				marker(builders[3], result.witness->moving);
-				marker(builders[3], result.witness->obstacle);
-				if (result.normal)
+				const Point origin = result.witness->obstacle;
+				const Point tip = origin + *result.normal * Point{0.7, 0.7, 0.7};
+				line(builders[3], origin, tip);
+				const Point axis = std::abs(result.normal->y) < 0.9 ? Point{0, 1, 0} : Point{1, 0, 0};
+				const Point cross = result.normal->cross(axis);
+				const double length = cross.length();
+				if (length > 0)
 				{
-					line(builders[4], result.witness->obstacle, result.witness->obstacle + *result.normal * Point{0.7, 0.7, 0.7});
+					const Point side = cross * Point{0.1 / length, 0.1 / length, 0.1 / length};
+					const Point back = tip - *result.normal * Point{0.18, 0.18, 0.18};
+					line(builders[3], tip, back + side);
+					line(builders[3], tip, back - side);
 				}
 			}
 		}
-		else if (result.status == ShapeCasting::Status::Miss)
+
+		// Track a fixed material point. For translations use the initial bounds
+		// center; for every rotational motion use the mesh vertex farthest
+		// from the rotation axis, including simultaneous translation.
+		Point reference(bounds.center());
+		const double angle = motion.rotation.length();
+		if (angle > 0)
 		{
-			line(builders[0], center, center + displacement);
+			const Point axis = motion.rotation * Point{1 / angle, 1 / angle, 1 / angle};
+			double radius = -1;
+			for (const auto &vertex : mesh.vertices())
+			{
+				const Point candidate = worldPoint(transform, vertex);
+				const double candidateRadius = axis.cross(candidate - motion.pivot).length();
+				if (candidateRadius > radius)
+				{
+					reference = candidate;
+					radius = candidateRadius;
+				}
+			}
 		}
-		else
+		const auto referenceTransform = Matrix4x4::translation(renderPoint(reference));
+		const auto pathPoint = [&](double time) {
+			return worldPoint(ShapeCasting::transformAt(referenceTransform, motion, time), {});
+		};
+		const std::size_t pathColor = result.hit() || result.status == ShapeCasting::Status::Miss ? 4u : 5u;
+		constexpr int Segments = 64;
+		if (end > 0 && (motion.translation != Point{} || motion.rotation != Point{}))
 		{
-			line(builders[5], center, center + displacement);
+			for (int i = 0; i < Segments; ++i)
+			{
+				line(builders[pathColor], pathPoint(end * i / Segments), pathPoint(end * (i + 1) / Segments));
+			}
+			marker(builders[pathColor], pathPoint(0));
+			marker(builders[pathColor], pathPoint(end));
 		}
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
@@ -186,74 +226,6 @@ namespace spk
 				layout.vertexBuffer().bind(geometry.vertexBuffer());
 				layout.indexBuffer().bind(geometry.indexBuffer());
 				batches.push_back({std::move(geometry), std::move(layout), Colors[i]});
-			}
-		}
-		_batches = std::move(batches);
-	}
-
-	void ShapeCastRenderer::bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
-	{
-		const auto bounds = ShapeCasting::bounds(shape, transform);
-		(void)ShapeCasting::motionBounds(bounds, motion);
-		const auto mesh = previewMesh(shape);
-		auto colors = Colors;
-		colors[1] = {0.6f, 0.6f, 0.6f};
-		std::array<Mesh3D::Builder, Colors.size()> builders;
-		outline(builders[0], mesh, transform, {});
-		outline(builders[1], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
-
-		double end = 1;
-		if (result.hit())
-		{
-			end = result.time;
-			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, end), {});
-			if (result.witness)
-			{
-				marker(builders[3], result.witness->moving);
-				marker(builders[3], result.witness->obstacle);
-			}
-		}
-
-		// Use the bounds center as the distance reference. For a centered pure
-		// rotation, use an off-axis vertex so the angular travel is visible.
-		Point reference(bounds.center());
-		if (motion.translation == Point{} && motion.rotation != Point{})
-		{
-			double radius = motion.rotation.cross(reference - motion.pivot).length();
-			if (radius <= 1e-8)
-			{
-				for (const auto &vertex : mesh.vertices())
-				{
-					const Point candidate = worldPoint(transform, vertex);
-					const double candidateRadius = motion.rotation.cross(candidate - motion.pivot).length();
-					if (candidateRadius > radius)
-					{
-						reference = candidate;
-						radius = candidateRadius;
-					}
-				}
-			}
-		}
-		const auto referenceTransform = Matrix4x4::translation(renderPoint(reference));
-		const auto pathPoint = [&](double time) {
-			return worldPoint(ShapeCasting::transformAt(referenceTransform, motion, time), {});
-		};
-		const std::size_t pathColor = result.hit() || result.status == ShapeCasting::Status::Miss ? 4u : 5u;
-		constexpr int Segments = 32;
-		for (int i = 0; i < Segments; ++i)
-		{
-			line(builders[pathColor], pathPoint(end * i / Segments), pathPoint(end * (i + 1) / Segments));
-		}
-		std::vector<Batch> batches;
-		for (std::size_t i = 0; i < builders.size(); ++i)
-		{
-			auto geometry = std::move(builders[i]).build();
-			if (!geometry.empty())
-			{
-				MeshBuffer layout(MeshVertexLayout::mesh3D());
-				layout.vertexBuffer().bind(geometry.vertexBuffer());
-				layout.indexBuffer().bind(geometry.indexBuffer());
-				batches.push_back({std::move(geometry), std::move(layout), colors[i]});
 			}
 		}
 		_batches = std::move(batches);
