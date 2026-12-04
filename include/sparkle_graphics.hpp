@@ -61,6 +61,7 @@
 #include "rendering/engine/bounding_box_renderer.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/color_mesh_model_3d.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/engine_view.hpp"
 #include "rendering/engine/line_renderer_3d.hpp"

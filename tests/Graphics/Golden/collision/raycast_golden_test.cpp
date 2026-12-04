@@ -97,7 +97,7 @@ namespace
 		}
 
 		template <typename TCollider>
-		void add(const spk::Vector3 &position, spk::Mesh3D mesh)
+		spk::Entity3D &add(const spk::Vector3 &position, spk::Mesh3D mesh)
 		{
 			auto entity = std::make_unique<spk::Entity3D>("ray target");
 			entity->transform().place(position);
@@ -113,6 +113,7 @@ namespace
 			renderer.setColor(Gray);
 			_engine.addEntity(entity.get());
 			_bodies.push_back({std::move(entity), &collider, &renderer});
+			return *_bodies.back().entity;
 		}
 
 		void addPrimitives()
@@ -347,4 +348,38 @@ TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
 	EXPECT_TRUE(sawMiss);
 	EXPECT_NE(frames.front().pixels, frames[8].pixels);
 	compare("OrthographicPicking", frames);
+}
+
+TEST(RaycastGoldenTest, LiveTargetTransformAndActivation)
+{
+	Scene scene;
+	auto &target = scene.add<spk::BoxCollider>({}, spk::Primitive3D::cubeMesh({}, 1));
+	const auto *collider = target.getComponent<spk::BoxCollider>();
+	ASSERT_NE(collider, nullptr);
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		SCOPED_TRACE(frame);
+		const int phase = step(frame);
+		target.transform().place({0.125f * phase, 0, 0});
+		if (phase == 2 || phase == 3)
+		{
+			target.deactivate();
+		}
+		else
+		{
+			target.activate();
+		}
+		const auto hits = scene.cast(spk::Geometry::Ray({0, 0, 5}, {0, 0, -1}, 10));
+		const bool expected = phase <= 4 && phase != 2 && phase != 3;
+		ASSERT_EQ(hits.size(), expected ? 1u : 0u);
+		if (expected)
+		{
+			EXPECT_EQ(hits.front().participant.collider, collider);
+			EXPECT_NEAR(hits.front().distance, 4.5, 1e-5);
+		}
+		frames.push_back(scene.capture());
+	}
+	EXPECT_NE(frames.front().pixels, frames[2].pixels);
+	compare("LiveTargetTransformAndActivation", frames);
 }

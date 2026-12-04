@@ -14,7 +14,7 @@ The camera orbits 90 degrees to the left around its original target, preserving 
 
 ## Engine-first shape cast validation
 
-All 38 Shape Casting Golden scenarios use registered source and obstacle colliders, the real Engine and its contextual ShapeCastService, and the production collider-bound ShapeCastRenderer. Every frame displays a complete independent pose-to-pose query. The requested translation and rotation remain fixed in sweep scenarios while source and destination poses move together; specialized cases vary the source geometry or obstacle articulation. No motion is shortened to animate a simulated trajectory.
+All 38 Shape Casting Golden scenarios use registered source and obstacle colliders, the real Engine and its contextual ShapeCastService, and the production collider-bound ShapeCastRenderer. Every frame displays a complete independent pose-to-pose query. Linear sweep scenarios may vary source position or geometry; angular and combined-motion scenarios keep the source fixed and independently query each progressively requested motion. A separate entity with TransformGizmo3D shows the requested orientation. The blue initial pose is preserved; gray indicates a reachable destination and red indicates first contact.
 
 - Blue: initial pose (position and rotation).
 - Gray wireframe: requested destination pose, regardless of collision.
@@ -23,3 +23,7 @@ All 38 Shape Casting Golden scenarios use registered source and obstacle collide
 - Orange destination: unresolved query, never a miss.
 
 Obstacles remain solid gray. There is no green path or sampled trajectory. Rotating bars and capsules use asymmetric endpoint angles so the destination orientation is distinguishable; the full revolution case intentionally has coincident endpoint poses. If the endpoint and start outlines coincide, the start is drawn over the destination; the contact pose takes precedence on an exact overlap. The special minimum translation preview shows the requested separation pose while preserving the original overlap result. Existing numerical assertions and independent mathematical tests remain. Missing or changed references require maintainer approval. Unresolved queries fail the test and remain visible in actual GIFs, rather than being treated as misses.
+
+## SPK-59: Engine-first integration and performance
+
+Integration tests, scene benchmarks and Goldens use registered entities, actual collider components, contextual services, and production renderers. Independent geometry-only unit tests and isolated algorithm benchmarks remain useful mathematical checks. Articulated previews share the same ColorMeshModel3D between the Model3DCollider and Model3DRenderer; model traversal updates visual poses without manual mesh reconstruction. The separation check uses the registered source and engine query, and raycast Goldens cover live transforms and activation. Scene benchmarks identify timings that include transform edits. Existing expected GIFs and timing ceilings are preserved. Physics Motion is explicitly outside this branch.
