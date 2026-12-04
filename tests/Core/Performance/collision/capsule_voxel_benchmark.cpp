@@ -13,65 +13,79 @@
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
 
-TEST(PhysicsMotionBenchmark, CapsulesInVoxelChunks)
+namespace
 {
-	using namespace spk;
-	using namespace sparkle_test::capsule_terrain;
-	using Clock = std::chrono::steady_clock;
-	for (const int count : {1, 16, 64})
+	template <typename TCollider>
+	void capsulesInVoxelChunks(const char *colliderName)
 	{
-		EngineHeadless engine;
-		auto &system = engine.addSystem<PhysicsSystem3D>();
-		Terrain terrain;
-		std::vector<std::unique_ptr<Entity3D>> players;
-		const auto generationStart = Clock::now();
-		for (int i = 0; i < count; ++i)
+		using namespace spk;
+		using namespace sparkle_test::capsule_terrain;
+		using Clock = std::chrono::steady_clock;
+		for (const int count : {1, 16, 64})
 		{
-			terrain.add({0, 0, i}, Layout::Wall);
-		}
-		terrain.attach(engine);
-		const auto setupMs = std::chrono::duration<double, std::milli>(Clock::now() - generationStart).count();
-		for (int i = 0; i < count; ++i)
-		{
-			auto player = std::make_unique<Entity3D>("capsule");
-			auto &collider = player->addComponent<CapsuleCollider>();
-			collider.setRadius(0.35f);
-			collider.setHalfSegmentLength(0.6f);
-			player->addComponent<PhysicsComponent3D>();
-			engine.addEntity(player.get());
-			players.push_back(std::move(player));
-		}
-		std::vector<double> samples;
-		std::size_t maxCasts = 0;
-		std::size_t maxIterations = 0;
-		const auto delta = std::chrono::milliseconds(16);
-		for (int sample = 0; sample < 33; ++sample)
-		{
+			EngineHeadless engine;
+			auto &system = engine.addSystem<PhysicsSystem3D>();
+			Terrain terrain;
+			std::vector<std::unique_ptr<Entity3D>> players;
+			const auto generationStart = Clock::now();
 			for (int i = 0; i < count; ++i)
 			{
-				players[i]->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
-				players[i]->getComponent<PhysicsComponent3D>()->setVelocity({20, 0, 0});
+				terrain.add({0, 0, i}, Layout::Wall);
 			}
-			UpdateContext context{delta * (sample + 1), delta};
-			const auto start = Clock::now();
-			engine.updateState(context);
-			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-			if (sample >= 3)
+			terrain.attach<TCollider>(engine);
+			const auto setupMs = std::chrono::duration<double, std::milli>(Clock::now() - generationStart).count();
+			for (int i = 0; i < count; ++i)
 			{
-				samples.push_back(elapsed);
-				maxCasts = (std::max)(maxCasts, system.statistics().casts);
-				maxIterations = (std::max)(maxIterations, system.statistics().penetrationIterations);
+				auto player = std::make_unique<Entity3D>("capsule");
+				auto &collider = player->addComponent<CapsuleCollider>();
+				collider.setRadius(0.35f);
+				collider.setHalfSegmentLength(0.6f);
+				player->addComponent<PhysicsComponent3D>();
+				engine.addEntity(player.get());
+				players.push_back(std::move(player));
 			}
-			for (const auto &player : players)
+			std::vector<double> samples;
+			std::size_t maxCasts = 0;
+			std::size_t maxIterations = 0;
+			const auto delta = std::chrono::milliseconds(16);
+			for (int sample = 0; sample < 33; ++sample)
 			{
-				EXPECT_NEAR(player->transform().position().x, 5.65f, 1e-3f);
-				EXPECT_EQ(player->getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+				for (int i = 0; i < count; ++i)
+				{
+					players[i]->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
+					players[i]->getComponent<PhysicsComponent3D>()->setVelocity({20, 0, 0});
+				}
+				UpdateContext context{delta * (sample + 1), delta};
+				const auto start = Clock::now();
+				engine.updateState(context);
+				const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+				if (sample >= 3)
+				{
+					samples.push_back(elapsed);
+					maxCasts = (std::max)(maxCasts, system.statistics().casts);
+					maxIterations = (std::max)(maxIterations, system.statistics().penetrationIterations);
+				}
+				for (const auto &player : players)
+				{
+					EXPECT_NEAR(player->transform().position().x, 5.65f, 1e-3f);
+					EXPECT_EQ(player->getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+				}
 			}
+			std::sort(samples.begin(), samples.end());
+			std::cout << "[Capsule voxel physics] collider=" << colliderName << " chunks=" << count << " capsules=" << count
+					  << " setup_ms=" << setupMs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+					  << " median_ms=" << (samples[14] + samples[15]) / 2 << " p95_ms=" << samples[28]
+					  << " max_ms=" << samples.back() << " max_casts=" << maxCasts << " max_penetration_iterations=" << maxIterations << '\n';
 		}
-		std::sort(samples.begin(), samples.end());
-		std::cout << "[Capsule voxel physics] chunks=" << count << " capsules=" << count
-				  << " setup_ms=" << setupMs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
-				  << " median_ms=" << (samples[14] + samples[15]) / 2 << " p95_ms=" << samples[28]
-				  << " max_ms=" << samples.back() << " max_casts=" << maxCasts << " max_penetration_iterations=" << maxIterations << '\n';
 	}
+}
+
+TEST(PhysicsMotionBenchmark, CapsulesInVoxelChunks)
+{
+	capsulesInVoxelChunks<spk::MeshCollider>("MeshCollider");
+}
+
+TEST(PhysicsMotionBenchmark, CapsulesInNativeChunkColliderBaseline)
+{
+	capsulesInVoxelChunks<spk::ChunkCollider>("ChunkCollider");
 }

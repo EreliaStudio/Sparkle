@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "world/chunk_collection.hpp"
 #include "world/voxel/chunk_mesher.hpp"
@@ -96,11 +97,12 @@ namespace sparkle_test::capsule_terrain
 			return mesher.bake(chunks.at(coordinate).volume(), registry);
 		}
 
+		template <typename TCollider = spk::MeshCollider>
 		void attach(spk::EngineHeadless &engine)
 		{
 			for (auto &[coordinate, entry] : chunks)
 			{
-				entry.entity().addComponent<spk::MeshCollider>().bind(bake(coordinate).depthMesh());
+				entry.entity().addComponent<TCollider>().bind(bake(coordinate).depthMesh());
 			}
 			chunks.attach(engine);
 		}

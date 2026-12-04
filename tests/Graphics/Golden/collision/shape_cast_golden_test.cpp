@@ -14,6 +14,7 @@
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -179,11 +180,12 @@ namespace
 			add(std::move(entity), geometry);
 		}
 
+		template <typename TCollider = MeshCollider>
 		void voxelGeometry(const Voxel::Geometry &geometry, Vector3 position)
 		{
 			auto entity = std::make_unique<Entity3D>("voxel geometry");
 			entity->transform().place(position);
-			auto &collider = entity->addComponent<MeshCollider>();
+			auto &collider = entity->addComponent<TCollider>();
 			collider.bind(geometry.depthMesh());
 			Mesh3D::Builder visual;
 			for (const auto &vertex : geometry.opaqueMesh().vertices())
@@ -194,14 +196,16 @@ namespace
 			add(std::move(entity), std::move(visual).build());
 		}
 
+		template <typename TCollider = MeshCollider>
 		void voxelOpening()
 		{
-			voxelGeometry(sparkle_test::shape_cast::voxelOpening(), {-0.5f, -2, -0.5f});
+			voxelGeometry<TCollider>(sparkle_test::shape_cast::voxelOpening(), {-0.5f, -2, -0.5f});
 		}
 
+		template <typename TCollider = MeshCollider>
 		void voxelStairs()
 		{
-			voxelGeometry(sparkle_test::shape_cast::voxelStairs(), {-1.5f, -1.5f, -1.5f});
+			voxelGeometry<TCollider>(sparkle_test::shape_cast::voxelStairs(), {-1.5f, -1.5f, -1.5f});
 		}
 
 		void customMesh(const Geometry::Mesh &geometry)
@@ -572,6 +576,13 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 	sweep(scene, "VoxelTerrainOpening", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
+TEST(ChunkColliderShapeCastGoldenTest, VoxelTerrainOpening)
+{
+	Scene scene;
+	scene.voxelOpening<ChunkCollider>();
+	sweep(scene, "ChunkColliderVoxelTerrainOpening", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
+}
+
 TEST(ShapeCastGoldenTest, ArticulatedModel)
 {
 	Scene scene(false);
@@ -669,6 +680,23 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 		frames.push_back(scene.capture());
 	}
 	compare("CapsuleVoxelStairs", frames);
+}
+
+TEST(ChunkColliderShapeCastGoldenTest, CapsuleVoxelStairs)
+{
+	Scene scene;
+	scene.voxelStairs<ChunkCollider>();
+	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < FrameCount; ++frame)
+	{
+		const int step = sweepStep(frame);
+		const float height = 2.875f - 0.25f * step;
+		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
+		frames.push_back(scene.capture());
+	}
+	compare("ChunkColliderCapsuleVoxelStairs", frames);
 }
 
 TEST(ShapeCastGoldenTest, NarrowPassage)

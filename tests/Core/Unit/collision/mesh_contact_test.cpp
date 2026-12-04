@@ -7,6 +7,7 @@
 
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -29,12 +30,12 @@ namespace
 		return std::move(builder).build();
 	}
 
-	template <typename T>
+	template <typename T, typename TMeshCollider = spk::MeshCollider>
 	void exercisePrimitive(std::size_t count)
 	{
 		spk::EngineHeadless engine;
 		spk::Entity3D left("mesh"), right("primitive");
-		auto &mesh = left.addComponent<spk::MeshCollider>();
+		auto &mesh = left.addComponent<TMeshCollider>();
 		auto &primitive = right.addComponent<T>();
 		mesh.bind(triangles(count));
 		right.transform().place({0.25f, 0.25f, 2});
@@ -65,6 +66,16 @@ TEST(MeshContactTest, PrimitivePairsDirectAndHierarchical)
 	}
 }
 
+TEST(ChunkColliderTest, PrimitivePairsDirectAndHierarchical)
+{
+	for (const auto count : {1u, 64u})
+	{
+		exercisePrimitive<spk::BoxCollider, spk::ChunkCollider>(count);
+		exercisePrimitive<spk::SphereCollider, spk::ChunkCollider>(count);
+		exercisePrimitive<spk::CapsuleCollider, spk::ChunkCollider>(count);
+	}
+}
+
 TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 {
 	for (const auto count : {1u, 64u})
@@ -72,6 +83,47 @@ TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 		spk::EngineHeadless engine;
 		spk::Entity3D left("left"), right("right");
 		auto &a = left.addComponent<spk::MeshCollider>();
+		auto &b = right.addComponent<spk::MeshCollider>();
+		const auto shared = triangles(count);
+		a.bind(shared);
+		b.bind(shared);
+		right.transform().place({0, 0, 1});
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		int enters = 0, exits = 0;
+		auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+			EXPECT_EQ(hit.other.collider, &b);
+			++enters;
+		});
+		auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+			++exits;
+		});
+		right.transform().place({1, 1, 0});
+		EXPECT_EQ(a.collisionContactCount(), 1u);
+		EXPECT_EQ(b.collisionContactCount(), 1u);
+		EXPECT_EQ(enters, 1);
+		right.transform().place({0, 0, 0});
+		EXPECT_EQ(enters, 1);
+		right.transform().place({0, 1.5f, 0});
+		EXPECT_EQ(a.collisionContactCount(), 1u);
+		right.transform().place({1.5f, 1.5f, 0});
+		EXPECT_EQ(a.aabbContactCount(), 1u);
+		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(exits, 1);
+		right.transform().place({0, 0, 0});
+		b.bind(triangles(0));
+		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(exits, 2);
+	}
+}
+
+TEST(ChunkColliderTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
+{
+	for (const auto count : {1u, 64u})
+	{
+		spk::EngineHeadless engine;
+		spk::Entity3D left("left"), right("right");
+		auto &a = left.addComponent<spk::ChunkCollider>();
 		auto &b = right.addComponent<spk::MeshCollider>();
 		const auto shared = triangles(count);
 		a.bind(shared);

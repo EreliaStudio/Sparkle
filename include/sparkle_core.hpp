@@ -4,6 +4,7 @@
 #include "asset/manager.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/collider.hpp"
 #include "collision/collision_geometry.hpp"
 #include "collision/constants.hpp"

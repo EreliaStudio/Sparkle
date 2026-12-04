@@ -9,8 +9,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
@@ -134,6 +136,26 @@ namespace
 				builder.addShape({{x, 1, 0}, normal}, {{x, -1, 0}, normal}, {{x + width, -1, 0}, normal}, {{x + width, 1, 0}, normal});
 			}
 			add<spk::MeshCollider>({}, std::move(builder).build());
+		}
+
+		void addChunkOpening()
+		{
+			const auto geometry = sparkle_test::shape_cast::voxelOpening();
+			auto entity = std::make_unique<spk::Entity3D>("voxel chunk");
+			entity->transform().place({-0.5f, -2, -0.5f});
+			auto &collider = entity->addComponent<spk::ChunkCollider>();
+			collider.bind(geometry.depthMesh());
+			spk::Mesh3D::Builder visual;
+			for (const auto &vertex : geometry.opaqueMesh().vertices())
+			{
+				(void)visual.addVertex({vertex.position, vertex.normal});
+			}
+			visual.addIndices(geometry.opaqueMesh().indices());
+			auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
+			renderer.bind(std::move(visual).build());
+			renderer.setColor(Gray);
+			_engine.addEntity(entity.get());
+			_bodies.push_back({std::move(entity), &collider, &renderer});
 		}
 
 		void useOrthographicPicking()
@@ -348,4 +370,30 @@ TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
 	EXPECT_TRUE(sawMiss);
 	EXPECT_NE(frames.front().pixels, frames[8].pixels);
 	compare("OrthographicPicking", frames);
+}
+
+TEST(ChunkColliderRaycastGoldenTest, VoxelOpeningAndBackground)
+{
+	Scene scene;
+	scene.addChunkOpening();
+	scene.add<spk::BoxCollider>({0, 0, -2}, spk::Primitive3D::cubeMesh({}, 1));
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < 32; ++frame)
+	{
+		SCOPED_TRACE(frame);
+		const float y = -2.0f + 0.25f * step(frame);
+		const auto hits = scene.cast(spk::Geometry::Ray({0, y, 5}, {0, 0, -1}, 10));
+		if (step(frame) == 2 || step(frame) == 14)
+		{
+			ASSERT_FALSE(hits.empty());
+			EXPECT_NEAR(hits.front().distance, 4.5, 1e-5);
+		}
+		if (step(frame) == 8)
+		{
+			ASSERT_EQ(hits.size(), 1u);
+			EXPECT_NEAR(hits.front().distance, 6.5, 1e-5);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("ChunkColliderVoxelOpeningAndBackground", frames);
 }
