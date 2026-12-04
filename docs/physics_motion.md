@@ -1,0 +1,9 @@
+# Physics Motion 3D
+
+PhysicsComponent3D stores world-space linear velocity (units/s) and axis-angle angular velocity (radians/s). Register PhysicsSystem3D with the engine. A tick snapshots active bodies and their collision shapes, predicts all poses without changing real transforms, and then publishes poses parent-first. Passive transform-linked descendants contribute collider geometry to their physical ancestor. An effectively active descendant PhysicsComponent3D defines an independent world-space body, including a stationary descendant of a moving body. Inactive standalone bodies are not stepped.
+
+Linear collision response removes only inward velocity components, preserving tangent and separation. For simultaneous angular motion the system casts each body's rotation against the other's current orientation with relative translation; this is an approximation, not exact two-body rotational CCD. Any overlap found at the start of a subsequent cast blocks angular motion but preserves translation away from a reliable contact normal. If a cast cannot provide a reliable normal, rotation is stopped first and linear motion is re-evaluated. An unresolved linear cast conservatively blocks movement. There is no automatic penetration correction, impulse, restitution, friction or gravity.
+
+The local TRS representation cannot express arbitrary world rigid rotations below a sheared, mirrored, or nonuniformly scaled parent. Such rotation requests are rejected before publishing poses; world translation under invertible parents is supported. A singular parent transform is rejected. Triggers are separately tracked in SPK-58.
+
+Golden references require maintainer approval; do not generate or replace expected images automatically. The new contact benchmark measures real engine frames; its timing is informational until CI measurements establish an appropriate ceiling.
