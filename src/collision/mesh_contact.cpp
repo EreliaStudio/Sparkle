@@ -1379,6 +1379,30 @@ namespace spk::ShapeCasting
 		}
 	}
 
+	std::optional<Result> tryInitialSpherePenetration(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb)
+	{
+		const auto *sa = std::get_if<CollisionGeometry::Sphere>(&a);
+		const auto *sb = std::get_if<CollisionGeometry::Sphere>(&b);
+		if (sa == nullptr || sb == nullptr || !PrimitiveBounds::finite(sa->center) || !PrimitiveBounds::finite(sb->center) || !std::isfinite(sa->radius) || !std::isfinite(sb->radius) || sa->radius < 0 || sb->radius < 0)
+		{
+			return std::nullopt;
+		}
+		const auto wa = worldSphere(*sa, ma);
+		const auto wb = worldSphere(*sb, mb);
+		if (!wa || !wb)
+		{
+			return std::nullopt;
+		}
+		const auto result = sphereCast(*wa, *wb, {});
+		if (result.status != Status::InitialOverlap || !result.penetrationDepth || *result.penetrationDepth <= ContactTolerance)
+		{
+			return std::nullopt;
+		}
+		validateTransform(ma);
+		validateTransform(mb);
+		return result;
+	}
+
 	Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix)
 	{
 		validateTransform(matrix);

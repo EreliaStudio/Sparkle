@@ -224,7 +224,8 @@ namespace spk
 						continue;
 					}
 					Contact contact{{a.participant, b.participant}, other._contactLifetime};
-					if (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds))
+					const auto analytic = a.shape && b.shape ? ShapeCasting::tryInitialSpherePenetration(*a.shape, a.transform, *b.shape, b.transform) : std::nullopt;
+					if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds)))
 					{
 						if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
 						{
@@ -234,7 +235,7 @@ namespace spk
 						}
 						else
 						{
-							const auto result = ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
+							const auto result = analytic ? *analytic : ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
 							if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
 							{
 								contact.hit.normal = result.normal;
