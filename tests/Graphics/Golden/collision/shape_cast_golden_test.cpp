@@ -63,9 +63,25 @@ namespace
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
 		std::unique_ptr<Entity3D> _probe;
+		std::unique_ptr<Entity3D> _translationGizmo;
 		std::vector<Body> _bodies;
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
+
+		// The translation gizmo represents the requested destination, not the
+		// first impact. It has no collider and never changes the source pose.
+		void previewTranslation(const Entity3D &source, const ShapeCasting::Point &translation)
+		{
+			if (!_translationGizmo)
+			{
+				_translationGizmo = std::make_unique<Entity3D>("requested translation");
+				_translationGizmo->addComponent<TransformGizmo3D>().setRadius(1.4f);
+				_engine.addEntity(_translationGizmo.get());
+			}
+			const auto destination = source.transform().position() + Vector3(translation);
+			_translationGizmo->transform().place(destination);
+			EXPECT_EQ(_translationGizmo->transform().position(), destination);
+		}
 
 		void add(std::unique_ptr<Entity3D> entity, Mesh3D mesh)
 		{
@@ -219,7 +235,9 @@ namespace
 			if (result.normal && result.penetrationDepth)
 			{
 				const double depth = *result.penetrationDepth;
-				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), {.translation = *result.normal * ShapeCasting::Point{depth, depth, depth}}, result);
+				const auto translation = *result.normal * ShapeCasting::Point{depth, depth, depth};
+				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), {.translation = translation}, result);
+				previewTranslation(*_probe, translation);
 			}
 		}
 
@@ -341,7 +359,10 @@ namespace
 			{
 				_engine.addEntity(_probe.get());
 			}
-			return query(collider, {.translation = motion});
+			const auto report = query(collider, {.translation = motion});
+			EXPECT_EQ(_probe->transform().position(), position);
+			previewTranslation(*_probe, motion);
+			return report;
 		}
 
 		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
@@ -360,7 +381,10 @@ namespace
 				_engine.addEntity(_sourceEntity.get());
 			}
 			_sourceEntity->transform().place(position);
-			return query(*_sourceEntity->getComponent<Model3DCollider>(), {.translation = motion});
+			const auto report = query(*_sourceEntity->getComponent<Model3DCollider>(), {.translation = motion});
+			EXPECT_EQ(_sourceEntity->transform().position(), position);
+			previewTranslation(*_sourceEntity, motion);
+			return report;
 		}
 
 		sparkle_test::FramebufferImage capture()
