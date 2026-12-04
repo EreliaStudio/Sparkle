@@ -334,7 +334,7 @@ namespace spk
 				{
 					const auto *ownerA = a.owner();
 					const auto *ownerB = b.owner();
-					cycleEligible = (bodyA == nullptr || bodyB == nullptr) && ownerA != nullptr && ownerB != nullptr && ownerA->parent() == nullptr && ownerB->parent() == nullptr && ownerA->children().empty() && ownerB->children().empty();
+					cycleEligible = (bodyA == nullptr || bodyB == nullptr) && ownerA != nullptr && ownerB != nullptr && parentTransform(*ownerA) == nullptr && parentTransform(*ownerB) == nullptr && ownerA->children().empty() && ownerB->children().empty();
 					if (cycleEligible)
 					{
 						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction->self, correction->other);

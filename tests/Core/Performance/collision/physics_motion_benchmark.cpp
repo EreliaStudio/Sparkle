@@ -73,11 +73,25 @@ namespace
 				  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
 				  << " p95_ms=" << percentile95(samples)
 				  << " max_ms=" << samples.back() << '\n';
-		UpdateContext context{delta * (WarmupSamples + MotionSamples + 1), delta};
-		const auto begin = Clock::now();
-		engine.updateState(context);
+		std::vector<double> engineSamples;
+		engineSamples.reserve(MotionSamples);
+		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
+		{
+			UpdateContext context{delta * (WarmupSamples + MotionSamples + i + 1), delta};
+			const auto begin = Clock::now();
+			engine.updateState(context);
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			if (i >= WarmupSamples)
+			{
+				engineSamples.push_back(elapsed);
+			}
+			EXPECT_EQ(physics.statistics().activeBodies, static_cast<std::size_t>(active));
+			EXPECT_EQ(physics.statistics().casts, 0u);
+		}
+		std::sort(engineSamples.begin(), engineSamples.end());
 		std::cout << "[Physics motion benchmark] bodies=" << count << " active=" << active
-				  << " full_engine_frame_ms=" << std::chrono::duration<double, std::milli>(Clock::now() - begin).count() << '\n';
+				  << " full_engine_mean_ms=" << std::accumulate(engineSamples.begin(), engineSamples.end(), 0.0) / engineSamples.size()
+				  << " full_engine_p95_ms=" << percentile95(engineSamples) << " full_engine_max_ms=" << engineSamples.back() << '\n';
 	}
 
 	TEST(PhysicsMotionBenchmark, InactiveBodies)

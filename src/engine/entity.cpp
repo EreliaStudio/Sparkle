@@ -1,6 +1,7 @@
 #include "engine/entity.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 #include "core/context/update_context.hpp"
@@ -174,7 +175,7 @@ namespace spk
 		const std::vector<Entity *> childSnapshot(children().begin(), children().end());
 		for (Entity *child : childSnapshot)
 		{
-			if (child != nullptr && std::ranges::find(children(), child) != children().end())
+			if (child != nullptr && std::ranges::binary_search(children(), child, std::less<Entity *>{}))
 			{
 				child->setGeometry(geometry);
 			}
@@ -199,10 +200,12 @@ namespace spk
 			}
 		}
 
+		// Entity uses InherenceTrait's default pointer ordering. Preserve the
+		// snapshot/mutation checks without scanning every sibling per child.
 		const std::vector<Entity *> childSnapshot(children().begin(), children().end());
 		for (Entity *child : childSnapshot)
 		{
-			if (child != nullptr && std::ranges::find(children(), child) != children().end())
+			if (child != nullptr && std::ranges::binary_search(children(), child, std::less<Entity *>{}))
 			{
 				child->updateState(context);
 			}
