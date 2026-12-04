@@ -239,7 +239,7 @@ namespace spk
 							{
 								contact.hit.normal = result.normal;
 								contact.hit.penetrationDepth = result.penetrationDepth;
-								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::CollisionContactTolerance ? Classification::Penetration : Classification::Contact;
+								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
 							}
 							else
 							{

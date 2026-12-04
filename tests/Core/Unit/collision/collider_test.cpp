@@ -1164,7 +1164,7 @@ TEST(ColliderTest, CollisionChannelsUseEngineContactTolerance)
 	auto &b = right.addComponent<spk::SphereCollider>();
 	right.transform().place({3, 0, 0});
 	using Status = spk::Collision::Status;
-	constexpr float tolerance = spk::Collision::Constants::CollisionContactTolerance;
+	constexpr float tolerance = spk::Collision::Constants::ContactTolerance;
 	std::vector<int> events;
 	auto contactEntry = a.OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
 		ASSERT_TRUE(hit.penetrationDepth);

@@ -7,7 +7,7 @@ namespace spk::Collision
 	struct Constants
 	{
 		// Physical policy: positive depth up to this world-unit value is contact.
-		static constexpr float CollisionContactTolerance = 1e-4f;
+		static constexpr float ContactTolerance = 1e-4f;
 
 		// Numerical tolerances: independent from the physical contact policy.
 		static constexpr double GjkIntersectionRelativeTolerance = 1e-8;
