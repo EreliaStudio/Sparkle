@@ -24,7 +24,9 @@ namespace spk
 			std::size_t activeBodies = 0;
 			std::size_t casts = 0;
 			std::size_t iterations = 0;
+			std::size_t initialPenetrationPairs = 0;
 			std::size_t penetrationPairs = 0;
+			std::size_t penetrationPairVisits = 0;
 			std::size_t penetrationIterations = 0;
 			std::size_t penetrationCorrections = 0;
 		};

@@ -276,6 +276,7 @@ namespace spk
 
 	void PhysicsSystem3D::_solvePenetrations()
 	{
+		_statistics.initialPenetrationPairs = _penetrations.size();
 		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
 		{
 			++_statistics.penetrationIterations;
@@ -289,6 +290,7 @@ namespace spk
 				{
 					continue;
 				}
+				++_statistics.penetrationPairVisits;
 				const auto &[firstId, firstElement, firstGeometry, secondId, secondElement, secondGeometry] = key;
 				const auto first = _watches.find(firstId);
 				const auto second = _watches.find(secondId);

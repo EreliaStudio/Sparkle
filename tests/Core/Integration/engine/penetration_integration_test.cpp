@@ -49,6 +49,9 @@ namespace
 		EXPECT_EQ(ca.penetrationCount(), 0u);
 		EXPECT_EQ(cb.penetrationCount(), 0u);
 		EXPECT_EQ(system.statistics().activeBodies, 0u);
+		EXPECT_EQ(system.statistics().initialPenetrationPairs, 1u);
+		EXPECT_EQ(system.statistics().penetrationIterations, 1u);
+		EXPECT_EQ(system.statistics().penetrationPairVisits, 1u);
 		EXPECT_EQ(system.statistics().penetrationCorrections, 1u);
 		EXPECT_EQ(system.statistics().penetrationPairs, 0u);
 		step(engine);
@@ -131,7 +134,7 @@ namespace
 		sphere(engine, b, {}, true);
 		sphere(engine, c, {0.75f, 0, 0});
 		step(engine);
-		EXPECT_LE(system.statistics().penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+		EXPECT_EQ(system.statistics().penetrationIterations, Physics::Constants::MaxPenetrationIterations);
 		EXPECT_GT(system.statistics().penetrationPairs, 0u);
 	}
 
