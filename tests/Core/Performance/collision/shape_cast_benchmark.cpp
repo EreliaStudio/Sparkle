@@ -11,6 +11,7 @@
 #include "collision/box_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
+#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
@@ -30,7 +31,7 @@ namespace
 		const auto mean = std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size();
 		const auto p95 = samples[(samples.size() - 1) * 95 / 100];
 		const auto p99 = samples[(samples.size() - 1) * 99 / 100];
-		std::cout << "[Shape cast latency] scenario=" << scenario << " mean_us=" << mean << " p95_us=" << p95 << " p99_us=" << p99 << " max_us=" << samples.back() << '\n';
+		std::cout << "[Shape cast latency] scenario=" << scenario << " mean_us=" << mean << " p95_us=" << p95 << " p99_us=" << p99 << " max_us=" << samples.back() << " mean_ms=" << mean / 1000 << " p95_ms=" << p95 / 1000 << '\n';
 	}
 
 	void measureScene(int count, bool dense)
@@ -51,8 +52,9 @@ namespace
 			objects.push_back(std::move(object));
 		}
 		const double construction = micros(start);
-		const spk::CollisionGeometry::Box shape{};
-		const auto identity = spk::Matrix4x4::identity();
+		spk::Entity3D source("cast source");
+		auto &shape = source.addComponent<spk::BoxCollider>();
+		engine.addEntity(&source);
 		const spk::ShapeCasting::Point motion{dense ? 2.0 * count + 1 : 10.0, 0, 0};
 		const int queries = dense ? 10 : 200;
 		for (int mode = 0; mode < 3; ++mode)
@@ -61,26 +63,26 @@ namespace
 			std::size_t checksum = 0;
 			for (int i = 0; i < queries; ++i)
 			{
-				const auto transform = dense ? identity : spk::Matrix4x4::translation(0, 2.0f * (i % 100), 2.0f * (i / 100));
+				source.transform().place(dense ? spk::Vector3{} : spk::Vector3{0, 2.0f * (i % 100), 2.0f * (i / 100)});
 				if (mode == 0)
 				{
-					const auto report = shapeCastService->cast(shape, transform, motion);
+					const auto report = shapeCastService->cast(shape, motion);
 					ASSERT_TRUE(report.unresolved.empty());
 					checksum += report.hits.size();
 				}
 				else if (mode == 1)
 				{
-					checksum += shapeCastService->any(shape, transform, motion) == spk::ShapeCastAnyResult::Hit;
+					checksum += shapeCastService->any(shape, motion) == spk::ShapeCastAnyResult::Hit;
 				}
 				else
 				{
-					const auto report = shapeCastService->all(shape, transform, motion);
+					const auto report = shapeCastService->all(shape, motion);
 					ASSERT_TRUE(report.unresolved.empty());
 					checksum += report.hits.size();
 				}
 			}
 			const double query = micros(queryStart) / queries;
-			std::cout << "[Shape cast scene] leaves=" << count << " dense=" << dense << " mode=" << mode << " construction_us=" << construction << " query_us=" << query << " checksum=" << checksum << '\n';
+			std::cout << "[Shape cast scene] targets=" << count << " dense=" << dense << " mode=" << mode << " construction_us=" << construction << " edit_and_query_us=" << query << " edit_and_query_ms=" << query / 1000 << " checksum=" << checksum << '\n';
 			EXPECT_EQ(checksum, static_cast<std::size_t>(queries) * (dense && mode == 2 ? count : 1));
 #ifdef NDEBUG
 			// Provisional CI regression ceilings, with headroom for runner variance.
@@ -98,15 +100,15 @@ namespace
 			std::size_t hits = 0;
 			for (int i = 0; i < queries; ++i)
 			{
-				const auto transform = spk::Matrix4x4::translation(0, 2.0f * (i % 100), 2.0f * (i / 100));
+				source.transform().place({0, 2.0f * (i % 100), 2.0f * (i / 100)});
 				const auto startQuery = Clock::now();
-				const auto result = shapeCastService->cast(shape, transform, motion, filter);
+				const auto result = shapeCastService->cast(shape, motion, filter);
 				latencies.push_back(micros(startQuery));
 				ASSERT_TRUE(result.unresolved.empty());
 				hits += result.hits.size();
 			}
 			EXPECT_EQ(hits, static_cast<std::size_t>(queries / 2));
-			std::cout << "[Shape cast filtered] leaves=" << count << '\n';
+			std::cout << "[Shape cast filtered] targets=" << count << '\n';
 			reportDistribution(std::move(latencies), "filtered sparse");
 		}
 	}
@@ -150,18 +152,22 @@ TEST(ShapeCastBenchmark, TriangleMeshScaling)
 		collider.bind(mesh);
 		engine.addEntity(&entity);
 		const double prepare = micros(prepareStart);
+		spk::Entity3D source("sphere probe");
+		auto &sphere = source.addComponent<spk::SphereCollider>();
+		sphere.setRadius(0.1f);
+		engine.addEntity(&source);
 		const auto queryStart = Clock::now();
 		for (int i = 0; i < 200; ++i)
 		{
 			const int index = (i * 97) % triangles;
-			const spk::CollisionGeometry::Sphere sphere{{3.0f * (index % 1000) + 0.25f, 3.0f * (index / 1000) + 0.25f, 0}, 0.1f};
-			const auto hit = shapeCastService->cast(sphere, spk::Matrix4x4::identity(), {0, 0, -10});
+			source.transform().place({3.0f * (index % 1000) + 0.25f, 3.0f * (index / 1000) + 0.25f, 0});
+			const auto hit = shapeCastService->cast(sphere, {0, 0, -10});
 			ASSERT_TRUE(hit.unresolved.empty());
 			ASSERT_EQ(hit.hits.size(), 1u);
 			EXPECT_NEAR(hit.hits[0].geometry.distance, 4.9, 1e-5);
 		}
 		const double query = micros(queryStart) / 200;
-		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " query_us=" << query << '\n';
+		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " edit_and_query_us=" << query << " edit_and_query_ms=" << query / 1000 << '\n';
 #ifdef NDEBUG
 		EXPECT_LT(query, 1500);
 #endif
@@ -211,19 +217,23 @@ TEST(ShapeCastBenchmark, MeshMeshScaling)
 		auto &collider = entity.addComponent<spk::MeshCollider>();
 		collider.bind(target);
 		engine.addEntity(&entity);
+		spk::Entity3D sourceEntity("mesh probe");
+		auto &moving = sourceEntity.addComponent<spk::MeshCollider>();
+		moving.bind(source);
+		engine.addEntity(&sourceEntity);
 		const auto start = Clock::now();
 		for (int i = 0; i < 200; ++i)
 		{
 			const int index = (i * 97) % count;
-			const auto transform = spk::Matrix4x4::translation(3.0f * (index % 1000), 3.0f * (index / 1000), 0);
-			const auto report = shapeCastService->cast(source, transform, {0, 0, -10});
+			sourceEntity.transform().place({3.0f * (index % 1000), 3.0f * (index / 1000), 0});
+			const auto report = shapeCastService->cast(moving, {0, 0, -10});
 			ASSERT_TRUE(report.unresolved.empty());
 			ASSERT_EQ(report.hits.size(), 1u);
 			EXPECT_NEAR(report.hits.front().geometry.time, 0.5, 1e-9);
 		}
 		const double query = micros(start) / 200;
 		const auto geometryBytes = target.vertices().size() * sizeof(spk::Vector3) + target.indices().size() * sizeof(target.indices()[0]);
-		std::cout << "[Shape cast mesh pair] triangles=" << count << " query_us=" << query << " geometry_payload_bytes=" << geometryBytes << '\n';
+		std::cout << "[Shape cast mesh pair] triangles=" << count << " edit_and_query_us=" << query << " edit_and_query_ms=" << query / 1000 << " geometry_payload_bytes=" << geometryBytes << '\n';
 #ifdef NDEBUG
 		EXPECT_LT(query, 2000);
 #endif
@@ -253,12 +263,16 @@ TEST(ShapeCastBenchmark, DenseMeshPairCandidates)
 	spk::Entity3D entity("dense triangles");
 	entity.addComponent<spk::MeshCollider>().bind(mesh);
 	engine.addEntity(&entity);
+	spk::Entity3D source("dense mesh probe");
+	auto &moving = source.addComponent<spk::MeshCollider>();
+	moving.bind(probe);
+	engine.addEntity(&source);
 	std::vector<double> latencies;
 	latencies.reserve(200);
 	for (int i = 0; i < 200; ++i)
 	{
 		const auto start = Clock::now();
-		const auto hit = shapeCastService->cast(probe, spk::Matrix4x4::identity(), {10, 0, 0});
+		const auto hit = shapeCastService->cast(moving, {10, 0, 0});
 		latencies.push_back(micros(start));
 		ASSERT_TRUE(hit.unresolved.empty());
 		ASSERT_EQ(hit.hits.size(), 1u);
@@ -313,7 +327,11 @@ TEST(ShapeCastBenchmark, ArticulatedPoseQueries)
 	spk::Entity3D entity("articulated");
 	entity.addComponent<spk::Model3DCollider>().bind(&model);
 	engine.addEntity(&entity);
-	const spk::CollisionGeometry::Sphere sphere{{1, 0, 3}, 0.1f};
+	spk::Entity3D source("articulated probe");
+	auto &sphere = source.addComponent<spk::SphereCollider>();
+	sphere.setRadius(0.1f);
+	source.transform().place({1, 0, 3});
+	engine.addEntity(&source);
 	std::vector<double> latencies;
 	latencies.reserve(200);
 	for (int i = 0; i < 200; ++i)
@@ -321,7 +339,7 @@ TEST(ShapeCastBenchmark, ArticulatedPoseQueries)
 		const bool raised = i % 2 == 0;
 		model.attachment("root", "joint").setRotation(spk::Vector3{0, 0, raised ? 90.0f : 0.0f});
 		const auto start = Clock::now();
-		const auto result = shapeCastService->any(sphere, spk::Matrix4x4::identity(), {0, 0, -6});
+		const auto result = shapeCastService->any(sphere, {0, 0, -6});
 		latencies.push_back(micros(start));
 		EXPECT_EQ(result, raised ? spk::ShapeCastAnyResult::Hit : spk::ShapeCastAnyResult::Miss);
 	}
@@ -336,15 +354,18 @@ TEST(ShapeCastBenchmark, RepeatedVoxelTerrainCasts)
 	spk::Entity3D terrain("terrain");
 	terrain.addComponent<spk::MeshCollider>().bind(voxel.depthMesh());
 	engine.addEntity(&terrain);
-	const spk::CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
+	spk::Entity3D source("terrain probe");
+	auto &box = source.addComponent<spk::BoxCollider>();
+	box.setSize({0.5f, 0.5f, 0.5f});
+	engine.addEntity(&source);
 	std::vector<double> latencies;
 	latencies.reserve(1000);
 	for (int i = 0; i < 1000; ++i)
 	{
 		const bool hit = i % 2 == 0;
-		const auto transform = spk::Matrix4x4::translation(-3, hit ? 0.5f : 2.0f, 0.5f);
+		source.transform().place({-3, hit ? 0.5f : 2.0f, 0.5f});
 		const auto start = Clock::now();
-		const auto result = shapeCastService->any(box, transform, {6, 0, 0});
+		const auto result = shapeCastService->any(box, {6, 0, 0});
 		latencies.push_back(micros(start));
 		EXPECT_EQ(result, hit ? spk::ShapeCastAnyResult::Hit : spk::ShapeCastAnyResult::Miss);
 	}

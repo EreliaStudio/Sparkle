@@ -97,7 +97,7 @@ namespace
 		}
 
 		template <typename TCollider>
-		void add(const spk::Vector3 &position, spk::Mesh3D mesh)
+		spk::Entity3D &add(const spk::Vector3 &position, spk::Mesh3D mesh)
 		{
 			auto entity = std::make_unique<spk::Entity3D>("ray target");
 			entity->transform().place(position);
@@ -113,6 +113,7 @@ namespace
 			renderer.setColor(Gray);
 			_engine.addEntity(entity.get());
 			_bodies.push_back({std::move(entity), &collider, &renderer});
+			return *_bodies.back().entity;
 		}
 
 		void addPrimitives()

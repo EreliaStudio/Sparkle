@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -27,6 +28,7 @@
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/color_mesh_model_3d.hpp"
 #include "rendering/engine/engine.hpp"
 #include "shadow_map/contributor.hpp"
 #include "shadow_map/rendering_system.hpp"
@@ -61,17 +63,19 @@ namespace
 		std::size_t _aabb = 0;
 		std::size_t _exact = 0;
 		std::vector<spk::Collider::ContactContract> _contracts;
-		spk::ColorMesh3DRenderer &_renderer;
+		std::function<void(spk::RGB)> _setColor;
 
 		void _refresh()
 		{
-			_renderer.setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
+			_setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
 		}
 
 	public:
-		template <typename T>
-		ContactColor(T &source, spk::ColorMesh3DRenderer &renderer) :
-			_renderer(renderer)
+		template <typename TSource, typename TGraphics>
+		ContactColor(TSource &source, TGraphics &graphics) :
+			_setColor([&graphics](spk::RGB color) {
+				graphics.setColor(color);
+			})
 		{
 			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
 				++_aabb;
@@ -406,76 +410,50 @@ namespace
 		sparkle_test::OpenGLTestContext::instance().reset();
 	}
 
-	class VisualElement final : public Blueprint::Element
-	{
-	public:
-		Mesh3D mesh;
-
-		VisualElement(std::string name, Mesh3D visual) :
-			Element(std::move(name)),
-			mesh(std::move(visual))
-		{
-		}
-	};
-
 	Blueprint articulatedCharacter()
 	{
 		Blueprint::Builder builder;
-		auto &torso = builder.setRoot<VisualElement>("torso", spk::Primitive3D::boxMesh({}, {1, 2, 1}));
+		auto &torso = builder.setRoot<spk::ColorMeshModelElement>("torso", spk::Primitive3D::boxMesh({}, {1, 2, 1}));
 		torso.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
 		torso.addAttachmentPoint("shoulder", {0.5f, 0.75f, 0});
-		auto &arm = torso.attach<VisualElement>("shoulder", "arm", spk::Primitive3D::boxMesh({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
+		auto &arm = torso.attach<spk::ColorMeshModelElement>("shoulder", "arm", spk::Primitive3D::boxMesh({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
 		arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -0.5f, 0}, {0.2f, 1, 0.2f}});
 		arm.addAttachmentPoint("wrist", {0, -1, 0});
-		auto &hand = arm.attach<VisualElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
+		auto &hand = arm.attach<spk::ColorMeshModelElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
 		hand.addCollisionGeometry(spk::CollisionGeometry::Sphere{{0, -0.15f, 0}, 0.15f});
 		return builder.build();
 	}
 
-	void appendVisual(Mesh3D::Builder &builder, const ObjectHeadless::ElementNode &node)
-	{
-		const auto &mesh = static_cast<const VisualElement &>(node.definition()).mesh;
-		const auto &matrix = node.globalTransform();
-		const auto first = builder.addGeneratedVertices(mesh.vertexCount(), [&](std::size_t index) {
-			const auto &vertex = mesh.vertices()[index];
-			const auto p = matrix * spk::Vector4{vertex.position.x, vertex.position.y, vertex.position.z, 1};
-			const auto n = matrix * spk::Vector4{vertex.normal.x, vertex.normal.y, vertex.normal.z, 0};
-			return spk::Mesh3DVertex{{p.x, p.y, p.z}, {n.x, n.y, n.z}};
-		});
-		for (auto index : mesh.indices())
-		{
-			builder.addIndex(first + index);
-		}
-	}
-
-	Body createCharacter(const ObjectHeadless &model, const Vector3 &position, const Vector3 &rotation = {})
+	Body createCharacter(const spk::ColorMeshModel3D &model, const Vector3 &position, const Vector3 &rotation = {})
 	{
 		auto entity = std::make_unique<spk::Entity3D>("Articulated collision preview");
 		entity->transform().place(position);
 		entity->transform().setEulerRotation(rotation);
 		auto &collider = entity->addComponent<spk::Model3DCollider>();
 		collider.bind(&model);
-		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>("torso preview");
-		return {{Shape::Box, position, position, true}, std::move(entity), &collider, &renderer};
+		auto &renderer = entity->addComponent<spk::ColorMeshModel3DRenderer>();
+		renderer.bind(&model);
+		EXPECT_EQ(renderer.model(), &model);
+		EXPECT_EQ(collider.model(), &model);
+		return {{Shape::Box, position, position, true}, std::move(entity), &collider, nullptr};
 	}
 
 	constexpr std::array<const char *, 3> PartNames{"torso", "arm", "hand"};
-	using PartRenderers = std::array<spk::ColorMesh3DRenderer *, PartNames.size()>;
+	using PartRenderers = std::array<spk::ColorMeshModelGraphics *, PartNames.size()>;
 
-	PartRenderers createPartRenderers(Body &body)
+	PartRenderers createPartRenderers(spk::ColorMeshModel3D &model)
 	{
-		return {body.renderer, &body.entity->addComponent<spk::ColorMesh3DRenderer>("arm preview"), &body.entity->addComponent<spk::ColorMesh3DRenderer>("hand preview")};
-	}
-
-	// Update only the animated visual mesh. Color is controlled by subscriptions.
-	void refreshCharacter(const ObjectHeadless &model, const PartRenderers &renderers)
-	{
+		model.synchronize();
+		PartRenderers result{};
 		for (std::size_t i = 0; i < PartNames.size(); ++i)
 		{
-			Mesh3D::Builder mesh;
-			appendVisual(mesh, model.element(PartNames[i]));
-			renderers[i]->bind(std::move(mesh).build());
+			result[i] = model.graphics(model.element(PartNames[i]));
+			if (result[i] == nullptr)
+			{
+				throw std::logic_error("Missing production model part graphics");
+			}
 		}
+		return result;
 	}
 
 	using PartColors = std::array<std::unique_ptr<ContactColor>, PartNames.size()>;
@@ -540,12 +518,12 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 
 TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 {
-	ObjectHeadless model(articulatedCharacter());
+	spk::ColorMeshModel3D model(articulatedCharacter());
 	auto animator = armAnimator(model);
 	spk::Engine engine;
 	std::vector<Body> bodies;
 	bodies.push_back(createCharacter(model, {}));
-	const auto parts = createPartRenderers(bodies[0]);
+	const auto parts = createPartRenderers(model);
 	const auto colors = subscribePartColors(bodies[0], parts);
 	bodies.push_back(createBody({Shape::Box, {1.95f, 0.75f, 0}, {}, false, {}, {0.4f, 2.0f, 1.0f}}));
 	ContactColor wallColor(*bodies[1].collider, *bodies[1].renderer);
@@ -579,7 +557,6 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 			EXPECT_EQ(colors[2]->overlapping(), frame == 16);
 			EXPECT_EQ(colors[2]->colliding(), frame == 16);
 		}
-		refreshCharacter(model, parts);
 		frames.push_back(renderer.capture());
 	}
 	saveColliderGolden("ArticulatedHandVsWall", frames);
@@ -587,16 +564,16 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 
 TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstModel)
 {
-	ObjectHeadless first(articulatedCharacter());
-	ObjectHeadless second(articulatedCharacter());
+	spk::ColorMeshModel3D first(articulatedCharacter());
+	spk::ColorMeshModel3D second(articulatedCharacter());
 	auto firstAnimator = armAnimator(first);
 	auto secondAnimator = armAnimator(second);
 	spk::Engine engine;
 	std::vector<Body> bodies;
 	bodies.push_back(createCharacter(first, {-1.75f, 0, 0}));
 	bodies.push_back(createCharacter(second, {1.75f, 0, 0}, {0, 180, 0}));
-	const auto firstParts = createPartRenderers(bodies[0]);
-	const auto secondParts = createPartRenderers(bodies[1]);
+	const auto firstParts = createPartRenderers(first);
+	const auto secondParts = createPartRenderers(second);
 	const auto firstColors = subscribePartColors(bodies[0], firstParts);
 	const auto secondColors = subscribePartColors(bodies[1], secondParts);
 	for (const auto &body : bodies)
@@ -653,8 +630,6 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		{
 			EXPECT_EQ(firstEditions, 0);
 		}
-		refreshCharacter(first, firstParts);
-		refreshCharacter(second, secondParts);
 		frames.push_back(renderer.capture());
 	}
 	EXPECT_TRUE(sawPartContact);

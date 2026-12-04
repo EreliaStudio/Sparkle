@@ -24,6 +24,7 @@
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "rendering/engine/color_mesh_model_3d.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/shape_cast_renderer.hpp"
 #include "rendering/engine/transform_gizmo_3d.hpp"
@@ -57,7 +58,8 @@ namespace
 		Entity3D _observer{"shape cast observer"};
 		Entity3D _preview{"shape cast preview"};
 		Entity3D _light{"shape cast light"};
-		std::unique_ptr<Model3D::ObjectHeadless> _model;
+		std::unique_ptr<ColorMeshModel3D> _model;
+		std::unique_ptr<Entity3D> _articulatedEntity;
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
 		std::unique_ptr<Entity3D> _probe;
@@ -221,40 +223,47 @@ namespace
 			}
 		}
 
+		void checkSeparatedSource(const Vector3 &position)
+		{
+			ASSERT_NE(_probe, nullptr);
+			const auto *collider = _probe->getComponent<BoxCollider>();
+			ASSERT_NE(collider, nullptr);
+			const auto original = _probe->transform().position();
+			const auto service = spk::services(&_engine)->shapeCast;
+			_probe->transform().place(position);
+			EXPECT_EQ(service->any(*collider, {}), ShapeCastAnyResult::Miss);
+			_probe->transform().place(original);
+			const auto restored = service->cast(*collider, {});
+			EXPECT_TRUE(restored.unresolved.empty());
+			ASSERT_EQ(restored.hits.size(), 1u);
+			EXPECT_EQ(restored.hits.front().geometry.status, ShapeCasting::Status::InitialOverlap);
+		}
+
 		void articulated()
 		{
 			Model3D::Blueprint::Builder builder;
-			auto &root = builder.setRoot<Model3D::Blueprint::Element>("torso");
+			auto &root = builder.setRoot<ColorMeshModelElement>("torso", Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), Gray);
 			root.addCollisionGeometry(CollisionGeometry::Box{{}, {0.5f, 2, 0.5f}});
 			root.addAttachmentPoint("joint", {});
-			auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
+			auto &arm = root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
 			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
-			_model = std::make_unique<Model3D::ObjectHeadless>(builder.build());
-			auto entity = std::make_unique<Entity3D>("articulated obstacle");
-			auto &collider = entity->addComponent<Model3DCollider>();
+			_model = std::make_unique<ColorMeshModel3D>(builder.build());
+			_model->synchronize();
+			EXPECT_EQ(_model->graphicsCount(), 2u);
+			_articulatedEntity = std::make_unique<Entity3D>("articulated obstacle");
+			auto &collider = _articulatedEntity->addComponent<Model3DCollider>();
 			collider.bind(_model.get());
-			add(std::move(entity), Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}));
+			auto &renderer = _articulatedEntity->addComponent<ColorMeshModel3DRenderer>();
+			renderer.bind(_model.get());
+			EXPECT_EQ(collider.model(), _model.get());
+			EXPECT_EQ(renderer.model(), _model.get());
+			_engine.addEntity(_articulatedEntity.get());
 			poseArticulation(90);
 		}
 
 		void poseArticulation(float angle)
 		{
 			_model->attachment("torso", "joint").setRotation(Vector3{0, 0, angle});
-			Mesh3D::Builder visual;
-			const auto append = [&](const Mesh3D &mesh, const Matrix4x4 &matrix) {
-				const auto vertices = mesh.vertices();
-				const auto indices = mesh.indices();
-				for (const auto index : indices)
-				{
-					const auto &vertex = vertices[index];
-					const auto p = matrix * Vector4{vertex.position.x, vertex.position.y, vertex.position.z, 1};
-					const auto n = matrix * Vector4{vertex.normal.x, vertex.normal.y, vertex.normal.z, 0};
-					visual.addIndex(visual.addVertex({{p.x, p.y, p.z}, {n.x, n.y, n.z}}));
-				}
-			};
-			append(Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), _model->element("torso").globalTransform());
-			append(Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), _model->element("arm").globalTransform());
-			_bodies.back().renderer->bind(std::move(visual).build());
 		}
 
 		// Every frame is one complete query: a real registered source pose,
@@ -649,7 +658,6 @@ TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
 		const int step = sweepStep(frame);
-		const auto start = Matrix4x4::translation(-1.4375f + 0.0625f * step, 0, 0);
 		const auto report = scene.cast(box, {-1.4375f + 0.0625f * step, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &geometry = report.hits.front().geometry;
@@ -658,8 +666,7 @@ TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
 		const double depth = *geometry.penetrationDepth;
 		EXPECT_NEAR(depth, 0.0625 * (step + 1), 1e-6);
 		const auto displacement = *geometry.normal * ShapeCasting::Point{depth + 0.001, depth + 0.001, depth + 0.001};
-		const auto separated = Matrix4x4::translation(Vector3(displacement)) * start;
-		EXPECT_EQ(ShapeCasting::cast(box, separated, CollisionGeometry::Box{{}, {2, 2, 2}}, Matrix4x4::identity(), {}).status, ShapeCasting::Status::Miss);
+		scene.checkSeparatedSource(Vector3{-1.4375f + 0.0625f * step, 0, 0} + Vector3(displacement));
 		scene.previewSeparation(geometry);
 		frames.push_back(scene.capture());
 	}
