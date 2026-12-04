@@ -61,6 +61,7 @@ namespace spk
 		[[nodiscard]] const Quaternion &rotation(ReferenceFrame referenceFrame = ReferenceFrame::Local) const;
 		[[nodiscard]] Vector3 eulerRotation(ReferenceFrame referenceFrame = ReferenceFrame::Local) const;
 
+		void setPose(const Vector3 &position, const Quaternion &rotation);
 		void place(const Vector3 &position);
 		void move(const Vector3 &delta);
 		void rescale(const Vector3 &scale);
