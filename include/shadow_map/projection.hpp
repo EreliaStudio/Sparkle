@@ -3,8 +3,8 @@
 #include <array>
 #include <span>
 
-#include "engine/constants.hpp"
 #include "geometry/axis_aligned_box.hpp"
+#include "light/constants.hpp"
 #include "light/selection.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
@@ -20,7 +20,7 @@ namespace spk::ShadowMap
 		float worldPerTexel = 0.0f;
 		float splitNear = 0.0f;
 		spk::Geometry::AxisAlignedBox lightSpaceCoverage{};
-		static constexpr std::size_t CascadeCount = EngineConstants::DirectionalShadowCascadeCount;
+		static constexpr std::size_t CascadeCount = ::spk::Light::Constants::DirectionalShadowCascadeCount;
 
 		[[nodiscard]] static std::array<Projection, 6> point(const Light::Selection::Entry &light);
 		[[nodiscard]] static Projection spot(const Light::Selection::Entry &light);

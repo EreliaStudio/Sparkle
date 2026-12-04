@@ -1,8 +1,6 @@
 #pragma once
 
-#include <chrono>
 #include <cstddef>
-#include <cstdint>
 
 namespace spk
 {
@@ -42,24 +40,8 @@ namespace spk
 		static constexpr std::size_t MeshBVHDirectThreshold = 32;
 		static constexpr std::size_t MeshBVHDefaultTrianglesPerLeaf = 8;
 
-		// Lighting and rendering defaults.
-		static constexpr std::uint32_t DefaultLightShadowResolution = 1024;
-		static constexpr float DefaultPointLightRange = 10.0f;
-		static constexpr float DefaultSpotLightRange = 10.0f;
-		static constexpr float DefaultSpotLightAngle = 0.5235987756f;
-		static constexpr float DefaultMinLightDistance = 0.01f;
+		// Rendering defaults.
 		static constexpr float DefaultViewExposure = 1.0f;
 		static constexpr float DefaultViewTargetFPS = 60.0f;
-		static constexpr std::size_t DirectionalShadowCascadeCount = 4;
-
-		// Network page failure protection and world streaming defaults.
-		static constexpr std::size_t PageFailureMinimumPages = 2;
-		static constexpr std::size_t PageFailureMinimumBytes = 128u * 1024u;
-		static constexpr auto PageFailureWindow = std::chrono::seconds(60);
-		static constexpr std::size_t PageFailureConsecutiveFailures = 10;
-		static constexpr std::size_t WorldStreamingMaxInFlight = 4;
-		static constexpr auto WorldStreamingTimeout = std::chrono::seconds(10);
-		static constexpr auto WorldStreamingRetryDelay = std::chrono::milliseconds(500);
-		static constexpr float VoxelOcclusionTolerance = 1.0e-5f;
 	};
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "voxel/constants.hpp"
 #include "voxel/definition.hpp"
 #include "voxel/occlusion/result.hpp"
 
@@ -14,6 +15,6 @@ namespace spk::Voxel::Occlusion
 			const Definition &blocker,
 			Shape::Orientation blockerOrientation,
 			Shape::Face direction,
-			float tolerance = 1.0e-5f);
+			float tolerance = ::spk::Voxel::Constants::VoxelOcclusionTolerance);
 	};
 }

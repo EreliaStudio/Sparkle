@@ -143,7 +143,7 @@ namespace spk::Voxel::Occlusion
 				{
 					result.outside.push_back(p);
 				}
-				if (pin != qin && std::abs(dp - dq) > 1.0e-12f)
+				if (pin != qin && std::abs(dp - dq) > ::spk::Voxel::Constants::OcclusionClipDenominatorTolerance)
 				{
 					const auto intersection = interpolate(p, q, std::clamp(dp / (dp - dq), 0.0f, 1.0f));
 					result.inside.push_back(intersection);

@@ -13,13 +13,13 @@
 
 #include "container/priority_queue.hpp"
 #include "core/context/update_context.hpp"
-#include "engine/constants.hpp"
 #include "engine/registry.hpp"
 #include "engine/system.hpp"
 #include "exception.hpp"
 #include "world/chunk_collection.hpp"
 #include "world/chunk_interest.hpp"
 #include "world/chunk_requester.hpp"
+#include "world/constants.hpp"
 #include "world/world_observer.hpp"
 
 namespace spk::World
@@ -30,9 +30,9 @@ namespace spk::World
 	public:
 		struct Settings
 		{
-			std::size_t maxInFlight = EngineConstants::WorldStreamingMaxInFlight;
-			std::chrono::steady_clock::duration timeout = EngineConstants::WorldStreamingTimeout;
-			std::chrono::steady_clock::duration retryDelay = EngineConstants::WorldStreamingRetryDelay;
+			std::size_t maxInFlight = ::spk::World::Constants::WorldStreamingMaxInFlight;
+			std::chrono::steady_clock::duration timeout = ::spk::World::Constants::WorldStreamingTimeout;
+			std::chrono::steady_clock::duration retryDelay = ::spk::World::Constants::WorldStreamingRetryDelay;
 		};
 
 	private:

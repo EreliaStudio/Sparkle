@@ -5,9 +5,9 @@
 
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
-#include "engine/constants.hpp"
 #include "engine/registry.hpp"
 #include "graphics/color.hpp"
+#include "light/constants.hpp"
 #include "light/shadow_filter.hpp"
 #include "math/vector3.hpp"
 
@@ -28,7 +28,7 @@ namespace spk::Light
 		float _intensity = 1.0f;
 		float _priorityWeight = 1.0f;
 		bool _castsShadows = false;
-		std::uint32_t _shadowResolution = EngineConstants::DefaultLightShadowResolution;
+		std::uint32_t _shadowResolution = ::spk::Light::Constants::DefaultLightShadowResolution;
 		ShadowFilter _shadowFilter = ShadowFilter::PCF3x3;
 		std::uint64_t _registrationOrder = 0;
 		OnEditionContractProvider _onEditionContractProvider;
