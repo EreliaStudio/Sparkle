@@ -1364,37 +1364,70 @@ namespace spk::ShapeCasting
 				}
 			}
 
-			auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
-			if (hit.status == Status::InitialContact || hit.status == Status::NonConvergent)
+			// Closest points on the capsule's segment and the triangle give
+			// the exact distance for similarity capsules. Advance using a
+			// supporting-plane lower bound instead of repeated GJK solves.
+			const double speed = displacement.length();
+			double time = 0;
+			for (int iteration = 0; iteration < ::spk::Collision::Constants::LinearShapeCastMaxIterations; ++iteration)
 			{
-				// Unlike a surface GJK cast at t=0, the exact core/triangle
-				// witness supplies a normal whenever the core is separated.
-				const auto precise = capsuleTriangleFallback(shape, matrix, triangle, displacement);
-				if (precise)
-				{
-					hit = *precise;
-				}
-			}
-			if (hit.status == Status::InitialContact && hit.normal && hit.normal->dot(displacement) >= -tangentialTolerance)
-			{
-				// Distance between translated convex sets is convex in time.
-				// A nonclosing initial witness cannot hide a later entry into
-				// this triangle. Other triangles must still be checked.
-				return {};
-			}
-			if (hit.status == Status::Impact)
-			{
-				const Point center = sphere.center + hit.translation;
-				auto witness = segmentTriangleWitness(center - half, center + half, triangle);
+				const Point translation = times(displacement, time);
+				const Point center = sphere.center + translation;
+				const Point first = center - half, second = center + half;
+				auto witness = segmentTriangleWitness(first, second, triangle);
 				const Point offset = witness.moving - witness.obstacle;
 				const double distance = offset.length();
-				if (distance > 0 && distance <= sphere.radius + ContactTolerance)
+				if (distance <= sphere.radius + ContactTolerance)
 				{
-					const Point normal = times(offset, 1 / distance);
-					witness.moving -= times(normal, sphere.radius);
-					hit.normal = normal;
+					Result hit;
+					hit.status = time == 0 ? Status::InitialContact : Status::Impact;
+					hit.time = time;
+					hit.translation = translation;
+					hit.distance = speed * time;
+					if (distance > 0)
+					{
+						const Point normal = times(offset, 1 / distance);
+						if (time == 0 && normal.dot(displacement) >= -tangentialTolerance)
+						{
+							return {};
+						}
+						hit.normal = normal;
+						witness.moving -= times(normal, sphere.radius);
+					}
 					hit.witness = witness;
+					return hit;
 				}
+				const Point normal = times(offset, 1 / distance);
+				const Point &origin = triangle[0];
+				const double lower = (std::min)((first - origin).dot(normal), (second - origin).dot(normal)) -
+					(std::max)({0.0, (triangle[1] - origin).dot(normal), (triangle[2] - origin).dot(normal)}) - sphere.radius;
+				const double safety = ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction;
+				if (lower <= safety)
+				{
+					break;
+				}
+				const double closing = -normal.dot(displacement);
+				if (closing <= 0)
+				{
+					return {};
+				}
+				const double next = time + (lower - safety) / closing;
+				if (next > 1)
+				{
+					return {};
+				}
+				if (!std::isfinite(next) || next <= time)
+				{
+					break;
+				}
+				time = next;
+			}
+			// Retain the existing bracketed exact-distance fallback for
+			// numerically difficult grazing contacts; never assume a miss.
+			auto hit = capsuleTriangleFallback(shape, matrix, triangle, displacement).value_or(Result{.status = Status::NonConvergent});
+			if (hit.status == Status::InitialContact && hit.normal && hit.normal->dot(displacement) >= -tangentialTolerance)
+			{
+				return {};
 			}
 			return hit;
 		}
