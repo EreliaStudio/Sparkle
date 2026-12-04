@@ -221,6 +221,48 @@ namespace
 		return (std::max)(0.0, 1.0 - (a.transform().position() - b.transform().position()).length());
 	}
 
+	// Isolate the publication path from the motion/penetration solver:
+	// transform invalidation, BVH maintenance and contact reconciliation.
+	TEST(PhysicsMotionBenchmark, ContactPublicationCost)
+	{
+		constexpr int count = 1000;
+		for (const bool overlapping : {false, true})
+		{
+			EngineHeadless engine;
+			std::vector<std::unique_ptr<Entity3D>> bodies;
+			bodies.reserve(count * 2);
+			for (int i = 0; i < count; ++i)
+			{
+				const float y = static_cast<float>(i * 4);
+				addSphere(engine, bodies, {0, y, 0}, false);
+				addSphere(engine, bodies, {overlapping ? 0.6f : 2.0f, y, 0}, false);
+			}
+			std::vector<double> samples;
+			for (int sample = 0; sample < WarmupSamples + MotionSamples; ++sample)
+			{
+				const float x = (overlapping ? 0.6f : 2.0f) + (sample % 2 == 0 ? 0.05f : 0.0f);
+				const auto begin = Clock::now();
+				for (int i = 0; i < count; ++i)
+				{
+					bodies[2 * i + 1]->transform().place({x, static_cast<float>(i * 4), 0});
+				}
+				const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+				if (sample >= WarmupSamples)
+				{
+					samples.push_back(elapsed);
+				}
+				for (const auto &body : bodies)
+				{
+					EXPECT_EQ(body->getComponent<SphereCollider>()->penetrationCount(), overlapping ? 1u : 0u);
+				}
+			}
+			std::sort(samples.begin(), samples.end());
+			std::cout << "[Physics contact publication benchmark] groups=" << count << " overlapping=" << overlapping
+					  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+					  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
+		}
+	}
+
 	void measurePairs(int count, bool bothMovable, int background)
 	{
 		EngineHeadless engine;
