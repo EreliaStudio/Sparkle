@@ -1126,7 +1126,7 @@ namespace spk::ShapeCasting
 		// twice the nearest-pair difference dotted with the displacement.
 		// Bracket the minimum and then the first radius crossing. A positive
 		// lower bound is required before reporting a miss near tangency.
-		std::optional<Result> capsuleTriangleFallback(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const std::array<Point, 3> &triangle, const Point &motion)
+		std::optional<Result> capsuleTriangleFallback(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const std::array<Point, 3> &triangle, const Point &motion, double impactTolerance = ContactTolerance)
 		{
 			using ConvexContact::times;
 			const auto sphere = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
@@ -1162,8 +1162,8 @@ namespace spk::ShapeCasting
 				return result;
 			};
 			const Witness initial = sample(0);
-			const double toleranceRadius = sphere->radius + ContactTolerance;
-			if (length(initial) <= toleranceRadius)
+			const double toleranceRadius = sphere->radius + impactTolerance;
+			if (length(initial) <= sphere->radius + ContactTolerance)
 			{
 				return contact(0, initial);
 			}
@@ -1346,6 +1346,7 @@ namespace spk::ShapeCasting
 		Result blockingCapsuleTriangle(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const WorldSphere &sphere, const Point &half, const std::array<Point, 3> &triangle, const Point &displacement, double tangentialTolerance)
 		{
 			using ConvexContact::times;
+			const double impactTolerance = ::spk::Collision::Constants::GjkDistanceTolerance * (std::max)(1.0, sphere.radius);
 			const Point plane = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
 			const double magnitude = plane.length();
 			if (magnitude > 0)
@@ -1362,6 +1363,26 @@ namespace spk::ShapeCasting
 				{
 					return {};
 				}
+				// An actual face hit is the earliest possible intersection with
+				// this triangle: the capsule cannot reach its plane any sooner.
+				// Do not use the contact band as an impact surface; doing so
+				// can select an adjacent triangle edge and tilt the normal.
+				if (clearance > ContactTolerance && advance < 0)
+				{
+					const double faceTime = -clearance / advance;
+					if (faceTime <= 1)
+					{
+						const Point translation = times(displacement, faceTime);
+						const Point center = sphere.center + translation;
+						auto witness = segmentTriangleWitness(center - half, center + half, triangle);
+						const Point offsetAtImpact = witness.moving - witness.obstacle;
+						if ((offsetAtImpact - times(normal, sphere.radius)).length() <= impactTolerance)
+						{
+							witness.moving -= times(normal, sphere.radius);
+							return Result{.status = Status::Impact, .time = faceTime, .distance = displacement.length() * faceTime, .translation = translation, .witness = witness, .normal = normal};
+						}
+					}
+				}
 			}
 
 			// Closest points on the capsule's segment and the triangle give
@@ -1377,7 +1398,7 @@ namespace spk::ShapeCasting
 				auto witness = segmentTriangleWitness(first, second, triangle);
 				const Point offset = witness.moving - witness.obstacle;
 				const double distance = offset.length();
-				if (distance <= sphere.radius + ContactTolerance)
+				if (distance <= sphere.radius + (time == 0 ? ContactTolerance : impactTolerance))
 				{
 					Result hit;
 					hit.status = time == 0 ? Status::InitialContact : Status::Impact;
@@ -1402,7 +1423,7 @@ namespace spk::ShapeCasting
 				const double coreSupport = (std::min)((first - origin).dot(normal), (second - origin).dot(normal));
 				const double triangleSupport = (std::max)({0.0, (triangle[1] - origin).dot(normal), (triangle[2] - origin).dot(normal)});
 				const double lower = coreSupport - triangleSupport - sphere.radius;
-				const double safety = ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction;
+				const double safety = impactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction;
 				if (lower <= safety)
 				{
 					break;
@@ -1425,7 +1446,7 @@ namespace spk::ShapeCasting
 			}
 			// Retain the existing bracketed exact-distance fallback for
 			// numerically difficult grazing contacts; never assume a miss.
-			auto hit = capsuleTriangleFallback(shape, matrix, triangle, displacement).value_or(Result{.status = Status::NonConvergent});
+			auto hit = capsuleTriangleFallback(shape, matrix, triangle, displacement, impactTolerance).value_or(Result{.status = Status::NonConvergent});
 			if (hit.status == Status::InitialContact && hit.normal && hit.normal->dot(displacement) >= -tangentialTolerance)
 			{
 				return {};
