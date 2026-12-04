@@ -31,6 +31,15 @@ namespace spk
 			std::size_t penetrationCorrections = 0;
 			std::size_t penetrationCyclePeriod = 0;
 			std::size_t penetrationSupportAccelerations = 0;
+			// Mutually exclusive phase timings, measured in nanoseconds.
+			std::uint64_t snapshotNs = 0;
+			std::uint64_t staticQueryNs = 0;
+			std::uint64_t movingPairNs = 0;
+			std::uint64_t advanceResponseNs = 0;
+			std::uint64_t publicationNs = 0;
+			std::uint64_t penetrationNs = 0;
+			std::size_t staticCandidates = 0;
+			std::size_t movingPairCandidates = 0;
 		};
 
 	private:

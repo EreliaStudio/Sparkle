@@ -12,6 +12,7 @@
 #include "engine/transform3d.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -26,6 +27,12 @@ namespace spk
 	namespace
 	{
 		using Point = ShapeCasting::Point;
+		using Clock = std::chrono::steady_clock;
+
+		std::uint64_t elapsedNs(Clock::time_point start)
+		{
+			return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count());
+		}
 
 		Point scaled(const Point &value, double factor)
 		{
@@ -496,11 +503,14 @@ namespace spk
 			return;
 		}
 		_advanceMotion(dt);
+		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
+		_statistics.penetrationNs = elapsedNs(penetrationStart);
 	}
 
 	void PhysicsSystem3D::_advanceMotion(double dt)
 	{
+		const auto snapshotStart = Clock::now();
 		const auto &active = PhysicsComponent3D::_active();
 		const auto found = active.find(engine());
 		if (found == active.end())
@@ -619,6 +629,7 @@ namespace spk
 		std::vector<Collider::ContactShape> targets;
 		sweeps.reserve(states.size());
 		double remaining = dt;
+		_statistics.snapshotNs = elapsedNs(snapshotStart);
 		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
 			++_statistics.iterations;
@@ -659,6 +670,7 @@ namespace spk
 				}
 			};
 
+			const auto staticStart = Clock::now();
 			// Relative casts are unnecessary when all bodies have identical
 			// linear motion and no angular motion. Static queries still run.
 			const bool commonTranslation = std::all_of(states.begin(), states.end(), [&](const MotionState &state) {
@@ -687,6 +699,7 @@ namespace spk
 						continue;
 					}
 					query->query(swept, [&](const Collider &candidate) {
+					++_statistics.staticCandidates;
 						if (moving.contains(candidate.owner()))
 						{
 							return true;
@@ -709,6 +722,8 @@ namespace spk
 				}
 			}
 
+			_statistics.staticQueryNs += elapsedNs(staticStart);
+			const auto movingStart = Clock::now();
 			std::sort(sweeps.begin(), sweeps.end(), [](const Sweep &a, const Sweep &b) {
 				return a.bounds.minimum.x < b.bounds.minimum.x;
 			});
@@ -716,6 +731,7 @@ namespace spk
 			{
 				for (std::size_t j = i + 1; j < sweeps.size() && sweeps[j].bounds.minimum.x <= sweeps[i].bounds.maximum.x; ++j)
 				{
+					++_statistics.movingPairCandidates;
 					if (!sweeps[i].bounds.overlaps(sweeps[j].bounds))
 					{
 						continue;
@@ -757,6 +773,8 @@ namespace spk
 				}
 			}
 
+			_statistics.movingPairNs += elapsedNs(movingStart);
+			const auto responseStart = Clock::now();
 			for (auto &state : states)
 			{
 				state.advance(remaining * earliest, !contacts.empty() && earliest < 1);
@@ -764,6 +782,7 @@ namespace spk
 			remaining *= 1 - earliest;
 			if (contacts.empty())
 			{
+				_statistics.advanceResponseNs += elapsedNs(responseStart);
 				break;
 			}
 
@@ -816,6 +835,7 @@ namespace spk
 				}
 				changed = changed || oldA != a.velocity || oldAngular != a.angular || (b != nullptr && oldB != b->velocity);
 			}
+			_statistics.advanceResponseNs += elapsedNs(responseStart);
 			if (!changed)
 			{
 				// Do not advance the unverified remainder of this frame.
@@ -823,6 +843,7 @@ namespace spk
 			}
 		}
 
+		const auto publicationStart = Clock::now();
 		// Only now publish the predicted poses. Callbacks can remove components.
 		for (auto &state : states)
 		{
@@ -844,5 +865,6 @@ namespace spk
 				transform.setPose({local.x, local.y, local.z}, parent->rotation(ReferenceFrame::World).inversed() * state.orientation);
 			}
 		}
+		_statistics.publicationNs = elapsedNs(publicationStart);
 	}
 }

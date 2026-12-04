@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <iostream>
 #include <memory>
@@ -45,6 +46,9 @@ namespace
 				players.push_back(std::move(player));
 			}
 			std::vector<double> samples;
+			std::array<double, 6> phaseTotals{};
+			std::size_t maxStaticCandidates = 0;
+			std::size_t maxMovingCandidates = 0;
 			std::size_t maxCasts = 0;
 			std::size_t maxIterations = 0;
 			const auto delta = std::chrono::milliseconds(16);
@@ -62,7 +66,15 @@ namespace
 				if (sample >= 3)
 				{
 					samples.push_back(elapsed);
-					maxCasts = (std::max)(maxCasts, system.statistics().casts);
+					const auto &stats = system.statistics();
+					const std::array phases{stats.snapshotNs, stats.staticQueryNs, stats.movingPairNs, stats.advanceResponseNs, stats.publicationNs, stats.penetrationNs};
+					for (std::size_t i = 0; i < phases.size(); ++i)
+					{
+						phaseTotals[i] += static_cast<double>(phases[i]) / 1e6;
+					}
+					maxStaticCandidates = (std::max)(maxStaticCandidates, stats.staticCandidates);
+					maxMovingCandidates = (std::max)(maxMovingCandidates, stats.movingPairCandidates);
+					maxCasts = (std::max)(maxCasts, stats.casts);
 					maxIterations = (std::max)(maxIterations, system.statistics().penetrationIterations);
 				}
 				for (int i = 0; i < count; ++i)
@@ -73,11 +85,20 @@ namespace
 					EXPECT_EQ(player->getComponent<CapsuleCollider>()->penetrationCount(), 0u);
 				}
 			}
+			for (auto &phase : phaseTotals)
+			{
+				phase /= samples.size();
+			}
 			std::sort(samples.begin(), samples.end());
 			std::cout << "[Capsule voxel physics] collider=" << colliderName << " motion=" << (oblique ? "oblique" : "frontal") << " chunks=" << count << " capsules=" << count
 					  << " setup_ms=" << setupMs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
 					  << " median_ms=" << (samples[14] + samples[15]) / 2 << " p95_ms=" << samples[28]
 					  << " max_ms=" << samples.back() << " max_casts=" << maxCasts << " max_penetration_iterations=" << maxIterations << '\n';
+			std::cout << "[Capsule voxel phases] collider=" << colliderName << " motion=" << (oblique ? "oblique" : "frontal") << " capsules=" << count
+					  << " mean_snapshot_ms=" << phaseTotals[0] << " mean_static_query_ms=" << phaseTotals[1] << " mean_moving_pair_ms=" << phaseTotals[2]
+					  << " mean_response_ms=" << phaseTotals[3] << " mean_publication_ms=" << phaseTotals[4] << " mean_penetration_ms=" << phaseTotals[5]
+					  << " mean_other_engine_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() - std::accumulate(phaseTotals.begin(), phaseTotals.end(), 0.0)
+					  << " max_static_candidates=" << maxStaticCandidates << " max_moving_pair_candidates=" << maxMovingCandidates << '\n';
 		}
 	}
 }
