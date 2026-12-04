@@ -129,4 +129,40 @@ namespace
 		std::sort(samples.begin(), samples.end());
 		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100] << " max_ms=" << samples.back() << '\n';
 	}
+
+	TEST(PhysicsMotionBenchmark, StationaryPenetrationPairs)
+	{
+		for (const int count : {100, 1000})
+		{
+			EngineHeadless engine;
+			auto &system = engine.addSystem<PhysicsSystem3D>();
+			std::vector<std::unique_ptr<Entity3D>> bodies;
+			bodies.reserve(count * 2);
+			for (int i = 0; i < count; ++i)
+			{
+				for (const float x : {-0.3f, 0.3f})
+				{
+					auto body = std::make_unique<Entity3D>("penetrated body");
+					body->transform().place({x, static_cast<float>(i * 4), 0});
+					body->addComponent<SphereCollider>().setRadius(0.5f);
+					body->addComponent<PhysicsComponent3D>();
+					engine.addEntity(body.get());
+					bodies.push_back(std::move(body));
+				}
+			}
+			const auto delta = std::chrono::milliseconds(16);
+			UpdateContext context{delta, delta};
+			const auto begin = Clock::now();
+			system.updateState(context);
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			EXPECT_EQ(system.statistics().activeBodies, 0u);
+			EXPECT_EQ(system.statistics().penetrationCorrections, static_cast<std::size_t>(count));
+			EXPECT_EQ(system.statistics().penetrationPairs, 0u);
+			for (std::size_t i = 0; i < bodies.size(); ++i)
+			{
+				EXPECT_NEAR(bodies[i]->transform().position().x, i % 2 == 0 ? -0.5f : 0.5f, 1e-4f);
+			}
+			std::cout << "[Physics penetration benchmark] pairs=" << count << " ms=" << elapsed << '\n';
+		}
+	}
 }

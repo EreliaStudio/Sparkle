@@ -302,4 +302,33 @@ namespace
 		EXPECT_NEAR(child.transform().position(ReferenceFrame::World).x, -0.75, 1e-3);
 		EXPECT_EQ(physics.velocity(), Vector3{});
 	}
+
+	TEST(PhysicsMotionGoldenTest, StationaryPenetrationCorrection)
+	{
+		Scene scene;
+		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
+		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
+		a.addComponent<PhysicsComponent3D>();
+		b.addComponent<PhysicsComponent3D>();
+		a.getComponent<ColorMesh3DRenderer>()->setColor({0.05f, 0.4f, 1});
+		b.getComponent<ColorMesh3DRenderer>()->setColor({0.12f, 0.84f, 0.24f});
+		scene.record("StationaryPenetrationCorrection");
+		EXPECT_NEAR(a.transform().position().x, -0.5f, 1e-4f);
+		EXPECT_NEAR(b.transform().position().x, 0.5f, 1e-4f);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PenetrationChainCorrection)
+	{
+		Scene scene;
+		scene.sphere({-1, 0, 0}, 0.5f);
+		auto &a = scene.sphere({-0.4f, 0, 0}, 0.5f);
+		auto &b = scene.sphere({0.7f, 0, 0}, 0.5f);
+		a.addComponent<PhysicsComponent3D>();
+		b.addComponent<PhysicsComponent3D>();
+		a.getComponent<ColorMesh3DRenderer>()->setColor({0.05f, 0.4f, 1});
+		b.getComponent<ColorMesh3DRenderer>()->setColor({0.05f, 0.4f, 1});
+		scene.record("PenetrationChainCorrection");
+		EXPECT_NEAR(a.transform().position().x, 0, 2e-4f);
+		EXPECT_NEAR(b.transform().position().x, 1, 2e-4f);
+	}
 }
