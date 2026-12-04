@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 
 #include "collision/box_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -11,6 +12,7 @@
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
 #include "engine/transform3d.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -144,6 +146,40 @@ namespace
 		EXPECT_EQ(bar.transform().position(), Vector3{});
 	}
 
+	TEST(PhysicsMotionIntegrationTest, SimultaneousRotationApproximationStopsOnNextTick)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D a("first bar"), b("second bar");
+		auto &ca = a.addComponent<BoxCollider>();
+		auto &cb = b.addComponent<BoxCollider>();
+		ca.setSize({0.2f, 2, 0.2f});
+		cb.setSize({0.2f, 2, 0.2f});
+		a.transform().place({-0.8f, 0, 0});
+		b.transform().place({0.8f, 0, 0});
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		pa.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		pb.setAngularVelocity({0, 0, -std::numbers::pi_v<float> / 2});
+		engine.addEntity(&a);
+		engine.addEntity(&b);
+		ASSERT_NO_THROW(step(engine));
+		EXPECT_NEAR(a.transform().eulerRotation().z, 90, 1e-4);
+		EXPECT_NEAR(b.transform().eulerRotation().z, -90, 1e-4);
+		const auto overlap = spk::services(&engine)->shapeCast->cast(ca, {});
+		ASSERT_EQ(overlap.hits.size(), 1u);
+		EXPECT_EQ(overlap.hits.front().participant.collider, &cb);
+		EXPECT_EQ(overlap.hits.front().geometry.status, ShapeCasting::Status::InitialOverlap);
+		step(engine);
+		EXPECT_EQ(pa.angularVelocity(), Vector3{});
+		EXPECT_EQ(pb.angularVelocity(), Vector3{});
+		pa.setVelocity({-1, 0, 0});
+		pb.setVelocity({1, 0, 0});
+		step(engine);
+		EXPECT_NEAR(a.transform().position().x, -1.8, 1e-4);
+		EXPECT_NEAR(b.transform().position().x, 1.8, 1e-4);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, InitialOverlapAllowsSeparationAndTangent)
 	{
 		EngineHeadless engine;
@@ -216,6 +252,25 @@ namespace
 		EXPECT_NEAR(end.x, start.x + 2, 1e-4);
 		EXPECT_NEAR(end.y, start.y, 1e-4);
 		EXPECT_NEAR(std::abs(body.transform().rotation(ReferenceFrame::World).dot(Quaternion::fromEuler({0, 0, 180}))), 1, 1e-5);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, TranslationUnderNonuniformParent)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D parent("parent"), body("body", &parent);
+		parent.transform().rescale({2, 3, 4});
+		body.transform().place({1, 1, 1});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({2, 3, 4});
+		engine.addEntity(&parent);
+		step(engine);
+		EXPECT_EQ(body.transform().position(ReferenceFrame::World), Vector3(4, 6, 8));
+		EXPECT_EQ(body.transform().position(), Vector3(2, 2, 2));
+		physics.setAngularVelocity({0, 0, 1});
+		const auto before = body.transform().modelMatrix();
+		EXPECT_THROW(step(engine), std::logic_error);
+		EXPECT_EQ(body.transform().modelMatrix(), before);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, PassiveChildColliderStopsMovingParent)
