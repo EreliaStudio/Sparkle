@@ -84,6 +84,8 @@ namespace
 		ASSERT_TRUE(reverseReport.unresolved.empty());
 		ASSERT_EQ(forwardReport.hits.size(), 1u);
 		ASSERT_EQ(reverseReport.hits.size(), 1u);
+		EXPECT_EQ(forwardReport.hits.front().moving.collider, &sphere);
+		EXPECT_EQ(reverseReport.hits.front().moving.collider, &wall);
 		EXPECT_EQ(forwardReport.hits.front().participant.collider, &wall);
 		EXPECT_EQ(reverseReport.hits.front().participant.collider, &sphere);
 		const auto &forward = forwardReport.hits.front().geometry;
@@ -103,11 +105,15 @@ namespace
 		const auto initial = service->cast(other, {});
 		ASSERT_TRUE(initial.unresolved.empty());
 		ASSERT_EQ(initial.hits.size(), 1u);
+		EXPECT_EQ(initial.hits.front().moving.collider, &other);
+		EXPECT_EQ(initial.hits.front().participant.collider, &wall);
 		EXPECT_EQ(initial.hits.front().geometry.status, Status::InitialContact);
 		second.transform().place({-5, 0, 0});
 		const auto meshReport = service->cast(other, {10, 0, 0});
 		ASSERT_TRUE(meshReport.unresolved.empty());
 		ASSERT_EQ(meshReport.hits.size(), 1u);
+		EXPECT_EQ(meshReport.hits.front().moving.collider, &other);
+		EXPECT_EQ(meshReport.hits.front().participant.collider, &wall);
 		const auto &meshHit = meshReport.hits.front().geometry;
 		ASSERT_EQ(meshHit.status, Status::Impact);
 		EXPECT_NEAR(meshHit.time, 0.5, 1e-9);
@@ -192,6 +198,7 @@ namespace
 		const auto report = service->cast(moving, {4, 0, 0});
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
+		EXPECT_EQ(report.hits.front().moving.collider, &moving);
 		EXPECT_EQ(report.hits.front().participant.collider, &obstacle);
 		const auto &hit = report.hits.front().geometry;
 		ASSERT_EQ(hit.status, Status::Impact);
@@ -272,6 +279,8 @@ namespace
 		ASSERT_TRUE(reverseReport.unresolved.empty());
 		ASSERT_EQ(forwardReport.hits.size(), 1u);
 		ASSERT_EQ(reverseReport.hits.size(), 1u);
+		EXPECT_EQ(forwardReport.hits.front().moving.collider, &moving);
+		EXPECT_EQ(reverseReport.hits.front().moving.collider, &obstacle);
 		EXPECT_EQ(forwardReport.hits.front().participant.collider, &obstacle);
 		EXPECT_EQ(reverseReport.hits.front().participant.collider, &moving);
 		const auto &forward = forwardReport.hits.front().geometry;

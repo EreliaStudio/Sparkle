@@ -361,7 +361,8 @@ TEST(RaycastGoldenTest, LiveTargetTransformAndActivation)
 	{
 		SCOPED_TRACE(frame);
 		const int phase = step(frame);
-		target.transform().place({0.125f * phase, 0, 0});
+		// Sample both sides of the box boundary without relying on a grazing hit.
+		target.transform().place({0.12f * phase, 0, 0});
 		if (phase == 2 || phase == 3)
 		{
 			target.deactivate();
@@ -372,6 +373,7 @@ TEST(RaycastGoldenTest, LiveTargetTransformAndActivation)
 		}
 		const auto hits = scene.cast(spk::Geometry::Ray({0, 0, 5}, {0, 0, -1}, 10));
 		const bool expected = phase <= 4 && phase != 2 && phase != 3;
+		EXPECT_EQ(target.isEffectivelyActive(), phase != 2 && phase != 3);
 		ASSERT_EQ(hits.size(), expected ? 1u : 0u);
 		if (expected)
 		{

@@ -108,7 +108,7 @@ namespace
 				hits += result.hits.size();
 			}
 			EXPECT_EQ(hits, static_cast<std::size_t>(queries / 2));
-			std::cout << "[Shape cast filtered] leaves=" << count << '\n';
+			std::cout << "[Shape cast filtered] targets=" << count << '\n';
 			reportDistribution(std::move(latencies), "filtered sparse");
 		}
 	}
@@ -167,7 +167,7 @@ TEST(ShapeCastBenchmark, TriangleMeshScaling)
 			EXPECT_NEAR(hit.hits[0].geometry.distance, 4.9, 1e-5);
 		}
 		const double query = micros(queryStart) / 200;
-		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " query_us=" << query << '\n';
+		std::cout << "[Shape cast mesh] triangles=" << triangles << " mesh_us=" << build << " preparation_us=" << prepare << " edit_and_query_us=" << query << " edit_and_query_ms=" << query / 1000 << '\n';
 #ifdef NDEBUG
 		EXPECT_LT(query, 1500);
 #endif
@@ -233,7 +233,7 @@ TEST(ShapeCastBenchmark, MeshMeshScaling)
 		}
 		const double query = micros(start) / 200;
 		const auto geometryBytes = target.vertices().size() * sizeof(spk::Vector3) + target.indices().size() * sizeof(target.indices()[0]);
-		std::cout << "[Shape cast mesh pair] triangles=" << count << " query_us=" << query << " geometry_payload_bytes=" << geometryBytes << '\n';
+		std::cout << "[Shape cast mesh pair] triangles=" << count << " edit_and_query_us=" << query << " edit_and_query_ms=" << query / 1000 << " geometry_payload_bytes=" << geometryBytes << '\n';
 #ifdef NDEBUG
 		EXPECT_LT(query, 2000);
 #endif

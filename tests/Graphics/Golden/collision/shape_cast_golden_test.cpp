@@ -225,10 +225,18 @@ namespace
 
 		void checkSeparatedSource(const Vector3 &position)
 		{
+			ASSERT_NE(_probe, nullptr);
+			const auto *collider = _probe->getComponent<BoxCollider>();
+			ASSERT_NE(collider, nullptr);
 			const auto original = _probe->transform().position();
+			const auto service = spk::services(&_engine)->shapeCast;
 			_probe->transform().place(position);
-			EXPECT_EQ(spk::services(&_engine)->shapeCast->any(*_probe->getComponent<BoxCollider>(), {}), ShapeCastAnyResult::Miss);
+			EXPECT_EQ(service->any(*collider, {}), ShapeCastAnyResult::Miss);
 			_probe->transform().place(original);
+			const auto restored = service->cast(*collider, {});
+			EXPECT_TRUE(restored.unresolved.empty());
+			ASSERT_EQ(restored.hits.size(), 1u);
+			EXPECT_EQ(restored.hits.front().geometry.status, ShapeCasting::Status::InitialOverlap);
 		}
 
 		void articulated()
@@ -240,6 +248,8 @@ namespace
 			auto &arm = root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
 			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
 			_model = std::make_unique<ColorMeshModel3D>(builder.build());
+			_model->synchronize();
+			EXPECT_EQ(_model->graphicsCount(), 2u);
 			_articulatedEntity = std::make_unique<Entity3D>("articulated obstacle");
 			auto &collider = _articulatedEntity->addComponent<Model3DCollider>();
 			collider.bind(_model.get());

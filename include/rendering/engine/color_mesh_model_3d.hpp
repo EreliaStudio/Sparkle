@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <utility>
 
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
