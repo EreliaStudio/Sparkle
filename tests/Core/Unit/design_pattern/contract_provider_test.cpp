@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <future>
 #include <stdexcept>
 #include <string>
@@ -123,6 +124,24 @@ TEST(ContractProviderTest, ProviderDestructionInvalidatesOutstandingContracts)
 
 	EXPECT_FALSE(contract.isValid());
 	EXPECT_NO_THROW(contract.resign());
+}
+
+TEST(ContractProviderTest, ProviderDestructionDuringDispatchInvalidatesRemainingCallbacks)
+{
+	auto provider = std::make_unique<spk::ContractProvider<>>();
+	int firstCalls = 0, laterCalls = 0;
+	auto first = provider->subscribe([&]() {
+		++firstCalls;
+		provider.reset();
+	});
+	auto later = provider->subscribe([&]() {
+		++laterCalls;
+	});
+	provider->triggerAll();
+	EXPECT_EQ(firstCalls, 1);
+	EXPECT_EQ(laterCalls, 0);
+	EXPECT_FALSE(first.isValid());
+	EXPECT_FALSE(later.isValid());
 }
 
 TEST(ContractProviderTest, ExplicitInvalidationInvalidatesAllContractsAndEmptiesProvider)

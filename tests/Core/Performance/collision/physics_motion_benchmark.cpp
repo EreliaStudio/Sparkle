@@ -390,9 +390,9 @@ namespace
 				}
 				EXPECT_LE(residual, 1.01e-4);
 				if (sample >= WarmupSamples)
-			{
-				samples.push_back({elapsed, stats, residual});
-			}
+				{
+					samples.push_back({elapsed, stats, residual});
+				}
 			}
 			reportPenetration("cascading-chain-full-engine", count, samples);
 		}

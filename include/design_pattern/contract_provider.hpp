@@ -229,6 +229,10 @@ namespace spk
 					pendingContinuesOnFailure = continueOnFailure;
 					return;
 				}
+				if (registrations.empty())
+				{
+					return;
+				}
 				dispatching = true;
 				try
 				{
@@ -312,8 +316,10 @@ namespace spk
 			std::exception_ptr dispatch(stored_arguments_type &arguments, bool continueOnFailure)
 			{
 				std::exception_ptr failure;
-				const std::vector<std::shared_ptr<Registration>> selected = registrations;
-				for (const std::shared_ptr<Registration> &registration : selected)
+				// The recursive lock is held and dispatching is true. Every
+				// mutation of the registration vector is deferred until this
+				// pass ends, so a separate allocating snapshot is unnecessary.
+				for (const std::shared_ptr<Registration> &registration : registrations)
 				{
 					if (registration->active)
 					{

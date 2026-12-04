@@ -301,13 +301,16 @@ namespace spk
 			return false;
 		}
 		const Point normal = *hit.normal;
-		if (!(std::abs(normal.x) == 1 || std::abs(normal.y) == 1 || std::abs(normal.z) == 1))
+		const auto alongAxis = [](double axis, double perpendicularA, double perpendicularB) {
+			return std::abs(axis) == 1 && perpendicularA == 0 && perpendicularB == 0;
+		};
+		if (!alongAxis(normal.x, normal.y, normal.z) && !alongAxis(normal.y, normal.x, normal.z) && !alongAxis(normal.z, normal.x, normal.y))
 		{
 			return false;
 		}
 		const auto simple = [](const Collider &collider) {
 			const auto *owner = collider.owner();
-			return typeid(collider) == typeid(SphereCollider) && owner != nullptr && parentTransform(*owner) == nullptr && owner->children().empty() && owner->transform().scale() == Vector3{1, 1, 1};
+			return typeid(collider) == typeid(SphereCollider) && owner != nullptr && parentTransform(*owner) == nullptr && owner->children().empty() && owner->transform().scale() == Vector3{1, 1, 1} && owner->transform().rotation() == Quaternion::identity();
 		};
 		if (!simple(a) || !simple(b))
 		{
