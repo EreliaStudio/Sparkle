@@ -17,7 +17,7 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 
-		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
+		constexpr std::array<RGB, 6> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}, RGB{0.12f, 0.84f, 0.24f}};
 
 		Vector3 renderPoint(const Point &point)
 		{
@@ -115,16 +115,17 @@ namespace spk
 		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
-		// Draw the requested pose first, so an identical initial pose stays blue.
-		if (!result.hit())
-		{
-			const std::size_t destination = result.status == ShapeCasting::Status::Miss ? 0u : 4u;
-			outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
-		}
+		// Keep the requested pose visible even when the path is obstructed.
+		outline(builders[0], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
 		outline(builders[1], mesh, transform, {});
+		if (!result.hit() && result.status != ShapeCasting::Status::Miss)
+		{
+			outline(builders[4], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
+		}
 		if (result.hit())
 		{
-			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
+			const std::size_t resolved = result.status == ShapeCasting::Status::InitialOverlap ? 2u : 5u;
+			outline(builders[resolved], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
 			if (result.witness && result.normal)
 			{
 				const Point origin = result.witness->obstacle;

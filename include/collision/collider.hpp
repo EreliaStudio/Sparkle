@@ -9,6 +9,7 @@
 #include <tuple>
 #include <vector>
 
+#include "collision/channel.hpp"
 #include "collision/collision_geometry.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
@@ -23,26 +24,6 @@ namespace spk
 	class RaycastService;
 	class ShapeCastService;
 
-	// IDs and names are snapshots, valid even after an element is detached.
-	// Collider pointers are borrowed for the duration of a callback only;
-	// a destroyed participant has a null collider pointer.
-	struct CollisionParticipant
-	{
-		const Collider *collider = nullptr;
-		std::uint64_t colliderId = 0;
-		std::uint64_t elementId = 0;
-		std::string elementName;
-		std::size_t geometryIndex = 0;
-	};
-
-	struct AABBHit
-	{
-		CollisionParticipant self;
-		CollisionParticipant other;
-	};
-
-	// Intersection only; manifold, normal and penetration are not yet computed.
-	using CollisionHit = AABBHit;
 
 	class Collider : public Component3D,
 					 public Geometry::BVH::Leaf
@@ -52,9 +33,8 @@ namespace spk
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
 
-		using ContactProvider = ContractProvider<const AABBHit &>;
-		using ContactContract = ContactProvider::Contract;
-		using ContactCallback = ContactProvider::callback_type;
+		using ContactContract = Collision::Channel::Contract;
+		using ContactCallback = Collision::Channel::Callback;
 
 		class ElementContacts
 		{
@@ -69,10 +49,18 @@ namespace spk
 			{
 			}
 
-			[[nodiscard]] ContactContract subscribeToAABBEnter(ContactCallback callback);
-			[[nodiscard]] ContactContract subscribeToAABBExit(ContactCallback callback);
-			[[nodiscard]] ContactContract subscribeToCollisionEnter(ContactCallback callback);
-			[[nodiscard]] ContactContract subscribeToCollisionExit(ContactCallback callback);
+			[[nodiscard]] Collision::Channel::Selection OnAABBIntersect()
+			{
+				return {_collider.OnAABBIntersect(), _elementId};
+			}
+			[[nodiscard]] Collision::Channel::Selection OnContact()
+			{
+				return {_collider.OnContact(), _elementId};
+			}
+			[[nodiscard]] Collision::Channel::Selection OnPenetration()
+			{
+				return {_collider.OnPenetration(), _elementId};
+			}
 		};
 
 	protected:
@@ -99,14 +87,23 @@ namespace spk
 		{
 			AABBEnter,
 			AABBExit,
-			CollisionEnter,
-			CollisionExit
+			ContactEnter,
+			ContactExit,
+			PenetrationEnter,
+			PenetrationExit
+		};
+		enum class Classification
+		{
+			None,
+			Contact,
+			Penetration,
+			Unclassified
 		};
 		struct Contact
 		{
 			AABBHit hit;
 			std::weak_ptr<int> otherLifetime;
-			bool exact = false;
+			Classification classification = Classification::None;
 		};
 		using ContactKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::size_t>;
 		using Contacts = std::map<ContactKey, Contact>;
@@ -116,7 +113,7 @@ namespace spk
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
 		Geometry::BVH::Filter _contactFilter;
-		ContactProvider _aabbEnter, _aabbExit, _collisionEnter, _collisionExit;
+		Collision::Channel _aabbChannel, _contactChannel, _penetrationChannel;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
 		std::vector<ActivableTrait::ActivationContract> _ancestorActivation;
@@ -182,9 +179,20 @@ namespace spk
 		void setContactFilter(Geometry::BVH::Filter filter);
 		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
 		[[nodiscard]] std::size_t collisionContactCount() const noexcept;
-		[[nodiscard]] ContactContract subscribeToAABBEnter(ContactCallback callback);
-		[[nodiscard]] ContactContract subscribeToAABBExit(ContactCallback callback);
-		[[nodiscard]] ContactContract subscribeToCollisionEnter(ContactCallback callback);
-		[[nodiscard]] ContactContract subscribeToCollisionExit(ContactCallback callback);
+		[[nodiscard]] std::size_t contactCount() const noexcept;
+		[[nodiscard]] std::size_t penetrationCount() const noexcept;
+		[[nodiscard]] std::size_t unclassifiedCollisionCount() const noexcept;
+		[[nodiscard]] Collision::Channel &OnAABBIntersect() noexcept
+		{
+			return _aabbChannel;
+		}
+		[[nodiscard]] Collision::Channel &OnContact() noexcept
+		{
+			return _contactChannel;
+		}
+		[[nodiscard]] Collision::Channel &OnPenetration() noexcept
+		{
+			return _penetrationChannel;
+		}
 	};
 }

@@ -106,7 +106,7 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 	int exited = 0;
 	int exact = 0;
 	int unrelated = 0;
-	auto enter = a.element("hand").subscribeToAABBEnter([&](const spk::AABBHit &hit) {
+	auto enter = a.element("hand").OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &hit) {
 		EXPECT_EQ(hit.self.elementName, "hand");
 		EXPECT_EQ(hit.other.elementName, "hand");
 		EXPECT_EQ(hit.other.collider, &b);
@@ -114,13 +114,13 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 		EXPECT_EQ(b.aabbContactCount(), 1u);
 		++entered;
 	});
-	auto exit = a.element("hand").subscribeToAABBExit([&](const spk::AABBHit &) {
+	auto exit = a.element("hand").OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
 		++exited;
 	});
-	auto collision = a.element("hand").subscribeToCollisionEnter([&](const spk::CollisionHit &) {
+	auto collision = a.element("hand").OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
 		++exact;
 	});
-	auto torso = a.element("torso").subscribeToAABBEnter([&](const spk::AABBHit &) {
+	auto torso = a.element("torso").OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &) {
 		++unrelated;
 	});
 	spk::EngineHeadless engine;

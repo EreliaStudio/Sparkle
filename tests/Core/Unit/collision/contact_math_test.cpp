@@ -99,6 +99,8 @@ namespace
 		std::size_t broadExit = 0;
 		std::size_t exactEnter = 0;
 		std::size_t exactExit = 0;
+		std::size_t penetrationEnter = 0;
+		std::size_t penetrationExit = 0;
 		bool operator==(const Events &) const = default;
 	};
 
@@ -111,10 +113,12 @@ namespace
 				++counter;
 			};
 		};
-		contracts.push_back(self.subscribeToAABBEnter(callback(events.broadEnter)));
-		contracts.push_back(self.subscribeToAABBExit(callback(events.broadExit)));
-		contracts.push_back(self.subscribeToCollisionEnter(callback(events.exactEnter)));
-		contracts.push_back(self.subscribeToCollisionExit(callback(events.exactExit)));
+		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, callback(events.broadEnter)));
+		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, callback(events.broadExit)));
+		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Entry, callback(events.exactEnter)));
+		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Exit, callback(events.exactExit)));
+		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Entry, callback(events.penetrationEnter)));
+		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Exit, callback(events.penetrationExit)));
 	}
 
 	void exercise(const Primitive &first, const Primitive &second, const std::vector<Vector3> &offsets)
@@ -133,24 +137,37 @@ namespace
 		engine.addEntity(&right);
 		bool previousBroad = false;
 		bool previousExact = false;
+		bool previousPenetration = false;
 		for (const auto &offset : offsets)
 		{
 			SCOPED_TRACE(::testing::Message() << "pair=" << static_cast<int>(first.kind) << "," << static_cast<int>(second.kind) << " offset=" << offset.x << "," << offset.y << "," << offset.z);
 			const bool broad = expectedBroad(first, second, offset);
 			const bool exact = expectedContact(first, second, offset);
+			const double radius = static_cast<double>(first.radius) + second.radius;
+			const bool penetration = exact && (radius > 0 ? gapSquared(first, second, offset) < radius * radius : (
+				std::abs(offset.x) < first.coreHalfExtent.x + second.coreHalfExtent.x &&
+				std::abs(offset.y) < first.coreHalfExtent.y + second.coreHalfExtent.y &&
+				std::abs(offset.z) < first.coreHalfExtent.z + second.coreHalfExtent.z));
+			const bool touching = exact && !penetration;
 			expected.broadEnter += broad && !previousBroad;
 			expected.broadExit += !broad && previousBroad;
-			expected.exactEnter += exact && !previousExact;
-			expected.exactExit += !exact && previousExact;
+			expected.exactEnter += touching && !previousExact;
+			expected.exactExit += !touching && previousExact;
+			expected.penetrationEnter += penetration && !previousPenetration;
+			expected.penetrationExit += !penetration && previousPenetration;
 			right.transform().place(offset);
 			EXPECT_EQ(a.aabbContactCount(), static_cast<std::size_t>(broad));
 			EXPECT_EQ(b.aabbContactCount(), static_cast<std::size_t>(broad));
 			EXPECT_EQ(a.collisionContactCount(), static_cast<std::size_t>(exact));
 			EXPECT_EQ(b.collisionContactCount(), static_cast<std::size_t>(exact));
+			EXPECT_EQ(a.contactCount(), static_cast<std::size_t>(touching));
+			EXPECT_EQ(a.penetrationCount(), static_cast<std::size_t>(penetration));
+			EXPECT_EQ(a.unclassifiedCollisionCount(), 0u);
 			EXPECT_EQ(actualA, expected);
 			EXPECT_EQ(actualB, expected);
 			previousBroad = broad;
-			previousExact = exact;
+			previousExact = touching;
+			previousPenetration = penetration;
 		}
 	}
 }

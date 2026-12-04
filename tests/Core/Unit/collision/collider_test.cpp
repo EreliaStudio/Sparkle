@@ -957,11 +957,11 @@ TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)
 	auto &b = right.addComponent<WorldCollider>();
 	int enters = 0;
 	int exits = 0;
-	auto enter = a.subscribeToAABBEnter([&](const spk::AABBHit &hit) {
+	auto enter = a.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &hit) {
 		EXPECT_EQ(hit.other.collider, &b);
 		++enters;
 	});
-	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+	auto exit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
 		++exits;
 	});
 	engine.addEntity(&left);
@@ -1014,10 +1014,10 @@ TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
 				++counter;
 			};
 		};
-		contracts.push_back(self.subscribeToAABBEnter(callback(events.broadEnter)));
-		contracts.push_back(self.subscribeToAABBExit(callback(events.broadExit)));
-		contracts.push_back(self.subscribeToCollisionEnter(callback(events.exactEnter)));
-		contracts.push_back(self.subscribeToCollisionExit(callback(events.exactExit)));
+		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, callback(events.broadEnter)));
+		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, callback(events.broadExit)));
+		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Entry, callback(events.exactEnter)));
+		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Exit, callback(events.exactExit)));
 	};
 	subscribe(a, b, leftEvents);
 	subscribe(b, a, rightEvents);
@@ -1063,18 +1063,18 @@ TEST(ColliderTest, CallbackMovementQueuesReciprocalExitWithoutRecursion)
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	std::vector<int> events;
-	auto moving = b.subscribeToAABBEnter([&](const spk::AABBHit &) {
+	auto moving = b.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &) {
 		EXPECT_EQ(a.aabbContactCount(), 1u);
 		events.push_back(1);
 		right.transform().place({3, 0, 0});
 	});
-	auto stationary = a.subscribeToAABBEnter([&](const spk::AABBHit &) {
+	auto stationary = a.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &) {
 		events.push_back(2);
 	});
-	auto movingExit = b.subscribeToAABBExit([&](const spk::AABBHit &) {
+	auto movingExit = b.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
 		events.push_back(3);
 	});
-	auto stationaryExit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+	auto stationaryExit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
 		events.push_back(4);
 	});
 	right.transform().place({0.5f, 0, 0});
@@ -1096,7 +1096,7 @@ TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
 	engine.addEntity(&parent);
 	EXPECT_EQ(a.aabbContactCount(), 1u);
 	int exits = 0;
-	auto exit = a.subscribeToAABBExit([&](const spk::AABBHit &) {
+	auto exit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
 		++exits;
 	});
 	parent.deactivate();
@@ -1107,4 +1107,51 @@ TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
 	right.reset();
 	EXPECT_EQ(exits, 2);
 	EXPECT_EQ(a.aabbContactCount(), 0u);
+}
+
+TEST(ColliderTest, CollisionChannelsDistinguishContactAndPenetration)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left"), right("right");
+	auto &a = left.addComponent<spk::SphereCollider>();
+	auto &b = right.addComponent<spk::SphereCollider>();
+	right.transform().place({3, 0, 0});
+	using Status = spk::Collision::Status;
+	std::vector<int> events;
+	auto broadEntry = a.OnAABBIntersect().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
+		events.push_back(1);
+	});
+	auto broadExit = a.OnAABBIntersect().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+		events.push_back(-1);
+	});
+	auto contactEntry = a.OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
+		events.push_back(2);
+	});
+	auto contactExit = a.OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+		events.push_back(-2);
+	});
+	auto penetrationEntry = a.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+		ASSERT_TRUE(hit.normal && hit.penetrationDepth);
+		EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-7);
+		EXPECT_NEAR(hit.normal->x, -1, 1e-7);
+		events.push_back(3);
+	});
+	auto penetrationExit = a.OnPenetration().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+		events.push_back(-3);
+	});
+	auto reciprocal = b.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+		ASSERT_TRUE(hit.normal);
+		EXPECT_NEAR(hit.normal->x, 1, 1e-7);
+	});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	right.transform().place({1, 0, 0});
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(a.penetrationCount(), 0u);
+	right.transform().place({0.75f, 0, 0});
+	EXPECT_EQ(a.contactCount(), 0u);
+	EXPECT_EQ(a.penetrationCount(), 1u);
+	right.transform().place({1, 0, 0});
+	right.transform().place({3, 0, 0});
+	EXPECT_EQ(events, (std::vector<int>{1, 2, -2, 3, -3, 2, -2, -1}));
 }

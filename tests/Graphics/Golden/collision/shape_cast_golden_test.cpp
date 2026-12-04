@@ -827,8 +827,9 @@ namespace
 			request.rotation = motion.rotation * ShapeCasting::Point{fraction, fraction, fraction};
 			const auto angle = request.rotation.length();
 			const auto requestedRotation = angle == 0 ? Quaternion::identity() : Quaternion::fromAxisAngle(Vector3(request.rotation), static_cast<float>(angle * 180 / std::numbers::pi_v<double>));
-			// The pivot is fixed in world space; the gizmo follows the requested
-			// rotation, regardless of the first contact returned by the cast.
+			// The requested gizmo follows the translation and rotation, independently
+			// of the first contact returned by the cast.
+			gizmoEntity.transform().place(Vector3(request.pivot + request.translation));
 			gizmoEntity.transform().setRotation(requestedRotation);
 			const auto report = query(collider, request);
 			if (step == 12)
@@ -850,7 +851,7 @@ namespace
 				}
 			}
 			EXPECT_EQ(body.transform().modelMatrix(), initial);
-			EXPECT_EQ(gizmoEntity.transform().position(), Vector3(motion.pivot));
+			EXPECT_EQ(gizmoEntity.transform().position(), Vector3(request.pivot + request.translation));
 			EXPECT_NEAR(std::abs(gizmoEntity.transform().rotation().dot(requestedRotation)), 1.0f, 1e-5f);
 			frames.push_back(capture());
 		}
@@ -973,4 +974,26 @@ TEST(ShapeCastGoldenTest, CombinedCapsuleClearance)
 {
 	Scene scene(false);
 	scene.capsuleMotion("CombinedCapsuleClearance", {1.8f, 0, 1.5f}, {.translation = {0, 0, 2.25}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
+}
+
+TEST(ShapeCastGoldenTest, FixedSourceProgressiveTranslation)
+{
+	Scene scene;
+	scene.box({}, {1, 1, 1});
+	const CollisionGeometry::Box box{};
+	const Vector3 start{-4, 0, 0};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < FrameCount; ++frame)
+	{
+		const int step = sweepStep(frame);
+		const double distance = 0.5 * step;
+		const auto report = scene.cast(box, start, {distance, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), distance >= 3);
+		if (!report.hits.empty())
+		{
+			EXPECT_NEAR(report.hits.front().geometry.time, 3 / distance, 1e-6);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("FixedSourceProgressiveTranslation", frames);
 }

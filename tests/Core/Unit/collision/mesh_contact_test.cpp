@@ -80,11 +80,11 @@ TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 		engine.addEntity(&left);
 		engine.addEntity(&right);
 		int enters = 0, exits = 0;
-		auto enter = a.subscribeToCollisionEnter([&](const spk::CollisionHit &hit) {
+		auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
 			EXPECT_EQ(hit.other.collider, &b);
 			++enters;
 		});
-		auto exit = a.subscribeToCollisionExit([&](const spk::CollisionHit &) {
+		auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
 			++exits;
 		});
 		right.transform().place({1, 1, 0});
@@ -122,7 +122,7 @@ TEST(MeshContactTest, ModelElementAcceptsGeometryMeshDirectly)
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	int entered = 0;
-	auto enter = a.element("surface").subscribeToCollisionEnter([&](const spk::CollisionHit &hit) {
+	auto enter = a.element("surface").OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.self.elementName, "surface");
 		EXPECT_EQ(hit.self.geometryIndex, 0u);
 		++entered;
