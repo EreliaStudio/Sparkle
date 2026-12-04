@@ -1,7 +1,7 @@
 #include "mesh_contact.hpp"
 
+#include "collision/constants.hpp"
 #include "convex_contact.hpp"
-#include "engine/constants.hpp"
 #include "geometry/mesh_bvh.hpp"
 #include "primitive_bounds.hpp"
 #include "shape_cast_algorithm.hpp"
@@ -125,7 +125,7 @@ namespace spk::MeshContact
 			{
 				scale = (std::max)({scale, (a[i] - a[(i + 1) % 3]).length(), (b[i] - b[(i + 1) % 3]).length()});
 			}
-			const double tolerance = EngineConstants::TriangleIntersectionRelativeTolerance * scale;
+			const double tolerance = ::spk::Collision::Constants::TriangleIntersectionRelativeTolerance * scale;
 			for (std::size_t i = 0; i < 3; ++i)
 			{
 				if (segmentTriangleSquared(a[i], a[(i + 1) % 3], b) <= tolerance * tolerance ||
@@ -143,7 +143,7 @@ namespace spk::MeshContact
 			const auto separated = [&](const D &axis) {
 				const double a = triangle[0].dot(axis), b = triangle[1].dot(axis), c = triangle[2].dot(axis);
 				const double radius = half.x * std::abs(axis.x) + half.y * std::abs(axis.y) + half.z * std::abs(axis.z);
-				const double tolerance = EngineConstants::TriangleBoxRelativeTolerance * (std::max)({std::abs(a), std::abs(b), std::abs(c), radius});
+				const double tolerance = ::spk::Collision::Constants::TriangleBoxRelativeTolerance * (std::max)({std::abs(a), std::abs(b), std::abs(c), radius});
 				return (std::min)({a, b, c}) > radius + tolerance || (std::max)({a, b, c}) < -radius - tolerance;
 			};
 			for (const auto &axis : axes)
@@ -170,7 +170,7 @@ namespace spk::MeshContact
 			const D yz = y.cross(z), zx = z.cross(x), xy = x.cross(y);
 			const double determinant = x.dot(yz);
 			// A collapsed or ill-conditioned primitive uses its affine support instead of an inverse.
-			if (std::abs(determinant) <= EngineConstants::AffineDeterminantRelativeTolerance * x.length() * y.length() * z.length())
+			if (std::abs(determinant) <= ::spk::Collision::Constants::AffineDeterminantRelativeTolerance * x.length() * y.length() * z.length())
 			{
 				return ConvexContact::intersects([&](const D &direction) {
 					const auto p = std::max_element(triangle.begin(), triangle.end(), [&](const D &a, const D &b) {
@@ -203,7 +203,7 @@ namespace spk::MeshContact
 						return segmentTriangleSquared({0, -shape.halfSegmentLength, 0}, {0, shape.halfSegmentLength, 0}, local);
 					}
 				}();
-				const double tolerance = EngineConstants::TrianglePrimitiveRelativeTolerance * (std::max)(radius * radius, distance);
+				const double tolerance = ::spk::Collision::Constants::TrianglePrimitiveRelativeTolerance * (std::max)(radius * radius, distance);
 				return distance <= radius * radius + tolerance;
 			}
 		}
@@ -1175,7 +1175,7 @@ namespace spk::ShapeCasting
 			Witness minimum = sample(1);
 			if (derivative(minimum) > 0)
 			{
-				for (int i = 0; i < EngineConstants::CapsuleTriangleBisectionMaxIterations; ++i)
+				for (int i = 0; i < ::spk::Collision::Constants::CapsuleTriangleBisectionMaxIterations; ++i)
 				{
 					const double mid = lo + (hi - lo) * 0.5;
 					if (mid == lo || mid == hi)
@@ -1210,7 +1210,7 @@ namespace spk::ShapeCasting
 			}
 			const double radius = minimumDistance <= sphere->radius ? sphere->radius : toleranceRadius;
 			lo = 0;
-			for (int i = 0; i < EngineConstants::CapsuleTriangleBisectionMaxIterations; ++i)
+			for (int i = 0; i < ::spk::Collision::Constants::CapsuleTriangleBisectionMaxIterations; ++i)
 			{
 				const double mid = lo + (hi - lo) * 0.5;
 				if (mid == lo || mid == hi)

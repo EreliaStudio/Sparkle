@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "collision/constants.hpp"
 #include "collision/shape_cast.hpp"
 #include "design_pattern/contract_provider.hpp"
 

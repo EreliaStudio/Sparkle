@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "container/named_mask.hpp"
-#include "engine/constants.hpp"
+#include "geometry/constants.hpp"
 #include "geometry/axis_aligned_box.hpp"
 #include "geometry/ray.hpp"
 
@@ -111,7 +111,7 @@ namespace spk::Geometry
 		class BranchPack
 		{
 		private:
-			static constexpr std::size_t Capacity = EngineConstants::BVHBranchPackCapacity;
+			static constexpr std::size_t Capacity = ::spk::Geometry::Constants::BVHBranchPackCapacity;
 			std::array<Branch, Capacity> _branchContainer;
 			std::array<Branch *, Capacity> _availableBranchContainer;
 			std::size_t _availableCount = Capacity;
@@ -178,7 +178,7 @@ namespace spk::Geometry
 		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
 		{
 			_validateBounds(bounds);
-			constexpr std::size_t traversalStackCapacity = EngineConstants::BVHTraversalStackCapacity;
+			constexpr std::size_t traversalStackCapacity = ::spk::Geometry::Constants::BVHTraversalStackCapacity;
 			const Object *current = _root;
 			if (current == nullptr)
 			{

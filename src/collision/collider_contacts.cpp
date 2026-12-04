@@ -1,5 +1,7 @@
 #include "collision/collider.hpp"
 
+#include "collision/constants.hpp"
+
 #include <algorithm>
 #include <deque>
 #include <exception>
@@ -237,7 +239,7 @@ namespace spk
 							{
 								contact.hit.normal = result.normal;
 								contact.hit.penetrationDepth = result.penetrationDepth;
-								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > EngineHeadless::Constants::CollisionContactTolerance ? Classification::Penetration : Classification::Contact;
+								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::CollisionContactTolerance ? Classification::Penetration : Classification::Contact;
 							}
 							else
 							{
