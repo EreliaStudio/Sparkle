@@ -278,6 +278,10 @@ namespace spk
 	{
 		_statistics.initialPenetrationPairs = _penetrations.size();
 		std::vector<PenetrationKey> pairs;
+		// Only simple fixed-obstacle constraints are eligible for cycle detection.
+		// Dynamic pairs and hierarchies retain the full iterative solver.
+		using CorrectionState = std::tuple<PenetrationKey, Vector3, Vector3, Point, Point>;
+		std::vector<CorrectionState> pass, previous, older;
 		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
 		{
 			++_statistics.penetrationIterations;
@@ -285,10 +289,13 @@ namespace spk
 			// Transform publication emits Entry/Exit synchronously. Iterate
 			// a snapshot of keys and look up fresh contact geometry each time.
 			pairs.assign(_penetrations.begin(), _penetrations.end());
+			pass.clear();
+			bool cycleEligible = iteration != 0;
 			for (const auto &key : pairs)
 			{
 				if (!_penetrations.contains(key))
 				{
+					cycleEligible = false;
 					continue;
 				}
 				++_statistics.penetrationPairVisits;
@@ -297,6 +304,7 @@ namespace spk
 				const auto second = _watches.find(secondId);
 				if (first == _watches.end() || second == _watches.end() || first->second.lifetime.expired() || second->second.lifetime.expired())
 				{
+					cycleEligible = false;
 					_penetrations.erase(key);
 					continue;
 				}
@@ -305,6 +313,7 @@ namespace spk
 				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
 				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Penetration || current->second.otherLifetime.expired())
 				{
+					cycleEligible = false;
 					_penetrations.erase(key);
 					continue;
 				}
@@ -312,12 +321,24 @@ namespace spk
 				auto *bodyB = _physicalBody(b);
 				if (bodyA == bodyB)
 				{
+					cycleEligible = false;
 					continue;
 				}
 				const auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
 				if (!correction)
 				{
+					cycleEligible = false;
 					continue;
+				}
+				if (cycleEligible)
+				{
+					const auto *ownerA = a.owner();
+					const auto *ownerB = b.owner();
+					cycleEligible = (bodyA == nullptr || bodyB == nullptr) && ownerA != nullptr && ownerB != nullptr && ownerA->parent() == nullptr && ownerB->parent() == nullptr && ownerA->children().empty() && ownerB->children().empty();
+					if (cycleEligible)
+					{
+						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction->self, correction->other);
+					}
 				}
 				const std::weak_ptr<int> lifetimeB = bodyB == nullptr ? std::weak_ptr<int>{} : bodyB->_lifetime;
 				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction->self);
@@ -335,6 +356,23 @@ namespace spk
 			{
 				break;
 			}
+			if (!cycleEligible || pass.size() != pairs.size())
+			{
+				previous.clear();
+				older.clear();
+				continue;
+			}
+			const std::size_t period = pass == previous ? 1 : (pass == older ? 2 : 0);
+			const auto remaining = Physics::Constants::MaxPenetrationIterations - iteration - 1;
+			// Skip only whole repeated cycles, retaining the final phase of the
+			// bounded solver. Unresolved pairs remain tracked for the next tick.
+			if (period != 0 && remaining != 0 && remaining % period == 0)
+			{
+				_statistics.penetrationCyclePeriod = period;
+				break;
+			}
+			older.swap(previous);
+			previous.swap(pass);
 		}
 		_statistics.penetrationPairs = _penetrations.size();
 	}

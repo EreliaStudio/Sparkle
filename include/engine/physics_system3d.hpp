@@ -29,6 +29,7 @@ namespace spk
 			std::size_t penetrationPairVisits = 0;
 			std::size_t penetrationIterations = 0;
 			std::size_t penetrationCorrections = 0;
+			std::size_t penetrationCyclePeriod = 0;
 		};
 
 	private:

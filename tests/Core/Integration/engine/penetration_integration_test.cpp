@@ -134,7 +134,12 @@ namespace
 		sphere(engine, b, {}, true);
 		sphere(engine, c, {0.75f, 0, 0});
 		step(engine);
-		EXPECT_EQ(system.statistics().penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+		EXPECT_LE(system.statistics().penetrationIterations, 5u);
+		EXPECT_EQ(system.statistics().penetrationCyclePeriod, 2u);
+		EXPECT_GT(system.statistics().penetrationPairs, 0u);
+		const auto position = b.transform().position();
+		step(engine);
+		EXPECT_EQ(b.transform().position(), position);
 		EXPECT_GT(system.statistics().penetrationPairs, 0u);
 	}
 

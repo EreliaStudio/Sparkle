@@ -163,7 +163,7 @@ namespace
 	void reportPenetration(const char *scenario, int count, const std::vector<PenetrationSample> &samples)
 	{
 		std::vector<double> times;
-		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0;
+		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0, cyclePeriod = 0;
 		double residual = 0;
 		for (const auto &sample : samples)
 		{
@@ -173,6 +173,7 @@ namespace
 			visits += sample.statistics.penetrationPairVisits;
 			corrections += sample.statistics.penetrationCorrections;
 			remaining = (std::max)(remaining, sample.statistics.penetrationPairs);
+			cyclePeriod = (std::max)(cyclePeriod, sample.statistics.penetrationCyclePeriod);
 			residual = (std::max)(residual, sample.residualDepth);
 		}
 		std::sort(times.begin(), times.end());
@@ -184,7 +185,7 @@ namespace
 				  << " max_iterations=" << maxIterations
 				  << " mean_pair_visits=" << static_cast<double>(visits) / times.size()
 				  << " mean_corrections=" << static_cast<double>(corrections) / times.size()
-				  << " max_remaining_pairs=" << remaining << " max_residual_depth=" << residual << '\n';
+				  << " max_remaining_pairs=" << remaining << " cycle_period=" << cyclePeriod << " max_residual_depth=" << residual << '\n';
 	}
 
 	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable)
@@ -330,7 +331,7 @@ namespace
 		}
 	}
 
-	TEST(PhysicsMotionBenchmark, ImpossibleConstraintsHitIterationBudget)
+	TEST(PhysicsMotionBenchmark, ImpossibleConstraintsDetectCycle)
 	{
 		EngineHeadless engine;
 		auto &system = engine.addSystem<PhysicsSystem3D>();
@@ -357,7 +358,8 @@ namespace
 			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
 			const auto stats = system.statistics();
 			EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count * 2));
-			EXPECT_EQ(stats.penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+			EXPECT_LE(stats.penetrationIterations, 5u);
+			EXPECT_EQ(stats.penetrationCyclePeriod, 2u);
 			EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
 			EXPECT_GE(stats.penetrationPairs, static_cast<std::size_t>(count));
 			double residual = 0;
