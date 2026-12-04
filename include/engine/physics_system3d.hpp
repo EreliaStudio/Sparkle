@@ -1,0 +1,70 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <tuple>
+#include <unordered_map>
+
+#include "collision/channel.hpp"
+#include "engine/component3d.hpp"
+#include "engine/system.hpp"
+
+namespace spk
+{
+	class Collider;
+	class PhysicsComponent3D;
+
+	class PhysicsSystem3D final : public System
+	{
+	public:
+		struct Statistics
+		{
+			std::size_t activeBodies = 0;
+			std::size_t casts = 0;
+			std::size_t iterations = 0;
+			std::size_t initialPenetrationPairs = 0;
+			std::size_t penetrationPairs = 0;
+			std::size_t penetrationPairVisits = 0;
+			std::size_t penetrationIterations = 0;
+			std::size_t penetrationCorrections = 0;
+		};
+
+	private:
+		using ColliderRegistry = Registry<Component3D, EngineHeadless *>;
+		using PenetrationKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::uint64_t, std::size_t>;
+
+		struct Watch
+		{
+			Collider *collider;
+			std::weak_ptr<int> lifetime;
+			Collision::Channel::Contract entry;
+			Collision::Channel::Contract exit;
+		};
+
+		Statistics _statistics;
+		struct MotionState;
+		std::unordered_map<std::uint64_t, Watch> _watches;
+		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
+		std::set<PenetrationKey> _penetrations;
+		ColliderRegistry::OnEditionContract _addition;
+		ColliderRegistry::OnEditionContract _removal;
+
+		void _watch(Component3D *component);
+		void _unwatch(const Component3D *component);
+		void _track(const CollisionHit &hit, Collision::Status status);
+		void _advanceMotion(double dt);
+		void _solvePenetrations();
+		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
+		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
+
+	protected:
+		void _updateState(UpdateContext &context) override;
+
+	public:
+		PhysicsSystem3D();
+		void attach(EngineHeadless *engine) override;
+		[[nodiscard]] const Statistics &statistics() const noexcept;
+	};
+}

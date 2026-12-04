@@ -296,6 +296,18 @@ namespace spk
 		return rotation(referenceFrame).toEuler();
 	}
 
+	void Transform3D::setPose(const Vector3 &position, const Quaternion &rotation)
+	{
+		const auto normalized = rotation.normalized();
+		if (_position == position && _rotation == normalized)
+		{
+			return;
+		}
+		_position = position;
+		_rotation = normalized;
+		_notifyEdition();
+	}
+
 	void Transform3D::place(const Vector3 &position)
 	{
 		if (_position.x == position.x && _position.y == position.y && _position.z == position.z)
