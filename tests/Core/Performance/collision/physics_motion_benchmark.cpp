@@ -21,6 +21,15 @@ namespace
 	using namespace spk;
 	using Clock = std::chrono::steady_clock;
 
+	constexpr int WarmupSamples = 3;
+	constexpr int MotionSamples = 20;
+
+	double percentile95(const std::vector<double> &sortedSamples)
+	{
+		const auto index = static_cast<std::size_t>(std::ceil(0.95 * sortedSamples.size())) - 1;
+		return sortedSamples[index];
+	}
+
 	void measure(int count, int active)
 	{
 		EngineHeadless engine;
@@ -42,12 +51,17 @@ namespace
 		}
 		std::vector<double> samples;
 		const auto delta = std::chrono::milliseconds(16);
-		for (int i = 0; i < 20; ++i)
+		samples.reserve(MotionSamples);
+		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
 		{
 			UpdateContext context{delta * (i + 1), delta};
 			const auto begin = Clock::now();
 			physics.updateState(context);
-			samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - begin).count());
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			if (i >= WarmupSamples)
+			{
+				samples.push_back(elapsed);
+			}
 			EXPECT_EQ(physics.statistics().activeBodies, static_cast<std::size_t>(active));
 			EXPECT_EQ(physics.statistics().casts, 0u);
 			EXPECT_EQ(physics.statistics().penetrationIterations, 0u);
@@ -57,9 +71,9 @@ namespace
 		std::sort(samples.begin(), samples.end());
 		std::cout << "[Physics motion benchmark] bodies=" << count << " active=" << active
 				  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
-				  << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100]
+				  << " p95_ms=" << percentile95(samples)
 				  << " max_ms=" << samples.back() << '\n';
-		UpdateContext context{delta * 21, delta};
+		UpdateContext context{delta * (WarmupSamples + MotionSamples + 1), delta};
 		const auto begin = Clock::now();
 		engine.updateState(context);
 		std::cout << "[Physics motion benchmark] bodies=" << count << " active=" << active
@@ -80,6 +94,7 @@ namespace
 		{
 			measure(count, count / 100);
 		}
+		measure(100000, 100);
 	}
 
 	TEST(PhysicsMotionBenchmark, AllMoving)
@@ -135,7 +150,7 @@ namespace
 			}
 		}
 		std::sort(samples.begin(), samples.end());
-		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100] << " max_ms=" << samples.back() << '\n';
+		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 	}
 
 	struct PenetrationSample
