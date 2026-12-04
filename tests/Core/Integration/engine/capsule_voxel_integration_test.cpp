@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "collision/capsule_collider.hpp"
@@ -23,7 +25,7 @@ namespace
 		CapsuleCollider &collider = player.addComponent<CapsuleCollider>();
 		PhysicsComponent3D &physics = player.addComponent<PhysicsComponent3D>();
 
-		CapsuleScene(Layout layout, Vector3 start, bool secondChunk = false)
+		CapsuleScene(Layout layout, Vector3 start, bool secondChunk = false, float radius = 0.35f, float halfSegmentLength = 0.6f)
 		{
 			terrain.add({0, 0, 0}, layout);
 			if (secondChunk)
@@ -31,8 +33,8 @@ namespace
 				terrain.add({1, 0, 0}, layout);
 			}
 			terrain.attach<TCollider>(engine);
-			collider.setRadius(0.35f);
-			collider.setHalfSegmentLength(0.6f);
+			collider.setRadius(radius);
+			collider.setHalfSegmentLength(halfSegmentLength);
 			player.transform().place(start);
 			engine.addEntity(&player);
 		}
@@ -130,6 +132,87 @@ namespace
 			EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 			EXPECT_GT(scene.system.statistics().casts, 0u);
 		}
+	}
+
+	template <typename TCollider>
+	void exerciseMotionCase(const MotionCase &test)
+	{
+		SCOPED_TRACE(test.name);
+		CapsuleScene<TCollider> scene(test.layout, test.start, test.adjacentChunk, test.radius, test.halfSegmentLength);
+		scene.physics.setVelocity(test.velocity);
+		const auto delta = std::chrono::milliseconds(50);
+		for (int i = 0; i < 41; ++i)
+		{
+			UpdateContext context{delta * (i + 1), delta};
+			scene.engine.updateState(context);
+			EXPECT_EQ(scene.collider.penetrationCount(), 0u);
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				const float low = (std::min)(test.start.data[axis], test.expectedPosition.data[axis]);
+				const float high = (std::max)(test.start.data[axis], test.expectedPosition.data[axis]);
+				EXPECT_GE(scene.player.transform().position().data[axis], low - 1e-3f);
+				EXPECT_LE(scene.player.transform().position().data[axis], high + 1e-3f);
+			}
+		}
+		for (std::size_t axis = 0; axis < 3; ++axis)
+		{
+			EXPECT_NEAR(scene.player.transform().position().data[axis], test.expectedPosition.data[axis], 1e-3f);
+			EXPECT_NEAR(scene.physics.velocity().data[axis], test.expectedVelocity.data[axis], 1e-4f);
+		}
+	}
+
+	template <typename TCollider>
+	void variedCapsuleDimensionsAndSpeed()
+	{
+		for (const float radius : {0.15f, 0.35f, 0.6f})
+		{
+			for (const float half : {0.0f, 0.3f, 0.45f})
+			{
+				for (const float speed : {4.0f, 20.0f, 100.0f})
+				{
+					for (const float tangent : {-1.25f, 1.25f})
+					{
+						SCOPED_TRACE(::testing::Message() << radius << " " << half << " " << speed << " " << tangent);
+						CapsuleScene<TCollider> scene(Layout::Wall, {1.5f, 2.1f, 3.5f}, false, radius, half);
+						scene.physics.setVelocity({speed, 0, tangent});
+						scene.tick();
+						const float boundary = 6 - radius;
+						const float destination = 1.5f + speed;
+						EXPECT_NEAR(scene.player.transform().position().x, (std::min)(boundary, destination), 1e-3f);
+						EXPECT_NEAR(scene.player.transform().position().z, 3.5f + tangent, 1e-3f);
+						EXPECT_NEAR(scene.physics.velocity().x, destination >= boundary ? 0 : speed, 1e-4f);
+						EXPECT_NEAR(scene.physics.velocity().z, tangent, 1e-4f);
+						EXPECT_EQ(scene.collider.penetrationCount(), 0u);
+					}
+				}
+			}
+		}
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, ExtendedFixedTickMotion)
+	{
+		for (const auto &test : motionCases)
+		{
+			exerciseMotionCase<MeshCollider>(test);
+		}
+	}
+
+	TEST(ChunkColliderPhysicsIntegrationTest, ExtendedFixedTickMotion)
+	{
+		for (const auto &test : motionCases)
+		{
+			exerciseMotionCase<ChunkCollider>(test);
+		}
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, VariedCapsuleDimensionsAndSpeed)
+	{
+		variedCapsuleDimensionsAndSpeed<MeshCollider>();
+	}
+
+	TEST(ChunkColliderPhysicsIntegrationTest, VariedCapsuleDimensionsAndSpeed)
+	{
+		variedCapsuleDimensionsAndSpeed<ChunkCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, FrontalWallStopsCapsule)

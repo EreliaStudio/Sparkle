@@ -22,8 +22,42 @@ namespace sparkle_test::capsule_terrain
 		Wall,
 		Corridor,
 		Slope,
-		Stair
+		Stair,
+		Opening,
+		OpeningWithBackWall,
+		Ceiling
 	};
+
+	// All coordinates are in chunk space, with the floor surface at y=1.
+	// Physics and golden tests run the same 41 fixed 50 ms updates.
+	struct MotionCase
+	{
+		const char *name;
+		Layout layout;
+		spk::Vector3 start;
+		spk::Vector3 velocity;
+		spk::Vector3 expectedPosition;
+		spk::Vector3 expectedVelocity;
+		float radius = 0.35f;
+		float halfSegmentLength = 0.6f;
+		bool adjacentChunk = false;
+	};
+
+	inline const MotionCase motionCases[] = {
+		{"ReverseWall", Layout::Wall, {7.8f, 2.1f, 3.5f}, {-2, 0, 0}, {7.35f, 2.1f, 3.5f}, {}},
+		{"FloorGlide", Layout::Flat, {1.5f, 1.95f, 2.5f}, {2, 0, 1}, {5.6f, 1.95f, 4.55f}, {2, 0, 1}},
+		{"FallAndSlide", Layout::Flat, {1.5f, 3.5f, 2.5f}, {2, -2, 1}, {5.6f, 1.95f, 4.55f}, {2, 0, 1}},
+		{"SimultaneousFloorAndWall", Layout::Wall, {3.65f, 3.95f, 3.5f}, {2, -2, 0.5f}, {5.65f, 1.95f, 4.525f}, {0, 0, 0.5f}},
+		{"SimultaneousCorner", Layout::Corridor, {3.65f, 2.1f, 4.65f}, {2, 0, 2}, {5.65f, 2.1f, 6.65f}, {}},
+		{"WallGlide", Layout::Wall, {5.65f, 2.1f, 1.75f}, {0, 0, 2}, {5.65f, 2.1f, 5.85f}, {0, 0, 2}},
+		{"WallGlideIntoCorner", Layout::Corridor, {5.65f, 2.1f, 3.5f}, {0, 0, 2}, {5.65f, 2.1f, 6.65f}, {}},
+		{"LeaveWall", Layout::Wall, {5.65f, 2.1f, 3.5f}, {-2, 0, 0}, {1.55f, 2.1f, 3.5f}, {-2, 0, 0}},
+		{"TraverseOpening", Layout::Opening, {1.5f, 2.1f, 3.5f}, {2.5f, 0, 0}, {6.625f, 2.1f, 3.5f}, {2.5f, 0, 0}},
+		{"OpeningThenBackWall", Layout::OpeningWithBackWall, {1.5f, 2.1f, 3.5f}, {2.5f, 0, 0}, {5.65f, 2.1f, 3.5f}, {}},
+		{"OpeningFrameStopsCapsule", Layout::Opening, {1.5f, 2.1f, 2.5f}, {2.5f, 0, 0}, {3.65f, 2.1f, 2.5f}, {}},
+		{"CeilingContact", Layout::Ceiling, {4.5f, 1.6f, 3.5f}, {0, 2, 0}, {4.5f, 2.5f, 3.5f}, {}, 0.25f, 0.25f},
+		{"GlideAcrossChunkSeam", Layout::Flat, {6.5f, 1.95f, 3.5f}, {2, 0, 0}, {10.6f, 1.95f, 3.5f}, {2, 0, 0}, 0.35f, 0.6f, true},
+		{"FastWallImpact", Layout::Wall, {0.5f, 2.1f, 3.5f}, {20, 0, 0}, {5.65f, 2.1f, 3.5f}, {}}};
 
 	inline Registry definitions()
 	{
@@ -62,6 +96,15 @@ namespace sparkle_test::capsule_terrain
 				{
 					volume.set({x, 1, z}, 1);
 					volume.set({x, 2, z}, 1);
+				}
+				if (((layout == Layout::Opening || layout == Layout::OpeningWithBackWall) && x == 4 && (z < 3 || z > 4)) || (layout == Layout::OpeningWithBackWall && x == 6))
+				{
+					volume.set({x, 1, z}, 1);
+					volume.set({x, 2, z}, 1);
+				}
+				if (layout == Layout::Ceiling && x >= 3 && x <= 5 && z >= 2 && z <= 5)
+				{
+					volume.set({x, 3, z}, 1);
 				}
 				if ((layout == Layout::Slope || layout == Layout::Stair) && z >= 2 && z <= 5)
 				{

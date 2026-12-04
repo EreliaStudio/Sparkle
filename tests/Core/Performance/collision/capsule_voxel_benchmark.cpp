@@ -16,12 +16,12 @@
 namespace
 {
 	template <typename TCollider>
-	void capsulesInVoxelChunks(const char *colliderName)
+	void capsulesInVoxelChunks(const char *colliderName, bool oblique = false)
 	{
 		using namespace spk;
 		using namespace sparkle_test::capsule_terrain;
 		using Clock = std::chrono::steady_clock;
-		for (const int count : {1, 16, 64})
+		for (const int count : {1, 16, 64, 100, 500, 1000})
 		{
 			EngineHeadless engine;
 			auto &system = engine.addSystem<PhysicsSystem3D>();
@@ -53,7 +53,7 @@ namespace
 				for (int i = 0; i < count; ++i)
 				{
 					players[i]->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
-					players[i]->getComponent<PhysicsComponent3D>()->setVelocity({20, 0, 0});
+					players[i]->getComponent<PhysicsComponent3D>()->setVelocity({20, 0, oblique ? 10.0f : 0.0f});
 				}
 				UpdateContext context{delta * (sample + 1), delta};
 				const auto start = Clock::now();
@@ -65,14 +65,16 @@ namespace
 					maxCasts = (std::max)(maxCasts, system.statistics().casts);
 					maxIterations = (std::max)(maxIterations, system.statistics().penetrationIterations);
 				}
-				for (const auto &player : players)
+				for (int i = 0; i < count; ++i)
 				{
+					const auto &player = players[i];
 					EXPECT_NEAR(player->transform().position().x, 5.65f, 1e-3f);
+					EXPECT_NEAR(player->transform().position().z, static_cast<float>(8 * i) + 3.5f + (oblique ? 0.16f : 0.0f), 1e-3f);
 					EXPECT_EQ(player->getComponent<CapsuleCollider>()->penetrationCount(), 0u);
 				}
 			}
 			std::sort(samples.begin(), samples.end());
-			std::cout << "[Capsule voxel physics] collider=" << colliderName << " chunks=" << count << " capsules=" << count
+			std::cout << "[Capsule voxel physics] collider=" << colliderName << " motion=" << (oblique ? "oblique" : "frontal") << " chunks=" << count << " capsules=" << count
 					  << " setup_ms=" << setupMs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
 					  << " median_ms=" << (samples[14] + samples[15]) / 2 << " p95_ms=" << samples[28]
 					  << " max_ms=" << samples.back() << " max_casts=" << maxCasts << " max_penetration_iterations=" << maxIterations << '\n';
@@ -88,4 +90,14 @@ TEST(PhysicsMotionBenchmark, CapsulesInVoxelChunks)
 TEST(PhysicsMotionBenchmark, CapsulesInNativeChunkColliderBaseline)
 {
 	capsulesInVoxelChunks<spk::ChunkCollider>("ChunkCollider");
+}
+
+TEST(PhysicsMotionBenchmark, ObliqueCapsulesInVoxelChunks)
+{
+	capsulesInVoxelChunks<spk::MeshCollider>("MeshCollider", true);
+}
+
+TEST(PhysicsMotionBenchmark, ObliqueCapsulesInNativeChunkColliderBaseline)
+{
+	capsulesInVoxelChunks<spk::ChunkCollider>("ChunkCollider", true);
 }

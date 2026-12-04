@@ -1399,8 +1399,9 @@ namespace spk::ShapeCasting
 				}
 				const Point normal = times(offset, 1 / distance);
 				const Point &origin = triangle[0];
-				const double lower = (std::min)((first - origin).dot(normal), (second - origin).dot(normal)) -
-					(std::max)({0.0, (triangle[1] - origin).dot(normal), (triangle[2] - origin).dot(normal)}) - sphere.radius;
+				const double coreSupport = (std::min)((first - origin).dot(normal), (second - origin).dot(normal));
+				const double triangleSupport = (std::max)({0.0, (triangle[1] - origin).dot(normal), (triangle[2] - origin).dot(normal)});
+				const double lower = coreSupport - triangleSupport - sphere.radius;
 				const double safety = ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction;
 				if (lower <= safety)
 				{
