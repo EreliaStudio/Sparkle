@@ -21,7 +21,7 @@ namespace
 		using namespace spk;
 		using namespace sparkle_test::capsule_terrain;
 		using Clock = std::chrono::steady_clock;
-		for (const int count : {1, 16, 64, 100, 500, 1000})
+		for (const int count : {1, 16, 64, 100, 500, 1000, 2000})
 		{
 			EngineHeadless engine;
 			auto &system = engine.addSystem<PhysicsSystem3D>();
