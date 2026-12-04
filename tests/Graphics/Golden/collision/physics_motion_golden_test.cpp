@@ -257,6 +257,19 @@ namespace
 		EXPECT_NEAR(bar.transform().eulerRotation().z, std::acos(0.35 / 1.5) * 180 / std::numbers::pi, 1e-2);
 	}
 
+	TEST(PhysicsMotionGoldenTest, TwoRotatingBars)
+	{
+		Scene scene;
+		auto &a = scene.box({-0.8f, 0, 0}, {0.2f, 2, 0.2f});
+		auto &b = scene.box({0.8f, 0, 0}, {0.2f, 2, 0.2f});
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		pa.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		pb.setAngularVelocity({0, 0, -std::numbers::pi_v<float> / 2});
+		scene.record("TwoRotatingBars");
+		EXPECT_TRUE(pa.angularVelocity() == Vector3{} || pb.angularVelocity() == Vector3{});
+	}
+
 	TEST(PhysicsMotionGoldenTest, InitialOverlapSeparation)
 	{
 		Scene scene;

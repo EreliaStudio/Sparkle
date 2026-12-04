@@ -64,8 +64,8 @@ namespace spk
 			const Point z{matrix[2][0], matrix[2][1], matrix[2][2]};
 			const double squared = x.dot(x);
 			const double tolerance = squared * 1e-5;
-			return squared > 0 && std::abs(y.dot(y) - squared) <= tolerance && std::abs(z.dot(z) - squared) <= tolerance &&
-				std::abs(x.dot(y)) <= tolerance && std::abs(x.dot(z)) <= tolerance && std::abs(y.dot(z)) <= tolerance && x.cross(y).dot(z) > 0;
+			const auto scale = parent.scale(ReferenceFrame::World);
+			return scale.x > 0 && scale.y > 0 && scale.z > 0 && squared > 0 && std::abs(y.dot(y) - squared) <= tolerance && std::abs(z.dot(z) - squared) <= tolerance && std::abs(x.dot(y)) <= tolerance && std::abs(x.dot(z)) <= tolerance && std::abs(y.dot(z)) <= tolerance && x.cross(y).dot(z) > 0;
 		}
 	}
 
