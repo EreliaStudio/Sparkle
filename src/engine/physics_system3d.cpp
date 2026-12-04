@@ -228,10 +228,22 @@ namespace spk
 			const auto local = parent->inverseModelMatrix() * Vector4{world.x, world.y, world.z, 1};
 			return Vector3{local.x, local.y, local.z};
 		};
-		const auto destination = localPosition(*entity, Vector3(Point(entity->transform().position(ReferenceFrame::World)) + displacement));
+		const auto *parent = parentTransform(*entity);
+		auto &transform = entity->transform();
+		const auto world = Vector3(Point(transform.position(parent == nullptr ? ReferenceFrame::Local : ReferenceFrame::World)) + displacement);
+		const auto destination = parent == nullptr ? world : localPosition(*entity, world);
 		if (!std::isfinite(destination.x) || !std::isfinite(destination.y) || !std::isfinite(destination.z) || destination == entity->transform().position())
 		{
 			return false;
+		}
+
+		// A leaf cannot have independent descendants to preserve. Keep the
+		// same synchronous transform and angular-request publication.
+		if (entity->children().empty())
+		{
+			body.setAngularVelocity({});
+			transform.place(destination);
+			return true;
 		}
 
 		struct IndependentChild
@@ -415,7 +427,9 @@ namespace spk
 		auto addState = [&](PhysicsComponent3D &component) {
 			auto *entity = component.owner();
 			auto &transform = entity->transform();
-			states.push_back({&component, component._lifetime, entity, Point(transform.position(ReferenceFrame::World)), transform.rotation(ReferenceFrame::World), Point(component.velocity()), Point(component.angularVelocity()), {}, transformDepth(*entity)});
+			const auto depth = transformDepth(*entity);
+			const auto frame = depth == 0 ? ReferenceFrame::Local : ReferenceFrame::World;
+			states.push_back({&component, component._lifetime, entity, Point(transform.position(frame)), transform.rotation(frame), Point(component.velocity()), Point(component.angularVelocity()), {}, depth});
 			owners.insert(entity);
 		};
 		for (auto *component : found->second)
