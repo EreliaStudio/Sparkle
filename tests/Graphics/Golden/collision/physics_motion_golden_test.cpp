@@ -235,6 +235,8 @@ namespace
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({2, 0, 1});
 		scene.record("CapsuleVoxelCorridor");
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
+		EXPECT_NEAR(capsule.transform().position().z, 0.55f, 1e-3f);
+		EXPECT_NEAR(capsule.getComponent<PhysicsComponent3D>()->velocity().z, 1, 1e-4f);
 		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
 	}
 
