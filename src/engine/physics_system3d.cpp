@@ -277,13 +277,14 @@ namespace spk
 	void PhysicsSystem3D::_solvePenetrations()
 	{
 		_statistics.initialPenetrationPairs = _penetrations.size();
+		std::vector<PenetrationKey> pairs;
 		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
 		{
 			++_statistics.penetrationIterations;
 			bool changed = false;
 			// Transform publication emits Entry/Exit synchronously. Iterate
 			// a snapshot of keys and look up fresh contact geometry each time.
-			const std::vector<PenetrationKey> pairs(_penetrations.begin(), _penetrations.end());
+			pairs.assign(_penetrations.begin(), _penetrations.end());
 			for (const auto &key : pairs)
 			{
 				if (!_penetrations.contains(key))
@@ -367,6 +368,9 @@ namespace spk
 		std::vector<MotionState> states;
 		std::unordered_set<const Entity *> owners;
 		std::unordered_set<const Entity *> moving;
+		states.reserve(found->second.size());
+		owners.reserve(found->second.size());
+		moving.reserve(found->second.size());
 		auto addState = [&](PhysicsComponent3D &component) {
 			auto *entity = component.owner();
 			auto &transform = entity->transform();
@@ -460,12 +464,21 @@ namespace spk
 			bool angular;
 		};
 		constexpr auto Static = (std::numeric_limits<std::size_t>::max)();
+		struct Sweep
+		{
+			std::size_t index;
+			Geometry::AxisAlignedBox bounds;
+		};
+		std::vector<Contact> contacts;
+		std::vector<Sweep> sweeps;
+		std::vector<Collider::ContactShape> targets;
+		sweeps.reserve(states.size());
 		double remaining = dt;
 		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
 			++_statistics.iterations;
 			double earliest = 1;
-			std::vector<Contact> contacts;
+			contacts.clear();
 			auto consider = [&](std::size_t a, std::size_t b, const Collider::ContactShape &source, const Collider::ContactShape &target, const ShapeCasting::Motion &motion) {
 				++_statistics.casts;
 				auto result = source.shape && target.shape ? ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
@@ -496,12 +509,7 @@ namespace spk
 				}
 			};
 
-			struct Sweep
-			{
-				std::size_t index;
-				Geometry::AxisAlignedBox bounds;
-			};
-			std::vector<Sweep> sweeps;
+			sweeps.clear();
 			for (std::size_t i = 0; i < states.size(); ++i)
 			{
 				auto &state = states[i];
@@ -511,10 +519,14 @@ namespace spk
 				}
 				const auto motion = state.motion(remaining);
 				auto bounds = ShapeCasting::motionBounds(state.shapes.front().bounds, motion);
-				for (const auto &source : state.shapes)
+				for (std::size_t shapeIndex = 0; shapeIndex < state.shapes.size(); ++shapeIndex)
 				{
-					const auto swept = ShapeCasting::motionBounds(source.bounds, motion);
-					bounds = bounds.merged(swept);
+					const auto &source = state.shapes[shapeIndex];
+					const auto swept = shapeIndex == 0 ? bounds : ShapeCasting::motionBounds(source.bounds, motion);
+					if (shapeIndex != 0)
+					{
+						bounds = bounds.merged(swept);
+					}
 					if (motion.translation == Point{} && motion.rotation == Point{})
 					{
 						continue;
@@ -524,7 +536,7 @@ namespace spk
 						{
 							return true;
 						}
-						std::vector<Collider::ContactShape> targets;
+						targets.clear();
 						candidate._collectContactShapes(targets);
 						for (const auto &target : targets)
 						{
