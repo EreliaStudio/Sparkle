@@ -1,0 +1,14 @@
+#pragma once
+
+#include <cstddef>
+
+namespace spk::Physics
+{
+	struct Constants
+	{
+		static constexpr double MotionContactTolerance = 1e-8;
+		static constexpr double RigidParentRelativeTolerance = 1e-5;
+		static constexpr std::size_t MaxMotionIterations = 32;
+		static constexpr std::size_t MaxPenetrationIterations = 32;
+	};
+}

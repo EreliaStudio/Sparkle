@@ -146,7 +146,7 @@ namespace
 		EXPECT_EQ(bar.transform().position(), Vector3{});
 	}
 
-	TEST(PhysicsMotionIntegrationTest, SimultaneousRotationApproximationStopsOnNextTick)
+	TEST(PhysicsMotionIntegrationTest, SimultaneousRotationApproximationResolvesPenetrationInSameTick)
 	{
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
@@ -166,18 +166,17 @@ namespace
 		ASSERT_NO_THROW(step(engine));
 		EXPECT_NEAR(a.transform().eulerRotation().z, 90, 1e-4);
 		EXPECT_NEAR(b.transform().eulerRotation().z, -90, 1e-4);
-		const auto overlap = spk::services(&engine)->shapeCast->cast(ca, {});
-		ASSERT_EQ(overlap.hits.size(), 1u);
-		EXPECT_EQ(overlap.hits.front().participant.collider, &cb);
-		EXPECT_EQ(overlap.hits.front().geometry.status, ShapeCasting::Status::InitialOverlap);
-		step(engine);
+		EXPECT_EQ(ca.penetrationCount(), 0u);
+		EXPECT_EQ(cb.penetrationCount(), 0u);
 		EXPECT_EQ(pa.angularVelocity(), Vector3{});
 		EXPECT_EQ(pb.angularVelocity(), Vector3{});
+		const auto beforeA = a.transform().position();
+		const auto beforeB = b.transform().position();
 		pa.setVelocity({-1, 0, 0});
 		pb.setVelocity({1, 0, 0});
 		step(engine);
-		EXPECT_NEAR(a.transform().position().x, -1.8, 1e-4);
-		EXPECT_NEAR(b.transform().position().x, 1.8, 1e-4);
+		EXPECT_NEAR(a.transform().position().x, beforeA.x - 1, 1e-4);
+		EXPECT_NEAR(b.transform().position().x, beforeB.x + 1, 1e-4);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, InitialOverlapAllowsSeparationAndTangent)

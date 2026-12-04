@@ -1,9 +1,11 @@
 #include "engine/physics_system3d.hpp"
 
 #include "collision/collider.hpp"
+#include "collision/penetration_solver.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
+#include "engine/physics_constants.hpp"
 #include "engine/transform3d.hpp"
 
 #include <algorithm>
@@ -37,8 +39,6 @@ namespace spk
 			return Quaternion(static_cast<float>(rotation.x * factor), static_cast<float>(rotation.y * factor), static_cast<float>(rotation.z * factor), static_cast<float>(std::cos(angle / 2)));
 		}
 
-		constexpr double ContactEpsilon = 1e-8;
-
 		const Transform3D *parentTransform(const Entity &entity)
 		{
 			return entity.parent() == nullptr ? nullptr : entity.parent()->getComponent<Transform3D>();
@@ -63,7 +63,7 @@ namespace spk
 			const Point y{matrix[1][0], matrix[1][1], matrix[1][2]};
 			const Point z{matrix[2][0], matrix[2][1], matrix[2][2]};
 			const double squared = x.dot(x);
-			const double tolerance = squared * 1e-5;
+			const double tolerance = squared * Physics::Constants::RigidParentRelativeTolerance;
 			const auto scale = parent.scale(ReferenceFrame::World);
 			return scale.x > 0 && scale.y > 0 && scale.z > 0 && squared > 0 && std::abs(y.dot(y) - squared) <= tolerance && std::abs(z.dot(z) - squared) <= tolerance && std::abs(x.dot(y)) <= tolerance && std::abs(x.dot(z)) <= tolerance && std::abs(y.dot(z)) <= tolerance && x.cross(y).dot(z) > 0;
 		}
@@ -108,6 +108,234 @@ namespace spk
 	{
 	}
 
+	void PhysicsSystem3D::attach(EngineHeadless *next)
+	{
+		if (engine() == next)
+		{
+			return;
+		}
+		_addition.resign();
+		_removal.resign();
+		_penetrations.clear();
+		_watchIds.clear();
+		_watches.clear();
+		System::attach(next);
+		if (next == nullptr)
+		{
+			return;
+		}
+		auto &registry = ColliderRegistry::instance();
+		_addition = registry.subscribeToAddition(next, [this](EngineHeadless *const &, Component3D *component) {
+			_watch(component);
+		});
+		_removal = registry.subscribeToRemoval(next, [this](EngineHeadless *const &, Component3D *component) {
+			_unwatch(component);
+		});
+		for (auto *component : registry.elements(next))
+		{
+			_watch(component);
+		}
+	}
+
+	void PhysicsSystem3D::_watch(Component3D *component)
+	{
+		auto *collider = dynamic_cast<Collider *>(component);
+		if (collider == nullptr || _watchIds.contains(component))
+		{
+			return;
+		}
+		const auto id = collider->_contactId;
+		auto entry = collider->OnPenetration().subscribe(Collision::Status::Entry, [this](const CollisionHit &hit) {
+			_track(hit, Collision::Status::Entry);
+		});
+		auto exit = collider->OnPenetration().subscribe(Collision::Status::Exit, [this](const CollisionHit &hit) {
+			_track(hit, Collision::Status::Exit);
+		});
+		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});
+		_watchIds.emplace(component, id);
+		// Contacts may predate the system or the addition subscription.
+		for (const auto &[key, contact] : collider->_contacts)
+		{
+			if (contact.classification == Collider::Classification::Penetration && !contact.otherLifetime.expired())
+			{
+				_track(contact.hit, Collision::Status::Entry);
+			}
+		}
+	}
+
+	void PhysicsSystem3D::_unwatch(const Component3D *component)
+	{
+		// Registry removal can occur in the Component3D base destructor.
+		// Never downcast or dereference the removed object here.
+		const auto found = _watchIds.find(component);
+		if (found == _watchIds.end())
+		{
+			return;
+		}
+		const auto id = found->second;
+		_watchIds.erase(found);
+		_watches.erase(id);
+		std::erase_if(_penetrations, [id](const PenetrationKey &key) {
+			return std::get<0>(key) == id || std::get<3>(key) == id;
+		});
+	}
+
+	void PhysicsSystem3D::_track(const CollisionHit &hit, Collision::Status status)
+	{
+		const auto &first = hit.self.colliderId < hit.other.colliderId ? hit.self : hit.other;
+		const auto &second = hit.self.colliderId < hit.other.colliderId ? hit.other : hit.self;
+		const PenetrationKey key{first.colliderId, first.elementId, first.geometryIndex, second.colliderId, second.elementId, second.geometryIndex};
+		if (status == Collision::Status::Exit)
+		{
+			_penetrations.erase(key);
+		}
+		else if (_watches.contains(first.colliderId) && _watches.contains(second.colliderId))
+		{
+			_penetrations.insert(key);
+		}
+	}
+
+	PhysicsComponent3D *PhysicsSystem3D::_physicalBody(Collider &collider)
+	{
+		// Passive descendants belong to the nearest active physical ancestor.
+		for (Entity *entity = collider.owner(); entity != nullptr && entity->getComponent<Transform3D>() != nullptr; entity = entity->parent())
+		{
+			auto *physics = entity->getComponent<PhysicsComponent3D>();
+			if (physics != nullptr && physics->isEffectivelyActive())
+			{
+				return physics;
+			}
+		}
+		return nullptr;
+	}
+
+	bool PhysicsSystem3D::_translateBody(PhysicsComponent3D &body, const Point &displacement)
+	{
+		auto *entity = body.owner();
+		if (entity == nullptr || body.context() != engine() || !body.isEffectivelyActive() || displacement == Point{})
+		{
+			return false;
+		}
+		auto localPosition = [](const Entity3D &owner, const Vector3 &world) {
+			const auto *parent = parentTransform(owner);
+			if (parent == nullptr)
+			{
+				return world;
+			}
+			const auto local = parent->inverseModelMatrix() * Vector4{world.x, world.y, world.z, 1};
+			return Vector3{local.x, local.y, local.z};
+		};
+		const auto destination = localPosition(*entity, Vector3(Point(entity->transform().position(ReferenceFrame::World)) + displacement));
+		if (!std::isfinite(destination.x) || !std::isfinite(destination.y) || !std::isfinite(destination.z) || destination == entity->transform().position())
+		{
+			return false;
+		}
+
+		struct IndependentChild
+		{
+			PhysicsComponent3D *component;
+			std::weak_ptr<int> lifetime;
+			Entity3D *entity;
+			Vector3 position;
+		};
+		std::vector<IndependentChild> children;
+		const auto collect = [&](const auto &self, Entity &parent) -> void {
+			for (auto *child : parent.children())
+			{
+				if (child == nullptr || child->getComponent<Transform3D>() == nullptr)
+				{
+					continue;
+				}
+				auto *physics = child->getComponent<PhysicsComponent3D>();
+				if (physics != nullptr && physics->isEffectivelyActive())
+				{
+					auto *owner = physics->owner();
+					(void)parentTransform(*owner)->inverseModelMatrix();
+					children.push_back({physics, physics->_lifetime, owner, owner->transform().position(ReferenceFrame::World)});
+				}
+				else
+				{
+					self(self, *child);
+				}
+			}
+		};
+		collect(collect, *entity);
+		// Stop the angular request that may have caused a residual overlap.
+		// Do not inject a velocity or impulse as part of position correction.
+		body.setAngularVelocity({});
+		entity->transform().place(destination);
+		for (const auto &child : children)
+		{
+			if (!child.lifetime.expired() && child.component->context() == engine() && child.component->owner() == child.entity)
+			{
+				child.entity->transform().place(localPosition(*child.entity, child.position));
+			}
+		}
+		return true;
+	}
+
+	void PhysicsSystem3D::_solvePenetrations()
+	{
+		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
+		{
+			++_statistics.penetrationIterations;
+			bool changed = false;
+			// Transform publication emits Entry/Exit synchronously. Iterate
+			// a snapshot of keys and look up fresh contact geometry each time.
+			const std::vector<PenetrationKey> pairs(_penetrations.begin(), _penetrations.end());
+			for (const auto &key : pairs)
+			{
+				if (!_penetrations.contains(key))
+				{
+					continue;
+				}
+				const auto &[firstId, firstElement, firstGeometry, secondId, secondElement, secondGeometry] = key;
+				const auto first = _watches.find(firstId);
+				const auto second = _watches.find(secondId);
+				if (first == _watches.end() || second == _watches.end() || first->second.lifetime.expired() || second->second.lifetime.expired())
+				{
+					_penetrations.erase(key);
+					continue;
+				}
+				auto &a = *first->second.collider;
+				auto &b = *second->second.collider;
+				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
+				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Penetration || current->second.otherLifetime.expired())
+				{
+					_penetrations.erase(key);
+					continue;
+				}
+				auto *bodyA = _physicalBody(a);
+				auto *bodyB = _physicalBody(b);
+				if (bodyA == bodyB)
+				{
+					continue;
+				}
+				const auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
+				if (!correction)
+				{
+					continue;
+				}
+				const std::weak_ptr<int> lifetimeB = bodyB == nullptr ? std::weak_ptr<int>{} : bodyB->_lifetime;
+				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction->self);
+				if (!lifetimeB.expired())
+				{
+					moved = _translateBody(*bodyB, correction->other) || moved;
+				}
+				if (moved)
+				{
+					++_statistics.penetrationCorrections;
+					changed = true;
+				}
+			}
+			if (!changed)
+			{
+				break;
+			}
+		}
+		_statistics.penetrationPairs = _penetrations.size();
+	}
+
 	const PhysicsSystem3D::Statistics &PhysicsSystem3D::statistics() const noexcept
 	{
 		return _statistics;
@@ -121,6 +349,12 @@ namespace spk
 		{
 			return;
 		}
+		_advanceMotion(dt);
+		_solvePenetrations();
+	}
+
+	void PhysicsSystem3D::_advanceMotion(double dt)
+	{
 		const auto &active = PhysicsComponent3D::_active();
 		const auto found = active.find(engine());
 		if (found == active.end())
@@ -225,7 +459,7 @@ namespace spk
 		};
 		constexpr auto Static = (std::numeric_limits<std::size_t>::max)();
 		double remaining = dt;
-		for (std::size_t iteration = 0; remaining > 0 && iteration < 32; ++iteration)
+		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
 			++_statistics.iterations;
 			double earliest = 1;
@@ -243,17 +477,17 @@ namespace spk
 					result.time = 0;
 					result.normal.reset();
 				}
-				if ((result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap) && motion.rotation == Point{} && result.normal && motion.translation.dot(*result.normal) >= -ContactEpsilon)
+				if ((result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap) && motion.rotation == Point{} && result.normal && motion.translation.dot(*result.normal) >= -Physics::Constants::MotionContactTolerance)
 				{
 					return;
 				}
 				const double time = std::clamp(result.time, 0.0, 1.0);
-				if (time < earliest - ContactEpsilon)
+				if (time < earliest - Physics::Constants::MotionContactTolerance)
 				{
 					earliest = time;
 					contacts.clear();
 				}
-				if (time <= earliest + ContactEpsilon)
+				if (time <= earliest + Physics::Constants::MotionContactTolerance)
 				{
 					earliest = (std::min)(earliest, time);
 					contacts.push_back({a, b, result, motion.rotation != Point{}});
@@ -391,7 +625,7 @@ namespace spk
 				{
 					const auto n = *contact.result.normal;
 					const auto relative = a.velocity - (b == nullptr ? Point{} : b->velocity);
-					if (relative.dot(n) < -ContactEpsilon)
+					if (relative.dot(n) < -Physics::Constants::MotionContactTolerance)
 					{
 						const double towardA = a.velocity.dot(n);
 						if (towardA < 0)
