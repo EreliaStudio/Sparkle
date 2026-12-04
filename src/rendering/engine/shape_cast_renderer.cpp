@@ -109,7 +109,7 @@ namespace spk
 		_bindMotion(shape, transform, motion, result);
 	}
 
-	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, std::vector<LineRenderer3D::Geometry> *requestedGeometry)
 	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
 		(void)ShapeCasting::motionBounds(bounds, motion);
@@ -147,16 +147,25 @@ namespace spk
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
 		{
-			_append(batches, std::move(builders[i]).build(), Colors[i]);
+			auto geometry = std::move(builders[i]).build();
+			if (i == 0 && requestedGeometry != nullptr)
+			{
+				requestedGeometry->push_back({std::move(geometry), Colors[i]});
+			}
+			else
+			{
+				_append(batches, std::move(geometry), Colors[i]);
+			}
 		}
 		_batches = std::move(batches);
 	}
 
-	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, LineRenderer3D *requestedPose)
 	{
 		std::vector<Collider::ContactShape> shapes;
 		collider._collectContactShapes(shapes);
 		std::vector<Batch> batches;
+		std::vector<LineRenderer3D::Geometry> requestedGeometry;
 		bool drewNormal = false;
 		for (const auto &part : shapes)
 		{
@@ -169,12 +178,16 @@ namespace spk
 			{
 				partResult.normal.reset();
 			}
-			_bindMotion(*part.shape, part.transform, motion, partResult);
+			_bindMotion(*part.shape, part.transform, motion, partResult, requestedPose != nullptr ? &requestedGeometry : nullptr);
 			drewNormal = true;
 			for (auto &batch : _batches)
 			{
 				batches.push_back(std::move(batch));
 			}
+		}
+		if (requestedPose != nullptr)
+		{
+			requestedPose->bind(std::move(requestedGeometry), true);
 		}
 		_batches = std::move(batches);
 	}

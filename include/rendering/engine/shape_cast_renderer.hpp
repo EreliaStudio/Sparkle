@@ -17,7 +17,7 @@ namespace spk
 	class ShapeCastRenderer : public LineRenderer3D
 	{
 	private:
-		void _bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
+		void _bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, std::vector<LineRenderer3D::Geometry> *requestedGeometry = nullptr);
 
 	public:
 		explicit ShapeCastRenderer(const std::string &name = "Shape cast renderer");
@@ -28,6 +28,8 @@ namespace spk
 		void bind(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const ShapeCasting::Result &result);
 		// Renders the initial, requested and (when available) first contact poses.
 		void bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
-		void bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result);
+		// Optionally draw the requested pose on a separate entity's line renderer.
+		// The initial and resolved poses stay on this renderer.
+		void bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, LineRenderer3D *requestedPose = nullptr);
 	};
 }
