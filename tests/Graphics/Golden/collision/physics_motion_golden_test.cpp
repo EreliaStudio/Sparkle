@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "collision/box_collider.hpp"
+#include "collision/capsule_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
@@ -111,6 +112,24 @@ namespace
 			return body;
 		}
 
+		Entity3D &capsule(Vector3 position, float radius, float halfSegmentLength)
+		{
+			auto &body = add(position, Primitive3D::capsuleMesh({}, radius, halfSegmentLength));
+			auto &collider = body.addComponent<CapsuleCollider>();
+			collider.setRadius(radius);
+			collider.setHalfSegmentLength(halfSegmentLength);
+			return body;
+		}
+
+		Entity3D &emptyBody(Vector3 position)
+		{
+			auto body = std::make_unique<Entity3D>("physics parent");
+			body->transform().place(position);
+			_engine.addEntity(body.get());
+			_bodies.push_back(std::move(body));
+			return *_bodies.back();
+		}
+
 		void record(const std::string &name)
 		{
 			std::vector<sparkle_test::FramebufferImage> frames;
@@ -202,4 +221,72 @@ namespace
 		scene.record("CombinedMotion");
 	}
 
+	TEST(PhysicsMotionGoldenTest, MovingCapsuleStopsAtWall)
+	{
+		Scene scene;
+		auto &capsule = scene.capsule({-4, 0, 0}, 0.4f, 0.7f);
+		scene.box({}, {0.5f, 5, 1});
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
+		scene.record("MovingCapsuleStopsAtWall");
+		EXPECT_NEAR(capsule.transform().position().x, -0.65f, 1e-3);
+	}
+
+	TEST(PhysicsMotionGoldenTest, StationaryPhysicsBodyRemainsAnObstacle)
+	{
+		Scene scene;
+		auto &moving = scene.sphere({-4, 0, 0}, 0.5f);
+		auto &fixed = scene.sphere({}, 0.5f);
+		fixed.addComponent<PhysicsComponent3D>();
+		moving.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
+		scene.record("StationaryPhysicsBodyRemainsAnObstacle");
+		EXPECT_NEAR(moving.transform().position().x, -1, 1e-3);
+		EXPECT_EQ(fixed.transform().position(), Vector3{});
+	}
+
+	TEST(PhysicsMotionGoldenTest, TwoRotatingBodies)
+	{
+		Scene scene;
+		auto &bar = scene.box({}, {4, 0.2f, 0.2f});
+		auto &sphere = scene.sphere({0, 1.5f, 0}, 0.25f);
+		auto &a = bar.addComponent<PhysicsComponent3D>();
+		auto &b = sphere.addComponent<PhysicsComponent3D>();
+		a.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		b.setAngularVelocity({0, 0, -1});
+		scene.record("TwoRotatingBodies");
+		EXPECT_EQ(a.angularVelocity(), Vector3{});
+		EXPECT_NEAR(bar.transform().eulerRotation().z, std::acos(0.35 / 1.5) * 180 / std::numbers::pi, 1e-2);
+	}
+
+	TEST(PhysicsMotionGoldenTest, InitialOverlapSeparation)
+	{
+		Scene scene;
+		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
+		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		pa.setVelocity({-1, 0, 0});
+		pb.setVelocity({1, 0, 0});
+		pa.setAngularVelocity({0, 0, 1});
+		pb.setAngularVelocity({0, 0, -1});
+		scene.record("InitialOverlapSeparation");
+		EXPECT_LT(a.transform().position().x, -2);
+		EXPECT_GT(b.transform().position().x, 2);
+		EXPECT_EQ(pa.angularVelocity(), Vector3{});
+		EXPECT_EQ(pb.angularVelocity(), Vector3{});
+	}
+
+	TEST(PhysicsMotionGoldenTest, ChildColliderStopsParent)
+	{
+		Scene scene;
+		auto &parent = scene.emptyBody({-4, 0, 0});
+		auto &child = scene.sphere({1, 0, 0}, 0.5f);
+		child.setParent(parent);
+		scene.box({}, {0.5f, 5, 1});
+		auto &physics = parent.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({4, 0, 0});
+		scene.record("ChildColliderStopsParent");
+		EXPECT_NEAR(parent.transform().position().x, -1.75, 1e-3);
+		EXPECT_NEAR(child.transform().position(ReferenceFrame::World).x, -0.75, 1e-3);
+		EXPECT_EQ(physics.velocity(), Vector3{});
+	}
 }

@@ -102,6 +102,190 @@ namespace
 		EXPECT_EQ(pb.velocity(), Vector3(0, 1, 0));
 	}
 
+	TEST(PhysicsMotionIntegrationTest, SimultaneousRotationsWithOverlappingSweepBounds)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D a("first"), b("second");
+		a.addComponent<SphereCollider>().setRadius(0.5f);
+		b.addComponent<SphereCollider>().setRadius(0.5f);
+		a.transform().place({-0.65f, 0, 0});
+		b.transform().place({0.65f, 0, 0});
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		pa.setAngularVelocity({0, 0, 0.4f});
+		pb.setAngularVelocity({0, 0, -0.5f});
+		engine.addEntity(&a);
+		engine.addEntity(&b);
+		ASSERT_NO_THROW(step(engine));
+		EXPECT_NEAR(a.transform().eulerRotation().z, 0.4 * 180 / std::numbers::pi, 1e-4);
+		EXPECT_NEAR(b.transform().eulerRotation().z, -0.5 * 180 / std::numbers::pi, 1e-4);
+		EXPECT_EQ(pa.angularVelocity(), Vector3(0, 0, 0.4f));
+		EXPECT_EQ(pb.angularVelocity(), Vector3(0, 0, -0.5f));
+	}
+
+	TEST(PhysicsMotionIntegrationTest, RotatingBarHitsAnotherRotatingBody)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D bar("bar"), sphere("sphere");
+		bar.addComponent<BoxCollider>().setSize({4, 0.2f, 0.2f});
+		sphere.addComponent<SphereCollider>().setRadius(0.25f);
+		sphere.transform().place({0, 1.5f, 0});
+		auto &pa = bar.addComponent<PhysicsComponent3D>();
+		auto &pb = sphere.addComponent<PhysicsComponent3D>();
+		pa.setAngularVelocity({0, 0, std::numbers::pi_v<float>});
+		pb.setAngularVelocity({0, 0, 0.5f});
+		engine.addEntity(&bar);
+		engine.addEntity(&sphere);
+		ASSERT_NO_THROW(step(engine));
+		EXPECT_NEAR(bar.transform().eulerRotation().z, std::acos(0.35 / 1.5) * 180 / std::numbers::pi, 1e-3);
+		EXPECT_EQ(pa.angularVelocity(), Vector3{});
+		EXPECT_EQ(bar.transform().position(), Vector3{});
+	}
+
+	TEST(PhysicsMotionIntegrationTest, InitialOverlapAllowsSeparationAndTangent)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("overlapping body"), obstacle("obstacle");
+		body.addComponent<SphereCollider>().setRadius(0.5f);
+		obstacle.addComponent<SphereCollider>().setRadius(0.5f);
+		body.transform().place({-0.75f, 0, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		engine.addEntity(&body);
+		engine.addEntity(&obstacle);
+		physics.setVelocity({-1, 1, 0});
+		step(engine);
+		EXPECT_EQ(body.transform().position(), Vector3(-1.75f, 1, 0));
+		EXPECT_EQ(physics.velocity(), Vector3(-1, 1, 0));
+		body.transform().place({-0.75f, 0, 0});
+		physics.setVelocity({1, 1, 0});
+		step(engine);
+		EXPECT_NEAR(body.transform().position().x, -0.75f, 1e-5);
+		EXPECT_NEAR(body.transform().position().y, 1, 1e-5);
+		EXPECT_EQ(physics.velocity(), Vector3(0, 1, 0));
+	}
+
+	TEST(PhysicsMotionIntegrationTest, OverlappingRotatingBodiesCanMoveApart)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D a("a"), b("b"), independent("independent");
+		a.addComponent<SphereCollider>().setRadius(0.5f);
+		b.addComponent<SphereCollider>().setRadius(0.5f);
+		a.transform().place({-0.3f, 0, 0});
+		b.transform().place({0.3f, 0, 0});
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		auto &pc = independent.addComponent<PhysicsComponent3D>();
+		pa.setVelocity({-1, 0, 0});
+		pb.setVelocity({1, 0, 0});
+		pa.setAngularVelocity({0, 0, 1});
+		pb.setAngularVelocity({0, 0, -1});
+		pc.setVelocity({0, 0, 2});
+		engine.addEntity(&a);
+		engine.addEntity(&b);
+		engine.addEntity(&independent);
+		ASSERT_NO_THROW(step(engine));
+		EXPECT_NEAR(a.transform().position().x, -1.3, 1e-5);
+		EXPECT_NEAR(b.transform().position().x, 1.3, 1e-5);
+		EXPECT_EQ(pa.angularVelocity(), Vector3{});
+		EXPECT_EQ(pb.angularVelocity(), Vector3{});
+		EXPECT_EQ(pa.velocity(), Vector3(-1, 0, 0));
+		EXPECT_EQ(pb.velocity(), Vector3(1, 0, 0));
+		EXPECT_EQ(independent.transform().position(), Vector3(0, 0, 2));
+	}
+
+	TEST(PhysicsMotionIntegrationTest, WorldMotionUnderRotatedScaledParent)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D parent("parent"), body("body", &parent);
+		parent.transform().place({3, 0, 0});
+		parent.transform().rescale({2, 2, 2});
+		parent.transform().setEulerRotation({0, 0, 90});
+		body.transform().place({1, 0, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({2, 0, 0});
+		physics.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		engine.addEntity(&parent);
+		const auto start = body.transform().position(ReferenceFrame::World);
+		step(engine);
+		const auto end = body.transform().position(ReferenceFrame::World);
+		EXPECT_NEAR(end.x, start.x + 2, 1e-4);
+		EXPECT_NEAR(end.y, start.y, 1e-4);
+		EXPECT_NEAR(std::abs(body.transform().rotation(ReferenceFrame::World).dot(Quaternion::fromEuler({0, 0, 180}))), 1, 1e-5);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, PassiveChildColliderStopsMovingParent)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D parent("parent"), child("child", &parent), wall("wall");
+		child.transform().place({1, 0, 0});
+		child.addComponent<SphereCollider>().setRadius(0.5f);
+		wall.transform().place({4, 0, 0});
+		wall.addComponent<SphereCollider>().setRadius(0.5f);
+		auto &physics = parent.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({10, 0, 0});
+		engine.addEntity(&parent);
+		engine.addEntity(&wall);
+		step(engine);
+		EXPECT_NEAR(parent.transform().position().x, 2, 1e-4);
+		EXPECT_NEAR(child.transform().position(ReferenceFrame::World).x, 3, 1e-4);
+		EXPECT_EQ(child.transform().position(), Vector3(1, 0, 0));
+		EXPECT_EQ(physics.velocity(), Vector3{});
+	}
+
+	TEST(PhysicsMotionIntegrationTest, NestedPhysicalBodiesKeepIndependentWorldMotion)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D parent("parent"), child("moving child", &parent), stationary("stationary child", &parent);
+		child.transform().place({2, 0, 0});
+		stationary.transform().place({0, 3, 0});
+		auto &pa = parent.addComponent<PhysicsComponent3D>();
+		auto &pb = child.addComponent<PhysicsComponent3D>();
+		stationary.addComponent<PhysicsComponent3D>();
+		pa.setVelocity({1, 0, 0});
+		pa.setAngularVelocity({0, 0, std::numbers::pi_v<float> / 2});
+		pb.setVelocity({0, 1, 0});
+		engine.addEntity(&parent);
+		step(engine);
+		EXPECT_EQ(system.statistics().activeBodies, 2u);
+		const auto moving = child.transform().position(ReferenceFrame::World);
+		const auto fixed = stationary.transform().position(ReferenceFrame::World);
+		EXPECT_NEAR(moving.x, 2, 1e-4);
+		EXPECT_NEAR(moving.y, 1, 1e-4);
+		EXPECT_NEAR(fixed.x, 0, 1e-4);
+		EXPECT_NEAR(fixed.y, 3, 1e-4);
+		EXPECT_NEAR(std::abs(child.transform().rotation(ReferenceFrame::World).dot(Quaternion::identity())), 1, 1e-5);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CornerContactPreservesUnconstrainedAxis)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), wallX("x wall"), wallY("y wall");
+		body.addComponent<SphereCollider>().setRadius(0.5f);
+		body.transform().place({-2, -2, 0});
+		wallX.addComponent<BoxCollider>().setSize({0.5f, 10, 10});
+		wallY.addComponent<BoxCollider>().setSize({10, 0.5f, 10});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({3, 3, 1});
+		engine.addEntity(&body);
+		engine.addEntity(&wallX);
+		engine.addEntity(&wallY);
+		step(engine);
+		EXPECT_NEAR(body.transform().position().x, -0.75, 1e-4);
+		EXPECT_NEAR(body.transform().position().y, -0.75, 1e-4);
+		EXPECT_NEAR(body.transform().position().z, 1, 1e-4);
+		EXPECT_NEAR(physics.velocity().x, 0, 1e-5);
+		EXPECT_NEAR(physics.velocity().y, 0, 1e-5);
+		EXPECT_NEAR(physics.velocity().z, 1, 1e-5);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, PhysicsIsTheDefaultCollisionMode)
 	{
 		PhysicsComponent3D physics;

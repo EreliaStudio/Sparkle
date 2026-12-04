@@ -84,4 +84,49 @@ namespace
 			measure(count, count);
 		}
 	}
+
+	TEST(PhysicsMotionBenchmark, SimultaneousIndependentContacts)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		constexpr int pairs = 200;
+		std::vector<std::unique_ptr<Entity3D>> bodies;
+		bodies.reserve(pairs * 2);
+		for (int i = 0; i < pairs; ++i)
+		{
+			for (int side : {-1, 1})
+			{
+				auto body = std::make_unique<Entity3D>("contact body");
+				body->transform().place({static_cast<float>(side), static_cast<float>(i * 4), 0});
+				body->addComponent<SphereCollider>().setRadius(0.5f);
+				body->addComponent<PhysicsComponent3D>().setVelocity({-2.0f * side, 0, 0});
+				engine.addEntity(body.get());
+				bodies.push_back(std::move(body));
+			}
+		}
+		const auto delta = std::chrono::seconds(1);
+		std::vector<double> samples;
+		for (int sample = 0; sample < 10; ++sample)
+		{
+			for (std::size_t i = 0; i < bodies.size(); ++i)
+			{
+				const float side = i % 2 == 0 ? -1.0f : 1.0f;
+				bodies[i]->transform().place({side, static_cast<float>(i / 2 * 4), 0});
+				bodies[i]->getComponent<PhysicsComponent3D>()->setVelocity({-2 * side, 0, 0});
+			}
+			UpdateContext context{delta * (sample + 1), delta};
+			const auto begin = Clock::now();
+			engine.updateState(context);
+			samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - begin).count());
+			EXPECT_EQ(system.statistics().activeBodies, bodies.size());
+			EXPECT_GE(system.statistics().casts, static_cast<std::size_t>(pairs));
+			for (std::size_t i = 0; i < bodies.size(); ++i)
+			{
+				EXPECT_NEAR(bodies[i]->transform().position().x, i % 2 == 0 ? -0.5 : 0.5, 1e-4);
+				EXPECT_EQ(bodies[i]->getComponent<PhysicsComponent3D>()->velocity(), Vector3{});
+			}
+		}
+		std::sort(samples.begin(), samples.end());
+		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100] << " max_ms=" << samples.back() << '\n';
+	}
 }
