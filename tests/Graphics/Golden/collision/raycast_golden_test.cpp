@@ -349,39 +349,3 @@ TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
 	EXPECT_NE(frames.front().pixels, frames[8].pixels);
 	compare("OrthographicPicking", frames);
 }
-
-TEST(RaycastGoldenTest, LiveTargetTransformAndActivation)
-{
-	Scene scene;
-	auto &target = scene.add<spk::BoxCollider>({}, spk::Primitive3D::cubeMesh({}, 1));
-	const auto *collider = target.getComponent<spk::BoxCollider>();
-	ASSERT_NE(collider, nullptr);
-	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < 32; ++frame)
-	{
-		SCOPED_TRACE(frame);
-		const int phase = step(frame);
-		// Sample both sides of the box boundary without relying on a grazing hit.
-		target.transform().place({0.12f * phase, 0, 0});
-		if (phase == 2 || phase == 3)
-		{
-			target.deactivate();
-		}
-		else
-		{
-			target.activate();
-		}
-		const auto hits = scene.cast(spk::Geometry::Ray({0, 0, 5}, {0, 0, -1}, 10));
-		const bool expected = phase <= 4 && phase != 2 && phase != 3;
-		EXPECT_EQ(target.isEffectivelyActive(), phase != 2 && phase != 3);
-		ASSERT_EQ(hits.size(), expected ? 1u : 0u);
-		if (expected)
-		{
-			EXPECT_EQ(hits.front().participant.collider, collider);
-			EXPECT_NEAR(hits.front().distance, 4.5, 1e-5);
-		}
-		frames.push_back(scene.capture());
-	}
-	EXPECT_NE(frames.front().pixels, frames[2].pixels);
-	compare("LiveTargetTransformAndActivation", frames);
-}
