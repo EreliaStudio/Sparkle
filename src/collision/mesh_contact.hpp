@@ -24,6 +24,11 @@ namespace spk::MeshContact
 
 namespace spk::ShapeCasting
 {
+	// Physics-only translation query. An empty optional means the ordinary
+	// cast must be used. Nonblocking contacts are skipped per triangle,
+	// not per mesh, so later impacts remain visible.
+	[[nodiscard]] std::optional<Result> tryBlockingCapsuleMeshCast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement, double tangentialTolerance);
+
 	// Internal positive-only shortcut for exact similarity spheres. Other
 	// shapes and separated cases retain the general contact path.
 	[[nodiscard]] std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb);

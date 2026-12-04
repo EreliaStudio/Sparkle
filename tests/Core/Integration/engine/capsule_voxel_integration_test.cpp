@@ -62,6 +62,33 @@ namespace
 		scene.tick();
 		EXPECT_NEAR(scene.player.transform().position().x, 5.65f, 1e-3f);
 		EXPECT_NEAR(scene.player.transform().position().z, 4.5f, 1e-3f);
+		EXPECT_NEAR(scene.physics.velocity().x, 0, 1e-4f);
+		EXPECT_NEAR(scene.physics.velocity().z, 2, 1e-4f);
+		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, SlidesAlongExistingWallThenStopsAtAnotherWallInSameMesh)
+	{
+		CapsuleScene scene(Layout::Corridor, {5.65f, 2.1f, 3.5f});
+		scene.physics.setVelocity({0, 0, 2});
+		scene.tick();
+		EXPECT_NEAR(scene.player.transform().position().x, 5.65f, 1e-3f);
+		EXPECT_NEAR(scene.player.transform().position().z, 5.5f, 1e-3f);
+		EXPECT_NEAR(scene.physics.velocity().z, 2, 1e-4f);
+		scene.tick();
+		EXPECT_NEAR(scene.player.transform().position().x, 5.65f, 1e-3f);
+		EXPECT_NEAR(scene.player.transform().position().z, 6.65f, 1e-3f);
+		EXPECT_NEAR(scene.physics.velocity().z, 0, 1e-4f);
+		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, CapsuleCanMoveAwayFromTouchingWall)
+	{
+		CapsuleScene scene(Layout::Wall, {5.65f, 2.1f, 3.5f});
+		scene.physics.setVelocity({-2, 0, 0});
+		scene.tick();
+		EXPECT_NEAR(scene.player.transform().position().x, 3.65f, 1e-3f);
+		EXPECT_NEAR(scene.physics.velocity().x, -2, 1e-4f);
 		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 

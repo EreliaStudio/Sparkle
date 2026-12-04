@@ -1340,8 +1340,67 @@ namespace spk::ShapeCasting
 			return best;
 		}
 
+		// A physics sweep asks for the first blocking triangle, rather than
+		// the first touching triangle. A resting capsule may touch several
+		// coplanar triangles while still moving freely along their plane.
+		Result blockingCapsuleTriangle(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const WorldSphere &sphere, const Point &half, const std::array<Point, 3> &triangle, const Point &displacement, double tangentialTolerance)
+		{
+			using ConvexContact::times;
+			const Point plane = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+			const double magnitude = plane.length();
+			if (magnitude > 0)
+			{
+				const Point unit = times(plane, 1 / magnitude);
+				const double offset = (sphere.center - triangle[0]).dot(unit);
+				const Point normal = offset < 0 ? -unit : unit;
+				const double clearance = std::abs(offset) - std::abs(half.dot(unit)) - sphere.radius;
+				const double advance = normal.dot(displacement);
+				// The whole capsule stays on the same side of the infinite
+				// triangle plane, within the existing contact tolerance. In
+				// particular, crossing a coplanar triangle edge cannot block it.
+				if (clearance >= -ContactTolerance && clearance + advance >= -ContactTolerance && advance >= -tangentialTolerance)
+				{
+					return {};
+				}
+			}
+
+			auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+			if (hit.status == Status::InitialContact || hit.status == Status::NonConvergent)
+			{
+				// Unlike a surface GJK cast at t=0, the exact core/triangle
+				// witness supplies a normal whenever the core is separated.
+				const auto precise = capsuleTriangleFallback(shape, matrix, triangle, displacement);
+				if (precise)
+				{
+					hit = *precise;
+				}
+			}
+			if (hit.status == Status::InitialContact && hit.normal && hit.normal->dot(displacement) >= -tangentialTolerance)
+			{
+				// Distance between translated convex sets is convex in time.
+				// A nonclosing initial witness cannot hide a later entry into
+				// this triangle. Other triangles must still be checked.
+				return {};
+			}
+			if (hit.status == Status::Impact)
+			{
+				const Point center = sphere.center + hit.translation;
+				auto witness = segmentTriangleWitness(center - half, center + half, triangle);
+				const Point offset = witness.moving - witness.obstacle;
+				const double distance = offset.length();
+				if (distance > 0 && distance <= sphere.radius + ContactTolerance)
+				{
+					const Point normal = times(offset, 1 / distance);
+					witness.moving -= times(normal, sphere.radius);
+					hit.normal = normal;
+					hit.witness = witness;
+				}
+			}
+			return hit;
+		}
+
 		template <typename Shape>
-		Result primitiveMesh(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Mesh &mesh, const Matrix4x4 &meshMatrix, const Point &displacement, const Geometry::AxisAlignedBox &swept)
+		Result primitiveMesh(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Mesh &mesh, const Matrix4x4 &meshMatrix, const Point &displacement, const Geometry::AxisAlignedBox &swept, std::optional<double> tangentialTolerance = std::nullopt)
 		{
 			Result best;
 			if (mesh.empty())
@@ -1349,19 +1408,41 @@ namespace spk::ShapeCasting
 				return best;
 			}
 			const auto prepared = MeshContact::prepare(mesh);
+			std::optional<WorldSphere> capsule;
+			Point half{};
+			if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
+			{
+				if (tangentialTolerance)
+				{
+					capsule = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
+					half = ConvexContact::times(Point{matrix[1][0], matrix[1][1], matrix[1][2]}, shape.halfSegmentLength);
+				}
+			}
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &triangle) {
-				auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+				Result hit;
 				if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
 				{
-					if (hit.status == Status::NonConvergent)
+					if (capsule)
 					{
-						const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
-						if (fallback)
+						hit = blockingCapsuleTriangle(shape, matrix, *capsule, half, triangle, displacement, *tangentialTolerance);
+					}
+					else
+					{
+						hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+						if (hit.status == Status::NonConvergent)
 						{
-							hit = *fallback;
+							const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
+							if (fallback)
+							{
+								hit = *fallback;
+							}
 						}
 					}
+				}
+				else
+				{
+					hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
 				}
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
@@ -1377,6 +1458,22 @@ namespace spk::ShapeCasting
 			}
 			return best;
 		}
+	}
+
+	std::optional<Result> tryBlockingCapsuleMeshCast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement, double tangentialTolerance)
+	{
+		const auto *capsule = std::get_if<CollisionGeometry::Capsule>(&moving);
+		const auto *mesh = std::get_if<Geometry::Mesh>(&obstacle);
+		if (capsule == nullptr || mesh == nullptr || !worldSphere(CollisionGeometry::Sphere{capsule->center, capsule->radius}, movingTransform))
+		{
+			return std::nullopt;
+		}
+		const auto swept = sweptBounds(bounds(moving, movingTransform), displacement);
+		if (!swept.overlaps(bounds(obstacle, obstacleTransform)))
+		{
+			return Result{};
+		}
+		return primitiveMesh(*capsule, movingTransform, *mesh, obstacleTransform, displacement, swept, tangentialTolerance);
 	}
 
 	std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb)
