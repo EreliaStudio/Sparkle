@@ -3,13 +3,14 @@
 #include <vector>
 
 #include "collision/shape_cast.hpp"
+#include "engine/constants.hpp"
 #include "convex_contact.hpp"
 
 namespace spk::ShapeCasting
 {
 	namespace Penetration
 	{
-		inline constexpr double Tolerance = 1e-7;
+		inline constexpr double Tolerance = EngineConstants::EpaConvergenceTolerance;
 
 		struct Seed
 		{
@@ -64,7 +65,7 @@ namespace spk::ShapeCasting
 			const double u = (-a).dot(y.cross(z)) / determinant;
 			const double v = x.dot((-a).cross(z)) / determinant;
 			const double w = x.dot(y.cross(-a)) / determinant;
-			return u > 1e-12 && v > 1e-12 && w > 1e-12 && u + v + w < 1 - 1e-12;
+			return u > EngineConstants::EpaBarycentricTolerance && v > EngineConstants::EpaBarycentricTolerance && w > EngineConstants::EpaBarycentricTolerance && u + v + w < 1 - EngineConstants::EpaBarycentricTolerance;
 		}
 
 		template <typename A, typename B>
@@ -73,7 +74,7 @@ namespace spk::ShapeCasting
 			using ConvexContact::times;
 			Result result{.status = Status::NonConvergent};
 			std::vector<Vertex> samples;
-			samples.reserve(64);
+			samples.reserve(EngineConstants::EpaInitialSampleCapacity);
 			const auto support = [&](const Point &direction) {
 				const Witness witness{a(direction), b(-direction)};
 				return Vertex{witness, witness.moving - witness.obstacle};
@@ -155,7 +156,7 @@ namespace spk::ShapeCasting
 				}
 			}
 			std::vector<Vertex> vertices;
-			vertices.reserve(132);
+			vertices.reserve(EngineConstants::EpaInitialVertexCapacity);
 			for (std::size_t i = 0; i < samples.size() && vertices.empty(); ++i)
 			{
 				for (std::size_t j = i + 1; j < samples.size() && vertices.empty(); ++j)
@@ -178,7 +179,7 @@ namespace spk::ShapeCasting
 				return result;
 			}
 			std::vector<Face> faces;
-			faces.reserve(260);
+			faces.reserve(EngineConstants::EpaInitialFaceCapacity);
 			for (const auto &indices : std::array<std::array<std::size_t, 3>, 4>{{{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}})
 			{
 				const auto initial = face(vertices, indices[0], indices[1], indices[2]);
@@ -188,7 +189,7 @@ namespace spk::ShapeCasting
 				}
 				faces.push_back(*initial);
 			}
-			for (int iteration = 0; iteration < 128 && !faces.empty(); ++iteration)
+			for (int iteration = 0; iteration < EngineConstants::EpaMaxIterations && !faces.empty(); ++iteration)
 			{
 				const auto compare = [](const Face &left, const Face &right) {
 					return left.distance < right.distance;

@@ -58,6 +58,7 @@
 #include "engine/component2d.hpp"
 #include "engine/component3d.hpp"
 #include "engine/component_collection.hpp"
+#include "engine/constants.hpp"
 #include "engine/contextualizable_trait.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity.hpp"

@@ -1155,3 +1155,48 @@ TEST(ColliderTest, CollisionChannelsDistinguishContactAndPenetration)
 	right.transform().place({3, 0, 0});
 	EXPECT_EQ(events, (std::vector<int>{1, 2, -2, 3, -3, 2, -2, -1}));
 }
+
+TEST(ColliderTest, CollisionChannelsUseEngineContactTolerance)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left"), right("right");
+	auto &a = left.addComponent<spk::SphereCollider>();
+	auto &b = right.addComponent<spk::SphereCollider>();
+	right.transform().place({3, 0, 0});
+	using Status = spk::Collision::Status;
+	constexpr float tolerance = spk::EngineHeadless::Constants::CollisionContactTolerance;
+	std::vector<int> events;
+	auto contactEntry = a.OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+		ASSERT_TRUE(hit.penetrationDepth);
+		EXPECT_LE(*hit.penetrationDepth, tolerance);
+		events.push_back(1);
+	});
+	auto contactExit = a.OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+		events.push_back(-1);
+	});
+	auto penetrationEntry = a.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+		ASSERT_TRUE(hit.penetrationDepth);
+		EXPECT_GT(*hit.penetrationDepth, tolerance);
+		events.push_back(2);
+	});
+	auto penetrationExit = a.OnPenetration().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+		events.push_back(-2);
+	});
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	right.transform().place({1, 0, 0});
+	right.transform().place({1 - tolerance * 0.5f, 0, 0});
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
+	EXPECT_EQ(a.penetrationCount(), 0u);
+	EXPECT_EQ(events, (std::vector<int>{1}));
+	right.transform().place({1 - tolerance * 2, 0, 0});
+	EXPECT_EQ(a.contactCount(), 0u);
+	EXPECT_EQ(b.contactCount(), 0u);
+	EXPECT_EQ(a.penetrationCount(), 1u);
+	EXPECT_EQ(b.penetrationCount(), 1u);
+	EXPECT_EQ(events, (std::vector<int>{1, -1, 2}));
+	right.transform().place({1 - tolerance * 0.5f, 0, 0});
+	right.transform().place({3, 0, 0});
+	EXPECT_EQ(events, (std::vector<int>{1, -1, 2, -2, 1, -1}));
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "collision/shape_cast.hpp"
+#include "engine/constants.hpp"
 #include "convex_contact.hpp"
 #include "penetration.hpp"
 
@@ -8,8 +9,8 @@ namespace spk::ShapeCasting
 {
 	// Absolute world-unit tolerance. Distance must converge to a tighter
 	// interval before conservative advancement can use its separating plane.
-	inline constexpr double ContactTolerance = 1e-7;
-	inline constexpr double DistanceTolerance = 1e-10;
+	inline constexpr double ContactTolerance = EngineConstants::ShapeCastImpactTolerance;
+	inline constexpr double DistanceTolerance = EngineConstants::GjkDistanceTolerance;
 
 	template <typename A, typename B>
 	Distance convexDistance(const A &a, const B &b, const Point &translation, Penetration::Seed *seed = nullptr)
@@ -27,7 +28,7 @@ namespace spk::ShapeCasting
 		Witness witness = witnesses[0];
 		Point previousNormal{};
 		Distance result;
-		for (int iteration = 0; iteration < 128; ++iteration)
+		for (int iteration = 0; iteration < EngineConstants::GjkDistanceMaxIterations; ++iteration)
 		{
 			const double upper = closest.length();
 			result = {0, upper, witness, previousNormal, false};
@@ -94,7 +95,7 @@ namespace spk::ShapeCasting
 		Result result;
 		double time = 0;
 		std::optional<Point> lastNormal;
-		for (int iteration = 0; iteration < 128; ++iteration)
+		for (int iteration = 0; iteration < EngineConstants::LinearShapeCastMaxIterations; ++iteration)
 		{
 			const auto translation = times(displacement, time);
 			Penetration::Seed seed;
@@ -113,7 +114,7 @@ namespace spk::ShapeCasting
 				result.normal = lastNormal;
 				return result;
 			}
-			if (separation.lower <= ContactTolerance * 0.5)
+			if (separation.lower <= ContactTolerance * EngineConstants::ShapeCastSafetyFraction)
 			{
 				result.status = Status::NonConvergent;
 				return result;
@@ -127,7 +128,7 @@ namespace spk::ShapeCasting
 			}
 			// A supporting plane is a lower bound, unlike the simplex distance.
 			// No point of either convex set can cross it before this time.
-			const double next = time + (separation.lower - ContactTolerance * 0.5) / closing;
+			const double next = time + (separation.lower - ContactTolerance * EngineConstants::ShapeCastSafetyFraction) / closing;
 			if (next > 1)
 			{
 				return result;
