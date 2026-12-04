@@ -24,7 +24,6 @@ namespace spk
 	class RaycastService;
 	class ShapeCastService;
 
-
 	class Collider : public Component3D,
 					 public Geometry::BVH::Leaf
 	{

@@ -144,10 +144,11 @@ namespace
 			const bool broad = expectedBroad(first, second, offset);
 			const bool exact = expectedContact(first, second, offset);
 			const double radius = static_cast<double>(first.radius) + second.radius;
-			const bool penetration = exact && (radius > 0 ? gapSquared(first, second, offset) < radius * radius : (
-				std::abs(offset.x) < first.coreHalfExtent.x + second.coreHalfExtent.x &&
-				std::abs(offset.y) < first.coreHalfExtent.y + second.coreHalfExtent.y &&
-				std::abs(offset.z) < first.coreHalfExtent.z + second.coreHalfExtent.z));
+			const bool overlapX = std::abs(offset.x) < first.coreHalfExtent.x + second.coreHalfExtent.x;
+			const bool overlapY = std::abs(offset.y) < first.coreHalfExtent.y + second.coreHalfExtent.y;
+			const bool overlapZ = std::abs(offset.z) < first.coreHalfExtent.z + second.coreHalfExtent.z;
+			const bool coresOverlap = overlapX && overlapY && overlapZ;
+			const bool penetration = exact && (radius > 0 ? gapSquared(first, second, offset) < radius * radius : coresOverlap);
 			const bool touching = exact && !penetration;
 			expected.broadEnter += broad && !previousBroad;
 			expected.broadExit += !broad && previousBroad;
