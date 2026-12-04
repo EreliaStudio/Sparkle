@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "engine/constants.hpp"
 #include "graphics/color.hpp"
 #include "light/shadow_filter.hpp"
 #include "math/vector3.hpp"
@@ -34,7 +35,7 @@ namespace spk::Light
 			Vector3 direction{};
 			float shadowDistance = 0.0f;
 			bool castsShadows = false;
-			std::uint32_t shadowResolution = 1024;
+			std::uint32_t shadowResolution = EngineConstants::DefaultLightShadowResolution;
 			ShadowFilter shadowFilter = ShadowFilter::PCF3x3;
 			float score = 0.0f;
 			enum class PointShadowStatus

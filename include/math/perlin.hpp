@@ -3,6 +3,8 @@
 #include <array>
 #include <cstdint>
 
+#include "math/constants.hpp"
+
 namespace spk
 {
 	// Seeded, continuous gradient noise. Samples depend only on the instance's
@@ -19,19 +21,19 @@ namespace spk
 		};
 
 	private:
-		std::array<int, 512> _permutation{};
+		std::array<int, 2 * Constants::PerlinLatticePeriod> _permutation{};
 		std::uint32_t _seed = 0;
 		Interpolation _interpolation = Interpolation::Quintic;
-		int _octaves = 3;
-		float _persistence = 0.5f;
-		float _lacunarity = 2.0f;
-		float _frequency = 1.0f;
+		int _octaves = Constants::PerlinDefaultOctaves;
+		float _persistence = Constants::PerlinDefaultPersistence;
+		float _lacunarity = Constants::PerlinDefaultLacunarity;
+		float _frequency = Constants::PerlinDefaultFrequency;
 		struct Octave
 		{
 			double frequency;
 			double amplitude;
 		};
-		std::array<Octave, 32> _octaveContainer{};
+		std::array<Octave, Constants::PerlinMaxOctaves> _octaveContainer{};
 		double _amplitudeSum = 0.0;
 		int _validOctaves = 0;
 

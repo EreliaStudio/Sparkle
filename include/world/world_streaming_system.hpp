@@ -13,6 +13,7 @@
 
 #include "container/priority_queue.hpp"
 #include "core/context/update_context.hpp"
+#include "engine/constants.hpp"
 #include "engine/registry.hpp"
 #include "engine/system.hpp"
 #include "exception.hpp"
@@ -29,9 +30,9 @@ namespace spk::World
 	public:
 		struct Settings
 		{
-			std::size_t maxInFlight = 4;
-			std::chrono::steady_clock::duration timeout = std::chrono::seconds(10);
-			std::chrono::steady_clock::duration retryDelay = std::chrono::milliseconds(500);
+			std::size_t maxInFlight = EngineConstants::WorldStreamingMaxInFlight;
+			std::chrono::steady_clock::duration timeout = EngineConstants::WorldStreamingTimeout;
+			std::chrono::steady_clock::duration retryDelay = EngineConstants::WorldStreamingRetryDelay;
 		};
 
 	private:

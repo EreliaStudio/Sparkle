@@ -85,6 +85,7 @@
 #include "geometry/mesh_bvh.hpp"
 #include "geometry/ray.hpp"
 #include "math/camera_3d.hpp"
+#include "math/constants.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
 #include "math/rect2d.hpp"

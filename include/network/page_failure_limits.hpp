@@ -3,14 +3,16 @@
 #include <chrono>
 #include <cstddef>
 
+#include "engine/constants.hpp"
+
 namespace spk
 {
 	struct PageFailureLimits final
 	{
-		std::size_t minimumPages = 2;
-		std::size_t minimumBytes = 128u * 1024u;
-		std::chrono::milliseconds window = std::chrono::seconds(60);
-		std::size_t consecutiveFailures = 10;
+		std::size_t minimumPages = EngineConstants::PageFailureMinimumPages;
+		std::size_t minimumBytes = EngineConstants::PageFailureMinimumBytes;
+		std::chrono::milliseconds window = EngineConstants::PageFailureWindow;
+		std::size_t consecutiveFailures = EngineConstants::PageFailureConsecutiveFailures;
 
 		[[nodiscard]] bool valid() const noexcept
 		{

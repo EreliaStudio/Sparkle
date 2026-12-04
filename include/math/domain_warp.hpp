@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "math/constants.hpp"
 #include "math/perlin.hpp"
 #include "math/vector2.hpp"
 #include "math/vector3.hpp"
@@ -22,8 +23,8 @@ namespace spk
 	public:
 		explicit DomainWarp(std::uint32_t seed = 0) :
 			_xNoise(seed),
-			_yNoise(seed ^ 0x9e3779b9u),
-			_zNoise(seed ^ 0x85ebca6bu)
+			_yNoise(seed ^ Constants::DomainWarpYSeedSalt),
+			_zNoise(seed ^ Constants::DomainWarpZSeedSalt)
 		{
 		}
 

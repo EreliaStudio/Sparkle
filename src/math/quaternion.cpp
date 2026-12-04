@@ -80,13 +80,12 @@ namespace spk
 		const float cosr = 1.0f - 2.0f * (q.x * q.x + q.y * q.y);
 
 		const float sinp = std::clamp(2.0f * (q.w * q.y - q.z * q.x), -1.0f, 1.0f);
-		constexpr float GimbalLockThreshold = 1.0f - 1.0e-6f;
-		if (std::abs(sinp) >= GimbalLockThreshold)
+		if (std::abs(sinp) >= Constants::QuaternionGimbalLockThreshold)
 		{
 			// At +/-90 degrees, roll and yaw are not independently observable.
 			// Use yaw = 0 and retain their combined rotation in the roll value.
-			const float roll = std::remainder(degrees(2.0f * std::atan2(q.x, q.w)), 360.0f);
-			return {roll, std::copysign(90.0f, sinp), 0.0f};
+			const float roll = std::remainder(degrees(2.0f * std::atan2(q.x, q.w)), Constants::DegreesPerFullTurn);
+			return {roll, std::copysign(Constants::DegreesPerQuarterTurn, sinp), 0.0f};
 		}
 
 		const float siny = 2.0f * (q.w * q.z + q.x * q.y);
@@ -110,7 +109,7 @@ namespace spk
 			d = -d;
 		}
 
-		if (d > 0.9995f)
+		if (d > Constants::QuaternionSlerpLinearThreshold)
 		{
 			return Quaternion{
 				a.x + alpha * (b.x - a.x),
@@ -137,10 +136,10 @@ namespace spk
 		const Vector3 forward = (to - from).normalized();
 
 		Vector3 right = forward.cross(up);
-		if (right.length() < 0.000001f)
+		if (right.length() < Constants::QuaternionLookAtParallelTolerance)
 		{
 			right = forward.cross(
-				std::abs(forward.y) < 0.999f
+				std::abs(forward.y) < Constants::QuaternionLookAtFallbackThreshold
 					? Vector3{0, 1, 0}
 					: Vector3{1, 0, 0});
 		}
