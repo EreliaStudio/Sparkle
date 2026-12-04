@@ -183,6 +183,12 @@ namespace
 			}
 		}
 
+		void voxelCamera(Vector3 eye)
+		{
+			_camera.transform().place(eye);
+			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
+		}
+
 		Entity3D &emptyBody(Vector3 position)
 		{
 			auto body = std::make_unique<Entity3D>("physics parent");
@@ -323,6 +329,16 @@ namespace
 	{
 		Scene scene;
 		scene.voxelTerrain<TCollider>(test.layout, test.adjacentChunk);
+		if (test.layout == sparkle_test::capsule_terrain::Layout::Ceiling)
+		{
+			// View underneath the roof instead of hiding the capsule behind it.
+			scene.voxelCamera({-9, 1.5f, 12});
+		}
+		else if (test.start.x > 7 && test.layout == sparkle_test::capsule_terrain::Layout::Wall)
+		{
+			// Show the back face of the wall for a reverse-direction impact.
+			scene.voxelCamera({9, 8, 12});
+		}
 		const Vector3 origin{test.adjacentChunk ? -8.0f : -4.0f, -1, -4};
 		auto &capsule = scene.capsule(test.start + origin, test.radius, test.halfSegmentLength);
 		auto &physics = capsule.addComponent<PhysicsComponent3D>();
