@@ -1379,7 +1379,7 @@ namespace spk::ShapeCasting
 		}
 	}
 
-	std::optional<Result> tryInitialSpherePenetration(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb)
+	std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb)
 	{
 		const auto *sa = std::get_if<CollisionGeometry::Sphere>(&a);
 		const auto *sb = std::get_if<CollisionGeometry::Sphere>(&b);
@@ -1394,7 +1394,7 @@ namespace spk::ShapeCasting
 			return std::nullopt;
 		}
 		const auto result = sphereCast(*wa, *wb, {});
-		if (result.status != Status::InitialOverlap || !result.penetrationDepth || *result.penetrationDepth <= ContactTolerance)
+		if (result.status != Status::InitialOverlap && result.status != Status::InitialContact)
 		{
 			return std::nullopt;
 		}

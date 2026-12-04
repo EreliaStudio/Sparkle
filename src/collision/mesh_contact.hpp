@@ -25,6 +25,6 @@ namespace spk::MeshContact
 namespace spk::ShapeCasting
 {
 	// Internal positive-only shortcut for exact similarity spheres. Other
-	// shapes and tolerance-boundary cases retain the general contact path.
-	[[nodiscard]] std::optional<Result> tryInitialSpherePenetration(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb);
+	// shapes and separated cases retain the general contact path.
+	[[nodiscard]] std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb);
 }

@@ -86,17 +86,20 @@ namespace spk
 			return {scaled(velocity, dt), scaled(angular, dt), position};
 		}
 
-		void advance(double dt)
+		void advance(double dt, bool updateShapes)
 		{
 			if (dt == 0 || (velocity == Point{} && angular == Point{}))
 			{
 				return;
 			}
 			const auto step = motion(dt);
-			for (auto &shape : shapes)
+			if (updateShapes)
 			{
-				shape.transform = ShapeCasting::transformAt(shape.transform, step, 1);
-				shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::motionBounds(shape.bounds, step);
+				for (auto &shape : shapes)
+				{
+					shape.transform = ShapeCasting::transformAt(shape.transform, step, 1);
+					shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::motionBounds(shape.bounds, step);
+				}
 			}
 			position += step.translation;
 			orientation = (rotationDelta(step.rotation) * orientation).normalized();
@@ -547,6 +550,11 @@ namespace spk
 				}
 			};
 
+			// Relative casts are unnecessary when all bodies have identical
+			// linear motion and no angular motion. Static queries still run.
+			const bool commonTranslation = std::all_of(states.begin(), states.end(), [&](const MotionState &state) {
+				return state.velocity == states.front().velocity && state.angular == Point{};
+			});
 			sweeps.clear();
 			for (std::size_t i = 0; i < states.size(); ++i)
 			{
@@ -586,7 +594,10 @@ namespace spk
 						return true;
 					});
 				}
-				sweeps.push_back({i, bounds});
+				if (!commonTranslation)
+				{
+					sweeps.push_back({i, bounds});
+				}
 			}
 
 			std::sort(sweeps.begin(), sweeps.end(), [](const Sweep &a, const Sweep &b) {
@@ -639,7 +650,7 @@ namespace spk
 
 			for (auto &state : states)
 			{
-				state.advance(remaining * earliest);
+				state.advance(remaining * earliest, !contacts.empty() && earliest < 1);
 			}
 			remaining *= 1 - earliest;
 			if (contacts.empty())

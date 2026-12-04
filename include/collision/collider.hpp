@@ -132,7 +132,8 @@ namespace spk
 		static Dispatch &_dispatch();
 		static void _flushContactEvents();
 		void _queueContactEvent(ContactEvent event, const Contact &contact);
-		void _replaceContacts(Contacts next);
+		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;
+		void _replaceContacts(ContactCandidates next);
 		void _refreshContacts();
 		void _watchActivation();
 		void _clearContacts();
