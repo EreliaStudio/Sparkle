@@ -640,7 +640,7 @@ namespace spk
 				ShapeCasting::Result result{.status = ShapeCasting::Status::Unsupported};
 				if (source.shape && target.shape)
 				{
-					const auto blocking = b == Static && motion.rotation == Point{} ? ShapeCasting::tryBlockingCapsuleMeshCast(*source.shape, source.transform, *target.shape, target.transform, motion.translation, Physics::Constants::MotionContactTolerance) : std::nullopt;
+					const auto blocking = b == Static && motion.rotation == Point{} ? ShapeCasting::tryBlockingCapsuleMeshCast(*source.shape, source.transform, *target.shape, target.transform, motion.translation, source.bounds, target.bounds, Physics::Constants::MotionContactTolerance) : std::nullopt;
 					result = blocking ? *blocking : ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
 				}
 				if (result.status == ShapeCasting::Status::Miss)
@@ -699,7 +699,7 @@ namespace spk
 						continue;
 					}
 					query->query(swept, [&](const Collider &candidate) {
-					++_statistics.staticCandidates;
+						++_statistics.staticCandidates;
 						if (moving.contains(candidate.owner()))
 						{
 							return true;
