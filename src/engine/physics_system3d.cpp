@@ -38,6 +38,35 @@ namespace spk
 		}
 
 		constexpr double ContactEpsilon = 1e-8;
+
+		const Transform3D *parentTransform(const Entity &entity)
+		{
+			return entity.parent() == nullptr ? nullptr : entity.parent()->getComponent<Transform3D>();
+		}
+
+		std::size_t transformDepth(const Entity &entity)
+		{
+			std::size_t depth = 0;
+			for (auto *parent = entity.parent(); parent != nullptr && parent->getComponent<Transform3D>() != nullptr; parent = parent->parent())
+			{
+				++depth;
+			}
+			return depth;
+		}
+
+		// World-space rigid rotation is representable by a local TRS beneath
+		// a proper similarity transform, but not beneath shear or nonuniform scale.
+		bool supportsRigidRotation(const Transform3D &parent)
+		{
+			const auto &matrix = parent.modelMatrix();
+			const Point x{matrix[0][0], matrix[0][1], matrix[0][2]};
+			const Point y{matrix[1][0], matrix[1][1], matrix[1][2]};
+			const Point z{matrix[2][0], matrix[2][1], matrix[2][2]};
+			const double squared = x.dot(x);
+			const double tolerance = squared * 1e-5;
+			return squared > 0 && std::abs(y.dot(y) - squared) <= tolerance && std::abs(z.dot(z) - squared) <= tolerance &&
+				std::abs(x.dot(y)) <= tolerance && std::abs(x.dot(z)) <= tolerance && std::abs(y.dot(z)) <= tolerance && x.cross(y).dot(z) > 0;
+		}
 	}
 
 	struct PhysicsSystem3D::MotionState
@@ -50,6 +79,7 @@ namespace spk
 		Point velocity;
 		Point angular;
 		std::vector<Collider::ContactShape> shapes;
+		std::size_t depth;
 
 		[[nodiscard]] ShapeCasting::Motion motion(double dt) const
 		{
@@ -58,6 +88,10 @@ namespace spk
 
 		void advance(double dt)
 		{
+			if (dt == 0 || (velocity == Point{} && angular == Point{}))
+			{
+				return;
+			}
 			const auto step = motion(dt);
 			for (auto &shape : shapes)
 			{
@@ -95,36 +129,90 @@ namespace spk
 		}
 
 		std::vector<MotionState> states;
+		std::unordered_set<const Entity *> owners;
 		std::unordered_set<const Entity *> moving;
+		auto addState = [&](PhysicsComponent3D &component) {
+			auto *entity = component.owner();
+			auto &transform = entity->transform();
+			states.push_back({&component, component._lifetime, entity, Point(transform.position(ReferenceFrame::World)), transform.rotation(ReferenceFrame::World), Point(component.velocity()), Point(component.angularVelocity()), {}, transformDepth(*entity)});
+			owners.insert(entity);
+		};
 		for (auto *component : found->second)
 		{
-			if (!component->isEffectivelyActive() || component->owner() == nullptr)
+			if (component->isEffectivelyActive() && component->owner() != nullptr)
 			{
-				continue;
+				addState(*component);
 			}
-			auto *entity = component->owner();
-			// Hierarchical rigid motion requires propagating the predicted pose
-			// to descendants. Reject it explicitly until that path is supported.
-			if ((entity->parent() != nullptr && entity->parent()->getComponent<Transform3D>() != nullptr) || !entity->children().empty())
-			{
-				throw std::logic_error("Physics motion currently requires a leaf entity without a parent Transform3D");
-			}
-			auto &transform = entity->transform();
-			MotionState state{component, component->_lifetime, entity, Point(transform.position()), transform.rotation(), Point(component->velocity()), Point(component->angularVelocity()), {}};
-			for (const auto *collider : entity->getComponents<Collider>())
-			{
-				if (collider->isEffectivelyActive() && collider->hasGeometry())
-				{
-					collider->_collectContactShapes(state.shapes);
-				}
-			}
-			states.push_back(std::move(state));
-			moving.insert(entity);
 		}
 		_statistics.activeBodies = states.size();
 		if (states.empty())
 		{
 			return;
+		}
+
+		// Passive descendants form part of the same rigid body. An active
+		// descendant physics component defines a separate world-space body.
+		// Include stationary child bodies only when their parent is moving.
+		for (std::size_t i = 0; i < states.size(); ++i)
+		{
+			auto *root = states[i].entity;
+			std::vector<Collider::ContactShape> shapes;
+			const auto collect = [&](const auto &self, Entity &entity) -> void {
+				moving.insert(&entity);
+				for (const auto *collider : entity.getComponents<Collider>())
+				{
+					if (collider->isEffectivelyActive() && collider->hasGeometry())
+					{
+						collider->_collectContactShapes(shapes);
+					}
+				}
+				for (auto *child : entity.children())
+				{
+					if (child == nullptr || child->getComponent<Transform3D>() == nullptr || owners.contains(child))
+					{
+						continue;
+					}
+					auto *physics = child->getComponent<PhysicsComponent3D>();
+					if (physics != nullptr && physics->isEffectivelyActive())
+					{
+						addState(*physics);
+					}
+					else
+					{
+						self(self, *child);
+					}
+				}
+			};
+			collect(collect, *root);
+			states[i].shapes = std::move(shapes);
+		}
+		for (const auto &state : states)
+		{
+			const auto *parent = parentTransform(*state.entity);
+			if (parent == nullptr)
+			{
+				continue;
+			}
+			(void)parent->inverseModelMatrix();
+			bool rotating = state.angular != Point{};
+			for (auto *ancestor = state.entity->parent(); ancestor != nullptr && ancestor->getComponent<Transform3D>() != nullptr; ancestor = ancestor->parent())
+			{
+				const auto *physics = ancestor->getComponent<PhysicsComponent3D>();
+				rotating = rotating || (physics != nullptr && physics->isEffectivelyActive() && physics->angularVelocity() != Vector3{});
+			}
+			if (rotating && !supportsRigidRotation(*parent))
+			{
+				throw std::logic_error("World-space physics rotation requires a parent without shear, reflection or nonuniform scale");
+			}
+		}
+		const bool hierarchical = std::any_of(states.begin(), states.end(), [](const MotionState &state) {
+			return state.depth != 0;
+		});
+		if (hierarchical)
+		{
+			std::stable_sort(states.begin(), states.end(), [](const MotionState &a, const MotionState &b) {
+				return a.depth < b.depth;
+			});
 		}
 
 		const auto query = services(engine())->colliders;
@@ -133,6 +221,7 @@ namespace spk
 			std::size_t first;
 			std::size_t second;
 			ShapeCasting::Result result;
+			bool angular;
 		};
 		constexpr auto Static = (std::numeric_limits<std::size_t>::max)();
 		double remaining = dt;
@@ -154,7 +243,7 @@ namespace spk
 					result.time = 0;
 					result.normal.reset();
 				}
-				if (result.status == ShapeCasting::Status::InitialContact && motion.rotation == Point{} && result.normal && motion.translation.dot(*result.normal) >= -ContactEpsilon)
+				if ((result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap) && motion.rotation == Point{} && result.normal && motion.translation.dot(*result.normal) >= -ContactEpsilon)
 				{
 					return;
 				}
@@ -167,7 +256,7 @@ namespace spk
 				if (time <= earliest + ContactEpsilon)
 				{
 					earliest = (std::min)(earliest, time);
-					contacts.push_back({a, b, result});
+					contacts.push_back({a, b, result, motion.rotation != Point{}});
 				}
 			};
 
@@ -225,34 +314,39 @@ namespace spk
 					{
 						continue;
 					}
-					auto a = sweeps[i].index;
-					auto b = sweeps[j].index;
-					if (states[b].angular != Point{})
-					{
-						std::swap(a, b);
-					}
-					auto &source = states[a];
-					auto &target = states[b];
-					if (target.angular != Point{})
-					{
-						throw std::logic_error("Continuous collision between two rotating bodies is not implemented yet");
-					}
-					auto relative = source.motion(remaining);
-					relative.translation -= scaled(target.velocity, remaining);
-					if (relative.translation == Point{} && relative.rotation == Point{})
-					{
-						continue;
-					}
-					for (const auto &shape : source.shapes)
-					{
-						const auto swept = ShapeCasting::motionBounds(shape.bounds, relative);
-						for (const auto &obstacle : target.shapes)
+					const auto a = sweeps[i].index;
+					const auto b = sweeps[j].index;
+					const auto castPair = [&](std::size_t first, std::size_t second) {
+						const auto &source = states[first];
+						const auto &target = states[second];
+						auto relative = source.motion(remaining);
+						relative.translation -= scaled(target.velocity, remaining);
+						if (relative.translation == Point{} && relative.rotation == Point{})
 						{
-							if (swept.overlaps(obstacle.bounds))
+							return;
+						}
+						for (const auto &shape : source.shapes)
+						{
+							const auto swept = ShapeCasting::motionBounds(shape.bounds, relative);
+							for (const auto &obstacle : target.shapes)
 							{
-								consider(a, b, shape, obstacle, relative);
+								if (swept.overlaps(obstacle.bounds))
+								{
+									consider(first, second, shape, obstacle, relative);
+								}
 							}
 						}
+					};
+					// For two rotating bodies, cast each independently against the
+					// other's current orientation, with relative linear motion.
+					// This deliberately does not solve exact simultaneous rotation.
+					if (states[a].angular != Point{} || states[b].angular == Point{})
+					{
+						castPair(a, b);
+					}
+					if (states[b].angular != Point{})
+					{
+						castPair(b, a);
 					}
 				}
 			}
@@ -275,31 +369,42 @@ namespace spk
 				const auto oldA = a.velocity;
 				const auto oldAngular = a.angular;
 				const auto oldB = b == nullptr ? Point{} : b->velocity;
-				if (!contact.result.normal || contact.result.status == ShapeCasting::Status::InitialOverlap)
+				// Rotation and translation are independent. If the angular
+				// cast cannot supply a normal, first stop only the rotation
+				// and retry the remaining linear motion on the next iteration.
+				if (contact.angular)
 				{
-					a.velocity = {};
 					a.angular = {};
-					if (b != nullptr)
+				}
+				if (!contact.result.normal)
+				{
+					if (!contact.angular)
 					{
-						b->velocity = {};
+						a.velocity = {};
+						if (b != nullptr)
+						{
+							b->velocity = {};
+						}
 					}
 				}
 				else
 				{
 					const auto n = *contact.result.normal;
-					// Stop angular motion at the contact. No impulses, bounce or friction.
-					a.angular = {};
-					const double towardA = a.velocity.dot(n);
-					if (towardA < 0)
+					const auto relative = a.velocity - (b == nullptr ? Point{} : b->velocity);
+					if (relative.dot(n) < -ContactEpsilon)
 					{
-						a.velocity -= scaled(n, towardA);
-					}
-					if (b != nullptr)
-					{
-						const double towardB = b->velocity.dot(n);
-						if (towardB > 0)
+						const double towardA = a.velocity.dot(n);
+						if (towardA < 0)
 						{
-							b->velocity -= scaled(n, towardB);
+							a.velocity -= scaled(n, towardA);
+						}
+						if (b != nullptr)
+						{
+							const double towardB = b->velocity.dot(n);
+							if (towardB > 0)
+							{
+								b->velocity -= scaled(n, towardB);
+							}
 						}
 					}
 				}
@@ -321,7 +426,17 @@ namespace spk
 			}
 			state.component->setVelocity(Vector3(state.velocity));
 			state.component->setAngularVelocity(Vector3(state.angular));
-			state.entity->transform().setPose(Vector3(state.position), state.orientation);
+			auto &transform = state.entity->transform();
+			const auto *parent = parentTransform(*state.entity);
+			if (parent == nullptr)
+			{
+				transform.setPose(Vector3(state.position), state.orientation);
+			}
+			else
+			{
+				const auto local = parent->inverseModelMatrix() * Vector4{static_cast<float>(state.position.x), static_cast<float>(state.position.y), static_cast<float>(state.position.z), 1};
+				transform.setPose({local.x, local.y, local.z}, parent->rotation(ReferenceFrame::World).inversed() * state.orientation);
+			}
 		}
 	}
 }

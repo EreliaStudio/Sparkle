@@ -66,6 +66,8 @@
 #include "engine/entity_attachment.hpp"
 #include "engine/entity_attachment_collection.hpp"
 #include "engine/from_registry.hpp"
+#include "engine/physics_component3d.hpp"
+#include "engine/physics_system3d.hpp"
 #include "engine/query/contain_behaviour.hpp"
 #include "engine/query/contain_component.hpp"
 #include "engine/query_operations.hpp"
