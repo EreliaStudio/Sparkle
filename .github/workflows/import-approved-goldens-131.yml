@@ -1,0 +1,54 @@
+name: Import approved PR 131 Golden GIFs
+on:
+  push:
+    branches:
+      - feat/v0.1.5-collision-channels
+permissions:
+  actions: read
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'EreliaStudio/Sparkle'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify approved source commit
+        run: test "$(git rev-parse HEAD^)" = "6fd6d1e5081be5baffd7fe0b86f32f3a1b3fc784"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322517465
+          name: graphics-unit-tests-Golden-Release
+          path: approved-artifact
+      - name: Verify and import exact approved GIFs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          src = Path("approved-artifact/tests/Graphics/results/rendering")
+          dst = Path("tests/Graphics/resources/expectedImages/rendering")
+          entries = []
+          for category, count in (("collision", 28), ("shape-casting", 39)):
+              files = sorted((src / category).glob("*_actual.gif"))
+              assert len(files) == count, (category, len(files))
+              for p in files:
+                  data = p.read_bytes()
+                  assert data.startswith((b"GIF87a", b"GIF89a"))
+                  entries.append((p.relative_to(src).as_posix(), data))
+          manifest = "\n".join(sorted(f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in entries))
+          assert hashlib.sha256(manifest.encode()).hexdigest() == "9b5185d4265d290406c3c0dc08967228b1245d2d0262d69a3f4b51b5322aa597"
+          for name, data in entries:
+              path = dst / name.replace("_actual.gif", "_expected.gif")
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(data)
+              assert path.read_bytes() == data
+          print("Verified and imported all 67 maintainer-approved GIFs")
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/collision tests/Graphics/resources/expectedImages/rendering/shape-casting
+          git rm -- .github/workflows/import-approved-goldens-131.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import maintainer-approved collision and shape cast Golden GIFs from CI 2837"
+          git push origin HEAD:refs/heads/feat/v0.1.5-collision-channels
