@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 
+#include "collision/constants.hpp"
 #include "convex_contact.hpp"
 #include "primitive_bounds.hpp"
 #include "shape_cast_algorithm.hpp"
@@ -104,7 +105,7 @@ namespace spk::ShapeCasting
 		{
 			double time = 0;
 			std::optional<Point> lastNormal;
-			for (int iteration = 0; iteration < 512; ++iteration)
+			for (int iteration = 0; iteration < ::spk::Collision::Constants::AngularShapeCastMaxIterations; ++iteration)
 			{
 				const Rotation rotation(motion.rotation, time);
 				const Point translation = times(motion.translation, time);
@@ -123,7 +124,7 @@ namespace spk::ShapeCasting
 					result.normal = separation.separatingNormal.length() > 0 ? std::optional<Point>{separation.separatingNormal} : lastNormal;
 					return result;
 				}
-				if (!std::isfinite(separation.lower) || separation.lower <= ContactTolerance * 0.5 || speed == 0)
+				if (!std::isfinite(separation.lower) || separation.lower <= ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction || speed == 0)
 				{
 					return Result{.status = Status::NonConvergent, .time = time};
 				}
@@ -134,7 +135,7 @@ namespace spk::ShapeCasting
 				// Every point moves at most speed * dt. A lower bound on
 				// separation certifies that no contact is skipped, including
 				// complete revolutions and impacts between endpoint poses.
-				const double next = time + (separation.lower - ContactTolerance * 0.5) / speed;
+				const double next = time + (separation.lower - ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction) / speed;
 				if (next > maximumTime)
 				{
 					return {};

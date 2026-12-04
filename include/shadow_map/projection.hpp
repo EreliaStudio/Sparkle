@@ -7,6 +7,7 @@
 #include "light/selection.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
+#include "shadow_map/constants.hpp"
 
 namespace spk::ShadowMap
 {
@@ -19,7 +20,7 @@ namespace spk::ShadowMap
 		float worldPerTexel = 0.0f;
 		float splitNear = 0.0f;
 		spk::Geometry::AxisAlignedBox lightSpaceCoverage{};
-		static constexpr std::size_t CascadeCount = 4;
+		static constexpr std::size_t CascadeCount = ::spk::ShadowMap::Constants::DirectionalCascadeCount;
 
 		[[nodiscard]] static std::array<Projection, 6> point(const Light::Selection::Entry &light);
 		[[nodiscard]] static Projection spot(const Light::Selection::Entry &light);

@@ -63,9 +63,40 @@ namespace
 		std::unique_ptr<Model3D::ObjectHeadless> _sourceModel;
 		std::unique_ptr<Entity3D> _sourceEntity;
 		std::unique_ptr<Entity3D> _probe;
+		std::unique_ptr<Entity3D> _requestedEntity;
+		LineRenderer3D *_requestedRenderer = nullptr;
 		std::vector<Body> _bodies;
 		ShapeCastRenderer &_renderer;
 		EngineView *_view = nullptr;
+
+		// The requested pose is a separate, collider-free entity. Its gizmo
+		// follows the full requested rigid motion, never the resolved hit.
+		LineRenderer3D &previewRequest(const Entity3D &source, const ShapeCasting::Motion &motion)
+		{
+			if (!_requestedEntity)
+			{
+				_requestedEntity = std::make_unique<Entity3D>("requested final pose");
+				_requestedRenderer = &_requestedEntity->addComponent<LineRenderer3D>("requested shape");
+				_requestedEntity->addComponent<TransformGizmo3D>().setRadius(1.4f);
+				_engine.addEntity(_requestedEntity.get());
+			}
+			const auto destination = ShapeCasting::transformAt(source.transform().modelMatrix(), motion, 1);
+			const Vector3 position{destination[3][0], destination[3][1], destination[3][2]};
+			const auto angle = motion.rotation.length();
+			const auto delta = angle == 0 ? Quaternion::identity() : Quaternion::fromAxisAngle(Vector3(motion.rotation), static_cast<float>(angle * 180 / std::numbers::pi_v<double>));
+			_requestedEntity->transform().place(position);
+			_requestedEntity->transform().setRotation(delta * source.transform().rotation());
+			EXPECT_EQ(_requestedEntity->transform().position(), position);
+			const auto &gizmoMatrix = _requestedEntity->transform().modelMatrix();
+			for (std::size_t column = 0; column < 3; ++column)
+			{
+				for (std::size_t row = 0; row < 3; ++row)
+				{
+					EXPECT_NEAR(gizmoMatrix[column][row], destination[column][row], 1e-5f);
+				}
+			}
+			return *_requestedRenderer;
+		}
 
 		void add(std::unique_ptr<Entity3D> entity, Mesh3D mesh)
 		{
@@ -219,7 +250,10 @@ namespace
 			if (result.normal && result.penetrationDepth)
 			{
 				const double depth = *result.penetrationDepth;
-				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), {.translation = *result.normal * ShapeCasting::Point{depth, depth, depth}}, result);
+				const auto translation = *result.normal * ShapeCasting::Point{depth, depth, depth};
+				const ShapeCasting::Motion motion{.translation = translation};
+				auto &requested = previewRequest(*_probe, motion);
+				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), motion, result, &requested);
 			}
 		}
 
@@ -268,8 +302,9 @@ namespace
 
 		// Every frame is one complete query: a real registered source pose,
 		// an entire requested motion, and the engine's first contact result.
-		ShapeCastReport query(const Collider &collider, const ShapeCasting::Motion &motion)
+		ShapeCastReport query(const Entity3D &source, const Collider &collider, const ShapeCasting::Motion &motion)
 		{
+			auto &requested = previewRequest(source, motion);
 			const auto service = spk::services(&_engine)->shapeCast;
 			const auto report = motion.rotation == ShapeCasting::Point{} ? service->all(collider, motion.translation) : service->allMotion(collider, motion);
 			EXPECT_TRUE(report.unresolved.empty());
@@ -289,7 +324,7 @@ namespace
 			{
 				result = report.hits.front().geometry;
 			}
-			_renderer.bindMotion(collider, motion, result);
+			_renderer.bindMotion(collider, motion, result, &requested);
 			return report;
 		}
 
@@ -341,7 +376,9 @@ namespace
 			{
 				_engine.addEntity(_probe.get());
 			}
-			return query(collider, {.translation = motion});
+			const auto report = query(*_probe, collider, {.translation = motion});
+			EXPECT_EQ(_probe->transform().position(), position);
+			return report;
 		}
 
 		ShapeCastReport castComposite(Vector3 position, const ShapeCasting::Point &motion)
@@ -360,7 +397,9 @@ namespace
 				_engine.addEntity(_sourceEntity.get());
 			}
 			_sourceEntity->transform().place(position);
-			return query(*_sourceEntity->getComponent<Model3DCollider>(), {.translation = motion});
+			const auto report = query(*_sourceEntity, *_sourceEntity->getComponent<Model3DCollider>(), {.translation = motion});
+			EXPECT_EQ(_sourceEntity->transform().position(), position);
+			return report;
 		}
 
 		sparkle_test::FramebufferImage capture()
@@ -810,12 +849,6 @@ namespace
 	{
 		const auto service = spk::services(&_engine);
 		const auto initial = body.transform().modelMatrix();
-		// The requested rotation is shown by a real renderer on an independent
-		// entity. It has no collider and does not participate in the cast.
-		Entity3D gizmoEntity("requested rotation");
-		gizmoEntity.transform().place(Vector3(motion.pivot));
-		gizmoEntity.addComponent<TransformGizmo3D>().setRadius(1.4f);
-		_engine.addEntity(&gizmoEntity);
 		std::vector<sparkle_test::FramebufferImage> frames;
 		for (int frame = 0; frame < FrameCount; ++frame)
 		{
@@ -825,12 +858,7 @@ namespace
 			auto request = motion;
 			request.translation = motion.translation * ShapeCasting::Point{fraction, fraction, fraction};
 			request.rotation = motion.rotation * ShapeCasting::Point{fraction, fraction, fraction};
-			const auto angle = request.rotation.length();
-			const auto requestedRotation = angle == 0 ? Quaternion::identity() : Quaternion::fromAxisAngle(Vector3(request.rotation), static_cast<float>(angle * 180 / std::numbers::pi_v<double>));
-			// The pivot is fixed in world space; the gizmo follows the requested
-			// rotation, regardless of the first contact returned by the cast.
-			gizmoEntity.transform().setRotation(requestedRotation);
-			const auto report = query(collider, request);
+			const auto report = query(body, collider, request);
 			if (step == 12)
 			{
 				EXPECT_EQ(report.hits.size(), expectedHits);
@@ -850,8 +878,6 @@ namespace
 				}
 			}
 			EXPECT_EQ(body.transform().modelMatrix(), initial);
-			EXPECT_EQ(gizmoEntity.transform().position(), Vector3(motion.pivot));
-			EXPECT_NEAR(std::abs(gizmoEntity.transform().rotation().dot(requestedRotation)), 1.0f, 1e-5f);
 			frames.push_back(capture());
 		}
 		EXPECT_NE(frames.front().pixels, frames[6].pixels);
@@ -973,4 +999,26 @@ TEST(ShapeCastGoldenTest, CombinedCapsuleClearance)
 {
 	Scene scene(false);
 	scene.capsuleMotion("CombinedCapsuleClearance", {1.8f, 0, 1.5f}, {.translation = {0, 0, 2.25}, .rotation = {0, 0, 0.75 * std::numbers::pi_v<double>}}, false);
+}
+
+TEST(ShapeCastGoldenTest, FixedSourceProgressiveTranslation)
+{
+	Scene scene;
+	scene.box({}, {1, 1, 1});
+	const CollisionGeometry::Box box{};
+	const Vector3 start{-4, 0, 0};
+	std::vector<sparkle_test::FramebufferImage> frames;
+	for (int frame = 0; frame < FrameCount; ++frame)
+	{
+		const int step = sweepStep(frame);
+		const double distance = 0.5 * step;
+		const auto report = scene.cast(box, start, {distance, 0, 0});
+		EXPECT_EQ(!report.hits.empty(), distance >= 3);
+		if (!report.hits.empty())
+		{
+			EXPECT_NEAR(report.hits.front().geometry.time, 3 / distance, 1e-6);
+		}
+		frames.push_back(scene.capture());
+	}
+	compare("FixedSourceProgressiveTranslation", frames);
 }

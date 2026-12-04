@@ -17,7 +17,7 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 
-		constexpr std::array<RGB, 5> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}};
+		constexpr std::array<RGB, 6> Colors{RGB{0.6f, 0.6f, 0.6f}, RGB{0.05f, 0.4f, 1}, RGB{1, 0.06f, 0.08f}, RGB{1, 0.9f, 0.05f}, RGB{1, 0.5f, 0.05f}, RGB{0.12f, 0.84f, 0.24f}};
 
 		Vector3 renderPoint(const Point &point)
 		{
@@ -109,22 +109,23 @@ namespace spk
 		_bindMotion(shape, transform, motion, result);
 	}
 
-	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::_bindMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, std::vector<LineRenderer3D::Geometry> *requestedGeometry)
 	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
 		(void)ShapeCasting::motionBounds(bounds, motion);
 		const auto mesh = previewMesh(shape);
 		std::array<Mesh3D::Builder, Colors.size()> builders;
-		// Draw the requested pose first, so an identical initial pose stays blue.
-		if (!result.hit())
-		{
-			const std::size_t destination = result.status == ShapeCasting::Status::Miss ? 0u : 4u;
-			outline(builders[destination], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
-		}
+		// Keep the requested pose visible even when the path is obstructed.
+		outline(builders[0], mesh, ShapeCasting::transformAt(transform, motion, 1), {});
 		outline(builders[1], mesh, transform, {});
+		if (!result.hit() && result.status != ShapeCasting::Status::Miss)
+		{
+			outline(builders[4], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
+		}
 		if (result.hit())
 		{
-			outline(builders[2], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
+			const std::size_t resolved = result.status == ShapeCasting::Status::InitialOverlap ? 2u : 5u;
+			outline(builders[resolved], mesh, ShapeCasting::transformAt(transform, motion, result.time), {});
 			if (result.witness && result.normal)
 			{
 				const Point origin = result.witness->obstacle;
@@ -146,16 +147,25 @@ namespace spk
 		std::vector<Batch> batches;
 		for (std::size_t i = 0; i < builders.size(); ++i)
 		{
-			_append(batches, std::move(builders[i]).build(), Colors[i]);
+			auto geometry = std::move(builders[i]).build();
+			if (i == 0 && requestedGeometry != nullptr)
+			{
+				requestedGeometry->push_back({std::move(geometry), Colors[i]});
+			}
+			else
+			{
+				_append(batches, std::move(geometry), Colors[i]);
+			}
 		}
 		_batches = std::move(batches);
 	}
 
-	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::bindMotion(const Collider &collider, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, LineRenderer3D *requestedPose)
 	{
 		std::vector<Collider::ContactShape> shapes;
 		collider._collectContactShapes(shapes);
 		std::vector<Batch> batches;
+		std::vector<LineRenderer3D::Geometry> requestedGeometry;
 		bool drewNormal = false;
 		for (const auto &part : shapes)
 		{
@@ -168,12 +178,16 @@ namespace spk
 			{
 				partResult.normal.reset();
 			}
-			_bindMotion(*part.shape, part.transform, motion, partResult);
+			_bindMotion(*part.shape, part.transform, motion, partResult, requestedPose != nullptr ? &requestedGeometry : nullptr);
 			drewNormal = true;
 			for (auto &batch : _batches)
 			{
 				batches.push_back(std::move(batch));
 			}
+		}
+		if (requestedPose != nullptr)
+		{
+			requestedPose->bind(std::move(requestedGeometry), true);
 		}
 		_batches = std::move(batches);
 	}

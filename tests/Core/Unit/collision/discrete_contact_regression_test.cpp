@@ -73,10 +73,10 @@ namespace
 		engine.addEntity(&wall);
 		engine.addEntity(&probe);
 		int enters = 0, exits = 0;
-		auto enter = sphere.subscribeToCollisionEnter([&](const CollisionHit &) {
+		auto enter = sphere.OnContact().subscribe(spk::Collision::Status::Entry, [&](const CollisionHit &) {
 			++enters;
 		});
-		auto exit = sphere.subscribeToCollisionExit([&](const CollisionHit &) {
+		auto exit = sphere.OnContact().subscribe(spk::Collision::Status::Exit, [&](const CollisionHit &) {
 			++exits;
 		});
 		for (const float y : {-2.5f, -2.0f, -1.5f})

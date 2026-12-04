@@ -56,18 +56,20 @@ namespace
 	constexpr spk::RGB Blue{0.10f, 0.42f, 0.96f};
 	constexpr spk::RGB Orange{1.0f, 0.50f, 0.06f};
 	constexpr spk::RGB Red{0.94f, 0.08f, 0.12f};
+	constexpr spk::RGB Green{0.12f, 0.84f, 0.24f};
 
 	class ContactColor
 	{
 	private:
 		std::size_t _aabb = 0;
 		std::size_t _exact = 0;
+		std::size_t _penetrations = 0;
 		std::vector<spk::Collider::ContactContract> _contracts;
 		std::function<void(spk::RGB)> _setColor;
 
 		void _refresh()
 		{
-			_setColor(_exact != 0 ? Red : (_aabb != 0 ? Orange : Blue));
+			_setColor(_penetrations != 0 ? Red : (_exact != 0 ? Green : (_aabb != 0 ? Orange : Blue)));
 		}
 
 	public:
@@ -77,11 +79,11 @@ namespace
 				graphics.setColor(color);
 			})
 		{
-			_contracts.push_back(source.subscribeToAABBEnter([this](const spk::AABBHit &) {
+			_contracts.push_back(source.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [this](const spk::AABBHit &) {
 				++_aabb;
 				_refresh();
 			}));
-			_contracts.push_back(source.subscribeToAABBExit([this](const spk::AABBHit &) {
+			_contracts.push_back(source.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [this](const spk::AABBHit &) {
 				EXPECT_GT(_aabb, 0u);
 				if (_aabb != 0)
 				{
@@ -89,15 +91,27 @@ namespace
 				}
 				_refresh();
 			}));
-			_contracts.push_back(source.subscribeToCollisionEnter([this](const spk::CollisionHit &) {
+			_contracts.push_back(source.OnContact().subscribe(spk::Collision::Status::Entry, [this](const spk::CollisionHit &) {
 				++_exact;
 				_refresh();
 			}));
-			_contracts.push_back(source.subscribeToCollisionExit([this](const spk::CollisionHit &) {
+			_contracts.push_back(source.OnContact().subscribe(spk::Collision::Status::Exit, [this](const spk::CollisionHit &) {
 				EXPECT_GT(_exact, 0u);
 				if (_exact != 0)
 				{
 					--_exact;
+				}
+				_refresh();
+			}));
+			_contracts.push_back(source.OnPenetration().subscribe(spk::Collision::Status::Entry, [this](const spk::CollisionHit &) {
+				++_penetrations;
+				_refresh();
+			}));
+			_contracts.push_back(source.OnPenetration().subscribe(spk::Collision::Status::Exit, [this](const spk::CollisionHit &) {
+				EXPECT_GT(_penetrations, 0u);
+				if (_penetrations != 0)
+				{
+					--_penetrations;
 				}
 				_refresh();
 			}));
@@ -111,7 +125,7 @@ namespace
 
 		[[nodiscard]] bool colliding() const noexcept
 		{
-			return _exact != 0;
+			return _exact != 0 || _penetrations != 0;
 		}
 	};
 

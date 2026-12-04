@@ -34,6 +34,7 @@
 #include "lighting/system.hpp"
 #include "math/vector4.hpp"
 #include "rendering/render_command.hpp"
+#include "shadow_map/constants.hpp"
 #include "shadow_map/contributor.hpp"
 #include "shadow_map/point_budget.hpp"
 #include "shadow_map/projection.hpp"
@@ -197,7 +198,7 @@ namespace spk::ShadowMap
 		class DepthTargetPool final
 		{
 		private:
-			static constexpr std::size_t MaxBytes = 128u * 1024u * 1024u;
+			static constexpr std::size_t MaxBytes = ShadowMap::Constants::CacheMaximumBytes;
 			std::vector<Framebuffer::Handle> _retired;
 			std::size_t _bytes = 0;
 
@@ -813,8 +814,8 @@ void main()
 			entry.nearPlane = projections[0].nearPlane;
 			entry.farPlane = projections[0].farPlane;
 			entry.resolution = light.shadowResolution;
-			entry.depthBias = 0.0005f;
-			entry.normalBias = 0.025f;
+			entry.depthBias = ShadowMap::Constants::LocalDepthBias;
+			entry.normalBias = ShadowMap::Constants::LocalNormalBias;
 			if (_channel->publishShadowResult(*context.targetSurface, std::move(entry)))
 			{
 				cache.publishedAdmission = light.admission;
@@ -984,7 +985,7 @@ void main()
 				}
 				entry.cascadeStatistics[i] = cache.cascades[i].statistics;
 				entry.viewProjection[i] = projection.viewProjection;
-				entry.cascadeDepthBias[i] = std::max(0.000001f, 0.35f * projection.worldPerTexel / (projection.farPlane - projection.nearPlane));
+				entry.cascadeDepthBias[i] = std::max(ShadowMap::Constants::DirectionalMinimumDepthBias, ShadowMap::Constants::DirectionalDepthBiasTexelFactor * projection.worldPerTexel / (projection.farPlane - projection.nearPlane));
 				entry.cascadeNormalBias[i] = 0.3f * projection.worldPerTexel;
 			}
 			entry.depthBias = entry.cascadeDepthBias[0];
@@ -1083,8 +1084,8 @@ void main()
 			entry.nearPlane = projection.nearPlane;
 			entry.farPlane = projection.farPlane;
 			entry.resolution = light.shadowResolution;
-			entry.depthBias = 0.0005f;
-			entry.normalBias = 0.025f;
+			entry.depthBias = ShadowMap::Constants::LocalDepthBias;
+			entry.normalBias = ShadowMap::Constants::LocalNormalBias;
 			if (_channel->publishShadowResult(*context.targetSurface, std::move(entry)))
 			{
 				cache.publishedAdmission = light.admission;

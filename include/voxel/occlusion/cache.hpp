@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "container/protected_data.hpp"
+#include "voxel/constants.hpp"
 #include "voxel/occlusion/algorithm.hpp"
 
 namespace spk::Voxel::Occlusion
@@ -18,7 +19,7 @@ namespace spk::Voxel::Occlusion
 			Shape::Orientation sourceOrientation{};
 			Shape::Orientation blockerOrientation{};
 			Shape::Face direction = Shape::Face::PositiveX;
-			float tolerance = 1.0e-5f;
+			float tolerance = ::spk::Voxel::Constants::OcclusionTolerance;
 
 			[[nodiscard]] bool operator==(const Key &other) const noexcept;
 		};

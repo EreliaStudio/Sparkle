@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "geometry/axis_aligned_box.hpp"
+#include "geometry/constants.hpp"
 #include "geometry/geometric_mesh.hpp"
 
 namespace spk::MeshContact
@@ -26,8 +27,8 @@ namespace spk::Geometry
 	private:
 		friend struct spk::MeshContact::Traversal;
 
-		static constexpr std::size_t DirectThreshold = 32;
-		static constexpr std::size_t DefaultTrianglePerLeaf = 8;
+		static constexpr std::size_t DirectThreshold = ::spk::Geometry::Constants::MeshBVHDirectThreshold;
+		static constexpr std::size_t DefaultTrianglePerLeaf = ::spk::Geometry::Constants::MeshBVHDefaultTrianglesPerLeaf;
 
 		struct Node
 		{

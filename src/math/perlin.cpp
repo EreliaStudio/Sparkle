@@ -36,16 +36,14 @@ namespace spk
 	float Perlin::_gradient2D(int hash, float x, float y) noexcept
 	{
 		// Unit gradients uniformly spaced around the circle. No trigonometry at sampling time.
-		static constexpr std::array<std::array<float, 2>, 16> Gradients{{{1.000000000f, 0.0f}, {0.923879533f, 0.382683432f}, {0.707106781f, 0.707106781f}, {0.382683432f, 0.923879533f}, {0.0f, 1.000000000f}, {-0.382683432f, 0.923879533f}, {-0.707106781f, 0.707106781f}, {-0.923879533f, 0.382683432f}, {-1.000000000f, 0.0f}, {-0.923879533f, -0.382683432f}, {-0.707106781f, -0.707106781f}, {-0.382683432f, -0.923879533f}, {0.0f, -1.000000000f}, {0.382683432f, -0.923879533f}, {0.707106781f, -0.707106781f}, {0.923879533f, -0.382683432f}}};
-		const auto &gradient = Gradients[hash & 15];
+		const auto &gradient = Constants::PerlinGradients2D[hash & (Constants::PerlinGradients2D.size() - 1)];
 		return gradient[0] * x + gradient[1] * y;
 	}
 
 	float Perlin::_gradient3D(int hash, float x, float y, float z) noexcept
 	{
 		// Symmetric unit gradients: signed permutations of (2,1,0) and cube diagonals.
-		static constexpr std::array<std::array<float, 3>, 32> Gradients{{{0.0f, -0.894427191f, -0.447213595f}, {0.0f, -0.894427191f, 0.447213595f}, {0.0f, 0.894427191f, -0.447213595f}, {0.0f, 0.894427191f, 0.447213595f}, {0.0f, -0.447213595f, -0.894427191f}, {0.0f, -0.447213595f, 0.894427191f}, {0.0f, 0.447213595f, -0.894427191f}, {0.0f, 0.447213595f, 0.894427191f}, {-0.447213595f, 0.0f, -0.894427191f}, {0.447213595f, 0.0f, -0.894427191f}, {-0.447213595f, 0.0f, 0.894427191f}, {0.447213595f, 0.0f, 0.894427191f}, {-0.894427191f, 0.0f, -0.447213595f}, {0.894427191f, 0.0f, -0.447213595f}, {-0.894427191f, 0.0f, 0.447213595f}, {0.894427191f, 0.0f, 0.447213595f}, {-0.894427191f, -0.447213595f, 0.0f}, {-0.894427191f, 0.447213595f, 0.0f}, {0.894427191f, -0.447213595f, 0.0f}, {0.894427191f, 0.447213595f, 0.0f}, {-0.447213595f, -0.894427191f, 0.0f}, {-0.447213595f, 0.894427191f, 0.0f}, {0.447213595f, -0.894427191f, 0.0f}, {0.447213595f, 0.894427191f, 0.0f}, {-0.577350269f, -0.577350269f, -0.577350269f}, {-0.577350269f, -0.577350269f, 0.577350269f}, {-0.577350269f, 0.577350269f, -0.577350269f}, {-0.577350269f, 0.577350269f, 0.577350269f}, {0.577350269f, -0.577350269f, -0.577350269f}, {0.577350269f, -0.577350269f, 0.577350269f}, {0.577350269f, 0.577350269f, -0.577350269f}, {0.577350269f, 0.577350269f, 0.577350269f}}};
-		const auto &gradient = Gradients[hash & 31];
+		const auto &gradient = Constants::PerlinGradients3D[hash & (Constants::PerlinGradients3D.size() - 1)];
 		return gradient[0] * x + gradient[1] * y + gradient[2] * z;
 	}
 
@@ -53,11 +51,11 @@ namespace spk
 	{
 		// At and above 2^31, float spacing is at least 256. Such finite
 		// integral coordinates are multiples of the lattice period.
-		if (coordinate >= 0x1p31f || coordinate < -0x1p31f)
+		if (coordinate >= Constants::PerlinLatticeCoordinateLimit || coordinate < -Constants::PerlinLatticeCoordinateLimit)
 		{
 			return 0;
 		}
-		return static_cast<int>(static_cast<std::uint32_t>(static_cast<std::int32_t>(coordinate)) & 255u);
+		return static_cast<int>(static_cast<std::uint32_t>(static_cast<std::int32_t>(coordinate)) & Constants::PerlinLatticeMask);
 	}
 
 	void Perlin::_validateRange(float minimum, float maximum)
@@ -72,7 +70,7 @@ namespace spk
 	{
 		// Explicit Fisher-Yates and SplitMix64 produce the same permutation
 		// across standard library implementations (unlike std::shuffle).
-		std::array<int, 256> values{};
+		std::array<int, Constants::PerlinLatticePeriod> values{};
 		for (std::size_t index = 0; index < values.size(); ++index)
 		{
 			values[index] = static_cast<int>(index);
@@ -80,11 +78,11 @@ namespace spk
 
 		std::uint64_t state = seed;
 		const auto next = [&state]() noexcept {
-			state += 0x9E3779B97F4A7C15ULL;
+			state += Constants::SplitMix64Increment;
 			std::uint64_t value = state;
-			value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ULL;
-			value = (value ^ (value >> 27)) * 0x94D049BB133111EBULL;
-			return static_cast<std::uint32_t>((value ^ (value >> 31)) >> 32);
+			value = (value ^ (value >> Constants::SplitMix64Shift1)) * Constants::SplitMix64Multiplier1;
+			value = (value ^ (value >> Constants::SplitMix64Shift2)) * Constants::SplitMix64Multiplier2;
+			return static_cast<std::uint32_t>((value ^ (value >> Constants::SplitMix64Shift3)) >> Constants::SplitMix64UpperWordShift);
 		};
 
 		for (std::size_t count = values.size(); count > 1; --count)
@@ -269,9 +267,9 @@ namespace spk
 
 	void Perlin::setOctaves(int count)
 	{
-		if (count < 1 || count > 32)
+		if (count < 1 || count > Constants::PerlinMaxOctaves)
 		{
-			throw std::invalid_argument("Perlin octaves must be in [1, 32]");
+			throw std::invalid_argument("Perlin octave count is outside its supported range");
 		}
 		_octaves = count;
 		_updateOctaves();

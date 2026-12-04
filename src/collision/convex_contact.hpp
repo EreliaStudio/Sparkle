@@ -7,6 +7,7 @@
 #include <type_traits>
 
 #include "collision/collision_geometry.hpp"
+#include "collision/constants.hpp"
 #include "math/matrix.hpp"
 
 namespace spk::ConvexContact
@@ -178,9 +179,9 @@ namespace spk::ConvexContact
 		std::size_t count = 1;
 		D closest = simplex[0];
 		double scale = (std::max)(1.0, closest.length());
-		for (int iteration = 0; iteration < 64; ++iteration)
+		for (int iteration = 0; iteration < ::spk::Collision::Constants::GjkIntersectionMaxIterations; ++iteration)
 		{
-			const double tolerance = 1.0e-8 * scale;
+			const double tolerance = ::spk::Collision::Constants::GjkIntersectionRelativeTolerance * scale;
 			const double distance = closest.length();
 			if (distance <= tolerance)
 			{
@@ -204,6 +205,6 @@ namespace spk::ConvexContact
 			simplex[count++] = next;
 			closest = reduce(simplex, count);
 		}
-		return closest.length() <= 1.0e-8 * scale;
+		return closest.length() <= ::spk::Collision::Constants::GjkIntersectionRelativeTolerance * scale;
 	}
 }

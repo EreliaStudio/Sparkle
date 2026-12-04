@@ -12,6 +12,7 @@
 #include "core/event/event_dispatcher.hpp"
 #include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
+#include "engine/constants.hpp"
 #include "engine/engine_headless.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/framebuffer.hpp"
@@ -121,8 +122,8 @@ namespace spk
 			std::optional<CategoryMask> layerMask;
 			RGB backgroundColor{};
 			RGB ambientRGB{};
-			float exposure = 1.0f;
-			float targetFPS = 60.0f;
+			float exposure = EngineConstants::DefaultViewExposure;
+			float targetFPS = EngineConstants::DefaultViewTargetFPS;
 			DetachedOutputPolicy detachedOutputPolicy = DetachedOutputPolicy::Invalid;
 			Texture::Handle fallbackTexture;
 
@@ -185,8 +186,8 @@ namespace spk
 		std::shared_ptr<Light::Channel> _lightChannel;
 		std::shared_ptr<Output> _output = std::make_shared<Output>();
 		Texture _texture{_output};
-		float _exposure = 1.0f;
-		float _targetFPS = 60.0f;
+		float _exposure = EngineConstants::DefaultViewExposure;
+		float _targetFPS = EngineConstants::DefaultViewTargetFPS;
 
 		EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order);
 		[[nodiscard]] CaptureContext _capture() const;

@@ -1,5 +1,7 @@
 #include "collision/collider.hpp"
 
+#include "collision/constants.hpp"
+
 #include <algorithm>
 #include <deque>
 #include <exception>
@@ -64,16 +66,22 @@ namespace spk
 				switch (next.event)
 				{
 				case ContactEvent::AABBEnter:
-					recipient._aabbEnter.triggerAll(next.contact.hit);
+					recipient._aabbChannel.publish(Collision::Status::Entry, {next.contact.hit.self, next.contact.hit.other});
 					break;
 				case ContactEvent::AABBExit:
-					recipient._aabbExit.triggerAll(next.contact.hit);
+					recipient._aabbChannel.publish(Collision::Status::Exit, {next.contact.hit.self, next.contact.hit.other});
 					break;
-				case ContactEvent::CollisionEnter:
-					recipient._collisionEnter.triggerAll(next.contact.hit);
+				case ContactEvent::ContactEnter:
+					recipient._contactChannel.publish(Collision::Status::Entry, next.contact.hit);
 					break;
-				case ContactEvent::CollisionExit:
-					recipient._collisionExit.triggerAll(next.contact.hit);
+				case ContactEvent::ContactExit:
+					recipient._contactChannel.publish(Collision::Status::Exit, next.contact.hit);
+					break;
+				case ContactEvent::PenetrationEnter:
+					recipient._penetrationChannel.publish(Collision::Status::Entry, next.contact.hit);
+					break;
+				case ContactEvent::PenetrationExit:
+					recipient._penetrationChannel.publish(Collision::Status::Exit, next.contact.hit);
 					break;
 				}
 			} catch (...)
@@ -98,22 +106,38 @@ namespace spk
 
 	void Collider::_replaceContacts(Contacts next)
 	{
+		const auto reversed = [&](const Contact &contact) {
+			auto hit = contact.hit;
+			std::swap(hit.self, hit.other);
+			if (hit.normal)
+			{
+				*hit.normal = -*hit.normal;
+			}
+			return Contact{std::move(hit), _contactLifetime, contact.classification};
+		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
 			_queueContactEvent(event, contact);
 			if (other != nullptr && !contact.otherLifetime.expired())
 			{
-				Contact reverse{{contact.hit.other, contact.hit.self}, _contactLifetime, contact.exact};
-				other->_queueContactEvent(event, reverse);
+				other->_queueContactEvent(event, reversed(contact));
 			}
 		};
 
 		for (const auto &[key, old] : _contacts)
 		{
 			const auto found = next.find(key);
-			if (old.exact && (found == next.end() || !found->second.exact))
+			const auto classification = found == next.end() ? Classification::None : found->second.classification;
+			if (old.classification != classification)
 			{
-				transition(ContactEvent::CollisionExit, old);
+				if (old.classification == Classification::Contact)
+				{
+					transition(ContactEvent::ContactExit, old);
+				}
+				else if (old.classification == Classification::Penetration)
+				{
+					transition(ContactEvent::PenetrationExit, old);
+				}
 			}
 			if (found == next.end())
 			{
@@ -129,15 +153,22 @@ namespace spk
 		{
 			const auto old = _contacts.find(key);
 			auto &other = *const_cast<Collider *>(contact.hit.other.collider);
-			Contact reverse{{contact.hit.other, contact.hit.self}, _contactLifetime, contact.exact};
+			auto reverse = reversed(contact);
 			other._contacts.insert_or_assign(_contactKey(reverse.hit), std::move(reverse));
 			if (old == _contacts.end())
 			{
 				transition(ContactEvent::AABBEnter, contact);
 			}
-			if (contact.exact && (old == _contacts.end() || !old->second.exact))
+			if (old == _contacts.end() || old->second.classification != contact.classification)
 			{
-				transition(ContactEvent::CollisionEnter, contact);
+				if (contact.classification == Classification::Contact)
+				{
+					transition(ContactEvent::ContactEnter, contact);
+				}
+				else if (contact.classification == Classification::Penetration)
+				{
+					transition(ContactEvent::PenetrationEnter, contact);
+				}
 			}
 		}
 		_contacts = std::move(next);
@@ -192,8 +223,31 @@ namespace spk
 					{
 						continue;
 					}
-					const bool exact = a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds);
-					Contact contact{{a.participant, b.participant}, other._contactLifetime, exact};
+					Contact contact{{a.participant, b.participant}, other._contactLifetime};
+					if (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds))
+					{
+						if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
+						{
+							// Triangle surfaces do not expose a global solid depth.
+							contact.classification = Classification::Contact;
+							contact.hit.surfaceOnly = true;
+						}
+						else
+						{
+							const auto result = ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
+							if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
+							{
+								contact.hit.normal = result.normal;
+								contact.hit.penetrationDepth = result.penetrationDepth;
+								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
+							}
+							else
+							{
+								// No false contact event when classification fails.
+								contact.classification = Classification::Unclassified;
+							}
+						}
+					}
 					next.emplace(_contactKey(contact.hit), std::move(contact));
 				}
 			}
@@ -240,68 +294,28 @@ namespace spk
 	std::size_t Collider::collisionContactCount() const noexcept
 	{
 		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.exact;
+			return entry.second.classification != Classification::None;
 		}));
 	}
 
-	Collider::ContactContract Collider::subscribeToAABBEnter(ContactCallback callback)
+	std::size_t Collider::contactCount() const noexcept
 	{
-		return _aabbEnter.subscribe(std::move(callback));
+		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
+			return entry.second.classification == Classification::Contact;
+		}));
 	}
 
-	Collider::ContactContract Collider::ElementContacts::subscribeToAABBEnter(ContactCallback callback)
+	std::size_t Collider::penetrationCount() const noexcept
 	{
-		return _collider.subscribeToAABBEnter([id = _elementId, callback = std::move(callback)](const AABBHit &hit) {
-			if (hit.self.elementId == id)
-			{
-				callback(hit);
-			}
-		});
+		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
+			return entry.second.classification == Classification::Penetration;
+		}));
 	}
 
-	Collider::ContactContract Collider::subscribeToAABBExit(ContactCallback callback)
+	std::size_t Collider::unclassifiedCollisionCount() const noexcept
 	{
-		return _aabbExit.subscribe(std::move(callback));
+		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
+			return entry.second.classification == Classification::Unclassified;
+		}));
 	}
-
-	Collider::ContactContract Collider::ElementContacts::subscribeToAABBExit(ContactCallback callback)
-	{
-		return _collider.subscribeToAABBExit([id = _elementId, callback = std::move(callback)](const AABBHit &hit) {
-			if (hit.self.elementId == id)
-			{
-				callback(hit);
-			}
-		});
-	}
-
-	Collider::ContactContract Collider::subscribeToCollisionEnter(ContactCallback callback)
-	{
-		return _collisionEnter.subscribe(std::move(callback));
-	}
-
-	Collider::ContactContract Collider::ElementContacts::subscribeToCollisionEnter(ContactCallback callback)
-	{
-		return _collider.subscribeToCollisionEnter([id = _elementId, callback = std::move(callback)](const AABBHit &hit) {
-			if (hit.self.elementId == id)
-			{
-				callback(hit);
-			}
-		});
-	}
-
-	Collider::ContactContract Collider::subscribeToCollisionExit(ContactCallback callback)
-	{
-		return _collisionExit.subscribe(std::move(callback));
-	}
-
-	Collider::ContactContract Collider::ElementContacts::subscribeToCollisionExit(ContactCallback callback)
-	{
-		return _collider.subscribeToCollisionExit([id = _elementId, callback = std::move(callback)](const AABBHit &hit) {
-			if (hit.self.elementId == id)
-			{
-				callback(hit);
-			}
-		});
-	}
-
 }

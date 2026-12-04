@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "collision/collider.hpp"
+#include "engine/constants.hpp"
 #include "engine/entity.hpp"
 #include "engine/spatial_query_services.hpp"
 #include "engine/system_collection.hpp"
@@ -51,6 +52,8 @@ namespace spk
 		Registry<Light::Contributor, EngineHeadless *>::OnEditionContract _lightAdditionContract;
 
 	public:
+		using Constants = EngineConstants;
+
 		EngineHeadless();
 		virtual ~EngineHeadless();
 

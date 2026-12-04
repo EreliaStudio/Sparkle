@@ -1,5 +1,6 @@
 #pragma once
 
+#include "network/constants.hpp"
 #include "network/internal/page.hpp"
 #include "network/internal/page_failure_limiter.hpp"
 #include "network/internal/page_reassembly_error.hpp"
@@ -55,9 +56,9 @@ namespace spk::NetworkInternal
 
 	public:
 		explicit PageReassembler(
-			std::size_t maxMessageBytes = 128u * 1024u * 1024u,
-			std::size_t maxIncompleteBytes = 512u * 1024u * 1024u,
-			std::chrono::milliseconds timeout = std::chrono::seconds(60),
+			std::size_t maxMessageBytes = Network::Constants::DefaultMaximumMessageBytes,
+			std::size_t maxIncompleteBytes = Network::Constants::DefaultMaximumIncompleteBytes,
+			std::chrono::milliseconds timeout = Network::Constants::DefaultReassemblyTimeout,
 			std::shared_ptr<ReassemblyBudget> sharedBudget = {});
 		~PageReassembler();
 		PageReassembler(const PageReassembler &) = delete;

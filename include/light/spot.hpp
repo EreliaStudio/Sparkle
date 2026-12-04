@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "light/constants.hpp"
 #include "light/contributor.hpp"
 #include "light/frustum.hpp"
 
@@ -10,8 +11,8 @@ namespace spk::Light
 	class Spot final : public Contributor
 	{
 	private:
-		float _range = 10.0f;
-		float _angle = 0.5235987756f;
+		float _range = ::spk::Light::Constants::DefaultSpotRange;
+		float _angle = ::spk::Light::Constants::DefaultSpotAngle;
 		float _baseRadius = 0.0f;
 		float _sphereCenterOffset = 0.0f;
 		float _sphereRadius = 0.0f;
@@ -39,6 +40,6 @@ namespace spk::Light
 		[[nodiscard]] float priorityScore(
 			const Frustum &frustum,
 			const Vector3 &cameraPosition,
-			float minLightDistance = 0.01f) const;
+			float minLightDistance = ::spk::Light::Constants::DefaultMinDistance) const;
 	};
 }

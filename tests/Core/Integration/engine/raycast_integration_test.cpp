@@ -135,7 +135,10 @@ TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
 	collider.bind(&model);
 	engine.addEntity(&entity);
 	int events = 0;
-	auto contract = collider.subscribeToCollisionEnter([&](const spk::CollisionHit &) {
+	auto contact = collider.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+		++events;
+	});
+	auto penetration = collider.OnPenetration().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
 		++events;
 	});
 	const spk::Geometry::Ray ray({1, 0, 3}, {0, 0, -1}, 6);

@@ -19,6 +19,7 @@
 #include "world/chunk_collection.hpp"
 #include "world/chunk_interest.hpp"
 #include "world/chunk_requester.hpp"
+#include "world/constants.hpp"
 #include "world/world_observer.hpp"
 
 namespace spk::World
@@ -29,9 +30,9 @@ namespace spk::World
 	public:
 		struct Settings
 		{
-			std::size_t maxInFlight = 4;
-			std::chrono::steady_clock::duration timeout = std::chrono::seconds(10);
-			std::chrono::steady_clock::duration retryDelay = std::chrono::milliseconds(500);
+			std::size_t maxInFlight = ::spk::World::Constants::StreamingMaxInFlight;
+			std::chrono::steady_clock::duration timeout = ::spk::World::Constants::StreamingTimeout;
+			std::chrono::steady_clock::duration retryDelay = ::spk::World::Constants::StreamingRetryDelay;
 		};
 
 	private:

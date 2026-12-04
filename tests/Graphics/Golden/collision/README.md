@@ -14,11 +14,12 @@ The camera orbits 90 degrees to the left around its original target, preserving 
 
 ## Engine-first shape cast validation
 
-All 38 Shape Casting Golden scenarios use registered source and obstacle colliders, the real Engine and its contextual ShapeCastService, and the production collider-bound ShapeCastRenderer. Every frame displays a complete independent pose-to-pose query. Linear sweep scenarios may vary source position or geometry; angular and combined-motion scenarios keep the source fixed and independently query each progressively requested motion. A separate entity with TransformGizmo3D shows the requested orientation. The blue initial pose is preserved; gray indicates a reachable destination and red indicates first contact.
+All 39 Shape Casting Golden scenarios use registered source and obstacle colliders, the real Engine and its contextual ShapeCastService, and the production collider-bound ShapeCastRenderer. Every frame displays a complete independent pose-to-pose query. Linear sweep scenarios may vary source position or geometry; angular and combined-motion scenarios keep the source fixed and independently query each progressively requested motion. A separate collider-free entity owns the requested gray wireframe and TransformGizmo3D. Its pose is the full requested source transform at time 1, including rotation around an offset pivot, translation, and the original source orientation. The gizmo never follows the resolved contact pose.
 
 - Blue: initial pose (position and rotation).
-- Gray wireframe: requested destination pose only for a miss (unobstructed motion).
-- Red: first contact pose, only on impact or initial contact/overlap.
+- Gray wireframe with gizmo: requested destination, even when obstructed.
+- Green: resolved first impact or initial contact pose.
+- Red: initial penetration pose.
 - Yellow arrow: contact normal, when available.
 - Orange destination: unresolved query, never a miss.
 
@@ -27,3 +28,9 @@ Obstacles remain solid gray. There is no green path or sampled trajectory. Rotat
 ## SPK-59: Engine-first integration and performance
 
 Integration tests, scene benchmarks and Goldens use registered entities, actual collider components, contextual services, and production renderers. Independent geometry-only unit tests and isolated algorithm benchmarks remain useful mathematical checks. Articulated previews share the same ColorMeshModel3D between the Model3DCollider and Model3DRenderer; model traversal updates visual poses without manual mesh reconstruction. The separation check uses the registered source and engine query, and raycast Goldens cover live transforms and activation. Scene benchmarks identify timings that include transform edits. Existing expected GIFs and timing ceilings are preserved. Physics Motion is explicitly outside this branch.
+
+## Collision channels (draft)
+
+Collider and element subscriptions use OnAABBIntersect(), OnContact() and OnPenetration(), each with subscribe(Collision::Status::Entry/Exit, callback). AABB is independent; contact and penetration are mutually exclusive. Convex intersection classification uses the existing zero-motion shape query; unclassified intersections are counted separately and are not published as contacts. Triangle meshes currently publish surface-only contacts (surfaceOnly=true); no global mesh penetration depth is implied. The discrete visual colors are blue (clear), orange (bounds only), green (contact), red (penetration). Shape cast previews retain a blue source and gray requested pose; green denotes impact/contact, red initial overlap, yellow normal and orange unresolved (not a certified AABB-only hit). The fixed-source progressive translation case illustrates the independently requested pose and the resolved result. All linear, angular and combined previews use the separate requested entity. On a miss, the result coincides with the requested pose, so no additional outline is needed. The maintainer approved all 67 collision and shape-casting GIFs from Release CI run 47322517465 (artifact 15834898318). The 41 changed or new expected GIFs were imported byte-for-byte in commit `5f1fe56`; the other 26 were unchanged. The SHA-256 manifest of the 67 approved GIFs is `9b5185d4265d290406c3c0dc08967228b1245d2d0262d69a3f4b51b5322aa597`. Debug and Release comparisons must pass against these approved references before merging.
+
+Collision event classification uses `Collision::Constants::ContactTolerance` (default 1e-4 world units): an already confirmed convex intersection with depth at or below this tolerance is contact; a greater confirmed depth is penetration. This does not inflate AABBs or classify separated shapes as contact. Numerical solver convergence tolerances and iteration limits are separate constants in `collision/constants.hpp`; their previous values are preserved.

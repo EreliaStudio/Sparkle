@@ -166,7 +166,13 @@ namespace
 		engine.addEntity(&near);
 		engine.addEntity(&far);
 		int notifications = 0;
-		auto contract = moving.subscribeToCollisionEnter([&](const CollisionHit &) {
+		auto aabb = moving.OnAABBIntersect().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++notifications;
+		});
+		auto contact = moving.OnContact().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++notifications;
+		});
+		auto penetration = moving.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
 			++notifications;
 		});
 		const auto before = moving.boundingBox();
