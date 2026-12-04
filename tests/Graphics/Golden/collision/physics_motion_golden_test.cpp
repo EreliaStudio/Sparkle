@@ -10,8 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
@@ -149,6 +151,24 @@ namespace
 			return body;
 		}
 
+		void voxelTerrain(sparkle_test::capsule_terrain::Layout layout)
+		{
+			sparkle_test::capsule_terrain::Terrain terrain;
+			terrain.add({0, 0, 0}, layout);
+			const auto geometry = terrain.bake({0, 0, 0});
+			Mesh3D::Builder visual;
+			for (const auto &vertex : geometry.opaqueMesh().vertices())
+			{
+				(void)visual.addVertex({vertex.position, vertex.normal});
+			}
+			visual.addIndices(geometry.opaqueMesh().indices());
+			auto &body = add({-4, -1, -4}, std::move(visual).build());
+			body.addComponent<MeshCollider>().bind(geometry.depthMesh());
+			const Vector3 eye{-9, 8, 12};
+			_camera.transform().place(eye);
+			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
+		}
+
 		Entity3D &emptyBody(Vector3 position)
 		{
 			auto body = std::make_unique<Entity3D>("physics parent");
@@ -195,6 +215,48 @@ namespace
 			sparkle_test::OpenGLTestContext::instance().reset();
 		}
 	};
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWall)
+	{
+		Scene scene;
+		scene.voxelTerrain(sparkle_test::capsule_terrain::Layout::Wall);
+		auto &capsule = scene.capsule({-2.5f, 1.1f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
+		scene.record("CapsuleVoxelWall");
+		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCorridor)
+	{
+		Scene scene;
+		scene.voxelTerrain(sparkle_test::capsule_terrain::Layout::Corridor);
+		auto &capsule = scene.capsule({-0.5f, 1.1f, -1.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({2, 0, 1});
+		scene.record("CapsuleVoxelCorridor");
+		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSlope)
+	{
+		Scene scene;
+		scene.voxelTerrain(sparkle_test::capsule_terrain::Layout::Slope);
+		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
+		scene.record("CapsuleVoxelSlope");
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelStair)
+	{
+		Scene scene;
+		scene.voxelTerrain(sparkle_test::capsule_terrain::Layout::Stair);
+		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
+		scene.record("CapsuleVoxelStair");
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
 
 	TEST(PhysicsMotionGoldenTest, FrontalStop)
 	{
