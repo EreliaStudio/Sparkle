@@ -25,8 +25,12 @@ namespace
 		engine.addEntity(&first);
 		engine.addEntity(&second);
 		int entersA = 0, entersB = 0, exitsA = 0, exitsB = 0;
-		auto entryA = a.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) { ++entersA; });
-		auto entryB = b.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) { ++entersB; });
+		auto entryA = a.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++entersA;
+		});
+		auto entryB = b.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++entersB;
+		});
 		auto exitA = a.OnPenetration().subscribe(Collision::Status::Exit, [&](const CollisionHit &hit) {
 			++exitsA;
 			ASSERT_TRUE(hit.penetrationDepth.has_value());

@@ -23,6 +23,7 @@ namespace
 
 	constexpr int WarmupSamples = 3;
 	constexpr int MotionSamples = 20;
+	constexpr int PenetrationSamples = 30;
 
 	double percentile95(const std::vector<double> &sortedSamples)
 	{
@@ -177,7 +178,7 @@ namespace
 	void reportPenetration(const char *scenario, int count, const std::vector<PenetrationSample> &samples)
 	{
 		std::vector<double> times;
-		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0, cyclePeriod = 0;
+		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0, cyclePeriod = 0, supportAccelerations = 0;
 		double residual = 0;
 		for (const auto &sample : samples)
 		{
@@ -188,18 +189,21 @@ namespace
 			corrections += sample.statistics.penetrationCorrections;
 			remaining = (std::max)(remaining, sample.statistics.penetrationPairs);
 			cyclePeriod = (std::max)(cyclePeriod, sample.statistics.penetrationCyclePeriod);
+			supportAccelerations += sample.statistics.penetrationSupportAccelerations;
 			residual = (std::max)(residual, sample.residualDepth);
 		}
 		std::sort(times.begin(), times.end());
 		const auto p95 = static_cast<std::size_t>(std::ceil(0.95 * times.size())) - 1;
 		std::cout << "[Physics penetration benchmark] scenario=" << scenario << " groups=" << count
 				  << " samples=" << times.size() << " mean_ms=" << std::accumulate(times.begin(), times.end(), 0.0) / times.size()
+				  << " median_ms=" << (times[(times.size() - 1) / 2] + times[times.size() / 2]) * 0.5
 				  << " p95_ms=" << times[p95] << " max_ms=" << times.back()
 				  << " mean_iterations=" << static_cast<double>(iterations) / times.size()
 				  << " max_iterations=" << maxIterations
 				  << " mean_pair_visits=" << static_cast<double>(visits) / times.size()
 				  << " mean_corrections=" << static_cast<double>(corrections) / times.size()
-				  << " max_remaining_pairs=" << remaining << " cycle_period=" << cyclePeriod << " max_residual_depth=" << residual << '\n';
+				  << " max_remaining_pairs=" << remaining << " cycle_period=" << cyclePeriod
+				  << " mean_support_accelerations=" << static_cast<double>(supportAccelerations) / times.size() << " max_residual_depth=" << residual << '\n';
 	}
 
 	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable)
@@ -280,7 +284,7 @@ namespace
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < 10; ++sample)
+		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 		{
 			for (int i = 0; i < count; ++i)
 			{
@@ -307,7 +311,10 @@ namespace
 				residual = (std::max)(residual, residualDepth(*bodies[2 * i], *bodies[2 * i + 1]));
 			}
 			EXPECT_LE(residual, 1e-4);
-			samples.push_back({elapsed, stats, residual});
+			if (sample >= WarmupSamples)
+			{
+				samples.push_back({elapsed, stats, residual});
+			}
 			// A resolved scene must incur no subsequent solver work.
 			system.updateState(context);
 			EXPECT_EQ(system.statistics().penetrationIterations, 0u);
@@ -355,7 +362,7 @@ namespace
 			}
 			const auto delta = std::chrono::milliseconds(16);
 			std::vector<PenetrationSample> samples;
-			for (int sample = 0; sample < 10; ++sample)
+			for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 			{
 				for (int i = 0; i < count; ++i)
 				{
@@ -370,7 +377,8 @@ namespace
 				const auto stats = system.statistics();
 				EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count));
 				EXPECT_GT(stats.penetrationIterations, 1u);
-				EXPECT_LE(stats.penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+				EXPECT_LE(stats.penetrationIterations, 3u);
+				EXPECT_EQ(stats.penetrationSupportAccelerations, static_cast<std::size_t>(count));
 				EXPECT_GT(stats.penetrationCorrections, static_cast<std::size_t>(count));
 				EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
 				EXPECT_EQ(stats.penetrationPairs, 0u);
@@ -381,7 +389,10 @@ namespace
 					residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
 				}
 				EXPECT_LE(residual, 1.01e-4);
+				if (sample >= WarmupSamples)
+			{
 				samples.push_back({elapsed, stats, residual});
+			}
 			}
 			reportPenetration("cascading-chain-full-engine", count, samples);
 		}
@@ -402,7 +413,7 @@ namespace
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < 5; ++sample)
+		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 		{
 			for (int i = 0; i < count; ++i)
 			{
@@ -425,7 +436,10 @@ namespace
 				residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
 			}
 			EXPECT_GT(residual, 0);
-			samples.push_back({elapsed, stats, residual});
+			if (sample >= WarmupSamples)
+			{
+				samples.push_back({elapsed, stats, residual});
+			}
 		}
 		reportPenetration("impossible", count, samples);
 	}

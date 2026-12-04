@@ -30,6 +30,7 @@ namespace spk
 			std::size_t penetrationIterations = 0;
 			std::size_t penetrationCorrections = 0;
 			std::size_t penetrationCyclePeriod = 0;
+			std::size_t penetrationSupportAccelerations = 0;
 		};
 
 	private:
@@ -57,6 +58,7 @@ namespace spk
 		void _track(const CollisionHit &hit, Collision::Status status);
 		void _advanceMotion(double dt);
 		void _solvePenetrations();
+		bool _accelerateSupportedPair(Collider &a, Collider &b, PhysicsComponent3D &bodyA, PhysicsComponent3D &bodyB, const CollisionHit &hit, ShapeCasting::Point &self, ShapeCasting::Point &other);
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
 		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
 

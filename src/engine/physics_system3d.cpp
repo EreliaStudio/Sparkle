@@ -2,6 +2,7 @@
 
 #include "collision/collider.hpp"
 #include "collision/penetration_solver.hpp"
+#include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
@@ -13,6 +14,7 @@
 #include <functional>
 #include <limits>
 #include <stdexcept>
+#include <typeinfo>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -289,6 +291,85 @@ namespace spk
 		return true;
 	}
 
+	bool PhysicsSystem3D::_accelerateSupportedPair(Collider &a, Collider &b, PhysicsComponent3D &bodyA, PhysicsComponent3D &bodyB, const CollisionHit &hit, Point &self, Point &other)
+	{
+		// Collapse the alternating 50/50 and fixed-support corrections only
+		// for a provably collinear, single-sphere constraint. General contact
+		// graphs and uncertain or obstructed displacements keep the solver.
+		if ((a._contacts.size() <= 1 && b._contacts.size() <= 1) || !hit.normal || bodyA.angularVelocity() != Vector3{} || bodyB.angularVelocity() != Vector3{} || _watches.size() > Physics::Constants::MaxSupportValidationWatches)
+		{
+			return false;
+		}
+		const Point normal = *hit.normal;
+		if (!(std::abs(normal.x) == 1 || std::abs(normal.y) == 1 || std::abs(normal.z) == 1))
+		{
+			return false;
+		}
+		const auto simple = [](const Collider &collider) {
+			const auto *owner = collider.owner();
+			return typeid(collider) == typeid(SphereCollider) && owner != nullptr && parentTransform(*owner) == nullptr && owner->children().empty() && owner->transform().scale() == Vector3{1, 1, 1};
+		};
+		if (!simple(a) || !simple(b))
+		{
+			return false;
+		}
+		const auto supported = [&](const Collider &collider, const Point &direction) {
+			for (const auto &[key, contact] : collider._contacts)
+			{
+				if (contact.classification != Collider::Classification::Contact || contact.otherLifetime.expired() || !contact.hit.normal || *contact.hit.normal != -direction || !contact.hit.penetrationDepth || *contact.hit.penetrationDepth != 0)
+				{
+					continue;
+				}
+				auto *support = const_cast<Collider *>(contact.hit.other.collider);
+				if (support != nullptr && support->context() == engine() && support->isEffectivelyActive() && simple(*support) && _physicalBody(*support) == nullptr)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		const bool blockedA = supported(a, normal);
+		const bool blockedB = supported(b, -normal);
+		if (blockedA == blockedB)
+		{
+			return false;
+		}
+		auto &free = blockedA ? b : a;
+		if (free._contacts.size() != 1)
+		{
+			return false;
+		}
+		// Include externally attached colliders, not just owned components.
+		for (const auto &[id, watch] : _watches)
+		{
+			if (watch.lifetime.expired() || watch.collider == &a || watch.collider == &b)
+			{
+				continue;
+			}
+			if (watch.collider->owner() == a.owner() || watch.collider->owner() == b.owner())
+			{
+				return false;
+			}
+		}
+		const auto displacement = scaled(blockedA ? other : self, 2);
+		bool unobstructed = true;
+		services(engine())->colliders->query(ShapeCasting::sweptBounds(free.boundingBox(), displacement), [&](const Collider &candidate) {
+			if (&candidate != &a && &candidate != &b)
+			{
+				unobstructed = false;
+				return false;
+			}
+			return true;
+		});
+		if (!unobstructed)
+		{
+			return false;
+		}
+		self = blockedA ? Point{} : displacement;
+		other = blockedA ? displacement : Point{};
+		return true;
+	}
+
 	void PhysicsSystem3D::_solvePenetrations()
 	{
 		_statistics.initialPenetrationPairs = _penetrations.size();
@@ -339,7 +420,7 @@ namespace spk
 					cycleEligible = false;
 					continue;
 				}
-				const auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
+				auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
 				if (!correction)
 				{
 					cycleEligible = false;
@@ -354,6 +435,10 @@ namespace spk
 					{
 						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction->self, correction->other);
 					}
+				}
+				if (bodyA != nullptr && bodyB != nullptr && _accelerateSupportedPair(a, b, *bodyA, *bodyB, current->second.hit, correction->self, correction->other))
+				{
+					++_statistics.penetrationSupportAccelerations;
 				}
 				const std::weak_ptr<int> lifetimeB = bodyB == nullptr ? std::weak_ptr<int>{} : bodyB->_lifetime;
 				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction->self);

@@ -133,9 +133,10 @@ namespace spk
 		{
 			std::stable_sort(next.begin(), next.end(), less);
 		}
-		next.erase(std::unique(next.begin(), next.end(), [](const auto &a, const auto &b) {
+		const auto equal = [](const auto &a, const auto &b) {
 			return a.first == b.first;
-		}), next.end());
+		};
+		next.erase(std::unique(next.begin(), next.end(), equal), next.end());
 		auto found = next.begin();
 		for (auto it = _contacts.begin(); it != _contacts.end();)
 		{
