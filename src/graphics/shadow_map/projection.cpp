@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "exception.hpp"
-#include "light/constants.hpp"
 #include "math/vector4.hpp"
+#include "shadow_map/constants.hpp"
 
 namespace spk::ShadowMap
 {
@@ -17,7 +17,7 @@ namespace spk::ShadowMap
 		[[nodiscard]] Vector3 normalizedDirection(const Vector3 &direction)
 		{
 			const double squared = direction.dot(direction);
-			if (!std::isfinite(squared) || squared < Light::Constants::ShadowDirectionSquaredTolerance)
+			if (!std::isfinite(squared) || squared < ShadowMap::Constants::DirectionSquaredTolerance)
 			{
 				throw spk::Exception("Shadow projection requires a finite nonzero light direction");
 			}
@@ -26,7 +26,7 @@ namespace spk::ShadowMap
 
 		[[nodiscard]] Vector3 upFor(const Vector3 &direction)
 		{
-			return std::abs(direction.y) < Light::Constants::ShadowUpFallbackThreshold ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
+			return std::abs(direction.y) < ShadowMap::Constants::UpFallbackThreshold ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
 		}
 
 		[[nodiscard]] std::array<Vector3, 8> truncatedFrustum(const Camera3D &camera, float distance, float minimumDepth = -std::numeric_limits<float>::infinity())
@@ -108,7 +108,7 @@ namespace spk::ShadowMap
 			throw spk::Exception("Invalid Spot shadow projection parameters");
 		}
 		const Vector3 direction = normalizedDirection(light.direction);
-		const float nearPlane = std::min(Light::Constants::LocalShadowMaximumNearPlane, light.range * Light::Constants::LocalShadowNearPlaneRangeFraction);
+		const float nearPlane = std::min(ShadowMap::Constants::LocalMaximumNearPlane, light.range * ShadowMap::Constants::LocalNearPlaneRangeFraction);
 		Camera3D camera;
 		camera.setPosition(light.position);
 		camera.lookAt(light.position + direction, upFor(direction));
@@ -135,7 +135,7 @@ namespace spk::ShadowMap
 		{
 			radius = std::max(radius, static_cast<float>((point - center).length()));
 		}
-		radius = std::max(radius, Light::Constants::DirectionalShadowMinimumRadius);
+		radius = std::max(radius, ShadowMap::Constants::DirectionalMinimumRadius);
 		Camera3D shadowCamera;
 		shadowCamera.setPosition(center - direction * Vector3{2.0f * radius, 2.0f * radius, 2.0f * radius});
 		shadowCamera.lookAt(center, upFor(direction));
@@ -152,8 +152,8 @@ namespace spk::ShadowMap
 			maxY = std::max(maxY, projected.y);
 			maxZ = std::max(maxZ, projected.z);
 		}
-		const float padding = std::max(Light::Constants::DirectionalShadowMinimumPadding, radius * Light::Constants::DirectionalShadowPaddingFraction);
-		const float nearPlane = std::max(Light::Constants::DirectionalShadowMinimumNearPlane, -maxZ - padding);
+		const float padding = std::max(ShadowMap::Constants::DirectionalMinimumPadding, radius * ShadowMap::Constants::DirectionalPaddingFraction);
+		const float nearPlane = std::max(ShadowMap::Constants::DirectionalMinimumNearPlane, -maxZ - padding);
 		const float farPlane = std::max(nearPlane + 0.01f, -minZ + padding);
 		const Matrix4x4 orthographic = Matrix4x4::ortho(minX - padding, maxX + padding, minY - padding, maxY + padding, nearPlane, farPlane);
 		return {orthographic * view, nearPlane, farPlane};
@@ -221,7 +221,7 @@ namespace spk::ShadowMap
 				maximum = {std::max(maximum.x, p.x), std::max(maximum.y, p.y), std::max(maximum.z, p.z)};
 			}
 			const float extent = std::max(maximum.x - minimum.x, maximum.y - minimum.y);
-			const float half = std::ceil(std::max(Light::Constants::DirectionalShadowMinimumRadius, extent * Light::Constants::DirectionalShadowExtentMargin) * Light::Constants::DirectionalShadowExtentQuantization) / Light::Constants::DirectionalShadowExtentQuantization;
+			const float half = std::ceil(std::max(ShadowMap::Constants::DirectionalMinimumRadius, extent * ShadowMap::Constants::DirectionalExtentMargin) * ShadowMap::Constants::DirectionalExtentQuantization) / ShadowMap::Constants::DirectionalExtentQuantization;
 			const float resolution = static_cast<float>(light.shadowResolution);
 			const float paddedHalf = resolution >= 8.0f ? half / (1.0f - 4.0f / resolution) : half;
 			float texel = 2.0f * paddedHalf / resolution;

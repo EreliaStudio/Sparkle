@@ -15,6 +15,6 @@ namespace spk::Voxel::Occlusion
 			const Definition &blocker,
 			Shape::Orientation blockerOrientation,
 			Shape::Face direction,
-			float tolerance = ::spk::Voxel::Constants::VoxelOcclusionTolerance);
+			float tolerance = ::spk::Voxel::Constants::OcclusionTolerance);
 	};
 }

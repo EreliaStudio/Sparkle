@@ -19,7 +19,7 @@ namespace spk::Voxel::Occlusion
 			Shape::Orientation sourceOrientation{};
 			Shape::Orientation blockerOrientation{};
 			Shape::Face direction = Shape::Face::PositiveX;
-			float tolerance = ::spk::Voxel::Constants::VoxelOcclusionTolerance;
+			float tolerance = ::spk::Voxel::Constants::OcclusionTolerance;
 
 			[[nodiscard]] bool operator==(const Key &other) const noexcept;
 		};

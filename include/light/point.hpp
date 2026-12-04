@@ -11,7 +11,7 @@ namespace spk::Light
 	class Point final : public Contributor
 	{
 	private:
-		float _range = ::spk::Light::Constants::DefaultPointLightRange;
+		float _range = ::spk::Light::Constants::DefaultPointRange;
 
 	public:
 		explicit Point(const std::string &name = "Point light");
@@ -24,6 +24,6 @@ namespace spk::Light
 		[[nodiscard]] float priorityScore(
 			const Frustum &frustum,
 			const Vector3 &cameraPosition,
-			float minLightDistance = ::spk::Light::Constants::DefaultMinLightDistance) const;
+			float minLightDistance = ::spk::Light::Constants::DefaultMinDistance) const;
 	};
 }

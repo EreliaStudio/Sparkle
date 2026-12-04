@@ -25,14 +25,14 @@
 namespace spk::World
 {
 	template <typename TChunk>
-	class WorldStreamingSystem : public System
+	class StreamingSystem : public System
 	{
 	public:
 		struct Settings
 		{
-			std::size_t maxInFlight = ::spk::World::Constants::WorldStreamingMaxInFlight;
-			std::chrono::steady_clock::duration timeout = ::spk::World::Constants::WorldStreamingTimeout;
-			std::chrono::steady_clock::duration retryDelay = ::spk::World::Constants::WorldStreamingRetryDelay;
+			std::size_t maxInFlight = ::spk::World::Constants::StreamingMaxInFlight;
+			std::chrono::steady_clock::duration timeout = ::spk::World::Constants::StreamingTimeout;
+			std::chrono::steady_clock::duration retryDelay = ::spk::World::Constants::StreamingRetryDelay;
 		};
 
 	private:
@@ -495,7 +495,7 @@ namespace spk::World
 		}
 
 	public:
-		WorldStreamingSystem(ChunkCollection<TChunk> &collection, ChunkRequester<TChunk> &requester, Settings settings = {}) :
+		StreamingSystem(ChunkCollection<TChunk> &collection, ChunkRequester<TChunk> &requester, Settings settings = {}) :
 			System("World streaming"),
 			_collection(collection),
 			_requester(requester),
@@ -514,15 +514,15 @@ namespace spk::World
 				});
 		}
 
-		~WorldStreamingSystem() override
+		~StreamingSystem() override
 		{
 			_interest.reset();
 		}
 
-		WorldStreamingSystem(const WorldStreamingSystem &) = delete;
-		WorldStreamingSystem &operator=(const WorldStreamingSystem &) = delete;
-		WorldStreamingSystem(WorldStreamingSystem &&) = delete;
-		WorldStreamingSystem &operator=(WorldStreamingSystem &&) = delete;
+		StreamingSystem(const StreamingSystem &) = delete;
+		StreamingSystem &operator=(const StreamingSystem &) = delete;
+		StreamingSystem(StreamingSystem &&) = delete;
+		StreamingSystem &operator=(StreamingSystem &&) = delete;
 
 		void attach(EngineHeadless *next) override
 		{
