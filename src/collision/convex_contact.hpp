@@ -56,6 +56,52 @@ namespace spk::ConvexContact
 		D closest{};
 		unsigned bestMask = 1;
 		std::array<double, 4> bestWeights{1, 0, 0, 0};
+		// Vertices and segments have closed-form closest points. Keep the
+		// original face order and strict tie-breaking; higher simplices
+		// retain the general face enumeration below.
+		if (count == 1 || count == 2)
+		{
+			closest = points[0];
+			best = closest.dot(closest);
+			if (count == 2)
+			{
+				const double other = points[1].dot(points[1]);
+				if (other < best)
+				{
+					best = other;
+					closest = points[1];
+					bestMask = 2;
+					bestWeights = {0, 1, 0, 0};
+				}
+				const D edge = points[1] - points[0];
+				const double denominator = edge.dot(edge);
+				if (denominator != 0)
+				{
+					const double weight = -edge.dot(points[0]) / denominator;
+					const D candidate = points[0] + times(edge, weight);
+					if (weight >= 0 && weight <= 1 && candidate.dot(candidate) < best)
+					{
+						closest = candidate;
+						bestMask = 3;
+						bestWeights = {1 - weight, weight, 0, 0};
+					}
+				}
+			}
+			if (weights != nullptr)
+			{
+				*weights = bestWeights;
+			}
+			if (selected != nullptr)
+			{
+				*selected = bestMask;
+			}
+			if (bestMask == 2)
+			{
+				points[0] = points[1];
+			}
+			count = bestMask == 3 ? 2 : 1;
+			return closest;
+		}
 		for (unsigned mask = 1; mask < (1u << count); ++mask)
 		{
 			std::array<D, 4> face{};

@@ -172,10 +172,11 @@ namespace spk
 			}
 		}
 
+		const auto revision = _childMembershipRevision();
 		const std::vector<Entity *> childSnapshot(children().begin(), children().end());
 		for (Entity *child : childSnapshot)
 		{
-			if (child != nullptr && std::ranges::binary_search(children(), child, std::less<Entity *>{}))
+			if (child != nullptr && (revision == _childMembershipRevision() || std::ranges::binary_search(children(), child, std::less<Entity *>{})))
 			{
 				child->setGeometry(geometry);
 			}
@@ -200,12 +201,14 @@ namespace spk
 			}
 		}
 
-		// Entity uses InherenceTrait's default pointer ordering. Preserve the
-		// snapshot/mutation checks without scanning every sibling per child.
+		// Unchanged membership needs no per-child lookup. After a callback
+		// mutates the hierarchy, use its default pointer ordering to validate
+		// the remaining snapshot entries without scanning every sibling.
+		const auto revision = _childMembershipRevision();
 		const std::vector<Entity *> childSnapshot(children().begin(), children().end());
 		for (Entity *child : childSnapshot)
 		{
-			if (child != nullptr && std::ranges::binary_search(children(), child, std::less<Entity *>{}))
+			if (child != nullptr && (revision == _childMembershipRevision() || std::ranges::binary_search(children(), child, std::less<Entity *>{})))
 			{
 				child->updateState(context);
 			}
