@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "container/named_mask.hpp"
-#include "geometry/constants.hpp"
 #include "geometry/axis_aligned_box.hpp"
+#include "geometry/constants.hpp"
 #include "geometry/ray.hpp"
 
 namespace spk::Geometry

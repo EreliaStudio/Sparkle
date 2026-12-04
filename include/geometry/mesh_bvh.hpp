@@ -8,8 +8,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include "geometry/constants.hpp"
 #include "geometry/axis_aligned_box.hpp"
+#include "geometry/constants.hpp"
 #include "geometry/geometric_mesh.hpp"
 
 namespace spk::MeshContact

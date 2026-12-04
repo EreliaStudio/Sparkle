@@ -25,7 +25,7 @@
 namespace spk::World
 {
 	template <typename TChunk>
-	class StreamingSystem : public System
+	class WorldStreamingSystem : public System
 	{
 	public:
 		struct Settings
@@ -495,7 +495,7 @@ namespace spk::World
 		}
 
 	public:
-		StreamingSystem(ChunkCollection<TChunk> &collection, ChunkRequester<TChunk> &requester, Settings settings = {}) :
+		WorldStreamingSystem(ChunkCollection<TChunk> &collection, ChunkRequester<TChunk> &requester, Settings settings = {}) :
 			System("World streaming"),
 			_collection(collection),
 			_requester(requester),
@@ -514,15 +514,15 @@ namespace spk::World
 				});
 		}
 
-		~StreamingSystem() override
+		~WorldStreamingSystem() override
 		{
 			_interest.reset();
 		}
 
-		StreamingSystem(const StreamingSystem &) = delete;
-		StreamingSystem &operator=(const StreamingSystem &) = delete;
-		StreamingSystem(StreamingSystem &&) = delete;
-		StreamingSystem &operator=(StreamingSystem &&) = delete;
+		WorldStreamingSystem(const WorldStreamingSystem &) = delete;
+		WorldStreamingSystem &operator=(const WorldStreamingSystem &) = delete;
+		WorldStreamingSystem(WorldStreamingSystem &&) = delete;
+		WorldStreamingSystem &operator=(WorldStreamingSystem &&) = delete;
 
 		void attach(EngineHeadless *next) override
 		{
