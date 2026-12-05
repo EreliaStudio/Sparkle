@@ -34,7 +34,11 @@ Test an independently collidable weapon attached to an animated hand, independen
 
 ### G9.12 — Attachment hierarchy filtering validation
 
-Test automatic physical exclusion for direct host/equipment, nested descendants, siblings and separate branches of one attachment hierarchy. Test eligible external contacts between distinct hierarchies and ordinary filtered entities, and unchanged explicit interaction-query eligibility under its own filters. Test attach/detach/re-attach, invalidation of cached pair/contact state, and independent entities sharing assets or categories without accidental exclusion. Measure filtering overhead, candidate counts and avoided narrow-phase work for equipped characters. External collision response for attached bodies remains to be specified.
+Test automatic physical exclusion for direct host/equipment, nested descendants, siblings and separate branches of one attachment hierarchy. Test eligible external contacts between distinct hierarchies and ordinary filtered entities, and unchanged explicit interaction-query eligibility under its own filters. Test attach/detach/re-attach, invalidation of cached pair/contact state, and independent entities sharing assets or categories without accidental exclusion. Measure filtering overhead, candidate counts and avoided narrow-phase work for equipped characters. Host response is excluded by G9.13; independent attached-body/external-body response remains to be specified.
+
+### G9.13 — Host movement independence validation
+
+Test an attached weapon striking a wall before the host physics mesh, stationary host animation moving equipment through an obstacle, and multiple attached colliders contacting external geometry. Verify that the host follows the same allowed physical trajectory as without equipment, blocks/slides on its own actual physics contacts, and retains unchanged animation progression. Verify current attachment bounds and explicit query results even when equipment intersects external geometry; no autonomous interaction testing or host correction is generated from such contacts. Measure host movement cost separately from attached collider pose/index maintenance and requested interaction queries. Independent movement of attached bodies and blocking of external movers by equipment remain pending.
 
 ## Benchmark families
 

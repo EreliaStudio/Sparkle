@@ -41,7 +41,11 @@ Equipment attached as an independent entity, such as a sword attached to a hand,
 
 ### G9.12 — Attachment hierarchy physical filtering (approved 2026-12-05)
 
-Automatically exclude physical collision pairs among entities in the same connected attachment hierarchy, including host/equipment pairs, indirect descendants and sibling equipment. Keep independent Collider ownership and spatial entries (G9.11). External objects remain eligible under ordinary filters. Attach/detach/reparent operations must refresh pair eligibility without stale state. This exclusion concerns physical movement and response, not explicit interaction queries; those retain their own filters and G9.3. A shared asset or unrelated scene grouping is not a sufficient reason for exclusion. The response to an attached object's collision with an external obstacle is still open.
+Automatically exclude physical collision pairs among entities in the same connected attachment hierarchy, including host/equipment pairs, indirect descendants and sibling equipment. Keep independent Collider ownership and spatial entries (G9.11). External objects remain eligible under ordinary filters. Attach/detach/reparent operations must refresh pair eligibility without stale state. This exclusion concerns physical movement and response, not explicit interaction queries; those retain their own filters and G9.3. A shared asset or unrelated scene grouping is not a sufficient reason for exclusion. G9.13 excludes host response to an attached object's external contact; independent attached-body/external-body response remains open.
+
+### G9.13 — Attached objects do not block host movement (approved 2026-12-05)
+
+If an attached sword or other equipment intersects an external wall while the host walks or animates, the host continues its allowed movement and animation. Only the host's own physics mesh participates as the moving geometry in host movement resolution. Equipment is not merged into a compound movement shape and does not transmit automatic correction constraints to its host. The equipment follows the committed attachment pose even if that creates external surface intersections; it retains its independent Collider and can be tested by explicit queries. The host still blocks/slides against eligible external obstacles according to its own physics mesh. Whether a separate externally moving body is blocked by equipment, and how independent physical movement of attached entities is treated, remain open.
 
 ## Voxel chunks
 
