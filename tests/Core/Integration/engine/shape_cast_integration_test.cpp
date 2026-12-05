@@ -11,6 +11,7 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/mesh_bvh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -326,6 +327,56 @@ namespace
 		EXPECT_NEAR(reverse.witness->obstacle.x, 0, 1e-9);
 		EXPECT_FALSE(forward.penetrationDepth);
 		EXPECT_FALSE(distance(source, identity, target, identity));
+	}
+
+	TEST(ShapeCastIntegrationTest, MeshPairEarliestImpactWithLargeAndDefaultLeaves)
+	{
+		Geometry::Mesh::Builder sourceBuilder;
+		const auto a = sourceBuilder.addVertex({0, 0, 0});
+		const auto b = sourceBuilder.addVertex({0, 1, 0});
+		const auto c = sourceBuilder.addVertex({0, 0, 1});
+		sourceBuilder.addTriangle(a, b, c);
+		const auto sourceMesh = std::move(sourceBuilder).build();
+		Geometry::Mesh::Builder targetBuilder;
+		// Far triangles precede near ones in the original index order.
+		for (int x = 66; x >= 3; --x)
+		{
+			const float distance = static_cast<float>(x);
+			const auto i = targetBuilder.addVertex({distance, 0, 0});
+			const auto j = targetBuilder.addVertex({distance, 1, 0});
+			const auto k = targetBuilder.addVertex({distance, 0, 1});
+			targetBuilder.addTriangle(i, j, k);
+		}
+		const auto targetMesh = std::move(targetBuilder).build();
+		for (const std::size_t trianglesPerLeaf : {8u, 64u})
+		{
+			SCOPED_TRACE(trianglesPerLeaf);
+			EngineHeadless engine;
+			Entity3D source("moving mesh"), target("mesh layers");
+			auto &moving = source.addComponent<MeshCollider>();
+			auto &obstacle = target.addComponent<MeshCollider>();
+			moving.bind(sourceMesh);
+			Geometry::MeshBVH::Builder acceleration;
+			acceleration.setMesh(targetMesh);
+			acceleration.setTrianglePerLeaf(trianglesPerLeaf);
+			obstacle.bind(std::move(acceleration).build());
+			engine.addEntity(&source);
+			engine.addEntity(&target);
+			const auto service = services(&engine)->shapeCast;
+			const auto report = service->cast(moving, {100, 0, 0});
+			ASSERT_TRUE(report.unresolved.empty());
+			ASSERT_EQ(report.hits.size(), 1u);
+			const auto &hit = report.hits.front().geometry;
+			EXPECT_EQ(hit.status, Status::Impact);
+			EXPECT_NEAR(hit.time, 0.03, 1e-9);
+			ASSERT_TRUE(hit.normal && hit.witness);
+			EXPECT_NEAR(hit.normal->x, -1, 1e-9);
+			EXPECT_NEAR(hit.witness->moving.x, 3, 1e-9);
+			source.transform().place({3, 0, 0});
+			EXPECT_EQ(moving.collisionContactCount(), 1u);
+			source.transform().place({0, 2, 0});
+			EXPECT_EQ(service->any(moving, {100, 0, 0}), ShapeCastAnyResult::Miss);
+		}
 	}
 
 	TEST(ShapeCastIntegrationTest, MovingArticulatedColliderPreservesSourceIdentity)
