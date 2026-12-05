@@ -1290,7 +1290,7 @@ namespace spk::ShapeCasting
 
 		// Continuous SAT: the overlap of all projected time intervals is
 		// the intersection interval for translating nondegenerate triangles.
-		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion)
+		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion, double earlierThan)
 		{
 			using ConvexContact::times;
 			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
@@ -1328,7 +1328,7 @@ namespace spk::ShapeCasting
 					normal = velocity > 0 ? -axis : axis;
 				}
 				exit = (std::min)(exit, last);
-				return entry <= exit;
+				return entry <= exit && entry < earlierThan;
 			};
 			if (!clip(na) || !clip(nb))
 			{
@@ -1354,6 +1354,12 @@ namespace spk::ShapeCasting
 				{
 					return {};
 				}
+			}
+			// The caller already has a verified earlier or equal impact. In
+			// this case computing another GJK witness cannot improve the hit.
+			if (entry >= earlierThan)
+			{
+				return {};
 			}
 			const Point translation = times(motion, entry);
 			const auto distance = convexDistance(triangleSupport(a), triangleSupport(b), translation);
@@ -1384,7 +1390,7 @@ namespace spk::ShapeCasting
 			Result best;
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
-				const auto hit = triangleCast(ta, tb, motion);
+				const auto hit = triangleCast(ta, tb, motion, best.hit() ? best.time : std::numeric_limits<double>::infinity());
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
