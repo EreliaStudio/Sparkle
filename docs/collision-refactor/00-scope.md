@@ -59,6 +59,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G10.6.1 — Generic composition direction, 2026-12-05:** make Boolean filter composition a reusable generic templated library abstraction, independent of collision, ECS categories and BVH. Layer/tag filtering is a domain-specific consumer. Preserve the possibility of conservative branch pruning and simple physical mask fast paths. Exact template parameters, leaf representation, evaluation interface and optional NOT remain under review.
 
+**G10.6.2 — Approved (option B):** use a generic `LogicalExpression<T>`-style abstraction where T represents an atomic condition and the evaluator is supplied separately. The same expression can be evaluated against different contexts. Category membership and BVH-specific evaluation remain domain adapters. Public naming, representation, ownership, evaluation API details and optional NOT remain to be reviewed.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.

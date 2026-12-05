@@ -83,6 +83,10 @@ Equipment contact subscriptions and explicit interaction queries must support gr
 
 Equipment channel and interaction category filters are consumers of a reusable templated Boolean composition abstraction, independent of collision and ECS. Keep domain-specific category membership evaluation and conservative BVH pruning outside the generic composition contract. Exact API and representation remain open.
 
+### G10.6.2 — External evaluation of typed expressions
+
+Use the generic typed-condition logical expression abstraction for equipment channel filters and interaction queries. Domain-specific evaluators interpret the same expression against exact category memberships and conservative aggregate summaries, without coupling generic composition to entities, meshes or the BVH. Public API and representation remain open; physical movement retains its simple layer mask.
+
 ## Voxel chunks
 
 A chunk collision mesh can be generated from the same geometry used for depth/shadows when semantically appropriate; rendering transparency, decorative noncollidable geometry and gameplay collision may require different selection. Preserve exact boundary and winding, holes and overhangs. Under G8, the collision subsystem does not automatically simplify or repair the chunk mesh; any explicit mesher-side optimization must preserve the intended collision surface and winding. A chunk is often a static surface during a query, but chunks are streamed, regenerated, edited and removed. Adjacent chunk faces may be culled or temporarily present; define missing-neighbor policy and publication consistency. Under approved G1, each chunk is a set of oriented surfaces and need not be watertight. No solid containment inference is performed. Under G2, chunk surface normals must face the intended free space (including cave interiors); an incorrect winding reverses blocking. At chunk seams, ensure valid front-side motion is not missed and internal faces do not create unintended obstacles. Support chunks with no occupied cells and with disconnected islands. No separate ChunkCollider algorithm is mandated.

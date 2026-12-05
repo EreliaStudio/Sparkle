@@ -76,6 +76,10 @@ Test nested and mixed layer/tag AND/OR expressions, same spelling in distinct ca
 
 Unit-test the generic templated composition in isolation with noncollision condition types, nested AND/OR expressions and multiple independent evaluators where supported by the chosen design. Verify domain-specific layer/tag adaptation against direct evaluation and conservative BVH pruning. Measure construction, copy/lifetime costs, evaluation, allocations and traversal overhead for the eventual representation; retain the simple physical mask path. No storage strategy or optional negation is selected yet.
 
+### G10.6.2 — Typed expression validation
+
+Test nested AND/OR expressions with reusable typed atomic values and at least two independent evaluators, including noncollision domains. Verify the same category expression against exact leaf membership and conservative branch possibility evaluation; compare traversal results to an independent direct scan. Test lifetime/ownership, allocation and evaluation properties once the representation and API are approved. Benchmark construction and repeated evaluation separately; no performance gain or NOT behavior is yet assumed. Keep the physical target-layer mask fast path separate.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
