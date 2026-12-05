@@ -15,8 +15,10 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, zero-area triangle | Deterministic acceptance/rejection; no crashes or NaNs |
 | D10 | P1 | Tiny gaps, grazing, nearly parallel triangles, very long skinny triangle, far origin | No false miss beyond approved error, no scale-dependent surprise |
 | R01 | P0 | Ray to wall; nearest, all, any; finite length | Correct hit distance, entity/element and normal |
-| R02 | P0 | Ray through opening then back wall | First actual surface, not bounding box |
-| R03 | P1 | Ray on edge, vertex, coplanar ray, inside/zero-length start | Explicit behavior, repeatable ties |
+| R02 | P0 | Ray through opening then front-facing back wall | First eligible actual surface, not bounding box |
+| R03 | P1 | Ray on edge, vertex, coplanar ray, origin on surface or zero-length start | Explicit behavior, repeatable ties |
+| R05 | P0 | Ray approaches opposite sides of isolated triangle; reverse winding | Front hit, rear miss; reversing winding swaps results for nearest/any/all |
+| R06 | P0 | Ray starts strictly inside outward-oriented closed convex shell | No hit on exit back-face; no containment hit under G1 |
 | R04 | P1 | Camera picking articulated parts and filtered entities | Correct visible geometry identity under approved filters |
 | L01 | P0 | Linear mesh cast into flat wall | First impact fraction and stop at contact |
 | L02 | P0 | Fast thin object approaches oriented thin wall from blocking side between frames | No tunneling through blocking front; impact inside interval; back-side crossing tested separately (D08) |
