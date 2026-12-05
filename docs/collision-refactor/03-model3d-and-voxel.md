@@ -101,7 +101,11 @@ Omitting the category predicate from an explicit interaction query or active equ
 
 ### G10.9 — Predicate ownership for movement, raycasts and channels
 
-A Collider owns its physical selection predicate; raycasts supply their own predicate per request. A Channel uses shared category selection for all its subscribers, not per-subscriber predicates. Confirm whether the equipment channel uses the Collider's physical predicate or a separate shared filter; attached equipment remains excluded from physical resolution independently of predicate results. Keep omitted physical selection and explicit-query defaults distinct pending any revision. Physical predicate arguments remain to be confirmed.
+A Collider owns its physical selection predicate; raycasts supply their own predicate per request. A Channel uses shared category selection for all its subscribers, not per-subscriber predicates. G10.10 selects a separate Collider-owned interaction predicate shared by all channels; attached equipment remains excluded from physical resolution independently of predicate results. Keep omitted physical selection and explicit-query defaults distinct pending any revision. Physical predicate arguments remain to be confirmed.
+
+### G10.10 — Independent equipment interaction predicate
+
+Collider owns separate physical and interaction predicates. All its channels use the interaction predicate; a sword can monitor enemy contacts independently of its physics predicate. Attached equipment remains excluded from automatic physical movement resolution. Raycasts and explicit interaction shape casts select targets using their own predicates rather than target-side stored predicates. Omitted physics selects no obstacles, omitted interaction selection accepts otherwise eligible targets, and monitoring requires active subscriptions. Channel geometry, event semantics and filter changes remain open.
 
 ## Voxel chunks
 

@@ -94,7 +94,11 @@ Test omitted predicates against explicit always-true and always-false predicates
 
 ### G10.9 — Predicate ownership validation
 
-Test Collider-owned physical predicates, independent per-request raycast predicates, and multiple subscribers sharing channel selection. Preserve no-subscription monitoring exclusion and attachment rules. Finalize tests for channel/physical filter sharing and physical predicate arguments after confirmation. Benchmark arbitrary callable physical filtering as well as simple layer-intersection cases; do not assume aggregate-mask pruning is sound for an arbitrary predicate or that an existing mask fast path is available automatically. Preserve prior default semantics unless revised. No measured performance improvement is assumed.
+Test Collider-owned physical predicates, independent per-request raycast predicates, and multiple subscribers sharing channel selection. Preserve no-subscription monitoring exclusion and attachment rules. Channel/physical filter independence is covered by G10.10; finalize physical predicate argument tests after confirmation. Benchmark arbitrary callable physical filtering as well as simple layer-intersection cases; do not assume aggregate-mask pruning is sound for an arbitrary predicate or that an existing mask fast path is available automatically. Preserve prior default semantics unless revised. No measured performance improvement is assumed.
+
+### G10.10 — Independent predicate validation
+
+Test independent physical and interaction predicates on the same Collider, multiple channels/subscribers sharing its interaction selection, attached weapons monitoring contacts with no physical response, distinct explicit request predicates and target-side predicate independence. Verify omitted predicate defaults, no monitoring without subscriptions, and exact candidate evaluation with arbitrary predicates. Add mutation, event transitions and lifetime cases after those contracts are approved. Benchmark physical, channel and explicit query costs independently. No performance gain is presumed.
 
 ## Benchmark families
 
