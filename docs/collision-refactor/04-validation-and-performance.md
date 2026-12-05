@@ -46,7 +46,7 @@ Test external movers passing through attached equipment while remaining subject 
 
 ### G10 — Individual filter and equipment contact validation
 
-Validate individual Collider physical filters against candidate entities' layers and tags, including asymmetric configurations and runtime changes once the pair acceptance/default semantics are approved. Preserve attachment exclusions and independent explicit-query filters. Measure filtering overhead, broad-phase pruning and avoided narrow-phase work. For G10.1, add equipment contact reaction cases for explicitly enabled detection during an attack, including attached pose updates, external target identity, and no physical blocking, pushing or host/animation correction. Test disabled monitoring with no autonomous detailed interaction pair scans. Additional enter/stay/exit, geometry selection, continuous motion and callback cases depend on the trigger/contact contract to be reviewed. Separate contact-monitoring cost from ordinary physical resolution and on-demand queries; no performance gain is assumed.
+Validate individual Collider physical filters against candidate entities' layers (G10.3), including asymmetric configurations and runtime changes once the pair acceptance/default semantics are approved. Preserve attachment exclusions and independent explicit-query filters. Measure filtering overhead, broad-phase pruning and avoided narrow-phase work. For G10.1, add equipment contact reaction cases for explicitly enabled detection during an attack, including attached pose updates, external target identity, and no physical blocking, pushing or host/animation correction. Test disabled monitoring with no autonomous detailed interaction pair scans. Additional enter/stay/exit, geometry selection, continuous motion and callback cases depend on the trigger/contact contract to be reviewed. Separate contact-monitoring cost from ordinary physical resolution and on-demand queries; no performance gain is assumed.
 
 ### G10.1.1 — Collision channel validation
 
@@ -55,6 +55,10 @@ Test subscription activation and release of the final contract, multiple subscri
 ### G10.2 — Directional filter investigation (not yet a final acceptance contract)
 
 Exercise multi-layer memberships, unilateral acceptance in both directions, neither/both accepting, stationary versus moving participants, simultaneous relative motion and initial crossing. Establish the intended per-participant response and limits of nonpenetration before promoting expectations to acceptance gates. Verify attachment exclusions and independent channel/query filters. Compare directed candidate filtering costs with reciprocal filtering only as an investigation; no performance gain or final asymmetric solver is assumed.
+
+### G10.3 — Layer-based movement filtering validation
+
+Test multiple entity layer memberships versus a separate list of physical target layers, changing either classification or filter, and gameplay tags used by explicit interaction queries and channels. Verify that changing a gameplay tag alone does not alter automatic movement eligibility under G10.3, and attachment exclusions take precedence. Add asymmetric movement response cases once approved; matching/default semantics require their own acceptance tests. Measure mask construction, candidate pruning and runtime filter-change cost.
 
 ## Benchmark families
 
