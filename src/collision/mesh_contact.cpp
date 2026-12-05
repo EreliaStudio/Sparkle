@@ -437,11 +437,13 @@ namespace spk::MeshContact
 				}
 				if (!collected)
 				{
-					visitLeaf(b, ib, mb, [&](const Triangle &tb) {
-						cached[cachedCount++] = {tb, triangleBounds(tb)};
-						return false;
+					const bool hit = visitLeaf(b, ib, mb, [&](const Triangle &tb) {
+						const auto targetBounds = triangleBounds(tb);
+						cached[cachedCount++] = {tb, targetBounds};
+						return box.overlaps(targetBounds) && visitor(ta, tb);
 					});
 					collected = true;
+					return hit;
 				}
 				for (std::size_t i = 0; i < cachedCount; ++i)
 				{
