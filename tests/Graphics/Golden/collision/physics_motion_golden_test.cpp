@@ -239,7 +239,7 @@ namespace
 
 		std::vector<sparkle_test::FramebufferImage> meshCastFrames(
 			const Geometry::Mesh &terrain, const Geometry::Mesh &probe, Vector3 start, Vector3 motion,
-			std::optional<double> expected, bool reference, bool cutaway, bool showRoof, bool reverse)
+			std::optional<double> expected, bool reference, bool cutaway, bool showRoof, bool reverse, bool compound = false)
 		{
 			const Vector3 offset = cutaway ? Vector3{-4, -1, -4} : Vector3{};
 			auto &obstacle = add(offset, surfaceVisual(terrain, cutaway, showRoof));
@@ -258,7 +258,7 @@ namespace
 				{
 					points.push_back(sparkle_test::jolt_reference::vector(vertex));
 				}
-				const auto hull = JPH::ConvexHullShapeSettings(points, 0.f).Create();
+				const auto hull = compound ? sparkle_test::jolt_reference::forkCompound() : JPH::ConvexHullShapeSettings(points, 0.f).Create();
 				if (hull.HasError())
 				{
 					throw std::runtime_error("Unable to create reference hull");
@@ -1029,13 +1029,42 @@ namespace
 	TEST(JoltComparisonGoldenTest, NativeConcaveMeshAnimations)
 	{
 		using namespace sparkle_test::voxel_mesh_comparison;
+		using Frame = sparkle_test::FramebufferImage;
 		const auto category = std::filesystem::path("rendering/jolt-comparison/voxel-mesh");
 		for (const bool hit : {false, true})
 		{
-			Scene scene;
-			const auto frames = scene.meshCastFrames(posts(), fork(), {-4, 0, 0}, {hit ? 4.f : 2.5f, 0, 0},
-				hit ? std::optional<double>(0.75) : std::nullopt, false, false, false, false);
-			sparkle_test::saveAnimationGif(frames, sparkle_test::freshResultFilePath(category, hit ? "fork_bridge_hit_sparkle.gif" : "fork_cavity_clear_sparkle.gif"), 50);
+			const auto terrain = posts();
+			const auto moving = fork();
+			const Vector3 motion{hit ? 4.f : 2.5f, 0, 0};
+			const std::optional<double> expected = hit ? std::optional<double>(0.75) : std::nullopt;
+			std::vector<Frame> sparkle, jolt;
+			{
+				Scene scene;
+				sparkle = scene.meshCastFrames(terrain, moving, {-4, 0, 0}, motion, expected, false, false, false, false);
+			}
+			{
+				Scene scene;
+				jolt = scene.meshCastFrames(terrain, moving, {-4, 0, 0}, motion, expected, true, false, false, false, true);
+			}
+			ASSERT_EQ(sparkle.size(), jolt.size());
+			std::vector<Frame> combined;
+			for (std::size_t i = 0; i < sparkle.size(); ++i)
+			{
+				Frame out;
+				out.size = {ImageSize.x * 2u, ImageSize.y};
+				const auto row = static_cast<std::size_t>(ImageSize.x) * 4;
+				out.pixels.resize(row * ImageSize.y * 2);
+				for (std::size_t y = 0; y < ImageSize.y; ++y)
+				{
+					std::copy_n(sparkle[i].pixels.data() + y * row, row, out.pixels.data() + y * row * 2);
+					std::copy_n(jolt[i].pixels.data() + y * row, row, out.pixels.data() + (y * 2 + 1) * row);
+				}
+				combined.push_back(std::move(out));
+			}
+			const std::string name = hit ? "fork_bridge_hit" : "fork_cavity_clear";
+			sparkle_test::saveAnimationGif(sparkle, sparkle_test::freshResultFilePath(category, name + "_sparkle.gif"), 50);
+			sparkle_test::saveAnimationGif(jolt, sparkle_test::freshResultFilePath(category, name + "_jolt_compound.gif"), 50);
+			sparkle_test::saveAnimationGif(combined, sparkle_test::freshResultFilePath(category, name + "_comparison.gif"), 50);
 		}
 	}
 #endif
