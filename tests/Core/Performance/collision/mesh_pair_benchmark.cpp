@@ -217,3 +217,47 @@ TEST(MeshPairBenchmark, PersistentContactPublication)
 		printSamples("publish_persistent", mesh.indexCount() / 3, std::move(samples));
 	}
 }
+
+TEST(MeshPairBenchmark, LayeredSweepPrunesLaterImpacts)
+{
+	for (const int count : {64, 256, 1024})
+	{
+		SCOPED_TRACE(count);
+		EngineHeadless engine;
+		Entity3D source("moving triangle mesh"), target("layered mesh");
+		auto &moving = source.addComponent<MeshCollider>();
+		auto &obstacle = target.addComponent<MeshCollider>();
+		moving.bind(islands(1));
+		Geometry::Mesh::Builder builder;
+		for (int x = count; x >= 1; --x)
+		{
+			const float distance = static_cast<float>(x);
+			const auto a = builder.addVertex({distance, 0, 0});
+			const auto b = builder.addVertex({distance, 0.25f, 0});
+			const auto c = builder.addVertex({distance, 0, 0.25f});
+			builder.addTriangle(a, b, c);
+		}
+		obstacle.bind(std::move(builder).build());
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		const auto service = services(&engine)->shapeCast;
+		const ShapeCasting::Point displacement{static_cast<double>(count + 1), 0, 0};
+		std::vector<double> samples;
+		for (int sample = 0; sample < 23; ++sample)
+		{
+			const auto start = Clock::now();
+			const auto result = service->cast(moving, displacement);
+			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			ASSERT_TRUE(result.unresolved.empty());
+			ASSERT_EQ(result.hits.size(), 1u);
+			EXPECT_NEAR(result.hits.front().geometry.time, 1.0 / (count + 1), 1e-9);
+			ASSERT_TRUE(result.hits.front().geometry.normal);
+			EXPECT_NEAR(result.hits.front().geometry.normal->x, -1, 1e-9);
+			if (sample >= 3)
+			{
+				samples.push_back(ms);
+			}
+		}
+		printSamples("cast_layered", count, std::move(samples));
+	}
+}

@@ -516,16 +516,71 @@ namespace spk::MeshContact
 			return leafPair(a, ia, ma, b, ib, mb, bb, triangleSourceBounds, visitor);
 		}
 
-		template <typename Visitor>
-		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor)
+		// The initial AABB and the moving AABB share a conservative time
+		// interval. Clip it against the current best verified impact.
+		// Bounds are outward-rounded floats; retain an extra contact band
+		// to avoid discarding ties or candidates near a numerical boundary.
+		static bool sweepCanImprove(const Bounds &a, const Bounds &b, const D &motion, double limit)
 		{
-			const auto sourceBounds = [&](const Bounds &box) {
-				return ShapeCasting::sweptBounds(box, motion);
+			constexpr double padding = ::spk::Collision::Constants::ShapeCastImpactTolerance;
+			double entry = 0, exit = limit;
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				const double lower = static_cast<double>(b.minimum.data[axis]) - a.maximum.data[axis] - padding;
+				const double upper = static_cast<double>(b.maximum.data[axis]) - a.minimum.data[axis] + padding;
+				const double speed = motion.data[axis];
+				if (speed == 0)
+				{
+					if (lower > 0 || upper < 0)
+					{
+						return false;
+					}
+					continue;
+				}
+				const double first = lower / speed, last = upper / speed;
+				entry = (std::max)(entry, (std::min)(first, last));
+				exit = (std::min)(exit, (std::max)(first, last));
+				if (entry > exit)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		template <typename Visitor>
+		static bool sweepNodes(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Bounds &ba, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const Bounds &bb, const D &motion, const double &limit, Visitor &visitor)
+		{
+			if (!sweepCanImprove(ba, bb, motion, limit))
+			{
+				return false;
+			}
+			const bool splitA = branch(a, ia), splitB = branch(b, ib);
+			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
+			{
+				const auto left = ia + 1;
+				const auto right = a._data->nodes[ia].first;
+				return sweepNodes(a, left, ma, bounds(a, left, ma), b, ib, mb, bb, motion, limit, visitor) || sweepNodes(a, right, ma, bounds(a, right, ma), b, ib, mb, bb, motion, limit, visitor);
+			}
+			if (splitB)
+			{
+				const auto left = ib + 1;
+				const auto right = b._data->nodes[ib].first;
+				return sweepNodes(a, ia, ma, ba, b, left, mb, bounds(b, left, mb), motion, limit, visitor) || sweepNodes(a, ia, ma, ba, b, right, mb, bounds(b, right, mb), motion, limit, visitor);
+			}
+			const auto sourceBounds = [&](const Triangle &triangle) {
+				return ShapeCasting::sweptBounds(triangleBounds(triangle), times(motion, limit));
 			};
 			const auto indexedVisitor = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
 				return visitor(ta, tb);
 			};
-			return traversePair(a, ia, ma, sourceBounds(bounds(a, ia, ma)), b, ib, mb, bounds(b, ib, mb), sourceBounds, indexedVisitor);
+			return leafPair(a, ia, ma, b, ib, mb, bb, sourceBounds, indexedVisitor);
+		}
+
+		template <typename Visitor>
+		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, const double &limit, Visitor &visitor)
+		{
+			return sweepNodes(a, ia, ma, bounds(a, ia, ma), b, ib, mb, bounds(b, ib, mb), motion, limit, visitor);
 		}
 
 		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
@@ -1435,6 +1490,7 @@ namespace spk::ShapeCasting
 			}
 			const auto first = MeshContact::prepare(a), second = MeshContact::prepare(b);
 			Result best;
+			double limit = 1;
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
 				const auto hit = triangleCast(ta, tb, motion, best.hit() ? best.time : std::numeric_limits<double>::infinity());
@@ -1442,10 +1498,11 @@ namespace spk::ShapeCasting
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
 					best = hit;
+					limit = hit.time;
 				}
 				return best.hit() && best.time == 0;
 			};
-			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, visitor);
+			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, limit, visitor);
 			if (unresolved && (!best.hit() || best.time > 0))
 			{
 				return Result{.status = Status::NonConvergent};
