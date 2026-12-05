@@ -218,7 +218,7 @@ namespace
 			{
 				const auto a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
 				const auto center = (a + b + c) / 3.f;
-				if (cutaway && center.y > 1.f && (center.z > 5.f || (!showRoof && center.y >= 3.f)))
+				if (cutaway && center.y > 1.f && (center.z >= 5.f || (!showRoof && center.y >= 3.f)))
 				{
 					continue;
 				}
