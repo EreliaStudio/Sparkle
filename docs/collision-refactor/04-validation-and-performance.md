@@ -30,7 +30,11 @@ Create a blueprint with distinct rendering and explicitly supplied interaction m
 
 ### G9.11 — Attached entity independence validation
 
-Test an independently collidable weapon attached to an animated hand, independently collidable nested attachments, detach/re-attach at runtime, and attachment without a Collider. Verify composed transforms, independent spatial entries and identities, accurate external query results, no stale bounds and no automatic merging into the host geometry or envelope. Test that equipment changes alone preserve the host cache when its own geometry/pose inputs are unchanged. Measure host envelope/cache reuse, attached entity updates and query latency separately. Pair filtering and attached-body physical response require their own acceptance cases once specified.
+Test an independently collidable weapon attached to an animated hand, independently collidable nested attachments, detach/re-attach at runtime, and attachment without a Collider. Verify composed transforms, independent spatial entries and identities, accurate external query results, no stale bounds and no automatic merging into the host geometry or envelope. Test that equipment changes alone preserve the host cache when its own geometry/pose inputs are unchanged. Measure host envelope/cache reuse, attached entity updates and query latency separately. Pair filtering acceptance cases are defined in G9.12; attached-body physical response requires additional cases once specified.
+
+### G9.12 — Attachment hierarchy filtering validation
+
+Test automatic physical exclusion for direct host/equipment, nested descendants, siblings and separate branches of one attachment hierarchy. Test eligible external contacts between distinct hierarchies and ordinary filtered entities, and unchanged explicit interaction-query eligibility under its own filters. Test attach/detach/re-attach, invalidation of cached pair/contact state, and independent entities sharing assets or categories without accidental exclusion. Measure filtering overhead, candidate counts and avoided narrow-phase work for equipped characters. External collision response for attached bodies remains to be specified.
 
 ## Benchmark families
 
