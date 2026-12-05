@@ -31,6 +31,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G9.9.1 — Selected 2026-12-05 (option B, where compatible):** Share established animation envelope coverage across compatible Model3D instances. If compatibility or coverage cannot be established, evaluate independently. Cache ownership and synchronization remain to be designed.
 
+**G9.10 — Selected 2026-12-05 (option A):** define explicit per-element interaction collision mesh bindings in the Model3D blueprint, rather than configuring them separately on each Collider instance. Instances using that blueprint reuse its bindings; per-instance replacement is not required in the initial version. G9.1–G9.3 remain applicable: visual meshes are not implicitly selected, unbound elements contribute no collision geometry, and internal self-collision is excluded. The mandatory physics mesh remains a separate Collider input under G9.5. Exact binding API, asset lifetime and attachment ownership remain open.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.

@@ -24,6 +24,10 @@ Golden GIFs: stable scene/camera, gray obstacles, blue start/current path, gray 
 
 Test one instance establishing coverage followed by many compatible instances reusing it at different world poses, and incompatible meshes, bindings, attachments, animation revisions or path inputs. Ensure receiving bounds incorporate coverage before queries, distinguish incomplete coverage from reusable coverage, and test concurrent publication/reads. Benchmark cold versus warm cache with 1, 16, 64, 256 and 1,000 compatible instances; report evaluation counts, cache hit rate, memory, synchronization cost, index updates and total latency. No speedup is assumed.
 
+### G9.10 — Blueprint mesh bindings validation
+
+Create a blueprint with distinct rendering and explicitly supplied interaction meshes, and instantiate it repeatedly with different poses and independently supplied physics meshes. Verify shared binding/geometry reuse, ignored unbound elements, inherited descendant transforms, correct element hit identities and independent physics queries. Test that omitting the optional interaction representation retains the physics fallback, and that supplying articulated interaction geometry does not implicitly include unbound visual meshes. Validate blueprint lifetime and mutation once specified; cache compatibility must remain correct. Measure construction, geometry sharing, per-instance memory and query latency. Per-instance binding overrides are not required initially.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |

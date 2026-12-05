@@ -21,7 +21,7 @@ A character can have a torso, head, upper/lower limbs, weapon and equipment, eac
 | MD10 | P1 | Animation clips, looping, abrupt pose change and blend | Continuous path declared; teleport semantics distinct |
 | MD11 | P2 | Skeletal skinning with per-vertex deformation | Not the same problem as rigid articulated mesh motion; explicitly scope or defer |
 
-Open decisions: How is articulated interaction geometry supplied and bound in the single Collider? How is geometry lifetime managed when both domains use the same surface? Which exact path between animation keyframes is exposed? Which pose is authoritative during concurrent rendering? How are attachments with nested models identified across rebind? These need answers before selecting CCD or movement architecture.
+Open decisions: How does Collider reference its Model3D instance and its blueprint-defined interaction bindings (G9.10)? How is geometry lifetime managed when both domains use the same surface? Which exact path between animation keyframes is exposed? Which pose is authoritative during concurrent rendering? How are attachments with nested models identified across rebind? These need answers before selecting CCD or movement architecture.
 
 ## G9.4 — Separate movement and interaction geometry (approved direction 2026-12-05)
 
@@ -30,6 +30,10 @@ A character's global movement mesh can be a triangulated capsule or another call
 ### G9.9.1 — Shared animation envelopes (selected 2026-12-05)
 
 Share established animation envelopes between compatible Model3D instances where possible. Compatibility depends on collision meshes and their bindings, hierarchy and relevant animation/pose inputs, not merely a blueprint or clip name. Reuse root-relative coverage across distinct world placements, while maintaining independent instance poses, accumulated envelopes and world BVH bounds. If compatibility or coverage is uncertain, evaluate independently. Cache ownership, synchronization, invalidation and coverage construction remain open.
+
+### G9.10 — Model3D blueprint collision mesh bindings (selected 2026-12-05)
+
+Associate each participating element's explicit interaction collision mesh with the element in the Model3D blueprint. All compatible instances of that blueprint reuse the association and geometry with their own poses. Do not require per-instance mesh-binding overrides in the initial version. The visual mesh remains independent; a user may explicitly supply it as the collision mesh, but no implicit fallback to rendering geometry is permitted. Unbound elements retain their hierarchy role. The Collider's required physics mesh is independent of these blueprint bindings. A Collider can opt into articulated interaction geometry through its associated Model3D instance; omitting interaction geometry uses the physics mesh instead. The exact binding/reference API, blueprint asset lifetime and mutation semantics, and attached model ownership remain open. Shared animation envelopes remain subject to G9.9.1 compatibility and invalidation requirements.
 
 ## Voxel chunks
 
