@@ -28,6 +28,10 @@ Test one instance establishing coverage followed by many compatible instances re
 
 Create a blueprint with distinct rendering and explicitly supplied interaction meshes, and instantiate it repeatedly with different poses and independently supplied physics meshes. Verify shared binding/geometry reuse, ignored unbound elements, inherited descendant transforms, correct element hit identities and independent physics queries. Test that omitting the optional interaction representation retains the physics fallback, and that supplying articulated interaction geometry does not implicitly include unbound visual meshes. Validate blueprint lifetime and mutation once specified; cache compatibility must remain correct. Measure construction, geometry sharing, per-instance memory and query latency. Per-instance binding overrides are not required initially.
 
+### G9.11 — Attached entity independence validation
+
+Test an independently collidable weapon attached to an animated hand, independently collidable nested attachments, detach/re-attach at runtime, and attachment without a Collider. Verify composed transforms, independent spatial entries and identities, accurate external query results, no stale bounds and no automatic merging into the host geometry or envelope. Test that equipment changes alone preserve the host cache when its own geometry/pose inputs are unchanged. Measure host envelope/cache reuse, attached entity updates and query latency separately. Pair filtering and attached-body physical response require their own acceptance cases once specified.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
