@@ -31,11 +31,6 @@ namespace spk::MeshContact
 				m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]};
 		}
 
-		Triangle transform(const Tree::Triangle &triangle, const Matrix4x4 &m)
-		{
-			return {transform(m, D(triangle[0])), transform(m, D(triangle[1])), transform(m, D(triangle[2]))};
-		}
-
 		Bounds triangleBounds(const Triangle &triangle)
 		{
 			const auto extent = [&](std::size_t axis, bool upper) {
@@ -298,23 +293,59 @@ namespace spk::MeshContact
 		}
 
 		template <typename TVisitor>
-		static bool visitLeaf(const Tree &tree, std::size_t index, const Matrix4x4 &matrix, TVisitor &&visitor)
+		static bool visitIndexedLeaf(const Tree &tree, std::size_t index, const Matrix4x4 &matrix, TVisitor &&visitor)
 		{
 			const auto &data = *tree._data;
 			const bool direct = data.nodes.empty();
 			const std::size_t first = direct ? 0 : data.nodes[index].first;
 			const std::size_t count = direct ? tree.triangleCount() : data.nodes[index].count;
+			const auto vertices = data.mesh.vertices();
+			const auto indices = data.mesh.indices();
+			const bool translationOnly = matrix[0][0] == 1 && matrix[1][1] == 1 && matrix[2][2] == 1 && matrix[0][1] == 0 && matrix[0][2] == 0 && matrix[1][0] == 0 && matrix[1][2] == 0 && matrix[2][0] == 0 && matrix[2][1] == 0;
+			const D offset{matrix[3][0], matrix[3][1], matrix[3][2]};
 			for (std::size_t i = first; i < first + count; ++i)
 			{
-				const auto triangle = tree.triangle(direct ? i : data.order[i]);
-				const D a(triangle[0]), b(triangle[1]), c(triangle[2]);
+				const auto triangleId = direct ? i : data.order[i];
+				const auto triangleIndex = 3 * triangleId;
+				const D a(vertices[indices[triangleIndex]]), b(vertices[indices[triangleIndex + 1]]), c(vertices[indices[triangleIndex + 2]]);
 				const auto normal = (b - a).cross(c - a);
-				if (normal.dot(normal) != 0 && visitor(transform(triangle, matrix)))
+				if (normal.dot(normal) == 0)
+				{
+					continue;
+				}
+				const Triangle triangle = translationOnly ? Triangle{a + offset, b + offset, c + offset} : Triangle{transform(matrix, a), transform(matrix, b), transform(matrix, c)};
+				if (visitor(triangle, triangleId))
 				{
 					return true;
 				}
 			}
 			return false;
+		}
+
+		template <typename TVisitor>
+		static bool visitLeaf(const Tree &tree, std::size_t index, const Matrix4x4 &matrix, TVisitor &&visitor)
+		{
+			return visitIndexedLeaf(tree, index, matrix, [&](const Triangle &triangle, std::size_t) {
+				return visitor(triangle);
+			});
+		}
+
+		// A cached index is only a hint: validate the current geometry and
+		// transformation, including when a collider has been rebound.
+		static std::optional<Triangle> worldTriangle(const Tree &tree, std::size_t index, const Matrix4x4 &matrix)
+		{
+			if (index >= tree.triangleCount())
+			{
+				return std::nullopt;
+			}
+			const auto triangle = tree.triangle(index);
+			const D a(triangle[0]), b(triangle[1]), c(triangle[2]);
+			const auto normal = (b - a).cross(c - a);
+			if (normal.dot(normal) == 0)
+			{
+				return std::nullopt;
+			}
+			return Triangle{transform(matrix, a), transform(matrix, b), transform(matrix, c)};
 		}
 
 		template <typename TVisitor>
@@ -407,64 +438,123 @@ namespace spk::MeshContact
 			});
 		}
 
-		template <typename Visitor>
-		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor)
+		struct BoundedTriangle
 		{
-			const auto ba = ShapeCasting::sweptBounds(bounds(a, ia, ma), motion);
-			const auto bb = bounds(b, ib, mb);
-			if (!ba.overlaps(bb))
-			{
-				return false;
-			}
-			const bool splitA = branch(a, ia), splitB = branch(b, ib);
-			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
-			{
-				return sweepPair(a, ia + 1, ma, b, ib, mb, motion, visitor) || sweepPair(a, a._data->nodes[ia].first, ma, b, ib, mb, motion, visitor);
-			}
-			if (splitB)
-			{
-				return sweepPair(a, ia, ma, b, ib + 1, mb, motion, visitor) || sweepPair(a, ia, ma, b, b._data->nodes[ib].first, mb, motion, visitor);
-			}
-			const auto visitA = [&](const Triangle &ta) {
-				const auto swept = ShapeCasting::sweptBounds(triangleBounds(ta), motion);
-				if (!swept.overlaps(bb))
-				{
-					return false;
-				}
-				const auto visitB = [&](const Triangle &tb) {
-					return swept.overlaps(triangleBounds(tb)) && visitor(ta, tb);
-				};
-				return visitLeaf(b, ib, mb, visitB);
-			};
-			return visitLeaf(a, ia, ma, visitA);
-		}
+			Triangle triangle;
+			Bounds bounds;
+			std::size_t index;
+		};
 
-		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb)
+		// Cache target triangles within each leaf pair. A leaf may be visited
+		// repeatedly by the source triangles; decode and transform it once.
+		// Expert-created larger leaves retain the allocation-free fallback.
+		template <typename SourceBounds, typename Visitor>
+		static bool leafPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const Bounds &bb, SourceBounds &&sourceBounds, Visitor &visitor)
 		{
-			const auto ba = bounds(a, ia, ma), bb = bounds(b, ib, mb);
-			if (!ba.overlaps(bb))
-			{
-				return false;
-			}
-			const bool splitA = branch(a, ia), splitB = branch(b, ib);
-			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
-			{
-				return pair(a, ia + 1, ma, b, ib, mb) || pair(a, a._data->nodes[ia].first, ma, b, ib, mb);
-			}
-			if (splitB)
-			{
-				return pair(a, ia, ma, b, ib + 1, mb) || pair(a, ia, ma, b, b._data->nodes[ib].first, mb);
-			}
-			return visitLeaf(a, ia, ma, [&](const Triangle &ta) {
-				const auto box = triangleBounds(ta);
+			const auto count = b._data->nodes.empty() ? b.triangleCount() : b._data->nodes[ib].count;
+			std::array<BoundedTriangle, Geometry::Constants::MeshBVHDirectThreshold> cached;
+			std::size_t cachedCount = 0;
+			bool collected = false;
+			return visitIndexedLeaf(a, ia, ma, [&](const Triangle &ta, std::size_t indexA) {
+				const auto box = sourceBounds(ta);
 				if (!box.overlaps(bb))
 				{
 					return false;
 				}
-				return visitLeaf(b, ib, mb, [&](const Triangle &tb) {
-					return box.overlaps(triangleBounds(tb)) && trianglesIntersect(ta, tb);
-				});
+				if (count > cached.size())
+				{
+					return visitIndexedLeaf(b, ib, mb, [&](const Triangle &tb, std::size_t indexB) {
+						return box.overlaps(triangleBounds(tb)) && visitor(ta, tb, indexA, indexB);
+					});
+				}
+				if (!collected)
+				{
+					const bool hit = visitIndexedLeaf(b, ib, mb, [&](const Triangle &tb, std::size_t indexB) {
+						const auto targetBounds = triangleBounds(tb);
+						cached[cachedCount++] = {tb, targetBounds, indexB};
+						return box.overlaps(targetBounds) && visitor(ta, tb, indexA, indexB);
+					});
+					collected = true;
+					return hit;
+				}
+				for (std::size_t i = 0; i < cachedCount; ++i)
+				{
+					if (box.overlaps(cached[i].bounds) && visitor(ta, cached[i].triangle, indexA, cached[i].index))
+					{
+						return true;
+					}
+				}
+				return false;
 			});
+		}
+
+		// Carry the unsplit node's world bounds through recursion rather than
+		// transforming the same node again for each child on the other side.
+		template <typename SourceBounds, typename Visitor>
+		static bool traversePair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Bounds &ba, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const Bounds &bb, SourceBounds &sourceBounds, Visitor &visitor)
+		{
+			if (!ba.overlaps(bb))
+			{
+				return false;
+			}
+			const bool splitA = branch(a, ia), splitB = branch(b, ib);
+			if (splitA && (!splitB || ba.surfaceArea() >= bb.surfaceArea()))
+			{
+				const auto left = ia + 1;
+				const auto right = a._data->nodes[ia].first;
+				return traversePair(a, left, ma, sourceBounds(bounds(a, left, ma)), b, ib, mb, bb, sourceBounds, visitor) || traversePair(a, right, ma, sourceBounds(bounds(a, right, ma)), b, ib, mb, bb, sourceBounds, visitor);
+			}
+			if (splitB)
+			{
+				const auto left = ib + 1;
+				const auto right = b._data->nodes[ib].first;
+				return traversePair(a, ia, ma, ba, b, left, mb, bounds(b, left, mb), sourceBounds, visitor) || traversePair(a, ia, ma, ba, b, right, mb, bounds(b, right, mb), sourceBounds, visitor);
+			}
+			const auto triangleSourceBounds = [&](const Triangle &triangle) {
+				return sourceBounds(triangleBounds(triangle));
+			};
+			return leafPair(a, ia, ma, b, ib, mb, bb, triangleSourceBounds, visitor);
+		}
+
+		template <typename Visitor>
+		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor)
+		{
+			const auto sourceBounds = [&](const Bounds &box) {
+				return ShapeCasting::sweptBounds(box, motion);
+			};
+			const auto indexedVisitor = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
+				return visitor(ta, tb);
+			};
+			return traversePair(a, ia, ma, sourceBounds(bounds(a, ia, ma)), b, ib, mb, bounds(b, ib, mb), sourceBounds, indexedVisitor);
+		}
+
+		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
+		{
+			if (hint != nullptr && *hint)
+			{
+				const auto ta = worldTriangle(a, (*hint)->first, ma);
+				const auto tb = worldTriangle(b, (*hint)->second, mb);
+				if (ta && tb && triangleBounds(*ta).overlaps(triangleBounds(*tb)) && trianglesIntersect(*ta, *tb))
+				{
+					return true;
+				}
+				hint->reset();
+			}
+			const auto sourceBounds = [](const Bounds &box) {
+				return box;
+			};
+			const auto visitor = [&](const Triangle &ta, const Triangle &tb, std::size_t indexA, std::size_t indexB) {
+				if (!trianglesIntersect(ta, tb))
+				{
+					return false;
+				}
+				if (hint != nullptr)
+				{
+					*hint = std::pair{indexA, indexB};
+				}
+				return true;
+			};
+			return traversePair(a, ia, ma, bounds(a, ia, ma), b, ib, mb, bounds(b, ib, mb), sourceBounds, visitor);
 		}
 	};
 
@@ -629,14 +719,14 @@ namespace spk::MeshContact
 		return Traversal::prepare(std::move(mesh));
 	}
 
-	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb)
+	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
 	{
 		const auto visitShapes = [&](const auto &sa, const auto &sb) {
 			using A = std::decay_t<decltype(sa)>;
 			using B = std::decay_t<decltype(sb)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
 			{
-				return sa.indexCount() && sb.indexCount() && Traversal::pair(Traversal::index(sa), 0, ma, Traversal::index(sb), 0, mb);
+				return sa.indexCount() && sb.indexCount() && Traversal::pair(Traversal::index(sa), 0, ma, Traversal::index(sb), 0, mb, hint);
 			}
 			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
 			{
@@ -1247,7 +1337,7 @@ namespace spk::ShapeCasting
 
 		// Continuous SAT: the overlap of all projected time intervals is
 		// the intersection interval for translating nondegenerate triangles.
-		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion)
+		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion, double earlierThan)
 		{
 			using ConvexContact::times;
 			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
@@ -1260,15 +1350,15 @@ namespace spk::ShapeCasting
 			double entry = 0, exit = 1;
 			std::optional<Point> normal;
 			const auto clip = [&](const Point &axis) {
-				const double magnitude = axis.length();
-				if (magnitude == 0)
+				// Interval clipping is invariant under positive scaling of the axis.
+				// Normalize only the final blocking normal, not every candidate.
+				if (axis.dot(axis) == 0)
 				{
 					return true;
 				}
-				const Point n = times(axis, 1 / magnitude);
-				const auto aminmax = std::minmax({a[0].dot(n), a[1].dot(n), a[2].dot(n)});
-				const auto bminmax = std::minmax({b[0].dot(n), b[1].dot(n), b[2].dot(n)});
-				const double velocity = motion.dot(n);
+				const auto aminmax = std::minmax({a[0].dot(axis), a[1].dot(axis), a[2].dot(axis)});
+				const auto bminmax = std::minmax({b[0].dot(axis), b[1].dot(axis), b[2].dot(axis)});
+				const double velocity = motion.dot(axis);
 				if (velocity == 0)
 				{
 					return aminmax.second >= bminmax.first && bminmax.second >= aminmax.first;
@@ -1282,10 +1372,10 @@ namespace spk::ShapeCasting
 				if (first > entry)
 				{
 					entry = first;
-					normal = velocity > 0 ? -n : n;
+					normal = velocity > 0 ? -axis : axis;
 				}
 				exit = (std::min)(exit, last);
-				return entry <= exit;
+				return entry <= exit && entry < earlierThan;
 			};
 			if (!clip(na) || !clip(nb))
 			{
@@ -1312,6 +1402,12 @@ namespace spk::ShapeCasting
 					return {};
 				}
 			}
+			// The caller already has a verified earlier or equal impact. In
+			// this case computing another GJK witness cannot improve the hit.
+			if (entry >= earlierThan)
+			{
+				return {};
+			}
 			const Point translation = times(motion, entry);
 			const auto distance = convexDistance(triangleSupport(a), triangleSupport(b), translation);
 			if (!std::isfinite(distance.upper) || distance.upper > ContactTolerance)
@@ -1323,7 +1419,10 @@ namespace spk::ShapeCasting
 			result.time = entry;
 			result.distance = motion.length() * entry;
 			result.translation = translation;
-			result.normal = normal;
+			if (normal)
+			{
+				result.normal = times(*normal, 1 / normal->length());
+			}
 			result.witness = distance.witness;
 			return result;
 		}
@@ -1338,7 +1437,7 @@ namespace spk::ShapeCasting
 			Result best;
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
-				const auto hit = triangleCast(ta, tb, motion);
+				const auto hit = triangleCast(ta, tb, motion, best.hit() ? best.time : std::numeric_limits<double>::infinity());
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{

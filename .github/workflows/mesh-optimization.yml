@@ -1,0 +1,99 @@
+name: Mesh optimization comparison
+
+on:
+  pull_request:
+    paths:
+      - 'src/collision/**'
+      - 'src/engine/physics_system3d.cpp'
+      - 'tests/Core/Performance/collision/mesh_pair_benchmark.cpp'
+      - '.github/workflows/mesh-optimization.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesh-optimization-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE_SHA: 0b2726f7e7ced21cc136635967eafdab3776e6d8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare identical benchmark on baseline
+        run: |
+          base="$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/sparkle-baseline" "$base"
+          cp tests/Core/Performance/collision/mesh_pair_benchmark.cpp "$RUNNER_TEMP/sparkle-baseline/tests/Core/Performance/collision/mesh_pair_benchmark.cpp"
+          mkdir -p mesh-report
+          printf 'Pass 1 baseline: %s\nCandidate: %s\n' "$base" "$(git rev-parse HEAD)" | tee mesh-report/environment.txt
+          lscpu >> mesh-report/environment.txt
+          clang++ --version >> mesh-report/environment.txt
+      - name: Compile baseline and candidate in Release
+        run: |
+          for source in "$RUNNER_TEMP/sparkle-baseline" "$GITHUB_WORKSPACE"; do
+            cmake -S "$source" -B "$source/build/mesh-opt" -G Ninja \
+              -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+              -DVCPKG_TARGET_TRIPLET=x64-linux -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON \
+              -DVCPKG_MANIFEST_FEATURES=tests -DSPARKLE_BUILD_GRAPHICS=OFF \
+              -DSPARKLE_BUILD_TESTS=ON -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+            cmake --build "$source/build/mesh-opt" --target SparkleCoreTestSuite --parallel 4
+          done
+      - name: Run baseline benchmark
+        id: baseline
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/sparkle-baseline/build/mesh-opt/tests/Core/SparkleCoreTestSuite" --gtest_filter='MeshPairBenchmark.*' | tee mesh-report/baseline.log
+      - name: Run candidate benchmark
+        if: steps.baseline.outcome == 'success' || steps.baseline.outcome == 'failure'
+        run: |
+          set -o pipefail
+          build/mesh-opt/tests/Core/SparkleCoreTestSuite --gtest_filter='MeshPairBenchmark.*' | tee mesh-report/candidate.log
+      - name: Summarize measured timings
+        if: always()
+        run: |
+          if [[ -f mesh-report/baseline.log && -f mesh-report/candidate.log ]]; then
+            python - <<'PY'
+          from pathlib import Path
+          import re
+          def read(path):
+              rows = {}
+              for line in Path(path).read_text().splitlines():
+                  if "[Mesh pair benchmark]" not in line and "[Mesh pair physics]" not in line:
+                      continue
+                  values = dict(re.findall(r"([a-z0-9_]+)=([^\s]+)", line))
+                  key = (values.get("scenario", "physics"), int(values.get("triangles_per_mesh", values.get("pairs", "0"))))
+                  rows[key] = values
+              return rows
+          base = read("mesh-report/baseline.log")
+          candidate = read("mesh-report/candidate.log")
+          lines = ["# Mesh/mesh optimization comparison", "", "Median times in milliseconds against the verified first optimization pass; speedup above 1 is faster.", "", "| Scenario | Triangles per mesh / pairs | Baseline ms | Candidate ms | Speedup |", "|---|---:|---:|---:|---:|"]
+          for key in sorted(base.keys() & candidate.keys()):
+              old, new = float(base[key]["median_ms"]), float(candidate[key]["median_ms"])
+              ratio = old / new if new > 0 else float("inf")
+              lines.append(f"| {key[0]} | {key[1]} | {old:.5f} | {new:.5f} | {ratio:.2f}x |")
+          missing = base.keys() ^ candidate.keys()
+          lines += ["", f"Matched rows: {len(base.keys() & candidate.keys())}/32. Unmatched: {sorted(missing)}."]
+          Path("mesh-report/comparison.md").write_text("\n".join(lines) + "\n")
+          if missing or len(base.keys() & candidate.keys()) != 32:
+              raise SystemExit("Incomplete benchmark comparison")
+          PY
+            cat mesh-report/comparison.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesh-optimization-comparison
+          path: mesh-report
+          if-no-files-found: warn
