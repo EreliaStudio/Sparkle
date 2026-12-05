@@ -1,0 +1,86 @@
+name: Jolt reference after mesh optimization
+
+on:
+  pull_request:
+    paths:
+      - 'src/collision/**'
+      - 'src/engine/physics_system3d.cpp'
+      - '.github/workflows/jolt-optimization-reference.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jolt-optimization-reference-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BASE_SHA: 25de28d3514c46b9d52f10cea4d8bff1671b261a
+      REFERENCE_SHA: fd84721f0aec17087cbfa5015fb246969c0db328
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Prepare pinned reference harness
+        run: |
+          git fetch origin $env:REFERENCE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $base = Join-Path $env:RUNNER_TEMP 'sparkle-jolt-baseline'
+          git worktree add --detach $base $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Only comparison test files are imported from #134, never engine code.
+          git checkout $env:REFERENCE_SHA -- tests/CMakeLists.txt tests/Common/collision/jolt_reference.hpp tests/JoltComparison
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force jolt-report | Out-Null
+          @("Baseline: $env:BASE_SHA", "Candidate: $(git rev-parse HEAD)", "Harness: $env:REFERENCE_SHA", "Runner: $env:RUNNER_OS $env:RUNNER_ARCH") | Set-Content jolt-report/environment.txt
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Out-File -Append jolt-report/environment.txt
+          clang-cl --version | Out-File -Append jolt-report/environment.txt
+      - name: Compile baseline and candidate in Release
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'sparkle-jolt-baseline'
+          foreach ($source in @($base, $env:GITHUB_WORKSPACE)) {
+            $withJolt = if ($source -eq $base) { 'OFF' } else { 'ON' }
+            cmake -S "$source" -B "$source/build/jolt" -G Ninja -DCMAKE_CXX_COMPILER=clang-cl '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded' -DCMAKE_BUILD_TYPE=Release '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>' -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DVCPKG_MANIFEST_FEATURES=tests -DSPARKLE_BUILD_GRAPHICS=OFF -DSPARKLE_BUILD_TESTS=ON "-DSPARKLE_BUILD_JOLT_COMPARISON=$withJolt" -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build "$source/build/jolt" --target SparkleCoreTestSuite --parallel 4
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cmake --build build/jolt --target SparkleJoltComparison --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Measure both Sparkle revisions and Jolt
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'sparkle-jolt-baseline'
+          $filter = 'Core\.(PhysicsMotionBenchmark\.(CapsulesInVoxelChunks|CapsulesInNativeChunkColliderBaseline|ObliqueCapsulesInVoxelChunks|ObliqueCapsulesInNativeChunkColliderBaseline))$'
+          ctest --test-dir "$base/build/jolt" -R $filter --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object jolt-report/baseline.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build/jolt -R $filter --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object jolt-report/candidate.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build/jolt -R 'Core\.JoltComparisonBenchmark\.(FrontalCapsulesInVoxelChunks|ObliqueCapsulesInVoxelChunks)$' --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object jolt-report/jolt.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Summarize paired reference timings
+        run: |
+          foreach ($revision in @('baseline', 'candidate')) {
+            Get-Content "jolt-report/$revision.log", jolt-report/jolt.log | Set-Content "jolt-report/$revision-combined.log"
+            python tests/JoltComparison/report.py "jolt-report/$revision-combined.log" "jolt-report/$revision"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            "## $revision" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content "jolt-report/$revision/comparison.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jolt-optimization-reference
+          path: jolt-report
+          if-no-files-found: warn

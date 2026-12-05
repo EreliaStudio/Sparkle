@@ -115,18 +115,53 @@ namespace spk::MeshContact
 
 		bool trianglesIntersect(const Triangle &a, const Triangle &b)
 		{
-			double scale = 0;
+			// A triangle pair shares six vertices and nine edge pairs.
+			// Test the plane crossings first, then each vertex once rather
+			// than evaluating the full segment/triangle distance six times.
+			double scaleSquared = 0;
 			for (std::size_t i = 0; i < 3; ++i)
 			{
-				scale = (std::max)({scale, (a[i] - a[(i + 1) % 3]).length(), (b[i] - b[(i + 1) % 3]).length()});
+				const D ea = a[i] - a[(i + 1) % 3], eb = b[i] - b[(i + 1) % 3];
+				scaleSquared = (std::max)({scaleSquared, ea.dot(ea), eb.dot(eb)});
 			}
-			const double tolerance = ::spk::Collision::Constants::TriangleIntersectionRelativeTolerance * scale;
+			const double tolerance = ::spk::Collision::Constants::TriangleIntersectionRelativeTolerance * std::sqrt(scaleSquared);
+			const double threshold = tolerance * tolerance;
+			const auto crossesPlane = [](const Triangle &source, const Triangle &target) {
+				const D normal = (target[1] - target[0]).cross(target[2] - target[0]);
+				const std::array<double, 3> distances{(source[0] - target[0]).dot(normal), (source[1] - target[0]).dot(normal), (source[2] - target[0]).dot(normal)};
+				for (std::size_t i = 0; i < 3; ++i)
+				{
+					const std::size_t j = (i + 1) % 3;
+					const double da = distances[i], db = distances[j];
+					if (((da <= 0 && db >= 0) || (da >= 0 && db <= 0)) && da != db && inside(source[i] + times(source[j] - source[i], da / (da - db)), target, normal))
+					{
+						return true;
+					}
+				}
+				return false;
+			};
+			if (crossesPlane(a, b) || crossesPlane(b, a))
+			{
+				return true;
+			}
 			for (std::size_t i = 0; i < 3; ++i)
 			{
-				if (segmentTriangleSquared(a[i], a[(i + 1) % 3], b) <= tolerance * tolerance ||
-					segmentTriangleSquared(b[i], b[(i + 1) % 3], a) <= tolerance * tolerance)
+				if (pointTriangleSquared(a[i], b) <= threshold || pointTriangleSquared(b[i], a) <= threshold)
 				{
 					return true;
+				}
+			}
+			for (std::size_t i = 0; i < 3; ++i)
+			{
+				for (std::size_t j = 0; j < 3; ++j)
+				{
+					// Keep both argument orders to preserve the previous
+					// floating-point behavior at the tolerance boundary.
+					if (segmentSegmentSquared(a[i], a[(i + 1) % 3], b[j], b[(j + 1) % 3]) <= threshold ||
+						segmentSegmentSquared(b[j], b[(j + 1) % 3], a[i], a[(i + 1) % 3]) <= threshold)
+					{
+						return true;
+					}
 				}
 			}
 			return false;
@@ -1343,7 +1378,7 @@ namespace spk::ShapeCasting
 			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
 			const std::array<Point, 3> eb{b[1] - b[0], b[2] - b[1], b[0] - b[2]};
 			const Point na = ea[0].cross(ea[1]), nb = eb[0].cross(eb[1]);
-			if (na.length() == 0 || nb.length() == 0)
+			if (na.dot(na) == 0 || nb.dot(nb) == 0)
 			{
 				return convexCast(triangleSupport(a), triangleSupport(b), motion, true);
 			}

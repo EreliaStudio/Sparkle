@@ -24,7 +24,7 @@ jobs:
       run:
         shell: bash
     env:
-      BASE_SHA: 0b2726f7e7ced21cc136635967eafdab3776e6d8
+      BASE_SHA: 25de28d3514c46b9d52f10cea4d8bff1671b261a
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +35,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/sparkle-baseline" "$base"
           cp tests/Core/Performance/collision/mesh_pair_benchmark.cpp "$RUNNER_TEMP/sparkle-baseline/tests/Core/Performance/collision/mesh_pair_benchmark.cpp"
           mkdir -p mesh-report
-          printf 'Pass 1 baseline: %s\nCandidate: %s\n' "$base" "$(git rev-parse HEAD)" | tee mesh-report/environment.txt
+          printf 'PR 135 baseline: %s\nCandidate: %s\n' "$base" "$(git rev-parse HEAD)" | tee mesh-report/environment.txt
           lscpu >> mesh-report/environment.txt
           clang++ --version >> mesh-report/environment.txt
       - name: Compile baseline and candidate in Release
@@ -77,15 +77,15 @@ jobs:
               return rows
           base = read("mesh-report/baseline.log")
           candidate = read("mesh-report/candidate.log")
-          lines = ["# Mesh/mesh optimization comparison", "", "Median times in milliseconds against the verified first optimization pass; speedup above 1 is faster.", "", "| Scenario | Triangles per mesh / pairs | Baseline ms | Candidate ms | Speedup |", "|---|---:|---:|---:|---:|"]
+          lines = ["# Mesh/mesh optimization comparison", "", "Median times in milliseconds against the merged PR #135; speedup above 1 is faster.", "", "| Scenario | Triangles per mesh / pairs | Baseline ms | Candidate ms | Speedup |", "|---|---:|---:|---:|---:|"]
           for key in sorted(base.keys() & candidate.keys()):
               old, new = float(base[key]["median_ms"]), float(candidate[key]["median_ms"])
               ratio = old / new if new > 0 else float("inf")
               lines.append(f"| {key[0]} | {key[1]} | {old:.5f} | {new:.5f} | {ratio:.2f}x |")
           missing = base.keys() ^ candidate.keys()
-          lines += ["", f"Matched rows: {len(base.keys() & candidate.keys())}/32. Unmatched: {sorted(missing)}."]
+          lines += ["", f"Matched rows: {len(base.keys() & candidate.keys())}/37. Unmatched: {sorted(missing)}."]
           Path("mesh-report/comparison.md").write_text("\n".join(lines) + "\n")
-          if missing or len(base.keys() & candidate.keys()) != 32:
+          if missing or len(base.keys() & candidate.keys()) != 37:
               raise SystemExit("Incomplete benchmark comparison")
           PY
             cat mesh-report/comparison.md >> "$GITHUB_STEP_SUMMARY"
