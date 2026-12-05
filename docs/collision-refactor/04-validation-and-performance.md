@@ -66,7 +66,11 @@ Test omitted and explicitly empty physical target-layer lists, changing from emp
 
 ### G10.5 — Any-layer matching validation
 
-Test partial intersection, complete intersection, disjoint masks, empty masks and multiple matching bits without duplicated candidates or constraints. Verify matching attachment exclusions, layer/filter edits and conservative branch pruning against a direct scan of leaf eligibility. Measure mask checks, pruned branches, candidate counts and query cost. Do not equate filter matches with geometric contacts or claim a measured speedup before benchmarks. Explicit interaction/channel matching and directional physical response remain separate.
+Test partial intersection, complete intersection, disjoint masks, empty masks and multiple matching bits without duplicated candidates or constraints. Verify matching attachment exclusions, layer/filter edits and conservative branch pruning against a direct scan of leaf eligibility. Measure mask checks, pruned branches, candidate counts and query cost. Do not equate filter matches with geometric contacts or claim a measured speedup before benchmarks. Composable interaction/channel matching is specified in G10.6; directional physical response remains separate.
+
+### G10.6 — Composable category predicate validation
+
+Test nested and mixed layer/tag AND/OR expressions, same spelling in distinct category namespaces, multiple matching alternatives, and matching results between explicit interaction queries and channel filters. Compare any BVH branch pruning with independent per-entity evaluation, including aggregate bits contributed by different descendants and layer/tag edits. Measure predicate construction/compilation (if any), evaluation cost, pruning effectiveness, candidate counts and query latency across expression complexity and scene distributions. Keep physical movement's simple target-layer intersection separately benchmarked. Empty/default and optional negation semantics require additional cases once approved; no expression representation or speedup is assumed.
 
 ## Benchmark families
 
