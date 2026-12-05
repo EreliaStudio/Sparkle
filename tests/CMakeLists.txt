@@ -20,6 +20,7 @@ endif()
 # The external engine is only fetched for explicitly enabled comparison builds.
 option(SPARKLE_BUILD_JOLT_COMPARISON "Build external Jolt collision comparison tests" OFF)
 if(SPARKLE_BUILD_JOLT_COMPARISON)
+    find_package(GTest REQUIRED)
     include(FetchContent)
     set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
     set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
