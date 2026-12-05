@@ -5,6 +5,8 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <numeric>
+#include <iomanip>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -49,19 +51,21 @@ namespace
 	{
 		double median;
 		double p95;
+		double mean;
+		double max;
 	};
 
 	Timing summarize(std::vector<double> samples)
 	{
 		std::sort(samples.begin(), samples.end());
-		return {(samples[14] + samples[15]) / 2, samples[28]};
+		return {(samples[14] + samples[15]) / 2, samples[28], std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size(), samples.back()};
 	}
 
 	template <typename Cast>
 	double sample(Cast cast, const std::optional<double> &expected, double tolerance)
 	{
 		// Batch to reduce clock overhead; all result checking is outside the timer.
-		std::array<Query, 16> results;
+		std::array<Query, 256> results;
 		const auto start = Clock::now();
 		for (auto &result : results)
 		{
@@ -109,7 +113,7 @@ TEST(JoltComparisonBenchmark, ConvexTriangleMeshAgainstVoxelTunnel)
 				const auto hull = JPH::ConvexHullShapeSettings(points, 0.f).Create();
 				ASSERT_FALSE(hull.HasError());
 				const auto spark = [&] { return sparkleCast(engine, moving, scenario.motion); };
-				const auto jolt = [&] { return Query{true, world.castConvex(*hull.Get().GetPtr(), start, scenario.motion)}; };
+				const auto jolt = [&] { return Query{true, world.castShape(*hull.Get().GetPtr(), start, scenario.motion)}; };
 				const auto s = spark(), j = jolt();
 				check(s, scenario.expected, 1e-5);
 				check(j, scenario.expected, 0.005);
@@ -135,9 +139,10 @@ TEST(JoltComparisonBenchmark, ConvexTriangleMeshAgainstVoxelTunnel)
 				}
 				const auto a = summarize(std::move(sparkleSamples)), b = summarize(std::move(joltSamples));
 				ASSERT_GT(b.median, 0);
-				std::cout << "[Voxel mesh comparison] scenario=" << scenario.name << " probe=" << (octahedron ? "octahedron" : "box_surface")
+				std::cout << std::setprecision(10) << "[Voxel mesh comparison] scenario=" << scenario.name << " probe=" << (octahedron ? "octahedron" : "box_surface")
 						  << " chunks=" << count << " triangles=" << geometry.indexCount() / 3 << " source_triangles=" << sourceMesh.indexCount() / 3
 						  << " sparkle_median_ms=" << a.median << " sparkle_p95_ms=" << a.p95 << " jolt_median_ms=" << b.median << " jolt_p95_ms=" << b.p95
+						  << " sparkle_mean_ms=" << a.mean << " jolt_mean_ms=" << b.mean << " sparkle_max_ms=" << a.max << " jolt_max_ms=" << b.max
 						  << " ratio=" << a.median / b.median << " expected_hit=" << scenario.expected.has_value()
 						  << " sparkle_hit=" << s.fraction.has_value() << " jolt_hit=" << j.fraction.has_value()
 						  << " sparkle_fraction=" << s.fraction.value_or(-1) << " jolt_fraction=" << j.fraction.value_or(-1)
@@ -167,20 +172,52 @@ TEST(JoltComparisonBenchmark, ArbitraryConcaveSurfaces)
 			engine.addEntity(&target);
 			const Vector3 motion{hit ? 4.f : 2.5f, 0, 0};
 			const std::optional<double> expected = hit ? std::optional<double>(0.75) : std::nullopt;
-			const auto cast = [&] { return sparkleCast(engine, moving, motion); };
-			std::vector<double> samples;
+			JoltWorld world;
+			world.mesh(geometry, {});
+			world.optimize();
+			const auto compound = sparkle_test::jolt_reference::forkCompound();
+			ASSERT_FALSE(compound.HasError());
+			const Vector3 origin{-4, 0, 10.f * (count - 1)};
+			const auto spark = [&] {
+				return sparkleCast(engine, moving, motion);
+			};
+			const auto jolt = [&] {
+				return Query{true, world.castShape(*compound.Get().GetPtr(), origin, motion)};
+			};
+			const auto s = spark(), j = jolt();
+			check(s, expected, 1e-5);
+			check(j, expected, 0.005);
+			std::vector<double> sparkleSamples, joltSamples;
 			for (int i = 0; i < 33; ++i)
 			{
-				const double elapsed = sample(cast, expected, 1e-5);
+				double a, b;
+				if (i % 2 == 0)
+				{
+					a = sample(spark, expected, 1e-5);
+					b = sample(jolt, expected, 0.005);
+				}
+				else
+				{
+					b = sample(jolt, expected, 0.005);
+					a = sample(spark, expected, 1e-5);
+				}
 				if (i >= 3)
 				{
-					samples.push_back(elapsed);
+					sparkleSamples.push_back(a);
+					joltSamples.push_back(b);
 				}
 			}
-			const auto timing = summarize(std::move(samples));
-			std::cout << "[Concave mesh benchmark] scenario=" << (hit ? "fork_bridge_hit" : "fork_cavity_clear")
+			const auto a = summarize(std::move(sparkleSamples)), b = summarize(std::move(joltSamples));
+			ASSERT_GT(b.median, 0);
+			std::cout << std::setprecision(10) << "[Concave mesh benchmark] scenario=" << (hit ? "fork_bridge_hit" : "fork_cavity_clear")
 					  << " chunks=" << count << " triangles=" << geometry.indexCount() / 3 << " source_triangles=" << sourceMesh.indexCount() / 3
-					  << " sparkle_median_ms=" << timing.median << " sparkle_p95_ms=" << timing.p95 << " jolt=unsupported" << '\n';
+					  << " sparkle_median_ms=" << a.median << " sparkle_p95_ms=" << a.p95 << " jolt_median_ms=" << b.median << " jolt_p95_ms=" << b.p95
+					  << " sparkle_mean_ms=" << a.mean << " jolt_mean_ms=" << b.mean << " sparkle_max_ms=" << a.max << " jolt_max_ms=" << b.max
+					  << " ratio=" << a.median / b.median << " expected_hit=" << expected.has_value()
+					  << " sparkle_hit=" << s.fraction.has_value() << " jolt_hit=" << j.fraction.has_value()
+					  << " sparkle_fraction=" << s.fraction.value_or(-1) << " jolt_fraction=" << j.fraction.value_or(-1)
+					  << " fraction_error=" << (s.fraction && j.fraction ? std::abs(*s.fraction - *j.fraction) : -1)
+					  << " jolt=compound_3_boxes" << '\n';
 		}
 	}
 }

@@ -217,7 +217,7 @@ namespace
 			for (std::size_t i = 0; i < indices.size(); i += 3)
 			{
 				const auto a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
-				const auto center = (a + b + c) / 3.f;
+				const Vector3 center{(a.x + b.x + c.x) / 3.f, (a.y + b.y + c.y) / 3.f, (a.z + b.z + c.z) / 3.f};
 				if (cutaway && center.y > 1.f && (center.z >= 5.f || (!showRoof && center.y >= 3.f)))
 				{
 					continue;
@@ -228,7 +228,7 @@ namespace
 				{
 					continue;
 				}
-				normal = normal / static_cast<float>(length);
+				normal = {normal.x / static_cast<float>(length), normal.y / static_cast<float>(length), normal.z / static_cast<float>(length)};
 				const auto first = visual.addVertex({a, normal});
 				const auto second = visual.addVertex({b, normal});
 				const auto third = visual.addVertex({c, normal});
@@ -263,7 +263,7 @@ namespace
 				{
 					throw std::runtime_error("Unable to create reference hull");
 				}
-				fraction = world.castConvex(*hull.Get().GetPtr(), start, motion);
+				fraction = world.castShape(*hull.Get().GetPtr(), start, motion);
 			}
 			else
 			{
@@ -296,7 +296,8 @@ namespace
 			{
 				const double t = i / 40.0;
 				const double stop = fraction.value_or(1.0);
-				player.transform().place(start + offset + motion * static_cast<float>((std::min)(t, stop)));
+				const auto progress = static_cast<float>((std::min)(t, stop));
+				player.transform().place(start + offset + Vector3{motion.x * progress, motion.y * progress, motion.z * progress});
 				frames.push_back(capture(&player, fraction && t >= stop ? Red : Blue));
 			}
 			EXPECT_NE(frames.front().pixels, frames.back().pixels);

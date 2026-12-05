@@ -47,8 +47,8 @@ jobs:
           -DSPARKLE_BUILD_TESTS=ON
           -DSPARKLE_BUILD_JOLT_COMPARISON=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Build comparison suites
-        run: cmake --build build/jolt --target SparkleCoreTestSuite SparkleJoltComparison SparkleGraphicsTestSuite --parallel 4
+      - name: Build numerical comparison suites
+        run: cmake --build build/jolt --target SparkleCoreTestSuite SparkleJoltComparison --parallel 4
       - name: Benchmark all three backends on the same runner
         run: |
           New-Item -ItemType Directory -Force build/jolt/report | Out-Null
@@ -62,13 +62,18 @@ jobs:
         run: |
           if (Test-Path build/jolt/report/benchmark.log) {
             python tests/JoltComparison/report.py build/jolt/report/benchmark.log build/jolt/report
+            $reportExit = $LASTEXITCODE
             if (Test-Path build/jolt/report/comparison.md) {
               Get-Content build/jolt/report/comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             }
             if (Test-Path build/jolt/report/surface-comparison.md) {
               Get-Content build/jolt/report/surface-comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             }
-          }
+            if ($reportExit -ne 0) { exit $reportExit }
+          } else { throw 'No numerical comparison log was produced' }
+      - name: Build graphics comparison suite
+        if: success() || failure()
+        run: cmake --build build/jolt --target SparkleGraphicsTestSuite --parallel 4
       - name: Install software OpenGL
         if: success() || failure()
         run: ./tools/ci/install-mesa.ps1 -Destination build/jolt/tests/Graphics

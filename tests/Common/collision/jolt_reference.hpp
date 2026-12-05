@@ -11,6 +11,8 @@
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
@@ -80,6 +82,17 @@ namespace sparkle_test::jolt_reference
 	spk::Vector3 fromJolt(const T &v)
 	{
 		return {static_cast<float>(v.GetX()), static_cast<float>(v.GetY()), static_cast<float>(v.GetZ())};
+	}
+
+	// Exact union of the three rectangular parts of the baked U-shaped probe.
+	// Call only while a World owns the Jolt runtime.
+	inline JPH::Shape::ShapeResult forkCompound()
+	{
+		JPH::StaticCompoundShapeSettings settings;
+		settings.AddShape({0.5f, 0.5f, 2.5f}, JPH::Quat::sIdentity(), new JPH::BoxShape({0.5f, 0.5f, 2.5f}, 0.f));
+		settings.AddShape({2.f, 0.5f, 0.5f}, JPH::Quat::sIdentity(), new JPH::BoxShape({1.f, 0.5f, 0.5f}, 0.f));
+		settings.AddShape({2.f, 0.5f, 4.5f}, JPH::Quat::sIdentity(), new JPH::BoxShape({1.f, 0.5f, 0.5f}, 0.f));
+		return settings.Create();
 	}
 
 	class World
@@ -157,7 +170,7 @@ namespace sparkle_test::jolt_reference
 		}
 
 		// Query only: no dynamic body, contact solver, or simulation update.
-		[[nodiscard]] std::optional<double> castConvex(const JPH::Shape &shape, spk::Vector3 start, spk::Vector3 displacement) const
+		[[nodiscard]] std::optional<double> castShape(const JPH::Shape &shape, spk::Vector3 start, spk::Vector3 displacement) const
 		{
 			const auto cast = JPH::RShapeCast::sFromWorldTransform(&shape, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(position(start)), vector(displacement));
 			JPH::ShapeCastSettings settings;
