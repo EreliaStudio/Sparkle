@@ -113,7 +113,10 @@ namespace spk
 				}
 			}
 			position += step.translation;
-			orientation = (rotationDelta(step.rotation) * orientation).normalized();
+			if (step.rotation != Point{})
+			{
+				orientation = (rotationDelta(step.rotation) * orientation).normalized();
+			}
 		}
 	};
 
@@ -851,13 +854,30 @@ namespace spk
 			{
 				continue;
 			}
-			state.component->setVelocity(Vector3(state.velocity));
-			state.component->setAngularVelocity(Vector3(state.angular));
+			const Vector3 velocity(state.velocity);
+			const Vector3 angularVelocity(state.angular);
+			if (state.component->velocity() != velocity)
+			{
+				state.component->setVelocity(velocity);
+			}
+			if (state.component->angularVelocity() != angularVelocity)
+			{
+				state.component->setAngularVelocity(angularVelocity);
+			}
 			auto &transform = state.entity->transform();
 			const auto *parent = parentTransform(*state.entity);
 			if (parent == nullptr)
 			{
-				transform.setPose(Vector3(state.position), state.orientation);
+				// Translation-only motion must not renormalize an unchanged
+				// orientation or publish an artificial rotation edition.
+				if (transform.rotation() == state.orientation)
+				{
+					transform.place(Vector3(state.position));
+				}
+				else
+				{
+					transform.setPose(Vector3(state.position), state.orientation);
+				}
 			}
 			else
 			{
