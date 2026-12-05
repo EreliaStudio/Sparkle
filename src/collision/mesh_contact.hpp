@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "collision/collision_geometry.hpp"
 #include "collision/shape_cast.hpp"
 #include "geometry/mesh_bvh.hpp"
@@ -19,7 +21,7 @@ namespace spk::MeshContact
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);
-	[[nodiscard]] bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb);
+	[[nodiscard]] bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint = nullptr);
 }
 
 namespace spk::ShapeCasting
