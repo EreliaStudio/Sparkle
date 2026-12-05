@@ -58,11 +58,15 @@ Exercise multi-layer memberships, unilateral acceptance in both directions, neit
 
 ### G10.3 — Layer-based movement filtering validation
 
-Test multiple entity layer memberships versus a separate list of physical target layers, changing either classification or filter, and gameplay tags used by explicit interaction queries and channels. Verify that changing a gameplay tag alone does not alter automatic movement eligibility under G10.3, and attachment exclusions take precedence. Add asymmetric movement response cases once approved; empty/default semantics are covered by G10.4; multiple-layer matching requires its own acceptance tests. Measure mask construction, candidate pruning and runtime filter-change cost.
+Test multiple entity layer memberships versus a separate list of physical target layers, changing either classification or filter, and gameplay tags used by explicit interaction queries and channels. Verify that changing a gameplay tag alone does not alter automatic movement eligibility under G10.3, and attachment exclusions take precedence. Add asymmetric movement response cases once approved; empty/default semantics are covered by G10.4; multiple-layer matching is covered by G10.5. Measure mask construction, candidate pruning and runtime filter-change cost.
 
 ### G10.4 — Empty physical filter validation
 
 Test omitted and explicitly empty physical target-layer lists, changing from empty to configured and back, entities with and without layer memberships, and independent interaction/channel eligibility. Confirm that no physical obstacle query or narrow-phase constraint work is required on behalf of a mover with an empty target list. Preserve its eligibility as a candidate for other movers with matching filters, subject to the final directional response contract. Measure empty-filter fast-path cost and filter-change invalidation. Do not equate empty physical filtering with deactivation of a Collider.
+
+### G10.5 — Any-layer matching validation
+
+Test partial intersection, complete intersection, disjoint masks, empty masks and multiple matching bits without duplicated candidates or constraints. Verify matching attachment exclusions, layer/filter edits and conservative branch pruning against a direct scan of leaf eligibility. Measure mask checks, pruned branches, candidate counts and query cost. Do not equate filter matches with geometric contacts or claim a measured speedup before benchmarks. Explicit interaction/channel matching and directional physical response remain separate.
 
 ## Benchmark families
 
