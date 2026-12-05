@@ -4,6 +4,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 
 | ID | Priority | Scenario | Expected observable behavior |
 |---|---|---|---|
+| G01 | P0 | Generated box, sphere and capsule meshes versus identical manually supplied meshes | Identical collision/query behavior; curved primitive expectations reference actual triangles, not ideal analytic surfaces |
 | D01 | P0 | Disjoint meshes, disjoint AABBs | Miss; no contact event |
 | D02 | P0 | Overlapping AABBs, triangles disjoint | Miss; no false collision |
 | D03 | P0 | Triangle pierces triangle, edge-edge crossing | Contact; stable feature identity |
@@ -27,7 +28,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | L05 | P0 | Several obstacles, nearest is not first in storage | Nearest valid hit independent of traversal order |
 | L06 | P0 | Initially touching, move toward/away/parallel to wall | Inward blocks; away and tangent move freely |
 | L07 | P1 | Grazing edge, coplanar sweep, short/zero displacement, endpoint t=1 | Consistent geometric and blocking rules |
-| A01 | P1 | Long rotating mesh hits wall or sphere proxy midway | Detect impact despite clear endpoints |
+| A01 | P1 | Long rotating mesh hits wall or triangulated sphere proxy midway | Detect impact against actual triangles despite clear endpoints |
 | A02 | P1 | Full revolution, off-center pivot, reverse rotation | Respect intended path, not endpoint-only orientation |
 | A03 | P1 | Translation + rotation where neither alone hits | Detect combined-motion impact |
 | A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | No unsafe miss; bounded conservative error or unresolved |

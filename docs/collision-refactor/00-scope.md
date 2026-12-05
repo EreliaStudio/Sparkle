@@ -6,7 +6,7 @@ Status: requirements draft, not an approved architecture. Branch `v0.1.5-collisi
 
 A collision and spatial-interaction system designed primarily for oriented triangle meshes, including arbitrary concave surfaces, voxel chunk boundaries and animated articulated models. A collision mesh may differ from the visual mesh. A chunk's baked depth mesh is a natural starting point, not a requirement that every render surface is collidable. Preserve holes and concavity; never silently replace a mesh with its convex hull. Correctness first, then measurable performance, then implementation simplicity.
 
-The preferred direction is one geometric representation for ordinary collider queries. Box, sphere, capsule and other convenience shapes may become mesh generators; their approximation and performance trade-offs must be approved. No algorithm, BVH layout, SIMD width, numerical epsilon, class hierarchy, public API or solver is selected in this requirements phase.
+The initial version uses exactly one collision geometry representation: oriented triangle meshes. Box, sphere, capsule and other convenience shapes are mesh generators, not specialized collision geometries. Curved shapes are approximated by their generated triangles; tessellation quality remains to be specified. No algorithm, BVH layout, SIMD width, numerical epsilon, class hierarchy, public API or solver is selected in this requirements phase.
 
 ## Validated decisions
 
@@ -14,6 +14,8 @@ The preferred direction is one geometric representation for ordinary collider qu
 
 - **G2 — One-sided physical collision: approved 2026-12-05.** Triangle winding is authoritative; the front side is the blocking side. Incorrect orientation is an asset-authoring issue. Raycasts also use front-face-only intersections (G2.1, approved 2026-12-05). Edge/contact classification details remain open.
 - **Numeric representation:** global fixed-point/spatial-grid conversion is abandoned; retain floating-point engine coordinates. Internal conservative BVH quantization may be evaluated independently, without a public coordinate grid. No numeric kernel is selected yet.
+
+- **G3 — Mesh-only collision representation: approved 2026-12-05.** No specialized primitive colliders or analytic primitive collision paths in the initial version. All queries operate on the same triangle mesh contract. Any future specialized paths require a separate reviewed decision.
 
 ## Proposed scope
 
