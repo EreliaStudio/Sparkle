@@ -7,7 +7,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | G01 | P0 | Generated box, sphere and capsule meshes versus identical manually supplied meshes | Identical collision/query behavior; curved primitive expectations reference actual triangles, not ideal analytic surfaces |
 | D01 | P0 | Disjoint meshes, disjoint AABBs | Miss; no contact event |
 | D02 | P0 | Overlapping AABBs, triangles disjoint | Miss; no false collision |
-| D03 | P0 | Triangle pierces triangle, edge-edge crossing | Contact; stable feature identity |
+| D03 | P0 | Triangle pierces triangle, edge-edge crossing | Contact; representative contact point and normal, entity/element identity (G6) |
 | D04 | P0 | Coplanar overlap; shared edge; shared vertex; separated by small gap | Each classified according to approved tolerance; winding reversal tested |
 | D05 | P0 | Concave U-shaped mesh around a post; two disconnected target surfaces | Cavity clear; bridge contact only when actually reached |
 | D06 | P0 | Tunnel, hollow room, arch and overhang | Interior free space stays traversable |
@@ -32,6 +32,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | A02 | P1 | Full revolution, off-center pivot, reverse rotation | Respect intended path, not endpoint-only orientation |
 | A03 | P1 | Translation + rotation where neither alone hits | Detect combined-motion impact |
 | A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | No unsafe miss; bounded conservative error or unresolved |
+| G07 | P0 | A mesh hits a wall with several simultaneous triangle contacts | Standard hit returns one valid representative contact point/normal and entity/element identities, with correct first impact fraction and applicable distance; no mandatory public triangle list (G6) |
 | M01 | P0 | Intended movement into wall, then diagonal movement | Stop inward component, preserve allowed tangential movement |
 | M02 | P0 | Floor glide, fall onto floor, wall slide, ceiling stop | Stable resting contact without sticky triangle seams; locally measurable residual penetration at resolved blocking contacts within fixed G4 tolerance (working value 0.02 U) |
 | M03 | P0 | Two bodies approach head-on at high speed | Relative motion checked; no interpenetration due to independent old poses |

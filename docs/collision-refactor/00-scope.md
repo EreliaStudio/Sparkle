@@ -21,6 +21,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G5 — Supported transforms: approved 2026-12-05.** Translation, rotation, positive uniform and nonuniform scaling are supported. Negative and zero scale are outside the initial collision contract. **G5.1 — Approved 2026-12-05:** scale changes are discrete geometry updates; no continuous scale cast in the initial version.
 
+- **G6 — Contact-level collision result: approved 2026-12-05.** Return the participating entities and model elements, a representative contact point and normal, and first impact time/fraction and travel distance for motion queries where defined. No mandatory triangle identifiers or exhaustive simultaneous-contact list in each public result. Internal resolution may still need multiple constraints.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
