@@ -20,6 +20,10 @@ Before selecting algorithms, write expected outputs for every P0 case and decide
 
 Golden GIFs: stable scene/camera, gray obstacles, blue start/current path, gray intended destination or ghost outline, red actual impact, green distance/progress bar with a consistent meaning. Render the real collision mesh and actual reported contacts, not an oracle-created animation. Include clear and blocked cases, both views where necessary; cutaways are visual only and must be documented. For articulated cases show moving part, pivot/rotation and root path; distinguish reported detailed contact from movement-proxy blocking, and verify animation continues unchanged; for two movers show both trajectories. Approve GIFs manually before promoting to expected assets. Compare numerical results independently from pixel tests. Keep original approved GIFs retrievable at the baseline commit, reauthor when semantics change.
 
+### G9.9.1 — Shared animation cache validation
+
+Test one instance establishing coverage followed by many compatible instances reusing it at different world poses, and incompatible meshes, bindings, attachments, animation revisions or path inputs. Ensure receiving bounds incorporate coverage before queries, distinguish incomplete coverage from reusable coverage, and test concurrent publication/reads. Benchmark cold versus warm cache with 1, 16, 64, 256 and 1,000 compatible instances; report evaluation counts, cache hit rate, memory, synchronization cost, index updates and total latency. No speedup is assumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
