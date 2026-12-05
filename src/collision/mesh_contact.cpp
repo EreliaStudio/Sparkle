@@ -31,11 +31,6 @@ namespace spk::MeshContact
 				m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]};
 		}
 
-		Triangle transform(const Tree::Triangle &triangle, const Matrix4x4 &m)
-		{
-			return {transform(m, D(triangle[0])), transform(m, D(triangle[1])), transform(m, D(triangle[2]))};
-		}
-
 		Bounds triangleBounds(const Triangle &triangle)
 		{
 			const auto extent = [&](std::size_t axis, bool upper) {
@@ -304,12 +299,21 @@ namespace spk::MeshContact
 			const bool direct = data.nodes.empty();
 			const std::size_t first = direct ? 0 : data.nodes[index].first;
 			const std::size_t count = direct ? tree.triangleCount() : data.nodes[index].count;
+			const auto vertices = data.mesh.vertices();
+			const auto indices = data.mesh.indices();
+			const bool translationOnly = matrix[0][0] == 1 && matrix[1][1] == 1 && matrix[2][2] == 1 && matrix[0][1] == 0 && matrix[0][2] == 0 && matrix[1][0] == 0 && matrix[1][2] == 0 && matrix[2][0] == 0 && matrix[2][1] == 0;
+			const D offset{matrix[3][0], matrix[3][1], matrix[3][2]};
 			for (std::size_t i = first; i < first + count; ++i)
 			{
-				const auto triangle = tree.triangle(direct ? i : data.order[i]);
-				const D a(triangle[0]), b(triangle[1]), c(triangle[2]);
+				const auto triangleIndex = 3 * (direct ? i : data.order[i]);
+				const D a(vertices[indices[triangleIndex]]), b(vertices[indices[triangleIndex + 1]]), c(vertices[indices[triangleIndex + 2]]);
 				const auto normal = (b - a).cross(c - a);
-				if (normal.dot(normal) != 0 && visitor(transform(triangle, matrix)))
+				if (normal.dot(normal) == 0)
+				{
+					continue;
+				}
+				const Triangle triangle = translationOnly ? Triangle{a + offset, b + offset, c + offset} : Triangle{transform(matrix, a), transform(matrix, b), transform(matrix, c)};
+				if (visitor(triangle))
 				{
 					return true;
 				}
