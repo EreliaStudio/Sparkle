@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "collision/channel.hpp"
@@ -104,6 +105,7 @@ namespace spk
 			AABBHit hit;
 			std::weak_ptr<int> otherLifetime;
 			Classification classification = Classification::None;
+			std::optional<std::pair<std::size_t, std::size_t>> meshHint;
 		};
 		using ContactKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::size_t>;
 		using Contacts = std::map<ContactKey, Contact>;
@@ -133,7 +135,7 @@ namespace spk
 		static void _flushContactEvents();
 		void _queueContactEvent(ContactEvent event, const Contact &contact);
 		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;
-		void _replaceContacts(ContactCandidates next);
+		void _replaceContacts(ContactCandidates &&next);
 		void _refreshContacts();
 		void _watchActivation();
 		void _clearContacts();
