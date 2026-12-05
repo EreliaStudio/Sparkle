@@ -503,14 +503,14 @@ namespace spk::MeshContact
 				const auto left = ia + 1;
 				const auto right = a._data->nodes[ia].first;
 				return traversePair(a, left, ma, sourceBounds(bounds(a, left, ma)), b, ib, mb, bb, sourceBounds, visitor) ||
-					traversePair(a, right, ma, sourceBounds(bounds(a, right, ma)), b, ib, mb, bb, sourceBounds, visitor);
+					   traversePair(a, right, ma, sourceBounds(bounds(a, right, ma)), b, ib, mb, bb, sourceBounds, visitor);
 			}
 			if (splitB)
 			{
 				const auto left = ib + 1;
 				const auto right = b._data->nodes[ib].first;
 				return traversePair(a, ia, ma, ba, b, left, mb, bounds(b, left, mb), sourceBounds, visitor) ||
-					traversePair(a, ia, ma, ba, b, right, mb, bounds(b, right, mb), sourceBounds, visitor);
+					   traversePair(a, ia, ma, ba, b, right, mb, bounds(b, right, mb), sourceBounds, visitor);
 			}
 			const auto triangleSourceBounds = [&](const Triangle &triangle) {
 				return sourceBounds(triangleBounds(triangle));
