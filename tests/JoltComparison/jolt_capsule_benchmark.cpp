@@ -8,7 +8,7 @@
 #include <numeric>
 #include <vector>
 
-#include "../../../Common/collision/jolt_reference.hpp"
+#include "../Common/collision/jolt_reference.hpp"
 
 namespace
 {
