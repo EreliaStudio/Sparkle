@@ -23,7 +23,7 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G6 — Contact-level collision result: approved 2026-12-05.** Return the participating entities and model elements, a representative contact point and normal, and first impact time/fraction and travel distance for motion queries where defined. No mandatory triangle identifiers or exhaustive simultaneous-contact list in each public result. Internal resolution may still need multiple constraints.
 
-- **G7 — Conservative continuous collision detection: approved 2026-12-05.** An early stop is acceptable within an explicitly bounded error; missed blocking impacts are not acceptable. **G7.1 — Approved 2026-12-05:** maximum spatial early-stop margin defaults to 0.001 U, centralized in a named source-code constant to allow fine tuning. Its precise rotational/relative-motion metric and unresolved-result policy remain to be specified. No particular CCD algorithm is selected.
+- **G7 — Conservative continuous collision detection: approved 2026-12-05.** An early stop is acceptable within an explicitly bounded error; missed blocking impacts are not acceptable. **G7.1 — Approved 2026-12-05:** maximum spatial early-stop margin defaults to 0.001 U, centralized in a named source-code constant to allow fine tuning. Its precise rotational/relative-motion metric remains to be specified. **G7.2 — Selected 2026-12-05:** collision algorithms are independent of frame/time budgets; continue until a valid result is established, rather than truncating a query because of elapsed time. Numerical failures remain explicit; their recovery policy is not yet approved. No particular CCD algorithm is selected.
 
 ## Proposed scope
 
