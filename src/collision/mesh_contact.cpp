@@ -223,14 +223,15 @@ namespace spk::MeshContact
 	{
 		// Translation-only meshes (including ordinary voxel chunks) do not
 		// need nine products and interval selections for every BVH node.
-		if (matrix[0][0] == 1 && matrix[1][1] == 1 && matrix[2][2] == 1 &&
-			matrix[0][1] == 0 && matrix[0][2] == 0 && matrix[1][0] == 0 &&
-			matrix[1][2] == 0 && matrix[2][0] == 0 && matrix[2][1] == 0)
+		const bool unitDiagonal = matrix[0][0] == 1 && matrix[1][1] == 1 && matrix[2][2] == 1;
+		const bool zeroOffDiagonal = matrix[0][1] == 0 && matrix[0][2] == 0 && matrix[1][0] == 0 && matrix[1][2] == 0 && matrix[2][0] == 0 && matrix[2][1] == 0;
+		if (unitDiagonal && zeroOffDiagonal)
 		{
 			const auto translate = [&](const Vector3 &point, bool upper) {
-				return Vector3{PrimitiveBounds::outward(static_cast<double>(point.x) + matrix[3][0], upper),
-							   PrimitiveBounds::outward(static_cast<double>(point.y) + matrix[3][1], upper),
-							   PrimitiveBounds::outward(static_cast<double>(point.z) + matrix[3][2], upper)};
+				const auto x = PrimitiveBounds::outward(static_cast<double>(point.x) + matrix[3][0], upper);
+				const auto y = PrimitiveBounds::outward(static_cast<double>(point.y) + matrix[3][1], upper);
+				const auto z = PrimitiveBounds::outward(static_cast<double>(point.z) + matrix[3][2], upper);
+				return Vector3{x, y, z};
 			};
 			return {translate(box.minimum, false), translate(box.maximum, true)};
 		}
@@ -1373,10 +1374,15 @@ namespace spk::ShapeCasting
 				{
 					return {};
 				}
-				// The whole capsule stays on the same side of the infinite
-				// triangle plane, within the existing contact tolerance. In
-				// particular, crossing a coplanar triangle edge cannot block it.
-				if (clearance >= -ContactTolerance && clearance + advance >= -ContactTolerance && advance >= -tangentialTolerance)
+				// Predicted poses are stored in float matrices. A face impact
+				// rounded to that representation can sit slightly inside the
+				// plane, beyond the tighter cast convergence tolerance.
+				// For nonclosing motion only, use the existing physical contact
+				// depth policy: a capsule staying within this band cannot
+				// penetrate any feature of this triangle more deeply.
+				// New impacts still use the numerical cast tolerance.
+				constexpr double contactDepth = ::spk::Collision::Constants::ContactTolerance;
+				if (clearance >= -contactDepth && clearance + advance >= -contactDepth && advance >= -tangentialTolerance)
 				{
 					return {};
 				}

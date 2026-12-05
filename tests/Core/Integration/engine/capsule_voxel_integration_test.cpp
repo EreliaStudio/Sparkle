@@ -162,6 +162,35 @@ namespace
 	}
 
 	template <typename TCollider>
+	void RoundedFaceContactDoesNotGenerateReverseVelocity()
+	{
+		// The exact sphere center 6 - radius is not representable in
+		// float. Rounding places the sphere 1.19e-7 units into the wall.
+		// This is physical contact, not a blocking edge during gliding.
+		constexpr float radius = 0.6f;
+		constexpr float x = 6.0f - radius;
+		ASSERT_GT(static_cast<double>(x) + radius, 6.0);
+		CapsuleScene<TCollider> scene(Layout::Wall, {x, 2.1f, 3.5f}, false, radius, 0.0f);
+		scene.physics.setVelocity({0, 0, 1.25f});
+		scene.tick();
+		EXPECT_NEAR(scene.player.transform().position().x, x, 1e-3f);
+		EXPECT_NEAR(scene.player.transform().position().z, 4.75f, 1e-3f);
+		EXPECT_EQ(scene.physics.velocity().x, 0.0f);
+		EXPECT_NEAR(scene.physics.velocity().z, 1.25f, 1e-4f);
+		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, RoundedFaceContactDoesNotGenerateReverseVelocity)
+	{
+		RoundedFaceContactDoesNotGenerateReverseVelocity<MeshCollider>();
+	}
+
+	TEST(ChunkColliderPhysicsIntegrationTest, RoundedFaceContactDoesNotGenerateReverseVelocity)
+	{
+		RoundedFaceContactDoesNotGenerateReverseVelocity<ChunkCollider>();
+	}
+
+	template <typename TCollider>
 	void variedCapsuleDimensionsAndSpeed()
 	{
 		for (const float radius : {0.15f, 0.35f, 0.6f})
