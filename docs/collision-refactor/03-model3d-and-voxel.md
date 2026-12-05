@@ -65,7 +65,11 @@ Entities may belong to multiple layers. For physical movement the maintainer pro
 
 ### G10.3 — Spatial layers and gameplay tags
 
-A character's Collider selects the entity layers that constrain its requested physical movement, independently of the character's own layer memberships. Gameplay tags refine explicit interaction queries and channel subscriptions rather than being required movement constraints. Attached equipment remains excluded from physical movement resolution (G9.14), including when its memberships match a mover's target layers. The exact matching/default policy and directional response remain open.
+A character's Collider selects the entity layers that constrain its requested physical movement, independently of the character's own layer memberships. Gameplay tags refine explicit interaction queries and channel subscriptions rather than being required movement constraints. Attached equipment remains excluded from physical movement resolution (G9.14), including when its memberships match a mover's target layers. The empty/default policy is specified in G10.4; exact matching and directional response remain open.
+
+### G10.4 — Opt-in physical layer constraints
+
+An empty or omitted physical target-layer list selects no constraints on the character's own requested movement. Its entity layers remain available to other movers as target categories, and its Collider remains queryable for interaction and channels. Configuring a target list enables eligible physical obstacle selection without changing entity membership. Attachment exclusions continue to apply. Directional response remains to be finalized under G10.2.
 
 ## Voxel chunks
 

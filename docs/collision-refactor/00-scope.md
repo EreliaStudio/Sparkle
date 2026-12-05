@@ -51,6 +51,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G10.3 — Selected 2026-12-05:** distinguish layer membership on entities from the Collider's physical target-layer filter. A requested displacement reacts to eligible obstacles whose entity layers match its own physical target layers. Tags are gameplay classifications used to refine explicit interaction queries and channel subscriptions, not a required physical movement filter. This refines G10 and supports the provisional directional approach G10.2. The response when another object moves into a stationary object with asymmetric filters remains to be confirmed.
 
+**G10.4 — Approved 2026-12-05 (option B):** physical movement filtering is opt-in. A Collider with no configured target layers, or an explicitly empty target-layer list, has no layer-based physical movement constraints. Entity membership alone does not enable physical response. This default does not disable spatial registration, interaction queries, channels or eligibility as an obstacle for another mover whose filter matches its entity layers. Multiple-layer matching and directional response details remain under review.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.
