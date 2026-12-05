@@ -7,19 +7,11 @@
 #include <utility>
 
 #include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 
 namespace
 {
 	using Mesh = spk::Mesh<spk::Vector3>;
-
-	spk::Geometry::MeshBVH buildIndex(const spk::Geometry::Mesh &mesh)
-	{
-		spk::Geometry::MeshBVH::Builder builder;
-		builder.setMesh(mesh);
-		return std::move(builder).build();
-	}
 
 	void square(Mesh::Builder<Mesh> &builder, spk::Vector3 a, spk::Vector3 b, spk::Vector3 c, spk::Vector3 d)
 	{
@@ -110,12 +102,10 @@ TEST(MeshOptimizerTest, TiledCubeReducesToTwelveTriangles)
 	EXPECT_EQ(optimized.indexCount() / 3, 12u);
 	EXPECT_EQ(optimized.vertexCount(), 8u);
 	EXPECT_DOUBLE_EQ(area(source), area(optimized));
-	const auto original = buildIndex(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+	const auto original = spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
 		return position;
-	}));
-	const auto reduced = buildIndex(optimized);
-	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
-	EXPECT_EQ(reduced.triangleCount(), 12u);
+	});
+	EXPECT_EQ(original.bounds(), optimized.bounds());
 }
 
 TEST(MeshOptimizerTest, SlopedPlaneKeepsExactSurface)
@@ -197,11 +187,10 @@ TEST(MeshOptimizerTest, PreservesSmallCreaseWithoutSnapping)
 	const auto source = std::move(builder).build();
 	const auto optimized = spk::Geometry::Mesh::optimizedFrom(source);
 	EXPECT_EQ(optimized.indexCount(), source.indexCount());
-	const auto original = buildIndex(spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
+	const auto original = spk::Geometry::Mesh::from(source, [](const spk::Vector3 &position) {
 		return position;
-	}));
-	const auto reduced = buildIndex(optimized);
-	EXPECT_EQ(original.boundingBox(), reduced.boundingBox());
+	});
+	EXPECT_EQ(original.bounds(), optimized.bounds());
 }
 
 TEST(MeshOptimizerTest, RejectsInvalidInputAndSupportsEmpty)
@@ -240,6 +229,4 @@ TEST(MeshOptimizerTest, ExtractsPositionsFromTexturedMesh)
 	EXPECT_EQ(optimized.vertexCount(), 4u);
 	EXPECT_EQ(source.indexCount(), 24u);
 	EXPECT_DOUBLE_EQ(area(optimized), 4.0);
-	const auto bvh = buildIndex(optimized);
-	EXPECT_EQ(bvh.mesh().identifier(), optimized.identifier());
 }

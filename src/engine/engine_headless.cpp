@@ -11,9 +11,6 @@
 namespace spk
 {
 	EngineHeadless::EngineHeadless() :
-		_colliderQueryService(_collisionBVH),
-		_raycastService(*this),
-		_shapeCastService(*this),
 		_services(Services::Data{}),
 		_root("EngineHeadless root")
 	{
@@ -26,16 +23,10 @@ namespace spk
 				_lastLightRegistrationOrder = nextOrder;
 			});
 		_root.changeContext(this);
-		_services._data->colliders = &_colliderQueryService;
-		_services._data->raycast = &_raycastService;
-		_services._data->shapeCast = &_shapeCastService;
 	}
 
 	EngineHeadless::~EngineHeadless()
 	{
-		_services._data->colliders = nullptr;
-		_services._data->raycast = nullptr;
-		_services._data->shapeCast = nullptr;
 		while (!_root.children().empty())
 		{
 			try

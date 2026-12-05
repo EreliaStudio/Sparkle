@@ -2,7 +2,6 @@
 
 #include <memory>
 
-#include "engine/spatial_query_services.hpp"
 #include "threading/worker_pool.hpp"
 
 namespace spk
@@ -14,9 +13,6 @@ namespace spk
 
 		struct Data
 		{
-			ColliderQueryService *colliders = nullptr;
-			RaycastService *raycast = nullptr;
-			ShapeCastService *shapeCast = nullptr;
 
 			[[nodiscard]] WorkerPool &workerPool() const;
 		};
