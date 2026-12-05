@@ -18,7 +18,7 @@ namespace
 {
 	using namespace spk;
 	using Clock = std::chrono::steady_clock;
-	using sparkle_test::jolt_reference::World;
+	using JoltWorld = sparkle_test::jolt_reference::World;
 
 	template <typename Predicate>
 	Geometry::Mesh voxelSurface(const Vector3UInt &size, Predicate occupied)
@@ -206,7 +206,7 @@ TEST(JoltComparisonBenchmark, ConvexTriangleMeshAgainstVoxelTunnel)
 				source.transform().place(start);
 				engine.addEntity(&source);
 				engine.addEntity(&target);
-				World world;
+				JoltWorld world;
 				world.mesh(geometry, {});
 				world.optimize();
 				JPH::Array<JPH::Vec3> points;
