@@ -344,3 +344,37 @@ TEST(MeshContactTest, EarlierAABBCallbackMaySubscribeToLaterContactEvent)
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
 }
+
+TEST(MeshContactTest, EdgeCrossingsAndOverlappingBoundsWithoutIntersection)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D left("left"), right("right");
+	auto &a = left.addComponent<spk::MeshCollider>();
+	auto &b = right.addComponent<spk::MeshCollider>();
+	const auto makeTriangle = [](const spk::Vector3 &p, const spk::Vector3 &q, const spk::Vector3 &r) {
+		spk::Geometry::Mesh::Builder builder;
+		const auto i = builder.addVertex(p);
+		const auto j = builder.addVertex(q);
+		const auto k = builder.addVertex(r);
+		builder.addTriangle(i, j, k);
+		return std::move(builder).build();
+	};
+	a.bind(makeTriangle({0, 0, 0}, {2, 0, 0}, {0, 2, 0}));
+	b.bind(makeTriangle({1.25f, 1.25f, 0}, {3.25f, 1.25f, 0}, {1.25f, 3.25f, 0}));
+	engine.addEntity(&left);
+	engine.addEntity(&right);
+	EXPECT_EQ(a.aabbContactCount(), 1u);
+	EXPECT_EQ(a.collisionContactCount(), 0u);
+	// A non-coplanar edge pierces the interior of the first triangle.
+	b.bind(makeTriangle({0.5f, 0.5f, -1}, {0.5f, 0.5f, 1}, {3, 3, 1}));
+	EXPECT_EQ(a.collisionContactCount(), 1u);
+	EXPECT_EQ(b.collisionContactCount(), 1u);
+	// Coplanar crossing edges, with no vertex of either triangle inside the other.
+	a.bind(makeTriangle({-2, -1, 0}, {2, -1, 0}, {0, 2, 0}));
+	b.bind(makeTriangle({-2, 1, 0}, {2, 1, 0}, {0, -2, 0}));
+	EXPECT_EQ(a.collisionContactCount(), 1u);
+	EXPECT_EQ(b.collisionContactCount(), 1u);
+	right.transform().place({0, 0, 1});
+	EXPECT_EQ(a.collisionContactCount(), 0u);
+	EXPECT_EQ(b.collisionContactCount(), 0u);
+}
