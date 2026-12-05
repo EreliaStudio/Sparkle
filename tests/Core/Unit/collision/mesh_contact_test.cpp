@@ -294,6 +294,16 @@ TEST(MeshContactTest, PersistentTriangleHintIsRevalidatedAcrossReciprocalMotionA
 	EXPECT_EQ(b.contactCount(), 1u);
 	EXPECT_EQ(entries, 0);
 	EXPECT_EQ(exits, 0);
+	spk::Geometry::Mesh::Builder replacement;
+	const auto i = replacement.addVertex({248, 0, 0});
+	const auto j = replacement.addVertex({250, 0, 0});
+	const auto k = replacement.addVertex({248, 2, 0});
+	replacement.addTriangle(i, j, k);
+	b.bind(std::move(replacement).build());
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
+	EXPECT_EQ(entries, 0);
+	EXPECT_EQ(exits, 0);
 	b.bind(triangles(1));
 	EXPECT_EQ(a.contactCount(), 0u);
 	EXPECT_EQ(b.contactCount(), 0u);
