@@ -13,7 +13,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | D06 | P0 | Tunnel, hollow room, arch and overhang | Interior free space stays traversable |
 | D07 | P0 | Closed mesh entirely inside another, nested cavity and shell | Approved G1: miss whenever no surfaces touch or intersect; no solid containment test |
 | D08 | P0 | Open wall approached from both directions, then reverse winding | G2: block front-to-back approach, allow back-to-front crossing of isolated face; reversing winding swaps behavior |
-| D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, zero-area triangle | Deterministic acceptance/rejection; no crashes or NaNs |
+| D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, self-intersecting surfaces | Follow the supported topology contract once agreed; no automatic repair or simplification (G8). Malformed or zero-area triangles are outside the geometric correctness contract. |
 | D10 | P1 | Tiny gaps, grazing, nearly parallel triangles, very long skinny triangle, far origin | No false miss beyond approved error, no scale-dependent surprise |
 | R01 | P0 | Ray to wall; nearest, all, any; finite length | Correct hit distance, entity/element and normal |
 | R02 | P0 | Ray through opening then front-facing back wall | First eligible actual surface, not bounding box |
@@ -51,6 +51,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | G04 | P1 | Negative or zero scale on collision instance | Explicit unsupported-transform handling; no silent invalid result |
 | G05 | P0 | Discrete positive scale change creates or removes a surface intersection | New scale applied; conservative bounds and collision state refreshed; resulting intersection detected; no scale sweep or automatic scale clamp (G5.1) |
 | G06 | P1 | Discrete scale change moves a surface completely past another | No guarantee of detecting intermediate crossing; final pose queried according to G1 |
+| G11 | P0 | Supply an authored mesh with valid indexed triangles and distinct coplanar subdivisions | Use the supplied geometry and winding unchanged; no implicit simplification, welding or repair. Acceleration data may be built independently (G8). |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |

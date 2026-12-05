@@ -25,6 +25,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G7 — Conservative continuous collision detection: approved 2026-12-05.** An early stop is acceptable within an explicitly bounded error; missed blocking impacts are not acceptable. **G7.1 — Approved 2026-12-05:** maximum spatial early-stop margin defaults to 0.001 U, centralized in a named source-code constant to allow fine tuning. Its precise rotational/relative-motion metric remains to be specified. **G7.2 — Selected 2026-12-05:** collision algorithms are independent of frame/time budgets; continue until a valid result is established, rather than truncating a query because of elapsed time. Numerical failures remain explicit; their recovery policy is not yet approved. No particular CCD algorithm is selected.
 
+- **G8 — Trusted mesh input: approved 2026-12-05 (option A).** The collision system consumes the mesh provided by the caller without mandatory geometric validation, repair, welding or simplification. Valid geometry and correct orientation are the caller's responsibility. Building acceleration structures and caching derived data remain permitted; independent explicit mesh-generation/optimization tools are unaffected.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
