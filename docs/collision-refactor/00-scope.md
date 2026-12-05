@@ -57,6 +57,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G10.6 — Selected 2026-12-05:** explicit interaction queries and Collision::Channel subscriptions need composable category predicates over entity layers and tags, supporting logical AND and OR, including grouping and composition across categories. A fixed AND between two OR masks is not sufficient. Physical movement retains its simpler approved target-layer intersection contract (G10.3–G10.5). Exact expression API, default/empty behavior, optional negation and optimization strategy remain open.
 
+**G10.6.1 — Generic composition direction, 2026-12-05:** make Boolean filter composition a reusable generic templated library abstraction, independent of collision, ECS categories and BVH. Layer/tag filtering is a domain-specific consumer. Preserve the possibility of conservative branch pruning and simple physical mask fast paths. Exact template parameters, leaf representation, evaluation interface and optional NOT remain under review.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.

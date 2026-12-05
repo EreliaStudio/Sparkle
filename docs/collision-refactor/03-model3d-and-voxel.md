@@ -79,6 +79,10 @@ A character's target-layer filter accepts a candidate with at least one matching
 
 Equipment contact subscriptions and explicit interaction queries must support grouped AND/OR predicates over target entity layers and gameplay tags, e.g. `(Character AND Enemy) OR (Vehicle AND Hostile)` with explicitly typed layer/tag terms. Evaluate per owning entity, without duplicated candidates when several alternatives match. This does not change automatic physical movement eligibility or attachment exclusions. Exact public API, empty predicate behavior and optional negation remain open.
 
+### G10.6.1 — Generic filter composition
+
+Equipment channel and interaction category filters are consumers of a reusable templated Boolean composition abstraction, independent of collision and ECS. Keep domain-specific category membership evaluation and conservative BVH pruning outside the generic composition contract. Exact API and representation remain open.
+
 ## Voxel chunks
 
 A chunk collision mesh can be generated from the same geometry used for depth/shadows when semantically appropriate; rendering transparency, decorative noncollidable geometry and gameplay collision may require different selection. Preserve exact boundary and winding, holes and overhangs. Under G8, the collision subsystem does not automatically simplify or repair the chunk mesh; any explicit mesher-side optimization must preserve the intended collision surface and winding. A chunk is often a static surface during a query, but chunks are streamed, regenerated, edited and removed. Adjacent chunk faces may be culled or temporarily present; define missing-neighbor policy and publication consistency. Under approved G1, each chunk is a set of oriented surfaces and need not be watertight. No solid containment inference is performed. Under G2, chunk surface normals must face the intended free space (including cave interiors); an incorrect winding reverses blocking. At chunk seams, ensure valid front-side motion is not missed and internal faces do not create unintended obstacles. Support chunks with no occupied cells and with disconnected islands. No separate ChunkCollider algorithm is mandated.

@@ -72,6 +72,10 @@ Test partial intersection, complete intersection, disjoint masks, empty masks an
 
 Test nested and mixed layer/tag AND/OR expressions, same spelling in distinct category namespaces, multiple matching alternatives, and matching results between explicit interaction queries and channel filters. Compare any BVH branch pruning with independent per-entity evaluation, including aggregate bits contributed by different descendants and layer/tag edits. Measure predicate construction/compilation (if any), evaluation cost, pruning effectiveness, candidate counts and query latency across expression complexity and scene distributions. Keep physical movement's simple target-layer intersection separately benchmarked. Empty/default and optional negation semantics require additional cases once approved; no expression representation or speedup is assumed.
 
+### G10.6.1 — Generic composition validation
+
+Unit-test the generic templated composition in isolation with noncollision condition types, nested AND/OR expressions and multiple independent evaluators where supported by the chosen design. Verify domain-specific layer/tag adaptation against direct evaluation and conservative BVH pruning. Measure construction, copy/lifetime costs, evaluation, allocations and traversal overhead for the eventual representation; retain the simple physical mask path. No storage strategy or optional negation is selected yet.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
