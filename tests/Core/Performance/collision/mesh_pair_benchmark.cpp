@@ -217,3 +217,49 @@ TEST(MeshPairBenchmark, PersistentContactPublication)
 		printSamples("publish_persistent", mesh.indexCount() / 3, std::move(samples));
 	}
 }
+
+TEST(MeshPairBenchmark, OverlappingTriangleBoundsWithoutContact)
+{
+	for (const int side : {2, 4, 8, 16, 32})
+	{
+		SCOPED_TRACE(side);
+		Geometry::Mesh::Builder builder;
+		for (int y = 0; y < side; ++y)
+		{
+			for (int z = 0; z < side; ++z)
+			{
+				const float u = 2.f * y, v = 2.f * z;
+				const auto a = builder.addVertex({0, u, v});
+				const auto b = builder.addVertex({0, u + 1, v});
+				const auto c = builder.addVertex({0, u, v + 1});
+				builder.addTriangle(a, b, c);
+			}
+		}
+		const auto mesh = std::move(builder).build();
+		EngineHeadless engine;
+		Entity3D source("moving mesh"), target("static mesh");
+		auto &moving = source.addComponent<MeshCollider>();
+		auto &obstacle = target.addComponent<MeshCollider>();
+		moving.bind(mesh);
+		obstacle.bind(mesh);
+		source.transform().place({1, 0.75f, 0.75f});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		std::vector<double> samples;
+		for (int sample = 0; sample < 23; ++sample)
+		{
+			const auto start = Clock::now();
+			source.transform().place({0, 0.75f, 0.75f});
+			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			ASSERT_EQ(moving.aabbContactCount(), 1u);
+			ASSERT_EQ(moving.collisionContactCount(), 0u);
+			ASSERT_EQ(obstacle.collisionContactCount(), 0u);
+			source.transform().place({1, 0.75f, 0.75f});
+			if (sample >= 3)
+			{
+				samples.push_back(ms);
+			}
+		}
+		printSamples("publish_narrow_miss", mesh.indexCount() / 3, std::move(samples));
+	}
+}
