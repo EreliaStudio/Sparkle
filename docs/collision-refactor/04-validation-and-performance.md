@@ -44,6 +44,10 @@ Test an attached weapon striking a wall before the host physics mesh, stationary
 
 Test external movers passing through attached equipment while remaining subject to unattached host geometry, animated equipment moving through external bodies without automatic push/correction, explicit interaction hits on attached equipment with and without distinct interaction geometry, and detach/reattach transitions including initially intersecting surfaces. Verify physical eligibility and cached constraints are updated consistently while interaction identity and bounds remain valid. Benchmark the avoided physical candidate/narrow-phase work and retained spatial maintenance cost for attached objects. Initial-overlap recovery after detachment remains subject to its own contract.
 
+### G10 — Individual filter and equipment contact validation
+
+Validate individual Collider physical filters against candidate entities' layers and tags, including asymmetric configurations and runtime changes once the pair acceptance/default semantics are approved. Preserve attachment exclusions and independent explicit-query filters. Measure filtering overhead, broad-phase pruning and avoided narrow-phase work. For G10.1, add equipment contact reaction cases for explicitly enabled detection during an attack, including attached pose updates, external target identity, and no physical blocking, pushing or host/animation correction. Test disabled monitoring with no autonomous detailed interaction pair scans. Additional enter/stay/exit, geometry selection, continuous motion and callback cases depend on the trigger/contact contract to be reviewed. Separate contact-monitoring cost from ordinary physical resolution and on-demand queries; no performance gain is assumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |

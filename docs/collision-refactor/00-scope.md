@@ -41,6 +41,10 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G9.14 — Approved 2026-12-05 (option A):** attached entities are excluded from physical movement resolution while attached, as moving participants and as obstacles to independent external movers. Their Collider identity, pose updates and explicit interaction-query eligibility remain intact. Detachment restores ordinary physical eligibility, subject to normal filters and initial-overlap handling. This completes the attachment movement exclusion in G9.13; it does not prescribe a particular indexing implementation.
 
+**G10 — Selected 2026-12-05 (option B):** physical collision filtering is configured individually on each Collider using the layers and tags of candidate owning entities, rather than a global layer-pair matrix. Existing Entity layer/tag membership remains the classification source. Reciprocal pair eligibility, include/exclude semantics, defaults and runtime changes remain to be specified.
+
+**G10.1 — Equipment contact requirement, 2026-12-05:** attached equipment must be able to react when its contact zone intersects another eligible object, in a trigger-like manner, without participating in physical movement resolution (G9.14). This is an explicitly requested contact-detection capability, distinct from automatic blocking or penetration correction. G9.8 remains the default for ordinary interaction queries; an opt-in trigger/contact-monitoring mechanism is to be designed separately. Geometry selection, activation, filtering, detection timing, event lifecycle and continuous versus discrete detection remain open.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.
