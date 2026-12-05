@@ -11,7 +11,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | D05 | P0 | Concave U-shaped mesh around a post; two disconnected target surfaces | Cavity clear; bridge contact only when actually reached |
 | D06 | P0 | Tunnel, hollow room, arch and overhang | Interior free space stays traversable |
 | D07 | P0 | Closed mesh entirely inside another, nested cavity and shell | Approved G1: miss whenever no surfaces touch or intersect; no solid containment test |
-| D08 | P1 | Open wall approached from both directions | Follows approved sidedness; no accidental orientation dependence |
+| D08 | P0 | Open wall approached from both directions, then reverse winding | G2: block front-to-back approach, allow back-to-front crossing of isolated face; reversing winding swaps behavior |
 | D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, zero-area triangle | Deterministic acceptance/rejection; no crashes or NaNs |
 | D10 | P1 | Tiny gaps, grazing, nearly parallel triangles, very long skinny triangle, far origin | No false miss beyond approved error, no scale-dependent surprise |
 | R01 | P0 | Ray to wall; nearest, all, any; finite length | Correct hit distance, entity/element and normal |
@@ -19,7 +19,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | R03 | P1 | Ray on edge, vertex, coplanar ray, inside/zero-length start | Explicit behavior, repeatable ties |
 | R04 | P1 | Camera picking articulated parts and filtered entities | Correct visible geometry identity under approved filters |
 | L01 | P0 | Linear mesh cast into flat wall | First impact fraction and stop at contact |
-| L02 | P0 | Fast thin object crosses thin wall between frames | No tunneling; impact inside interval |
+| L02 | P0 | Fast thin object approaches oriented thin wall from blocking side between frames | No tunneling through blocking front; impact inside interval; back-side crossing tested separately (D08) |
 | L03 | P0 | Clear tunnel, blocked tunnel, ceiling impact, reverse frame hit | Analytic impact fraction or miss as appropriate |
 | L04 | P0 | Concave moving fork around disjoint posts | Cavity clearance; bridge hit at predicted fraction |
 | L05 | P0 | Several obstacles, nearest is not first in storage | Nearest valid hit independent of traversal order |

@@ -10,7 +10,10 @@ The preferred direction is one geometric representation for ordinary collider qu
 
 ## Validated decisions
 
-- **G1 — Surface-only geometry (initial version): approved 2026-12-05.** Colliders represent oriented triangle surfaces, with no solid containment classification. Continuous collision detection and blocking/sliding are still required. A completely contained mesh with no surface contact is not a collision; deep overlap recovery is limited to information available from the surfaces. A separate volume query may be considered later, without changing this initial contract. Sidedness (G2) remains open.
+- **G1 — Surface-only geometry (initial version): approved 2026-12-05.** Colliders represent oriented triangle surfaces, with no solid containment classification. Continuous collision detection and blocking/sliding are still required. A completely contained mesh with no surface contact is not a collision; deep overlap recovery is limited to information available from the surfaces. A separate volume query may be considered later, without changing this initial contract. 
+
+- **G2 — One-sided physical collision: approved 2026-12-05.** Triangle winding is authoritative; the front side is the blocking side. Incorrect orientation is an asset-authoring issue. Ray sidedness and edge/contact classification details remain open.
+- **Numeric representation:** global fixed-point/spatial-grid conversion is abandoned; retain floating-point engine coordinates. Internal conservative BVH quantization may be evaluated independently, without a public coordinate grid. No numeric kernel is selected yet.
 
 ## Proposed scope
 
