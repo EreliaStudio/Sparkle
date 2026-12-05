@@ -1,0 +1,32 @@
+# Sparkle / Jolt reference comparison
+
+This is an experimental, opt-in test harness, not a production dependency or a proposal to replace Sparkle's physics system.
+
+## Run
+
+Use the repository's normal Release toolchain and add `-DSPARKLE_BUILD_JOLT_COMPARISON=ON` to a configuration with `SPARKLE_BUILD_TESTS=ON`. Graphics can remain OFF for the numerical comparisons.
+
+```sh
+cmake --build build --target SparkleCoreTestSuite SparkleJoltComparison
+ctest --test-dir build -R 'Core\.(PhysicsMotionBenchmark\.(CapsulesInVoxelChunks|CapsulesInNativeChunkColliderBaseline|ObliqueCapsulesInVoxelChunks|ObliqueCapsulesInNativeChunkColliderBaseline)|JoltComparisonBenchmark\..*)$' -V --parallel 1
+```
+
+With the normal Windows graphics configuration, also build `SparkleGraphicsTestSuite` and run `ctest --test-dir build -R 'Graphics\.JoltComparisonGoldenTest\.' -V --parallel 1`. The dedicated workflow publishes the log, CSV, Markdown report and animation artifacts.
+
+## Controls and interpretation
+
+- Jolt v5.3.0 is pinned and linked only to opt-in comparison executables.
+- All implementations use the actual shared voxel fixture's baked depth triangles. No boxes are substituted for the terrain.
+- The timing sweep follows the existing benchmark: 1/16/64/100/500/1000/2000 capsules, one wall chunk per capsule, fixed 16 ms tick, frontal or oblique velocity, 3 warm-ups and 30 measurements. Reset and result inspection are outside the timed interval.
+- Jolt runs one simulation job thread (the caller), locked angular degrees of freedom, CCD LinearCast, zero gravity, friction, restitution and linear damping, and sleeping disabled. Sparkle runs its normal PhysicsSystem3D through EngineHeadless. Jolt's full rigid-body solver and Sparkle's motion solver are intentionally not assumed to implement identical contact semantics.
+- Sparkle setup_ms includes voxel generation and collider attachment; Jolt setup_ms includes voxel generation and static mesh attachment, while total_setup_ms additionally includes dynamic body creation and broad-phase optimization. World initialization is excluded; these are diagnostic setup costs, not fully normalized construction benchmarks.
+- Sparkle's phase stats are retained in its existing logs. Jolt's wall overlap and position error are reported independently of timing. A conservative 0.10-unit maximum wall-overlap smoke guard detects gross penetration; this is not the final acceptable contact tolerance.
+- The shared 41-tick motion cases compare Jolt's final position/velocity to the fixture's established Sparkle expectations; differences are measurements, not automatic failures. Jolt's CCD can resolve tangential motion differently. A follow-up should compare Jolt CharacterVirtual, a matched narrow-phase query microbenchmark, threading/ISA configurations, fresh versus persistent contact caches, allocations and general rotations/penetration/moving-body cases before drawing a general performance conclusion.
+
+## Visual review
+
+The diagnostic animation test reuses the Sparkle rendering fixture and generates 18 scenes, including slopes and stairs. Each case produces three individual GIFs and a synchronized triple-panel GIF (left: MeshCollider; middle: ChunkCollider; right: Jolt). The common camera and geometry are used for each panel; the capsule is deliberately blue in all panels, so contact-specific colors are not confused with different solver semantics. Positions in the Jolt panel come directly from Jolt. Each sequence captures the starting frame and then 40 further poses, at 50 ms intervals. Existing approved golden GIFs are unchanged; these comparison outputs are candidates for review, not approved goldens or a pixel-equality gate.
+
+## Scope of the first PR
+
+This measures static voxel terrain versus translating capsules. It does not yet compare arbitrary ray/shape casts, angular CCD, general rigid-body interactions or Jolt's character controller. No performance target or speedup can be claimed before successful CI measurements on the same runner. The dedicated workflow uses a hosted runner, so results are indicative rather than a hard release budget.

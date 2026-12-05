@@ -1,0 +1,80 @@
+name: Jolt collision comparison
+
+on:
+  pull_request:
+    paths:
+      - 'tests/JoltComparison/**'
+      - 'tests/Common/collision/**'
+      - 'tests/Graphics/Golden/collision/physics_motion_golden_test.cpp'
+      - 'tests/CMakeLists.txt'
+      - '.github/workflows/jolt-comparison.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jolt-comparison-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GALLIUM_DRIVER: llvmpipe
+      MESA_GL_VERSION_OVERRIDE: '4.6'
+      MESA_GLSL_VERSION_OVERRIDE: '460'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure Release comparison
+        run: >-
+          cmake -S . -B build/jolt -G Ninja
+          -DCMAKE_CXX_COMPILER=clang-cl
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=ON
+          -DSPARKLE_BUILD_TESTS=ON
+          -DSPARKLE_BUILD_JOLT_COMPARISON=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build comparison suites
+        run: cmake --build build/jolt --target SparkleCoreTestSuite SparkleJoltComparison SparkleGraphicsTestSuite --parallel 4
+      - name: Benchmark all three backends on the same runner
+        run: |
+          New-Item -ItemType Directory -Force build/jolt/report | Out-Null
+          ctest --test-dir build/jolt -R 'Core\.(PhysicsMotionBenchmark\.(CapsulesInVoxelChunks|CapsulesInNativeChunkColliderBaseline|ObliqueCapsulesInVoxelChunks|ObliqueCapsulesInNativeChunkColliderBaseline)|JoltComparisonBenchmark\..*)$' --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object -FilePath build/jolt/report/benchmark.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Summarize measurements
+        if: always()
+        run: |
+          if (Test-Path build/jolt/report/benchmark.log) {
+            python tests/JoltComparison/report.py build/jolt/report/benchmark.log build/jolt/report
+            if (Test-Path build/jolt/report/comparison.md) {
+              Get-Content build/jolt/report/comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+          }
+      - name: Install software OpenGL
+        if: success() || failure()
+        run: ./tools/ci/install-mesa.ps1 -Destination build/jolt/tests/Graphics
+      - name: Render synchronized animations
+        if: success() || failure()
+        run: ctest --test-dir build/jolt -R 'Graphics\.JoltComparisonGoldenTest\.' --verbose --output-on-failure --no-tests=error --parallel 1 --timeout 1200
+      - name: Upload comparison report and animations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jolt-sparkle-comparison
+          path: |
+            build/jolt/report
+            build/jolt/tests/Graphics/results/rendering/jolt-comparison
+          if-no-files-found: warn

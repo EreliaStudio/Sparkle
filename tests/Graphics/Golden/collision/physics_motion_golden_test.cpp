@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -12,6 +14,9 @@
 #include <vector>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
+#ifdef SPARKLE_ENABLE_JOLT_COMPARISON
+#include "../../../Common/collision/jolt_reference.hpp"
+#endif
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
 #include "collision/chunk_collider.hpp"
@@ -63,7 +68,7 @@ namespace
 			return *_bodies.back();
 		}
 
-		sparkle_test::FramebufferImage capture()
+		sparkle_test::FramebufferImage capture(const Entity3D *comparisonBody = nullptr)
 		{
 			// Use committed collision channel state, never a visual-only oracle.
 			for (const auto &body : _bodies)
@@ -86,7 +91,7 @@ namespace
 					contact = contact || collider->contactCount() != 0;
 					penetration = penetration || collider->penetrationCount() != 0;
 				}
-				renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue))));
+				renderer->setColor(comparisonBody != nullptr ? (body.get() == comparisonBody ? Blue : Gray) : (!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue)))));
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
 			gl.reset(ImageSize);
@@ -197,6 +202,52 @@ namespace
 			_bodies.push_back(std::move(body));
 			return *_bodies.back();
 		}
+
+
+#ifdef SPARKLE_ENABLE_JOLT_COMPARISON
+        template <typename TCollider>
+        std::vector<sparkle_test::FramebufferImage> comparisonFrames(
+            const sparkle_test::capsule_terrain::MotionCase &motion, bool reference = false)
+        {
+            using namespace sparkle_test::capsule_terrain;
+            voxelTerrain<TCollider>(motion.layout, motion.adjacentChunk);
+            const Vector3 offset{motion.adjacentChunk ? -8.f : -4.f, -1, -4};
+            auto &player = capsule(motion.start + offset, motion.radius, motion.halfSegmentLength);
+            std::vector<sparkle_test::FramebufferImage> frames;
+            const auto delta = std::chrono::milliseconds(50);
+            if (reference)
+            {
+                sparkle_test::jolt_reference::World world;
+                Terrain terrain;
+                terrain.add({0, 0, 0}, motion.layout);
+                if (motion.adjacentChunk)
+                    terrain.add({1, 0, 0}, motion.layout);
+                for (int i = 0; i < (motion.adjacentChunk ? 2 : 1); ++i)
+                    world.mesh(terrain.bake({i, 0, 0}).depthMesh(), {8.f * i, 0, 0});
+                const auto id = world.capsule(motion.start, motion.radius, motion.halfSegmentLength);
+                world.optimize();
+                world.reset(id, motion.start, motion.velocity);
+                for (int i = 0; i < 41; ++i)
+                {
+                    player.transform().place(world.center(id) + offset);
+                    frames.push_back(capture(&player));
+                    world.step(0.05f);
+                }
+            }
+            else
+            {
+                player.addComponent<PhysicsComponent3D>().setVelocity(motion.velocity);
+                for (int i = 0; i < 41; ++i)
+                {
+                    frames.push_back(capture(&player));
+                    UpdateContext context{delta * (i + 1), delta};
+                    _engine.updateState(context);
+                }
+            }
+            sparkle_test::OpenGLTestContext::instance().reset();
+            return frames;
+        }
+#endif
 
 		void record(const std::string &name, bool expectChange = true)
 		{
@@ -783,4 +834,50 @@ namespace
 		EXPECT_EQ(child.transform().position(), Vector3(1, 0, 0));
 		EXPECT_EQ(child.getComponent<SphereCollider>()->penetrationCount(), 0u);
 	}
+
+#ifdef SPARKLE_ENABLE_JOLT_COMPARISON
+    TEST(JoltComparisonGoldenTest, SharedCapsuleTerrainAnimations)
+    {
+        using namespace sparkle_test::capsule_terrain;
+        using Frame = sparkle_test::FramebufferImage;
+        std::vector<MotionCase> cases(std::begin(motionCases), std::end(motionCases));
+        cases.push_back({"Wall", Layout::Wall, {1.5f, 2.1f, 3.5f}, {4, 0, 0}, {}, {}});
+        cases.push_back({"Corridor", Layout::Corridor, {3.5f, 2.1f, 2.5f}, {2, 0, 1}, {}, {}});
+        cases.push_back({"Slope", Layout::Slope, {4.5f, 3.5f, 3.5f}, {0, -1, 0}, {}, {}});
+        cases.push_back({"Stair", Layout::Stair, {4.5f, 3.5f, 3.5f}, {0, -1, 0}, {}, {}});
+        for (const auto &motion : cases)
+        {
+            SCOPED_TRACE(motion.name);
+            std::vector<Frame> mesh, chunk, jolt;
+            { Scene scene; mesh = scene.comparisonFrames<MeshCollider>(motion); }
+            { Scene scene; chunk = scene.comparisonFrames<ChunkCollider>(motion); }
+            { Scene scene; jolt = scene.comparisonFrames<MeshCollider>(motion, true); }
+            ASSERT_EQ(mesh.size(), 41u);
+            ASSERT_EQ(chunk.size(), mesh.size());
+            ASSERT_EQ(jolt.size(), mesh.size());
+            std::vector<Frame> combined;
+            for (std::size_t frame = 0; frame < mesh.size(); ++frame)
+            {
+                Frame out;
+                out.size = {ImageSize.x * 3u, ImageSize.y};
+                const auto row = static_cast<std::size_t>(ImageSize.x) * 4;
+                out.pixels.resize(row * ImageSize.y * 3);
+                const Frame *panels[] = {&mesh[frame], &chunk[frame], &jolt[frame]};
+                for (std::size_t panel = 0; panel < 3; ++panel)
+                {
+                    ASSERT_EQ(panels[panel]->pixels.size(), row * ImageSize.y);
+                    for (std::size_t y = 0; y < ImageSize.y; ++y)
+                        std::copy_n(panels[panel]->pixels.data() + y * row, row, out.pixels.data() + (y * 3 + panel) * row);
+                }
+                combined.push_back(std::move(out));
+            }
+            const auto category = std::filesystem::path("rendering/jolt-comparison");
+            const auto name = std::string(motion.name);
+            sparkle_test::saveAnimationGif(mesh, sparkle_test::freshResultFilePath(category, name + "_sparkle_mesh.gif"), 50);
+            sparkle_test::saveAnimationGif(chunk, sparkle_test::freshResultFilePath(category, name + "_sparkle_chunk.gif"), 50);
+            sparkle_test::saveAnimationGif(jolt, sparkle_test::freshResultFilePath(category, name + "_jolt.gif"), 50);
+            sparkle_test::saveAnimationGif(combined, sparkle_test::freshResultFilePath(category, name + "_comparison.gif"), 50);
+        }
+    }
+#endif
 }
