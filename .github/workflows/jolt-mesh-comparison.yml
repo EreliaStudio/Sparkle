@@ -1,0 +1,74 @@
+name: Jolt convex mesh comparison
+
+on:
+  pull_request:
+    paths:
+      - 'src/collision/**'
+      - 'src/engine/**'
+      - 'tests/JoltComparison/**'
+      - 'tests/Common/collision/**'
+      - 'tests/CMakeLists.txt'
+      - '.github/workflows/jolt-mesh-comparison.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jolt-mesh-comparison-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure Release comparison
+        run: >-
+          cmake -S . -B build/jolt-mesh -G Ninja
+          -DCMAKE_CXX_COMPILER=clang-cl
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DSPARKLE_BUILD_JOLT_MESH_COMPARISON=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build comparison executable
+        run: cmake --build build/jolt-mesh --target SparkleJoltMeshComparison --parallel 4
+      - name: Compare both engines on identical geometry
+        run: |
+          New-Item -ItemType Directory -Force build/jolt-mesh/report | Out-Null
+          Get-CimInstance Win32_Processor | Format-List Name, NumberOfCores, NumberOfLogicalProcessors | Out-File build/jolt-mesh/report/environment.txt
+          clang-cl --version | Out-File -Append build/jolt-mesh/report/environment.txt
+          git rev-parse HEAD | Out-File -Append build/jolt-mesh/report/environment.txt
+          ctest --test-dir build/jolt-mesh -R 'Core\.JoltMeshComparisonBenchmark\.' --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object -FilePath build/jolt-mesh/report/benchmark.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report timings and accuracy
+        if: always()
+        run: |
+          if (Test-Path build/jolt-mesh/report/benchmark.log) {
+            python tests/JoltComparison/mesh_report.py build/jolt-mesh/report/benchmark.log build/jolt-mesh/report
+            if (Test-Path build/jolt-mesh/report/comparison.md) {
+              Get-Content build/jolt-mesh/report/comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jolt-convex-mesh-comparison
+          path: build/jolt-mesh/report
+          if-no-files-found: warn
