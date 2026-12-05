@@ -8,6 +8,7 @@
 #include <numbers>
 #include <numeric>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "../Common/collision/capsule_terrain_fixture.hpp"
@@ -63,6 +64,7 @@ namespace
 		std::vector<double> samples;
 		double setupMs = 0;
 		double maxOverlap = 0;
+		double maxGap = 0;
 		double maxPositionError = 0;
 		double maxTangentialError = 0;
 		double maxNormalVelocity = 0;
@@ -78,24 +80,25 @@ namespace
 			const double dy = p.y - StartY;
 			const double dz = p.z - (z + (oblique ? 10.f * Delta : 0.f));
 			maxOverlap = (std::max)(maxOverlap, dx);
+			maxGap = (std::max)(maxGap, -dx);
 			maxPositionError = (std::max)(maxPositionError, std::sqrt(dx * dx + dy * dy + dz * dz));
 			maxTangentialError = (std::max)(maxTangentialError, std::abs(dz));
 			maxNormalVelocity = (std::max)(maxNormalVelocity, std::abs(static_cast<double>(v.x)));
 			// Broad safety guard, not a claim of equivalent physical response.
 			// Report stricter errors separately rather than hiding differences.
-			EXPECT_GE(p.x, ExpectedX - 0.1f);
-			EXPECT_LE(p.x, ExpectedX + 0.1f);
 		}
 
 		void print(const char *backend, int sides, int count, bool oblique)
 		{
 			std::sort(samples.begin(), samples.end());
 			ASSERT_EQ(samples.size(), static_cast<std::size_t>(Samples));
+			EXPECT_LE(maxGap, 0.1);
+			EXPECT_LE(maxOverlap, 0.1);
 			std::cout << "[Convex mesh comparison] backend=" << backend << " motion=" << (oblique ? "oblique" : "frontal")
 					  << " triangles=" << sides * 2 << " objects=" << count << " setup_ms=" << setupMs
 					  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
 					  << " median_ms=" << (samples[9] + samples[10]) / 2 << " p95_ms=" << samples[18] << " max_ms=" << samples.back()
-					  << " max_wall_overlap=" << maxOverlap << " max_position_error=" << maxPositionError
+					  << " max_wall_overlap=" << maxOverlap << " max_wall_gap=" << maxGap << " max_position_error=" << maxPositionError
 					  << " max_tangential_error=" << maxTangentialError << " max_normal_velocity=" << maxNormalVelocity
 					  << " mean_static_query_ms=" << staticQueryMs / samples.size() << " mean_publication_ms=" << publicationMs / samples.size()
 					  << " mean_snapshot_ms=" << snapshotMs / samples.size() << '\n';
