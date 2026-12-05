@@ -22,14 +22,14 @@ namespace
 
 	// Disjoint islands keep AABBs overlapping in the miss workload while
 	// the actual triangular surfaces remain separated.
-	Geometry::Mesh islands(int side)
+	Geometry::Mesh islands(int side, bool lastMatch = false)
 	{
 		Geometry::Mesh::Builder builder;
 		for (int y = 0; y < side; ++y)
 		{
 			for (int z = 0; z < side; ++z)
 			{
-				const float u = static_cast<float>(y), v = static_cast<float>(z);
+				const float u = static_cast<float>(y) + (lastMatch && y == side - 1 && z == side - 1 ? 0.5f : 0.f), v = static_cast<float>(z);
 				const auto a = builder.addVertex({0, u, v});
 				const auto b = builder.addVertex({0, u + 0.25f, v});
 				const auto c = builder.addVertex({0, u, v + 0.25f});
@@ -174,5 +174,46 @@ TEST(MeshPairBenchmark, PhysicsUpdateWithIndependentMeshPairs)
 				  << " median_ms=" << (samples[9] + samples[10]) / 2 << " p95_ms=" << samples[18] << " max_ms=" << samples.back()
 				  << " mean_static_query_ms=" << queryMs / samples.size() << " mean_publication_ms=" << publicationMs / samples.size()
 				  << " mean_snapshot_ms=" << snapshotMs / samples.size() << '\n';
+	}
+}
+
+TEST(MeshPairBenchmark, PersistentContactPublication)
+{
+	for (const int side : {2, 4, 8, 16, 32})
+	{
+		SCOPED_TRACE(side);
+		EngineHeadless engine;
+		Entity3D source("moving mesh"), target("static mesh");
+		const auto mesh = islands(side);
+		auto &moving = source.addComponent<MeshCollider>();
+		auto &obstacle = target.addComponent<MeshCollider>();
+		moving.bind(mesh);
+		obstacle.bind(islands(side, true));
+		source.transform().place({0, 0.5f, 0});
+		engine.addEntity(&source);
+		engine.addEntity(&target);
+		ASSERT_EQ(moving.contactCount(), 1u);
+		int transitions = 0;
+		auto enter = moving.OnContact().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++transitions;
+		});
+		auto exit = moving.OnContact().subscribe(Collision::Status::Exit, [&](const CollisionHit &) {
+			++transitions;
+		});
+		std::vector<double> samples;
+		for (int sample = 0; sample < 23; ++sample)
+		{
+			const auto start = Clock::now();
+			source.transform().place({0, sample % 2 == 0 ? 0.55f : 0.5f, 0});
+			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			ASSERT_EQ(moving.contactCount(), 1u);
+			ASSERT_EQ(obstacle.contactCount(), 1u);
+			if (sample >= 3)
+			{
+				samples.push_back(ms);
+			}
+		}
+		EXPECT_EQ(transitions, 0);
+		printSamples("publish_persistent", mesh.indexCount() / 3, std::move(samples));
 	}
 }
