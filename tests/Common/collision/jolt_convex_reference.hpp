@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Jolt/Jolt.h>
+
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/TempAllocator.h>
@@ -50,12 +51,12 @@ namespace sparkle_test::jolt_convex_reference
 		{
 			return JPH::BroadPhaseLayer(static_cast<JPH::uint8>(layer));
 		}
-#	if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
+#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 		const char *GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override
 		{
 			return layer == JPH::BroadPhaseLayer(0) ? "static" : "moving";
 		}
-#	endif
+#endif
 	};
 
 	class BroadFilter final : public JPH::ObjectVsBroadPhaseLayerFilter
@@ -174,8 +175,7 @@ namespace sparkle_test::jolt_convex_reference
 			{
 				throw std::runtime_error(result.GetError().c_str());
 			}
-			const JPH::RefConst<JPH::Shape> shape = result.Get();
-			JPH::BodyCreationSettings body(shape.GetPtr(), position(center), JPH::Quat::sIdentity(), JPH::EMotionType::Dynamic, 1);
+			JPH::BodyCreationSettings body(result.Get().GetPtr(), position(center), JPH::Quat::sIdentity(), JPH::EMotionType::Dynamic, 1);
 			body.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX | JPH::EAllowedDOFs::TranslationY | JPH::EAllowedDOFs::TranslationZ;
 			body.mMotionQuality = JPH::EMotionQuality::LinearCast;
 			body.mGravityFactor = 0;
