@@ -19,7 +19,7 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G4 — Fixed physical penetration tolerance: approved 2026-12-05.** The initial physical response may leave a small residual penetration; the proposed fixed value is 0.02 world units (U), to be confirmed through validation. This is not a geometric intersection epsilon or an allowance for tunneling.
 
-- **G5 — Supported transforms: approved 2026-12-05.** Translation, rotation, positive uniform and nonuniform scaling are supported. Negative and zero scale are outside the initial collision contract. Continuous scaling during a motion interval remains a separate decision (G5.1).
+- **G5 — Supported transforms: approved 2026-12-05.** Translation, rotation, positive uniform and nonuniform scaling are supported. Negative and zero scale are outside the initial collision contract. **G5.1 — Approved 2026-12-05:** scale changes are discrete geometry updates; no continuous scale cast in the initial version.
 
 ## Proposed scope
 

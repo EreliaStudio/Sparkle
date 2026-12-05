@@ -45,6 +45,8 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | G02 | P0 | Same mesh under translation, rotation and positive uniform/nonuniform scale | Query actual transformed triangles; correct front orientation, normals and bounds |
 | G03 | P0 | Positive nonuniform parent scale combined with child rotation | Correct composed world-space geometry and conservative bounds, including induced affine shear |
 | G04 | P1 | Negative or zero scale on collision instance | Explicit unsupported-transform handling; no silent invalid result |
+| G05 | P0 | Discrete positive scale change creates or removes a surface intersection | New scale applied; conservative bounds and collision state refreshed; resulting intersection detected; no scale sweep or automatic scale clamp (G5.1) |
+| G06 | P1 | Discrete scale change moves a surface completely past another | No guarantee of detecting intermediate crossing; final pose queried according to G1 |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |

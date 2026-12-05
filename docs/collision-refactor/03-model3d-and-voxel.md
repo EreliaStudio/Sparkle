@@ -17,7 +17,7 @@ A character can have a torso, head, upper/lower limbs, weapon and equipment, eac
 | MD07 | P1 | Arm hits own torso, adjacent limbs intersect at joints | Define self-collision policy; adjacent parts can be excluded intentionally |
 | MD08 | P1 | Two characters move/animate into each other | Both root and articulated motion considered |
 | MD09 | P0 | Positively nonuniform scaled parent, rotated child, nested attachments | Correct composed affine geometry and normals (G5); mirrored or zero-scale parts explicitly unsupported |
-| MD12 | P1 | Scale changes between animation poses | Committed scaled poses supported; swept scale-change behavior pending G5.1 |
+| MD12 | P1 | Scale changes between animation poses | Apply scale discretely, refresh affected geometry/bounds and detect final surface intersections; no scale sweep (G5.1). Continuous articulated rotation with fixed local scale factors remains required. |
 | MD10 | P1 | Animation clips, looping, abrupt pose change and blend | Continuous path declared; teleport semantics distinct |
 | MD11 | P2 | Skeletal skinning with per-vertex deformation | Not the same problem as rigid articulated mesh motion; explicitly scope or defer |
 
