@@ -23,6 +23,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G6 — Contact-level collision result: approved 2026-12-05.** Return the participating entities and model elements, a representative contact point and normal, and first impact time/fraction and travel distance for motion queries where defined. No mandatory triangle identifiers or exhaustive simultaneous-contact list in each public result. Internal resolution may still need multiple constraints.
 
+- **G7 — Conservative continuous collision detection: approved 2026-12-05.** An early stop is acceptable within an explicitly bounded error; missed blocking impacts are not acceptable. The error budget and unresolved-result policy need further specification. No particular CCD algorithm is selected.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
