@@ -1,0 +1,42 @@
+# Articulated models and voxel environments (draft)
+
+## Model3D — a primary use case
+
+Sparkle already has Model3D blueprints, elements, attachment points, instance poses and animation. Preserve these independent capabilities. Requirements are expressed without prescribing whether one entity owns multiple child mesh colliders or a model-specific adapter. The user should not need to rebuild a collision mesh each animation frame when an element moves rigidly.
+
+A character can have a torso, head, upper/lower limbs, weapon and equipment, each with a separate simplified triangle mesh in its own local space. The collision pose must correspond to the same committed model pose used for rendering and headless simulation, not a stale render snapshot. Distinguish root motion, joint motion and changes of an attached model. Pose evaluation includes entity ancestors, object roots, element transforms and joint/attachment transforms. Collision reports identify the entity and the actual element/attachment instance, even if names are duplicated across attached assemblies. Pose change invalidation must affect only necessary parts where possible; preserve shared geometry and avoid per-frame full asset rebuilds.
+
+| ID | Priority | Scenario | Expected behavior |
+|---|---|---|---|
+| MD01 | P0 | Model with several rigid mesh elements | All meshes participate at correct world pose |
+| MD02 | P0 | Arm swings through a wall between animation samples | Continuous angular/combined test catches contact even when root is stationary |
+| MD03 | P0 | Root translates while joint rotates | Compose both motions consistently |
+| MD04 | P0 | Foot, hand or weapon passes through a narrow opening | True concave clearance, no root-AABB false collision |
+| MD05 | P1 | Attached sword hits wall; detach/re-attach at runtime | Correct geometry identity, transform and removal |
+| MD06 | P1 | Two model instances share blueprint, different animations | Shared immutable data, independent poses/contacts |
+| MD07 | P1 | Arm hits own torso, adjacent limbs intersect at joints | Define self-collision policy; adjacent parts can be excluded intentionally |
+| MD08 | P1 | Two characters move/animate into each other | Both root and articulated motion considered |
+| MD09 | P1 | Mirrored part, scaled parent, nested attachments | Correct transforms/normals or explicit unsupported transform |
+| MD10 | P1 | Animation clips, looping, abrupt pose change and blend | Continuous path declared; teleport semantics distinct |
+| MD11 | P2 | Skeletal skinning with per-vertex deformation | Not the same problem as rigid articulated mesh motion; explicitly scope or defer |
+
+Open decisions: Can animation be blocked, or only report its collisions? Does a blocking hand stop root motion, clamp a joint, or require the animation system to resolve it? Is self-collision opt-in or default? Which exact path between animation keyframes is exposed? Which pose is authoritative during concurrent rendering? How are attachments with nested models identified across rebind? These need answers before selecting CCD or movement architecture.
+
+## Voxel chunks
+
+A chunk collision mesh can be generated from the same geometry used for depth/shadows when semantically appropriate; rendering transparency, decorative noncollidable geometry and gameplay collision may require different selection. Preserve exact boundary and winding, holes and overhangs; merged coplanar triangles must not change coverage. A chunk is often a static surface during a query, but chunks are streamed, regenerated, edited and removed. Adjacent chunk faces may be culled or temporarily present; define missing-neighbor policy and publication consistency. Do not require each chunk surface to form a closed solid. Support chunks with no occupied cells and with disconnected islands. No separate ChunkCollider algorithm is mandated.
+
+| ID | Priority | Scenario | Expected behavior |
+|---|---|---|---|
+| VX01 | P0 | Flat floor and walls built by production mesher | Same geometry as the approved collision asset |
+| VX02 | P0 | Tunnel/cave, arch, stair or slope, ceiling, multiple openings | Preserve traversable space and actual triangles |
+| VX03 | P0 | Move across two adjacent chunk seams | No false obstruction or fall-through from internal shared faces |
+| VX04 | P0 | Chunk edited, inserted, removed or rebound | Correct bounds and geometry after committed publication; no stale contact |
+| VX05 | P1 | Missing neighbor loads while object stands at boundary | Explicit behavior; atomic/consistent replacement where required |
+| VX06 | P1 | Very large mesh, sparse islands, densely packed surface | Measure candidate counts, memory and latency; correct nearest impact |
+| VX07 | P1 | Moving articulated character crosses chunk boundaries | Correct per-element results and continuous motion |
+| VX08 | P1 | Noncollidable transparent/decorative voxels | Explicit asset selection; no inferred render-material rule |
+| VX09 | P1 | Voxel edit causes initial overlap | Defined recovery or explicit failure, not arbitrary ejection |
+| VX10 | P2 | Entire chunk moves/rotates as a rigid body | If supported, same mesh contract; not assumed necessary for streaming |
+
+Review whether a single broad-phase world should index each chunk, model instance or each part; determine from usage and benchmarks, not from prior design. Geometry reuse and event-driven invalidation are desired properties, not mandates for a specific data structure.

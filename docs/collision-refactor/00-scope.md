@@ -1,0 +1,27 @@
+# Sparkle — Collision refactor: scope and review gate
+
+Status: requirements draft, not an approved architecture. Branch `v0.1.5-collisionRefactor` starts at `V0.1.5` commit `25de28d3514c46b9d52f10cea4d8bff1671b261a` (merged #135). The former collision implementation and its tests are removed on this branch only. References: [baseline](https://github.com/EreliaStudio/Sparkle/tree/25de28d3514c46b9d52f10cea4d8bff1671b261a), [#134 Jolt comparison](https://github.com/EreliaStudio/Sparkle/pull/134), [#135 optimizations](https://github.com/EreliaStudio/Sparkle/pull/135), [#136 experiment](https://github.com/EreliaStudio/Sparkle/pull/136). The old tests and accepted GIFs remain reference material, not proof that the old design should survive.
+
+## Goal
+
+A collision and spatial-interaction system designed primarily for oriented triangle meshes, including arbitrary concave surfaces, voxel chunk boundaries and animated articulated models. A collision mesh may differ from the visual mesh. A chunk's baked depth mesh is a natural starting point, not a requirement that every render surface is collidable. Preserve holes and concavity; never silently replace a mesh with its convex hull. Correctness first, then measurable performance, then implementation simplicity.
+
+The preferred direction is one geometric representation for ordinary collider queries. Box, sphere, capsule and other convenience shapes may become mesh generators; their approximation and performance trade-offs must be approved. No algorithm, BVH layout, SIMD width, numerical epsilon, class hierarchy, public API or solver is selected in this requirements phase.
+
+## Proposed scope
+
+- First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
+- The system must work headless and through the rendered engine; collision does not depend on OpenGL.
+- ECS scene integration, hierarchical transforms, scene isolation, filters/layers/tags, safe detach/rebind and a consistent view of each pose.
+- Physical movement initially focuses on nonpenetration, blocking and sliding of intended movement, rather than a full rigid-body simulator. Gravity, inertia, friction, restitution, joints, deformable bodies and character stepping are not assumed as part of the first implementation. Triggers are a distinct behavior, to be specified separately.
+- General geometry, mesh optimization, voxel meshing, generic BVH, rays, transforms, model animation, rendering and shared worker services remain independent building blocks. Their existence does not preselect the new collision algorithms.
+
+## Review sequence
+
+1. Approve representation and semantics in [01-geometry-contract](01-geometry-contract.md).
+2. Review [02-use-cases](02-use-cases.md) case by case, especially contact versus overlap and motion.
+3. Review [03-model3d-and-voxel](03-model3d-and-voxel.md) for hierarchical/streaming behavior.
+4. Approve measurable acceptance criteria in [04-validation-and-performance](04-validation-and-performance.md).
+5. Only then investigate algorithms, prototype alternatives, measure them on the agreed cases, and review architecture before production implementation.
+
+No replacement collision implementation is authorized by this document. The branch intentionally lacks collision APIs and is not merge-ready until the feature is reconstructed and validated. Preserve old branch history as an experimental reference; do not merge legacy work into this redesign.

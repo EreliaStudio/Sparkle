@@ -1,0 +1,51 @@
+# Use-case and acceptance matrix (draft)
+
+Priority P0 = core correctness; P1 = required extended behavior to design for; P2 = investigate or explicitly defer. Priorities are proposals. Each ID must eventually have a numeric test and, where visually meaningful, a deterministic golden GIF. For a missed case, test both expected miss and an adjacent hit; don't use only scenarios that collide.
+
+| ID | Priority | Scenario | Expected observable behavior |
+|---|---|---|---|
+| D01 | P0 | Disjoint meshes, disjoint AABBs | Miss; no contact event |
+| D02 | P0 | Overlapping AABBs, triangles disjoint | Miss; no false collision |
+| D03 | P0 | Triangle pierces triangle, edge-edge crossing | Contact; stable feature identity |
+| D04 | P0 | Coplanar overlap; shared edge; shared vertex; separated by small gap | Each classified according to approved tolerance; winding reversal tested |
+| D05 | P0 | Concave U-shaped mesh around a post; two disconnected target surfaces | Cavity clear; bridge contact only when actually reached |
+| D06 | P0 | Tunnel, hollow room, arch and overhang | Interior free space stays traversable |
+| D07 | P1 | Closed mesh entirely inside another, nested cavity and shell | Surface query misses if no surfaces intersect; solid overlap only per declared contract |
+| D08 | P1 | Open wall approached from both directions | Follows approved sidedness; no accidental orientation dependence |
+| D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, zero-area triangle | Deterministic acceptance/rejection; no crashes or NaNs |
+| D10 | P1 | Tiny gaps, grazing, nearly parallel triangles, very long skinny triangle, far origin | No false miss beyond approved error, no scale-dependent surprise |
+| R01 | P0 | Ray to wall; nearest, all, any; finite length | Correct hit distance, entity/element and normal |
+| R02 | P0 | Ray through opening then back wall | First actual surface, not bounding box |
+| R03 | P1 | Ray on edge, vertex, coplanar ray, inside/zero-length start | Explicit behavior, repeatable ties |
+| R04 | P1 | Camera picking articulated parts and filtered entities | Correct visible geometry identity under approved filters |
+| L01 | P0 | Linear mesh cast into flat wall | First impact fraction and stop at contact |
+| L02 | P0 | Fast thin object crosses thin wall between frames | No tunneling; impact inside interval |
+| L03 | P0 | Clear tunnel, blocked tunnel, ceiling impact, reverse frame hit | Analytic impact fraction or miss as appropriate |
+| L04 | P0 | Concave moving fork around disjoint posts | Cavity clearance; bridge hit at predicted fraction |
+| L05 | P0 | Several obstacles, nearest is not first in storage | Nearest valid hit independent of traversal order |
+| L06 | P0 | Initially touching, move toward/away/parallel to wall | Inward blocks; away and tangent move freely |
+| L07 | P1 | Grazing edge, coplanar sweep, short/zero displacement, endpoint t=1 | Consistent geometric and blocking rules |
+| A01 | P1 | Long rotating mesh hits wall or sphere proxy midway | Detect impact despite clear endpoints |
+| A02 | P1 | Full revolution, off-center pivot, reverse rotation | Respect intended path, not endpoint-only orientation |
+| A03 | P1 | Translation + rotation where neither alone hits | Detect combined-motion impact |
+| A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | No unsafe miss; bounded conservative error or unresolved |
+| M01 | P0 | Intended movement into wall, then diagonal movement | Stop inward component, preserve allowed tangential movement |
+| M02 | P0 | Floor glide, fall onto floor, wall slide, ceiling stop | Stable resting contact without sticky triangle seams |
+| M03 | P0 | Two bodies approach head-on at high speed | Relative motion checked; no interpenetration due to independent old poses |
+| M04 | P0 | Two moving bodies collide diagonally | Preserve nonblocking component for both |
+| M05 | P1 | Simultaneous wall/floor corner, three-body contact chain | Stable deterministic response; no iteration-order artifact |
+| M06 | P1 | Initial intersecting surface or spawned inside declared solid | Defined detection and recovery/failure policy; no imaginary depth |
+| M07 | P1 | Immovable obstacle, impossible escape between walls | No movement of static object; explicit unresolved state |
+| M08 | P1 | Slopes, steps, convex and concave corners | Define slide and character stepping separately; don't silently add stair-climb |
+| M09 | P1 | Two bodies rotating, one moving and one rotating; angular/linear contact | Both trajectories considered, no endpoint-only misses |
+| E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
+| E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
+| E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |
+| E04 | P1 | Same mesh shared by 1,000 objects; different poses | Correct independent instances, shared geometry data |
+| E05 | P1 | Concurrent queries and scene publication | Defined synchronization/snapshot semantics; no data races |
+| X01 | P2 | Trigger through opening or region | Enter/stay/exit behavior defined independently of solid response |
+| X02 | P2 | Deformed/skinned mesh or topology change during step | Explicitly supported with update contract, or documented exclusion |
+
+## Motion contract discussion
+
+The old physics system used a two-phase update. A future design must at minimum detect collisions across the same intended time interval for all moving bodies; committing each body sequentially must not hide a collision. Whether to retain a two-phase implementation is open. User-controlled transforms, animated transforms, teleports and physics-intended movement have different meanings. A teleport should not silently be treated as a swept physical move unless explicitly requested. Initial-overlap recovery for surfaces is not a generally unique minimum translation vector; allow clear failure when a correction cannot be inferred. Determine priorities for static/kinematic/dynamic participants, simultaneous response and permissible residual overlap before implementing a solver.
