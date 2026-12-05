@@ -10,7 +10,11 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
+#include <optional>
 #include <stdexcept>
 #include <vector>
 #include "capsule_terrain_fixture.hpp"
@@ -150,6 +154,22 @@ namespace sparkle_test::jolt_reference
 			body.mRestitution = 0;
 			body.mAllowSleeping = false;
 			return add(body, JPH::EActivation::Activate);
+		}
+
+		// Query only: no dynamic body, contact solver, or simulation update.
+		[[nodiscard]] std::optional<double> castConvex(const JPH::Shape &shape, spk::Vector3 start, spk::Vector3 displacement) const
+		{
+			const auto cast = JPH::RShapeCast::sFromWorldTransform(&shape, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(position(start)), vector(displacement));
+			JPH::ShapeCastSettings settings;
+			settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
+			settings.mUseShrunkenShapeAndConvexRadius = false;
+			JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> collector;
+			_system.GetNarrowPhaseQuery().CastShape(cast, settings, position(start), collector);
+			if (!collector.HadHit())
+			{
+				return std::nullopt;
+			}
+			return collector.mHit.mFraction;
 		}
 
 		void optimize() { _system.OptimizeBroadPhase(); }
