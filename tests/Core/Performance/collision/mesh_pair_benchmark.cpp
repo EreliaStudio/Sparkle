@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <numeric>
 #include <vector>
 
 #include "collision/mesh_collider.hpp"
+#include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/physics_component3d.hpp"
+#include "engine/physics_system3d.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -106,5 +110,69 @@ TEST(MeshPairBenchmark, LinearCastAndContactPublication)
 		SCOPED_TRACE(side);
 		measure(side, true);
 		measure(side, false);
+	}
+}
+
+TEST(MeshPairBenchmark, PhysicsUpdateWithIndependentMeshPairs)
+{
+	for (const int count : {1, 16, 64, 100, 500, 1000, 2000})
+	{
+		SCOPED_TRACE(count);
+		EngineHeadless engine;
+		auto &physics = engine.addSystem<PhysicsSystem3D>();
+		const auto sourceMesh = islands(4);
+		const auto targetMesh = islands(8);
+		std::vector<std::unique_ptr<Entity3D>> sources, targets;
+		sources.reserve(count);
+		targets.reserve(count);
+		for (int i = 0; i < count; ++i)
+		{
+			const float z = 16.f * i;
+			auto source = std::make_unique<Entity3D>("moving mesh");
+			source->addComponent<MeshCollider>().bind(sourceMesh);
+			source->addComponent<PhysicsComponent3D>();
+			source->transform().place({0, 0, z});
+			engine.addEntity(source.get());
+			sources.push_back(std::move(source));
+			auto target = std::make_unique<Entity3D>("static mesh");
+			target->addComponent<MeshCollider>().bind(targetMesh);
+			target->transform().place({4, 0, z});
+			engine.addEntity(target.get());
+			targets.push_back(std::move(target));
+		}
+		std::vector<double> samples;
+		double queryMs = 0, publicationMs = 0, snapshotMs = 0;
+		const auto delta = std::chrono::milliseconds(16);
+		for (int sample = 0; sample < 23; ++sample)
+		{
+			for (int i = 0; i < count; ++i)
+			{
+				sources[i]->transform().place({0, 0, 16.f * i});
+				sources[i]->getComponent<PhysicsComponent3D>()->setVelocity({500, 0, 0});
+			}
+			UpdateContext context{delta * (sample + 1), delta};
+			const auto start = Clock::now();
+			engine.updateState(context);
+			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			if (sample >= 3)
+			{
+				samples.push_back(ms);
+				queryMs += physics.statistics().staticQueryNs / 1e6;
+				publicationMs += physics.statistics().publicationNs / 1e6;
+				snapshotMs += physics.statistics().snapshotNs / 1e6;
+			}
+			for (const auto &source : sources)
+			{
+				EXPECT_NEAR(source->transform().position().x, 4, 1e-4);
+				EXPECT_NEAR(source->getComponent<PhysicsComponent3D>()->velocity().x, 0, 1e-4);
+				EXPECT_EQ(source->getComponent<MeshCollider>()->collisionContactCount(), 1u);
+			}
+		}
+		std::sort(samples.begin(), samples.end());
+		std::cout << "[Mesh pair physics] pairs=" << count << " source_triangles=16 target_triangles=64"
+				  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+				  << " median_ms=" << (samples[9] + samples[10]) / 2 << " p95_ms=" << samples[18] << " max_ms=" << samples.back()
+				  << " mean_static_query_ms=" << queryMs / samples.size() << " mean_publication_ms=" << publicationMs / samples.size()
+				  << " mean_snapshot_ms=" << snapshotMs / samples.size() << '\n';
 	}
 }
