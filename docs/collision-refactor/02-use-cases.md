@@ -31,10 +31,11 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | A01 | P1 | Long rotating mesh hits wall or triangulated sphere proxy midway | Detect impact against actual triangles despite clear endpoints |
 | A02 | P1 | Full revolution, off-center pivot, reverse rotation | Respect intended path, not endpoint-only orientation |
 | A03 | P1 | Translation + rotation where neither alone hits | Detect combined-motion impact |
-| A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | G7: no unsafe miss; certified contact or conservative early stop within agreed error bound, otherwise unresolved |
+| A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | G7: no unsafe miss; certified contact or conservative early stop within G7.1 spatial margin (default 0.001 U; rotational metric pending), otherwise unresolved |
 | G07 | P0 | A mesh hits a wall with several simultaneous triangle contacts | Standard hit returns one valid representative contact point/normal and entity/element identities, with correct first impact fraction and applicable distance; no mandatory public triangle list (G6) |
-| G08 | P0 | Clear endpoints with a blocking impact between them, including fast translation and angular motion | G7: no missed impact; safe stopping fraction at or before first impact, within approved error bound or explicitly unresolved |
+| G08 | P0 | Clear endpoints with a blocking impact between them, including fast translation and angular motion | G7: no missed impact; safe stopping fraction at or before first impact, within approved spatial margin (default 0.001 U, G7.1; precise non-translational metric pending) or explicitly unresolved |
 | G09 | P1 | Near-grazing miss and exhausted CCD computation budget | Certified miss only when the interval is proven clear; no silent false negative or unbounded false hit; unresolved if certification fails |
+| G10 | P0 | Same linear cast at different speeds and with different CCD margin constant values in test builds | Early-stop distance bounded by the current named constant, default 0.001 U; no missed blocking impact, no hardcoded duplicate threshold; compare correctness and latency |
 | M01 | P0 | Intended movement into wall, then diagonal movement | Stop inward component, preserve allowed tangential movement |
 | M02 | P0 | Floor glide, fall onto floor, wall slide, ceiling stop | Stable resting contact without sticky triangle seams; locally measurable residual penetration at resolved blocking contacts within fixed G4 tolerance (working value 0.02 U) |
 | M03 | P0 | Two bodies approach head-on at high speed | Relative motion checked; no interpenetration due to independent old poses |

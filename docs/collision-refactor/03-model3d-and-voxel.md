@@ -9,7 +9,7 @@ A character can have a torso, head, upper/lower limbs, weapon and equipment, eac
 | ID | Priority | Scenario | Expected behavior |
 |---|---|---|---|
 | MD01 | P0 | Model with several rigid mesh elements | All meshes participate at correct world pose |
-| MD02 | P0 | Arm swings through a wall between animation samples | G7 conservative continuous angular/combined query catches blocking impact even when root is stationary; bounded early stop or explicit unresolved |
+| MD02 | P0 | Arm swings through a wall between animation samples | G7 conservative continuous angular/combined query catches blocking impact even when root is stationary; bounded early stop (G7.1 default 0.001 U spatial margin; articulated motion metric pending) or explicit unresolved |
 | MD03 | P0 | Root translates while joint rotates | Compose both motions consistently |
 | MD04 | P0 | Foot, hand or weapon passes through a narrow opening | True concave clearance, no root-AABB false collision |
 | MD05 | P1 | Attached sword hits wall; detach/re-attach at runtime | Correct geometry identity, transform and removal |
