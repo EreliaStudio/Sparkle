@@ -68,17 +68,21 @@ Test omitted and explicitly empty physical target-layer lists, changing from emp
 
 Test partial intersection, complete intersection, disjoint masks, empty masks and multiple matching bits without duplicated candidates or constraints. Verify matching attachment exclusions, layer/filter edits and conservative branch pruning against a direct scan of leaf eligibility. Measure mask checks, pruned branches, candidate counts and query cost. Do not equate filter matches with geometric contacts or claim a measured speedup before benchmarks. Composable interaction/channel matching is specified in G10.6; directional physical response remains separate.
 
-### G10.6 — Composable category predicate validation
+### G10.6 — Composable category predicate validation (historical; superseded by G10.6.3)
 
 Test nested and mixed layer/tag AND/OR expressions, same spelling in distinct category namespaces, multiple matching alternatives, and matching results between explicit interaction queries and channel filters. Compare any BVH branch pruning with independent per-entity evaluation, including aggregate bits contributed by different descendants and layer/tag edits. Measure predicate construction/compilation (if any), evaluation cost, pruning effectiveness, candidate counts and query latency across expression complexity and scene distributions. Keep physical movement's simple target-layer intersection separately benchmarked. Empty/default and optional negation semantics require additional cases once approved; no expression representation or speedup is assumed.
 
-### G10.6.1 — Generic composition validation
+### G10.6.1 — Generic composition validation (historical; superseded by G10.6.3)
 
 Unit-test the generic templated composition in isolation with noncollision condition types, nested AND/OR expressions and multiple independent evaluators where supported by the chosen design. Verify domain-specific layer/tag adaptation against direct evaluation and conservative BVH pruning. Measure construction, copy/lifetime costs, evaluation, allocations and traversal overhead for the eventual representation; retain the simple physical mask path. No storage strategy or optional negation is selected yet.
 
-### G10.6.2 — Typed expression validation
+### G10.6.2 — Typed expression validation (historical; superseded by G10.6.3)
 
 Test nested AND/OR expressions with reusable typed atomic values and at least two independent evaluators, including noncollision domains. Verify the same category expression against exact leaf membership and conservative branch possibility evaluation; compare traversal results to an independent direct scan. Test lifetime/ownership, allocation and evaluation properties once the representation and API are approved. Benchmark construction and repeated evaluation separately; no performance gain or NOT behavior is yet assumed. Keep the physical target-layer mask fast path separate.
+
+### G10.6.3 — Mask predicate validation
+
+Replace expression-specific acceptance tests with callable mask predicate tests, including mixed layer/tag conditions, AND/OR/NOT, repeated evaluation, empty memberships and high bits up to the approved category capacity. Verify negative and nonmonotone predicates against direct leaf scans, including distinct descendant memberships and category edits. No arbitrary predicate may prune an aggregate branch without a separately sound criterion. Benchmark callable invocation, candidate counts, spatial traversal, and channel callable lifetime/storage once selected; compare with the retained physical mask fast path. No expression compilation or general logical-expression abstraction is required.
 
 ## Benchmark families
 

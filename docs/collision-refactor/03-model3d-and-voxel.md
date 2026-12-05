@@ -75,17 +75,21 @@ An empty or omitted physical target-layer list selects no constraints on the cha
 
 A character's target-layer filter accepts a candidate with at least one matching entity membership, rather than requiring every targeted layer. Multiple matching layers do not duplicate candidates. An attached object remains excluded from physical movement resolution even when it matches the filter. Empty and disjoint masks select no candidate. This is eligibility only; directional physical response remains to be finalized.
 
-### G10.6 — Composable interaction and channel filters
+### G10.6 — Composable interaction and channel filters (historical; superseded by G10.6.3)
 
 Equipment contact subscriptions and explicit interaction queries must support grouped AND/OR predicates over target entity layers and gameplay tags, e.g. `(Character AND Enemy) OR (Vehicle AND Hostile)` with explicitly typed layer/tag terms. Evaluate per owning entity, without duplicated candidates when several alternatives match. This does not change automatic physical movement eligibility or attachment exclusions. Exact public API, empty predicate behavior and optional negation remain open.
 
-### G10.6.1 — Generic filter composition
+### G10.6.1 — Generic filter composition (historical; superseded by G10.6.3)
 
 Equipment channel and interaction category filters are consumers of a reusable templated Boolean composition abstraction, independent of collision and ECS. Keep domain-specific category membership evaluation and conservative BVH pruning outside the generic composition contract. Exact API and representation remain open.
 
-### G10.6.2 — External evaluation of typed expressions
+### G10.6.2 — External evaluation of typed expressions (historical; superseded by G10.6.3)
 
 Use the generic typed-condition logical expression abstraction for equipment channel filters and interaction queries. Domain-specific evaluators interpret the same expression against exact category memberships and conservative aggregate summaries, without coupling generic composition to entities, meshes or the BVH. Public API and representation remain open; physical movement retains its simple layer mask.
+
+### G10.6.3 — Predicate-based equipment and interaction filters
+
+Equipment channel subscriptions and explicit interaction queries use a supplied bool predicate of candidate layer and tag masks, replacing mandatory typed logical expressions. The same callable contract supports arbitrary category combinations. Exact mask width and callable ownership/lifetime remain open. Evaluate on actual candidate masks; do not prune arbitrary predicates using branch union masks. Physical movement target-layer selection and attachment exclusions remain independent.
 
 ## Voxel chunks
 
