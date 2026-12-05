@@ -84,6 +84,10 @@ Test nested AND/OR expressions with reusable typed atomic values and at least tw
 
 Replace expression-specific acceptance tests with callable mask predicate tests, including mixed layer/tag conditions, AND/OR/NOT, repeated evaluation, empty memberships and high bits up to the approved category capacity. Verify negative and nonmonotone predicates against direct leaf scans, including distinct descendant memberships and category edits. No arbitrary predicate may prune an aggregate branch without a separately sound criterion. Benchmark callable invocation, candidate counts, spatial traversal, and channel callable lifetime/storage once selected; compare with the retained physical mask fast path. No expression compilation or general logical-expression abstraction is required.
 
+### G10.7 — Category mask representation comparison
+
+Preserve 128-bit category capacity in acceptance tests, including high bits above 63. During performance investigations compare equivalent 64-bit integer and 128-bit bitset variants on scenes using at most 64 layers and tags each, with matched geometry, candidates, compiler optimization and workload. Measure mask checks, object/branch storage and memory footprint, broad-phase traversal, predicate cost and end-to-end latency; distinguish isolated microbenchmarks from representative results. No material performance improvement is assumed. Retain the existing 128-bit representation unless the comparison establishes a meaningful benefit warranting capacity reduction.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |

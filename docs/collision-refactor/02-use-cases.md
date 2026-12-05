@@ -93,6 +93,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | G50 | Deferred | Generic logical-expression facility | No longer required for collision filtering (G10.6.3). |
 | G51 | Deferred | Typed expressions with separate evaluators | No longer required for collision filtering (G10.6.3). |
 | G52 | P0 | A supplied layer/tag mask predicate mixes AND, OR and negation, including a branch whose union mask contains a forbidden tag but one matching descendant does not | Evaluate exact candidate masks; preserve all eligible descendants; no duplicates; no unsafe aggregate-predicate pruning. G10.6.3 replaces mandatory expression construction. Verify full approved mask capacity without truncation. |
+| G53 | P0 | A target uses a layer or tag above bit 63 | Full existing 128-bit masks survive registration, filtering, spatial index summaries and predicate evaluation without truncation. Revisit capacity only with benchmark evidence and an explicit documented change (G10.7). |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |

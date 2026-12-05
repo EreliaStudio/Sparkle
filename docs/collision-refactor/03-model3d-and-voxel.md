@@ -89,7 +89,11 @@ Use the generic typed-condition logical expression abstraction for equipment cha
 
 ### G10.6.3 — Predicate-based equipment and interaction filters
 
-Equipment channel subscriptions and explicit interaction queries use a supplied bool predicate of candidate layer and tag masks, replacing mandatory typed logical expressions. The same callable contract supports arbitrary category combinations. Exact mask width and callable ownership/lifetime remain open. Evaluate on actual candidate masks; do not prune arbitrary predicates using branch union masks. Physical movement target-layer selection and attachment exclusions remain independent.
+Equipment channel subscriptions and explicit interaction queries use a supplied bool predicate of candidate layer and tag masks, replacing mandatory typed logical expressions. The same callable contract supports arbitrary category combinations. G10.7 retains 128-bit masks unless benchmark evidence justifies a reduction; callable ownership/lifetime remains open. Evaluate on actual candidate masks; do not prune arbitrary predicates using branch union masks. Physical movement target-layer selection and attachment exclusions remain independent.
+
+### G10.7 — Shared category mask capacity
+
+Keep the existing independent 128-bit layer and tag masks for characters, equipment, voxel chunks and category predicates. Do not truncate high bits. A reduction to 64 bits is acceptable only if justified by practical performance evidence; no reduction is currently selected.
 
 ## Voxel chunks
 
