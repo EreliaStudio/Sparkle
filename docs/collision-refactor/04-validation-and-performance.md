@@ -88,6 +88,10 @@ Replace expression-specific acceptance tests with callable mask predicate tests,
 
 Preserve 128-bit category capacity in acceptance tests, including high bits above 63. During performance investigations compare equivalent 64-bit integer and 128-bit bitset variants on scenes using at most 64 layers and tags each, with matched geometry, candidates, compiler optimization and workload. Measure mask checks, object/branch storage and memory footprint, broad-phase traversal, predicate cost and end-to-end latency; distinguish isolated microbenchmarks from representative results. No material performance improvement is assumed. Retain the existing 128-bit representation unless the comparison establishes a meaningful benefit warranting capacity reduction.
 
+### G10.8 — Default interaction predicate validation
+
+Test omitted predicates against explicit always-true and always-false predicates in raycasts, interaction shape casts and active channel subscriptions, including entities with empty memberships. Verify independent geometric and ownership exclusions, absent-subscription monitoring behavior and the contrasting empty physical target-layer default. Measure whether the no-predicate path avoids unnecessary callable invocation. No performance gain is presumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |

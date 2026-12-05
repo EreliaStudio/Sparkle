@@ -65,6 +65,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G10.7 — Retain existing category capacity unless benchmarks justify reduction:** keep `CategoryMask = std::bitset<128>` independently for layers and tags, including predicate arguments. The maintainer accepts a reduction to `uint64_t` if it provides a meaningful practical benefit; no such benefit has yet been established. Do not truncate category masks or reduce capacity by default. Compare both representations during relevant performance validation before proposing a change.
 
+**G10.8 — Approved (option A):** an omitted category predicate for explicit interaction queries or collision channel subscriptions accepts all otherwise eligible targets, including entities without layer/tag memberships. This is a category-filter default only; it neither enables monitoring without subscriptions nor bypasses geometric, lifecycle or ownership eligibility rules. Physical movement retains its empty target-layer list selecting no obstacles (G10.4).
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.
