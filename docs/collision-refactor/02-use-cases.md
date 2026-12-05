@@ -42,6 +42,9 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | M08 | P1 | Slopes, steps, convex and concave corners | Define slide and character stepping separately; don't silently add stair-climb |
 | M09 | P1 | Two bodies rotating, one moving and one rotating; angular/linear contact | Both trajectories considered, no endpoint-only misses |
 | M10 | P0 | Persistent blocking contacts, thin wall below tolerance, small object, repeated inward movement | Residual local penetration bounded by G4 where resolvable; no accumulating drift or tunneling; geometry queries unaffected by physical tolerance |
+| G02 | P0 | Same mesh under translation, rotation and positive uniform/nonuniform scale | Query actual transformed triangles; correct front orientation, normals and bounds |
+| G03 | P0 | Positive nonuniform parent scale combined with child rotation | Correct composed world-space geometry and conservative bounds, including induced affine shear |
+| G04 | P1 | Negative or zero scale on collision instance | Explicit unsupported-transform handling; no silent invalid result |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |
