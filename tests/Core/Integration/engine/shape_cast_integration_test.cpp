@@ -329,7 +329,6 @@ namespace
 		EXPECT_FALSE(distance(source, identity, target, identity));
 	}
 
-
 	TEST(ShapeCastIntegrationTest, MeshPairEarliestImpactWithLargeAndDefaultLeaves)
 	{
 		Geometry::Mesh::Builder sourceBuilder;
