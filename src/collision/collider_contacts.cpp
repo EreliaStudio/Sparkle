@@ -36,7 +36,20 @@ namespace spk
 
 	void Collider::_queueContactEvent(ContactEvent event, const Contact &contact)
 	{
-		_dispatch().pending.push_back({this, _contactLifetime, event, contact});
+		auto &state = _dispatch();
+		// If there is no earlier event to dispatch, nobody can subscribe in
+		// response to an earlier callback before this event would be delivered.
+		// Preserve the full queue during reentrancy or when an event is pending.
+		if (!state.running && state.pending.empty())
+		{
+			const auto *channel = event == ContactEvent::AABBEnter || event == ContactEvent::AABBExit ? &_aabbChannel : (event == ContactEvent::ContactEnter || event == ContactEvent::ContactExit ? &_contactChannel : &_penetrationChannel);
+			const bool entering = event == ContactEvent::AABBEnter || event == ContactEvent::ContactEnter || event == ContactEvent::PenetrationEnter;
+			if ((entering ? channel->_entry : channel->_exit).empty())
+			{
+				return;
+			}
+		}
+		state.pending.push_back({this, _contactLifetime, event, contact});
 	}
 
 	void Collider::_flushContactEvents()
