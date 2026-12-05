@@ -52,6 +52,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | G05 | P0 | Discrete positive scale change creates or removes a surface intersection | New scale applied; conservative bounds and collision state refreshed; resulting intersection detected; no scale sweep or automatic scale clamp (G5.1) |
 | G06 | P1 | Discrete scale change moves a surface completely past another | No guarantee of detecting intermediate crossing; final pose queried according to G1 |
 | G11 | P0 | Supply an authored mesh with valid indexed triangles and distinct coplanar subdivisions | Use the supplied geometry and winding unchanged; no implicit simplification, welding or repair. Acceleration data may be built independently (G8). |
+| G12 | P0 | Same animated voxel character represented by a simplified whole-body MeshCollider or a Model3DMeshCollider | Caller chooses the representation; whole-body geometry follows entity pose without limb articulation, model collider follows associated element poses; queries respect the actual supplied collision triangles in either case (G9) |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |

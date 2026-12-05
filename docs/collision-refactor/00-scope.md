@@ -27,6 +27,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G8 — Trusted mesh input: approved 2026-12-05 (option A).** The collision system consumes the mesh provided by the caller without mandatory geometric validation, repair, welding or simplification. Valid geometry and correct orientation are the caller's responsibility. Building acceleration structures and caching derived data remain permitted; independent explicit mesh-generation/optimization tools are unaffected.
 
+- **G9 — Two collider representations at the component level: selected 2026-12-05.** `MeshCollider` represents one mesh for an entity; `Model3DMeshCollider` represents articulated model collision geometry. The caller chooses a simplified whole-character mesh or geometry that follows the model's elements more closely, including for voxel models. Both use the same triangle mesh collision algorithms (G3); geometry sourcing, binding and animation response remain to be reviewed. Names describe intended roles, not a finalized API.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
