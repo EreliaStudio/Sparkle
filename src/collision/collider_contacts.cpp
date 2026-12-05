@@ -104,7 +104,7 @@ namespace spk
 		return {hit.other.colliderId, hit.self.elementId, hit.self.geometryIndex, hit.other.elementId, hit.other.geometryIndex};
 	}
 
-	void Collider::_replaceContacts(Contacts next)
+	void Collider::_replaceContacts(ContactCandidates next)
 	{
 		const auto reversed = [&](const Contact &contact) {
 			auto hit = contact.hit;
@@ -124,10 +124,29 @@ namespace spk
 			}
 		};
 
-		for (const auto &[key, old] : _contacts)
+		// Keep the same sorted transition order as the previous map, but
+		// reuse existing contact nodes when the pair survives an edition.
+		const auto less = [](const auto &a, const auto &b) {
+			return a.first < b.first;
+		};
+		if (!std::is_sorted(next.begin(), next.end(), less))
 		{
-			const auto found = next.find(key);
-			const auto classification = found == next.end() ? Classification::None : found->second.classification;
+			std::stable_sort(next.begin(), next.end(), less);
+		}
+		const auto equal = [](const auto &a, const auto &b) {
+			return a.first == b.first;
+		};
+		next.erase(std::unique(next.begin(), next.end(), equal), next.end());
+		auto found = next.begin();
+		for (auto it = _contacts.begin(); it != _contacts.end();)
+		{
+			const auto &[key, old] = *it;
+			while (found != next.end() && found->first < key)
+			{
+				++found;
+			}
+			const bool retained = found != next.end() && found->first == key;
+			const auto classification = retained ? found->second.classification : Classification::None;
 			if (old.classification != classification)
 			{
 				if (old.classification == Classification::Contact)
@@ -139,7 +158,7 @@ namespace spk
 					transition(ContactEvent::PenetrationExit, old);
 				}
 			}
-			if (found == next.end())
+			if (!retained)
 			{
 				transition(ContactEvent::AABBExit, old);
 				if (!old.otherLifetime.expired())
@@ -147,9 +166,14 @@ namespace spk
 					auto &other = *const_cast<Collider *>(old.hit.other.collider);
 					other._contacts.erase(_contactKey({old.hit.other, old.hit.self}));
 				}
+				it = _contacts.erase(it);
+			}
+			else
+			{
+				++it;
 			}
 		}
-		for (const auto &[key, contact] : next)
+		for (auto &[key, contact] : next)
 		{
 			const auto old = _contacts.find(key);
 			auto &other = *const_cast<Collider *>(contact.hit.other.collider);
@@ -170,8 +194,8 @@ namespace spk
 					transition(ContactEvent::PenetrationEnter, contact);
 				}
 			}
+			_contacts.insert_or_assign(key, std::move(contact));
 		}
-		_contacts = std::move(next);
 		_flushContactEvents();
 	}
 
@@ -199,60 +223,91 @@ namespace spk
 			return;
 		}
 
-		Contacts next;
-		std::vector<ContactShape> ownShapes;
-		std::vector<ContactShape> otherShapes;
-		bool collected = false;
-		engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
-			if (&other == this || !matches(other._contactFilter, *this))
+		ContactCandidates next;
+		next.reserve(_contacts.size());
+		// Scratch is local to the thread and borrowed only during the query.
+		// A custom collider that reenters collection receives private storage.
+		struct Scratch
+		{
+			std::vector<ContactShape> ownShapes;
+			std::vector<ContactShape> otherShapes;
+			bool busy = false;
+		};
+		static thread_local Scratch shared;
+		Scratch local;
+		auto &scratch = shared.busy ? local : shared;
+		struct Lease
+		{
+			Scratch &scratch;
+			explicit Lease(Scratch &value) :
+				scratch(value)
 			{
-				return true;
+				scratch.busy = true;
 			}
-			if (!collected)
+			~Lease()
 			{
-				_collectContactShapes(ownShapes);
-				collected = true;
+				scratch.ownShapes.clear();
+				scratch.otherShapes.clear();
+				scratch.busy = false;
 			}
-			otherShapes.clear();
-			other._collectContactShapes(otherShapes);
-			for (const auto &a : ownShapes)
-			{
-				for (const auto &b : otherShapes)
+		};
+		{
+			const Lease lease(scratch);
+			auto &ownShapes = scratch.ownShapes;
+			auto &otherShapes = scratch.otherShapes;
+			bool collected = false;
+			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
+				if (&other == this || !matches(other._contactFilter, *this))
 				{
-					if (!a.bounds.overlaps(b.bounds))
+					return true;
+				}
+				if (!collected)
+				{
+					_collectContactShapes(ownShapes);
+					collected = true;
+				}
+				otherShapes.clear();
+				other._collectContactShapes(otherShapes);
+				for (const auto &a : ownShapes)
+				{
+					for (const auto &b : otherShapes)
 					{
-						continue;
-					}
-					Contact contact{{a.participant, b.participant}, other._contactLifetime};
-					if (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds))
-					{
-						if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
+						if (!a.bounds.overlaps(b.bounds))
 						{
-							// Triangle surfaces do not expose a global solid depth.
-							contact.classification = Classification::Contact;
-							contact.hit.surfaceOnly = true;
+							continue;
 						}
-						else
+						Contact contact{{a.participant, b.participant}, other._contactLifetime};
+						const auto analytic = a.shape && b.shape ? ShapeCasting::tryInitialSphereContact(*a.shape, a.transform, *b.shape, b.transform) : std::nullopt;
+						if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds)))
 						{
-							const auto result = ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
-							if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
+							if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
 							{
-								contact.hit.normal = result.normal;
-								contact.hit.penetrationDepth = result.penetrationDepth;
-								contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
+								// Triangle surfaces do not expose a global solid depth.
+								contact.classification = Classification::Contact;
+								contact.hit.surfaceOnly = true;
 							}
 							else
 							{
-								// No false contact event when classification fails.
-								contact.classification = Classification::Unclassified;
+								const auto result = analytic ? *analytic : ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
+								if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
+								{
+									contact.hit.normal = result.normal;
+									contact.hit.penetrationDepth = result.penetrationDepth;
+									contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
+								}
+								else
+								{
+									// No false contact event when classification fails.
+									contact.classification = Classification::Unclassified;
+								}
 							}
 						}
+						next.emplace_back(_contactKey(contact.hit), std::move(contact));
 					}
-					next.emplace(_contactKey(contact.hit), std::move(contact));
 				}
-			}
-			return true;
-		});
+				return true;
+			});
+		}
 		_replaceContacts(std::move(next));
 	}
 

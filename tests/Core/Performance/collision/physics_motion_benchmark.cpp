@@ -21,6 +21,16 @@ namespace
 	using namespace spk;
 	using Clock = std::chrono::steady_clock;
 
+	constexpr int WarmupSamples = 3;
+	constexpr int MotionSamples = 20;
+	constexpr int PenetrationSamples = 30;
+
+	double percentile95(const std::vector<double> &sortedSamples)
+	{
+		const auto index = static_cast<std::size_t>(std::ceil(0.95 * sortedSamples.size())) - 1;
+		return sortedSamples[index];
+	}
+
 	void measure(int count, int active)
 	{
 		EngineHeadless engine;
@@ -42,12 +52,17 @@ namespace
 		}
 		std::vector<double> samples;
 		const auto delta = std::chrono::milliseconds(16);
-		for (int i = 0; i < 20; ++i)
+		samples.reserve(MotionSamples);
+		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
 		{
 			UpdateContext context{delta * (i + 1), delta};
 			const auto begin = Clock::now();
 			physics.updateState(context);
-			samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - begin).count());
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			if (i >= WarmupSamples)
+			{
+				samples.push_back(elapsed);
+			}
 			EXPECT_EQ(physics.statistics().activeBodies, static_cast<std::size_t>(active));
 			EXPECT_EQ(physics.statistics().casts, 0u);
 			EXPECT_EQ(physics.statistics().penetrationIterations, 0u);
@@ -57,13 +72,27 @@ namespace
 		std::sort(samples.begin(), samples.end());
 		std::cout << "[Physics motion benchmark] bodies=" << count << " active=" << active
 				  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
-				  << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100]
+				  << " p95_ms=" << percentile95(samples)
 				  << " max_ms=" << samples.back() << '\n';
-		UpdateContext context{delta * 21, delta};
-		const auto begin = Clock::now();
-		engine.updateState(context);
+		std::vector<double> engineSamples;
+		engineSamples.reserve(MotionSamples);
+		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
+		{
+			UpdateContext context{delta * (WarmupSamples + MotionSamples + i + 1), delta};
+			const auto begin = Clock::now();
+			engine.updateState(context);
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			if (i >= WarmupSamples)
+			{
+				engineSamples.push_back(elapsed);
+			}
+			EXPECT_EQ(physics.statistics().activeBodies, static_cast<std::size_t>(active));
+			EXPECT_EQ(physics.statistics().casts, 0u);
+		}
+		std::sort(engineSamples.begin(), engineSamples.end());
 		std::cout << "[Physics motion benchmark] bodies=" << count << " active=" << active
-				  << " full_engine_frame_ms=" << std::chrono::duration<double, std::milli>(Clock::now() - begin).count() << '\n';
+				  << " full_engine_mean_ms=" << std::accumulate(engineSamples.begin(), engineSamples.end(), 0.0) / engineSamples.size()
+				  << " full_engine_p95_ms=" << percentile95(engineSamples) << " full_engine_max_ms=" << engineSamples.back() << '\n';
 	}
 
 	TEST(PhysicsMotionBenchmark, InactiveBodies)
@@ -80,6 +109,7 @@ namespace
 		{
 			measure(count, count / 100);
 		}
+		measure(100000, 100);
 	}
 
 	TEST(PhysicsMotionBenchmark, AllMoving)
@@ -135,7 +165,7 @@ namespace
 			}
 		}
 		std::sort(samples.begin(), samples.end());
-		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << samples[(samples.size() - 1) * 95 / 100] << " max_ms=" << samples.back() << '\n';
+		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 	}
 
 	struct PenetrationSample
@@ -148,7 +178,7 @@ namespace
 	void reportPenetration(const char *scenario, int count, const std::vector<PenetrationSample> &samples)
 	{
 		std::vector<double> times;
-		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0;
+		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0, cyclePeriod = 0, supportAccelerations = 0;
 		double residual = 0;
 		for (const auto &sample : samples)
 		{
@@ -158,18 +188,22 @@ namespace
 			visits += sample.statistics.penetrationPairVisits;
 			corrections += sample.statistics.penetrationCorrections;
 			remaining = (std::max)(remaining, sample.statistics.penetrationPairs);
+			cyclePeriod = (std::max)(cyclePeriod, sample.statistics.penetrationCyclePeriod);
+			supportAccelerations += sample.statistics.penetrationSupportAccelerations;
 			residual = (std::max)(residual, sample.residualDepth);
 		}
 		std::sort(times.begin(), times.end());
 		const auto p95 = static_cast<std::size_t>(std::ceil(0.95 * times.size())) - 1;
 		std::cout << "[Physics penetration benchmark] scenario=" << scenario << " groups=" << count
 				  << " samples=" << times.size() << " mean_ms=" << std::accumulate(times.begin(), times.end(), 0.0) / times.size()
+				  << " median_ms=" << (times[(times.size() - 1) / 2] + times[times.size() / 2]) * 0.5
 				  << " p95_ms=" << times[p95] << " max_ms=" << times.back()
 				  << " mean_iterations=" << static_cast<double>(iterations) / times.size()
 				  << " max_iterations=" << maxIterations
 				  << " mean_pair_visits=" << static_cast<double>(visits) / times.size()
 				  << " mean_corrections=" << static_cast<double>(corrections) / times.size()
-				  << " max_remaining_pairs=" << remaining << " max_residual_depth=" << residual << '\n';
+				  << " max_remaining_pairs=" << remaining << " cycle_period=" << cyclePeriod
+				  << " mean_support_accelerations=" << static_cast<double>(supportAccelerations) / times.size() << " max_residual_depth=" << residual << '\n';
 	}
 
 	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable)
@@ -191,6 +225,48 @@ namespace
 		return (std::max)(0.0, 1.0 - (a.transform().position() - b.transform().position()).length());
 	}
 
+	// Isolate the publication path from the motion/penetration solver:
+	// transform invalidation, BVH maintenance and contact reconciliation.
+	TEST(PhysicsMotionBenchmark, ContactPublicationCost)
+	{
+		constexpr int count = 1000;
+		for (const bool overlapping : {false, true})
+		{
+			EngineHeadless engine;
+			std::vector<std::unique_ptr<Entity3D>> bodies;
+			bodies.reserve(count * 2);
+			for (int i = 0; i < count; ++i)
+			{
+				const float y = static_cast<float>(i * 4);
+				addSphere(engine, bodies, {0, y, 0}, false);
+				addSphere(engine, bodies, {overlapping ? 0.6f : 2.0f, y, 0}, false);
+			}
+			std::vector<double> samples;
+			for (int sample = 0; sample < WarmupSamples + MotionSamples; ++sample)
+			{
+				const float x = (overlapping ? 0.6f : 2.0f) + (sample % 2 == 0 ? 0.05f : 0.0f);
+				const auto begin = Clock::now();
+				for (int i = 0; i < count; ++i)
+				{
+					bodies[2 * i + 1]->transform().place({x, static_cast<float>(i * 4), 0});
+				}
+				const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+				if (sample >= WarmupSamples)
+				{
+					samples.push_back(elapsed);
+				}
+				for (const auto &body : bodies)
+				{
+					EXPECT_EQ(body->getComponent<SphereCollider>()->penetrationCount(), overlapping ? 1u : 0u);
+				}
+			}
+			std::sort(samples.begin(), samples.end());
+			std::cout << "[Physics contact publication benchmark] groups=" << count << " overlapping=" << overlapping
+					  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+					  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
+		}
+	}
+
 	void measurePairs(int count, bool bothMovable, int background)
 	{
 		EngineHeadless engine;
@@ -208,7 +284,7 @@ namespace
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < 10; ++sample)
+		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 		{
 			for (int i = 0; i < count; ++i)
 			{
@@ -235,7 +311,10 @@ namespace
 				residual = (std::max)(residual, residualDepth(*bodies[2 * i], *bodies[2 * i + 1]));
 			}
 			EXPECT_LE(residual, 1e-4);
-			samples.push_back({elapsed, stats, residual});
+			if (sample >= WarmupSamples)
+			{
+				samples.push_back({elapsed, stats, residual});
+			}
 			// A resolved scene must incur no subsequent solver work.
 			system.updateState(context);
 			EXPECT_EQ(system.statistics().penetrationIterations, 0u);
@@ -283,7 +362,7 @@ namespace
 			}
 			const auto delta = std::chrono::milliseconds(16);
 			std::vector<PenetrationSample> samples;
-			for (int sample = 0; sample < 10; ++sample)
+			for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 			{
 				for (int i = 0; i < count; ++i)
 				{
@@ -298,7 +377,8 @@ namespace
 				const auto stats = system.statistics();
 				EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count));
 				EXPECT_GT(stats.penetrationIterations, 1u);
-				EXPECT_LE(stats.penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+				EXPECT_LE(stats.penetrationIterations, 3u);
+				EXPECT_EQ(stats.penetrationSupportAccelerations, static_cast<std::size_t>(count));
 				EXPECT_GT(stats.penetrationCorrections, static_cast<std::size_t>(count));
 				EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
 				EXPECT_EQ(stats.penetrationPairs, 0u);
@@ -309,13 +389,16 @@ namespace
 					residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
 				}
 				EXPECT_LE(residual, 1.01e-4);
-				samples.push_back({elapsed, stats, residual});
+				if (sample >= WarmupSamples)
+				{
+					samples.push_back({elapsed, stats, residual});
+				}
 			}
 			reportPenetration("cascading-chain-full-engine", count, samples);
 		}
 	}
 
-	TEST(PhysicsMotionBenchmark, ImpossibleConstraintsHitIterationBudget)
+	TEST(PhysicsMotionBenchmark, ImpossibleConstraintsDetectCycle)
 	{
 		EngineHeadless engine;
 		auto &system = engine.addSystem<PhysicsSystem3D>();
@@ -330,7 +413,7 @@ namespace
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < 5; ++sample)
+		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
 		{
 			for (int i = 0; i < count; ++i)
 			{
@@ -342,7 +425,8 @@ namespace
 			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
 			const auto stats = system.statistics();
 			EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count * 2));
-			EXPECT_EQ(stats.penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+			EXPECT_LE(stats.penetrationIterations, 5u);
+			EXPECT_EQ(stats.penetrationCyclePeriod, 2u);
 			EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
 			EXPECT_GE(stats.penetrationPairs, static_cast<std::size_t>(count));
 			double residual = 0;
@@ -352,7 +436,10 @@ namespace
 				residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
 			}
 			EXPECT_GT(residual, 0);
-			samples.push_back({elapsed, stats, residual});
+			if (sample >= WarmupSamples)
+			{
+				samples.push_back({elapsed, stats, residual});
+			}
 		}
 		reportPenetration("impossible", count, samples);
 	}

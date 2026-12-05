@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "collision/box_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -192,6 +193,48 @@ TEST(RaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds
 		EXPECT_NEAR(hit->distance, 2, 1e-5);
 	}
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({center.x, center.y, start}, {0, 0, -1}, 5)));
+}
+
+TEST(ChunkColliderRaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds)
+{
+	spk::Voxel::Shape::Builder shapeBuilder;
+	shapeBuilder.addFromJSON(spk::JSON::Value::loadFromFile(std::filesystem::path(SPARKLE_VOXEL_SHAPES_DIR) / "cube.json"));
+	const auto shape = shapeBuilder.build();
+	spk::Voxel::Definition::SlotMapping mapping;
+	for (const auto &slot : shape.slots())
+	{
+		mapping.emplace(slot.name, spk::Voxel::Definition::Slot{"glass", 0.5f});
+	}
+	spk::Voxel::Definition::Registry::Builder registry;
+	registry.add(1, spk::Voxel::Definition(shape, std::move(mapping)));
+	spk::Voxel::Volume::Builder volume({3, 1, 1});
+	volume.set({0, 0, 0}, 1, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive);
+	volume.set({2, 0, 0}, 1, spk::Voxel::Shape::HorizontalOrientation::XPositive, spk::Voxel::Shape::VerticalOrientation::YPositive);
+	const auto geometry = spk::Voxel::Mesher{}.bake(volume.build(), registry.build());
+	const auto surface = spk::Geometry::Mesh::optimizedFrom(geometry.transparentMesh(), [](const auto &vertex) {
+		return vertex.position;
+	});
+	ASSERT_GT(surface.indexCount(), 0u);
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("voxel chunk");
+	auto &collider = entity.addComponent<spk::ChunkCollider>();
+	collider.bind(surface);
+	engine.addEntity(&entity);
+	const auto bounds = surface.bounds();
+	const auto center = bounds.center();
+	const float start = bounds.maximum.z + 2;
+	const float left = bounds.minimum.x + 0.5f;
+	const float right = bounds.maximum.x - 0.5f;
+	for (const float x : {left, right})
+	{
+		const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({x, center.y, start}, {0, 0, -1}, 5));
+		ASSERT_TRUE(hit);
+		EXPECT_EQ(hit->participant.collider, &collider);
+		EXPECT_NEAR(hit->distance, 2, 1e-5);
+	}
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({center.x, center.y, start}, {0, 0, -1}, 5)));
+	collider.unbind();
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({left, center.y, start}, {0, 0, -1}, 5)));
 }
 
 TEST(RaycastIntegrationTest, EmptySceneAndStableTies)

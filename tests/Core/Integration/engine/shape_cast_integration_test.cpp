@@ -5,6 +5,7 @@
 
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 #include "collision/box_collider.hpp"
+#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
@@ -158,6 +159,32 @@ namespace
 		EngineHeadless engine;
 		Entity3D terrain("voxel terrain");
 		auto &collider = terrain.addComponent<MeshCollider>();
+		collider.bind(voxel.depthMesh());
+		engine.addEntity(&terrain);
+		Entity3D source("source");
+		auto &box = source.addComponent<BoxCollider>();
+		box.setSize({0.5f, 0.5f, 0.5f});
+		source.transform().place({-3, 0.5f, 0.5f});
+		engine.addEntity(&source);
+		const auto hit = spk::services(&engine)->shapeCast->cast(box, {6, 0, 0});
+		ASSERT_TRUE(hit.unresolved.empty());
+		ASSERT_EQ(hit.hits.size(), 1u);
+		EXPECT_EQ(hit.hits.front().participant.collider, &collider);
+		EXPECT_NEAR(hit.hits.front().geometry.distance, 2.75, 1e-6);
+		source.transform().place({-3, 2, 0.5f});
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(box, {6, 0, 0}), ShapeCastAnyResult::Miss);
+		terrain.transform().move({0, 3, 0});
+		source.transform().place({-3, 0.5f, 0.5f});
+		EXPECT_EQ(spk::services(&engine)->shapeCast->any(box, {6, 0, 0}), ShapeCastAnyResult::Miss);
+	}
+
+	TEST(ChunkColliderQueryIntegrationTest, BakedVoxelDepthMeshPreservesOpening)
+	{
+		const auto voxel = sparkle_test::shape_cast::voxelOpening();
+		ASSERT_FALSE(voxel.depthMesh().empty());
+		EngineHeadless engine;
+		Entity3D terrain("voxel terrain");
+		auto &collider = terrain.addComponent<ChunkCollider>();
 		collider.bind(voxel.depthMesh());
 		engine.addEntity(&terrain);
 		Entity3D source("source");

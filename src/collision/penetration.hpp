@@ -189,6 +189,7 @@ namespace spk::ShapeCasting
 				}
 				faces.push_back(*initial);
 			}
+			std::vector<std::pair<std::size_t, std::size_t>> horizon;
 			for (int iteration = 0; iteration < ::spk::Collision::Constants::EpaMaxIterations && !faces.empty(); ++iteration)
 			{
 				const auto compare = [](const Face &left, const Face &right) {
@@ -238,7 +239,7 @@ namespace spk::ShapeCasting
 					}
 					return result;
 				}
-				std::vector<std::pair<std::size_t, std::size_t>> horizon;
+				horizon.clear();
 				const auto edge = [&](std::size_t from, std::size_t to) {
 					const auto reverse = std::find(horizon.begin(), horizon.end(), std::pair{to, from});
 					if (reverse == horizon.end())

@@ -1,7 +1,10 @@
 #include "engine/physics_system3d.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include "collision/collider.hpp"
 #include "collision/penetration_solver.hpp"
+#include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
@@ -9,10 +12,12 @@
 #include "engine/transform3d.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <stdexcept>
+#include <typeinfo>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -22,6 +27,12 @@ namespace spk
 	namespace
 	{
 		using Point = ShapeCasting::Point;
+		using Clock = std::chrono::steady_clock;
+
+		std::uint64_t elapsedNs(Clock::time_point start)
+		{
+			return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count());
+		}
 
 		Point scaled(const Point &value, double factor)
 		{
@@ -86,17 +97,20 @@ namespace spk
 			return {scaled(velocity, dt), scaled(angular, dt), position};
 		}
 
-		void advance(double dt)
+		void advance(double dt, bool updateShapes)
 		{
 			if (dt == 0 || (velocity == Point{} && angular == Point{}))
 			{
 				return;
 			}
 			const auto step = motion(dt);
-			for (auto &shape : shapes)
+			if (updateShapes)
 			{
-				shape.transform = ShapeCasting::transformAt(shape.transform, step, 1);
-				shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::motionBounds(shape.bounds, step);
+				for (auto &shape : shapes)
+				{
+					shape.transform = ShapeCasting::transformAt(shape.transform, step, 1);
+					shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::motionBounds(shape.bounds, step);
+				}
 			}
 			position += step.translation;
 			orientation = (rotationDelta(step.rotation) * orientation).normalized();
@@ -225,10 +239,22 @@ namespace spk
 			const auto local = parent->inverseModelMatrix() * Vector4{world.x, world.y, world.z, 1};
 			return Vector3{local.x, local.y, local.z};
 		};
-		const auto destination = localPosition(*entity, Vector3(Point(entity->transform().position(ReferenceFrame::World)) + displacement));
+		const auto *parent = parentTransform(*entity);
+		auto &transform = entity->transform();
+		const auto world = Vector3(Point(transform.position(parent == nullptr ? ReferenceFrame::Local : ReferenceFrame::World)) + displacement);
+		const auto destination = parent == nullptr ? world : localPosition(*entity, world);
 		if (!std::isfinite(destination.x) || !std::isfinite(destination.y) || !std::isfinite(destination.z) || destination == entity->transform().position())
 		{
 			return false;
+		}
+
+		// A leaf cannot have independent descendants to preserve. Keep the
+		// same synchronous transform and angular-request publication.
+		if (entity->children().empty())
+		{
+			body.setAngularVelocity({});
+			transform.place(destination);
+			return true;
 		}
 
 		struct IndependentChild
@@ -274,20 +300,110 @@ namespace spk
 		return true;
 	}
 
+	bool PhysicsSystem3D::_accelerateSupportedPair(Collider &a, Collider &b, PhysicsComponent3D &bodyA, PhysicsComponent3D &bodyB, const CollisionHit &hit, Point &self, Point &other)
+	{
+		// Collapse the alternating 50/50 and fixed-support corrections only
+		// for a provably collinear, single-sphere constraint. General contact
+		// graphs and uncertain or obstructed displacements keep the solver.
+		if ((a._contacts.size() <= 1 && b._contacts.size() <= 1) || !hit.normal || bodyA.angularVelocity() != Vector3{} || bodyB.angularVelocity() != Vector3{} || _watches.size() > Physics::Constants::MaxSupportValidationWatches)
+		{
+			return false;
+		}
+		const Point normal = *hit.normal;
+		const auto alongAxis = [](double axis, double perpendicularA, double perpendicularB) {
+			return std::abs(axis) == 1 && perpendicularA == 0 && perpendicularB == 0;
+		};
+		if (!alongAxis(normal.x, normal.y, normal.z) && !alongAxis(normal.y, normal.x, normal.z) && !alongAxis(normal.z, normal.x, normal.y))
+		{
+			return false;
+		}
+		const auto simple = [](const Collider &collider) {
+			const auto *owner = collider.owner();
+			return typeid(collider) == typeid(SphereCollider) && owner != nullptr && parentTransform(*owner) == nullptr && owner->children().empty() && owner->transform().scale() == Vector3{1, 1, 1} && owner->transform().rotation() == Quaternion::identity();
+		};
+		if (!simple(a) || !simple(b))
+		{
+			return false;
+		}
+		const auto supported = [&](const Collider &collider, const Point &direction) {
+			for (const auto &[key, contact] : collider._contacts)
+			{
+				if (contact.classification != Collider::Classification::Contact || contact.otherLifetime.expired() || !contact.hit.normal || *contact.hit.normal != -direction || !contact.hit.penetrationDepth || *contact.hit.penetrationDepth != 0)
+				{
+					continue;
+				}
+				auto *support = const_cast<Collider *>(contact.hit.other.collider);
+				if (support != nullptr && support->context() == engine() && support->isEffectivelyActive() && simple(*support) && _physicalBody(*support) == nullptr)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		const bool blockedA = supported(a, normal);
+		const bool blockedB = supported(b, -normal);
+		if (blockedA == blockedB)
+		{
+			return false;
+		}
+		auto &free = blockedA ? b : a;
+		if (free._contacts.size() != 1)
+		{
+			return false;
+		}
+		// Include externally attached colliders, not just owned components.
+		for (const auto &[id, watch] : _watches)
+		{
+			if (watch.lifetime.expired() || watch.collider == &a || watch.collider == &b)
+			{
+				continue;
+			}
+			if (watch.collider->owner() == a.owner() || watch.collider->owner() == b.owner())
+			{
+				return false;
+			}
+		}
+		const auto displacement = scaled(blockedA ? other : self, 2);
+		bool unobstructed = true;
+		services(engine())->colliders->query(ShapeCasting::sweptBounds(free.boundingBox(), displacement), [&](const Collider &candidate) {
+			if (&candidate != &a && &candidate != &b)
+			{
+				unobstructed = false;
+				return false;
+			}
+			return true;
+		});
+		if (!unobstructed)
+		{
+			return false;
+		}
+		self = blockedA ? Point{} : displacement;
+		other = blockedA ? displacement : Point{};
+		return true;
+	}
+
 	void PhysicsSystem3D::_solvePenetrations()
 	{
 		_statistics.initialPenetrationPairs = _penetrations.size();
+		std::vector<PenetrationKey> pairs;
+		// Only simple fixed-obstacle constraints are eligible for cycle detection.
+		// Dynamic pairs and hierarchies retain the full iterative solver.
+		using CorrectionState = std::tuple<PenetrationKey, Vector3, Vector3, Point, Point>;
+		std::vector<CorrectionState> pass, previous, older;
 		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
 		{
 			++_statistics.penetrationIterations;
 			bool changed = false;
 			// Transform publication emits Entry/Exit synchronously. Iterate
 			// a snapshot of keys and look up fresh contact geometry each time.
-			const std::vector<PenetrationKey> pairs(_penetrations.begin(), _penetrations.end());
+			pairs.assign(_penetrations.begin(), _penetrations.end());
+			pass.clear();
+			bool cycleEligible = iteration != 0;
 			for (const auto &key : pairs)
 			{
 				if (!_penetrations.contains(key))
 				{
+					cycleEligible = false;
 					continue;
 				}
 				++_statistics.penetrationPairVisits;
@@ -296,6 +412,7 @@ namespace spk
 				const auto second = _watches.find(secondId);
 				if (first == _watches.end() || second == _watches.end() || first->second.lifetime.expired() || second->second.lifetime.expired())
 				{
+					cycleEligible = false;
 					_penetrations.erase(key);
 					continue;
 				}
@@ -304,6 +421,7 @@ namespace spk
 				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
 				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Penetration || current->second.otherLifetime.expired())
 				{
+					cycleEligible = false;
 					_penetrations.erase(key);
 					continue;
 				}
@@ -311,12 +429,28 @@ namespace spk
 				auto *bodyB = _physicalBody(b);
 				if (bodyA == bodyB)
 				{
+					cycleEligible = false;
 					continue;
 				}
-				const auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
+				auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
 				if (!correction)
 				{
+					cycleEligible = false;
 					continue;
+				}
+				if (cycleEligible)
+				{
+					const auto *ownerA = a.owner();
+					const auto *ownerB = b.owner();
+					cycleEligible = (bodyA == nullptr || bodyB == nullptr) && ownerA != nullptr && ownerB != nullptr && parentTransform(*ownerA) == nullptr && parentTransform(*ownerB) == nullptr && ownerA->children().empty() && ownerB->children().empty();
+					if (cycleEligible)
+					{
+						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction->self, correction->other);
+					}
+				}
+				if (bodyA != nullptr && bodyB != nullptr && _accelerateSupportedPair(a, b, *bodyA, *bodyB, current->second.hit, correction->self, correction->other))
+				{
+					++_statistics.penetrationSupportAccelerations;
 				}
 				const std::weak_ptr<int> lifetimeB = bodyB == nullptr ? std::weak_ptr<int>{} : bodyB->_lifetime;
 				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction->self);
@@ -334,6 +468,23 @@ namespace spk
 			{
 				break;
 			}
+			if (!cycleEligible || pass.size() != pairs.size())
+			{
+				previous.clear();
+				older.clear();
+				continue;
+			}
+			const std::size_t period = pass == previous ? 1 : (pass == older ? 2 : 0);
+			const auto remaining = Physics::Constants::MaxPenetrationIterations - iteration - 1;
+			// Skip only whole repeated cycles, retaining the final phase of the
+			// bounded solver. Unresolved pairs remain tracked for the next tick.
+			if (period != 0 && remaining != 0 && remaining % period == 0)
+			{
+				_statistics.penetrationCyclePeriod = period;
+				break;
+			}
+			older.swap(previous);
+			previous.swap(pass);
 		}
 		_statistics.penetrationPairs = _penetrations.size();
 	}
@@ -352,11 +503,14 @@ namespace spk
 			return;
 		}
 		_advanceMotion(dt);
+		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
+		_statistics.penetrationNs = elapsedNs(penetrationStart);
 	}
 
 	void PhysicsSystem3D::_advanceMotion(double dt)
 	{
+		const auto snapshotStart = Clock::now();
 		const auto &active = PhysicsComponent3D::_active();
 		const auto found = active.find(engine());
 		if (found == active.end())
@@ -367,10 +521,15 @@ namespace spk
 		std::vector<MotionState> states;
 		std::unordered_set<const Entity *> owners;
 		std::unordered_set<const Entity *> moving;
+		states.reserve(found->second.size());
+		owners.reserve(found->second.size());
+		moving.reserve(found->second.size());
 		auto addState = [&](PhysicsComponent3D &component) {
 			auto *entity = component.owner();
 			auto &transform = entity->transform();
-			states.push_back({&component, component._lifetime, entity, Point(transform.position(ReferenceFrame::World)), transform.rotation(ReferenceFrame::World), Point(component.velocity()), Point(component.angularVelocity()), {}, transformDepth(*entity)});
+			const auto depth = transformDepth(*entity);
+			const auto frame = depth == 0 ? ReferenceFrame::Local : ReferenceFrame::World;
+			states.push_back({&component, component._lifetime, entity, Point(transform.position(frame)), transform.rotation(frame), Point(component.velocity()), Point(component.angularVelocity()), {}, depth});
 			owners.insert(entity);
 		};
 		for (auto *component : found->second)
@@ -460,15 +619,30 @@ namespace spk
 			bool angular;
 		};
 		constexpr auto Static = (std::numeric_limits<std::size_t>::max)();
+		struct Sweep
+		{
+			std::size_t index;
+			Geometry::AxisAlignedBox bounds;
+		};
+		std::vector<Contact> contacts;
+		std::vector<Sweep> sweeps;
+		std::vector<Collider::ContactShape> targets;
+		sweeps.reserve(states.size());
 		double remaining = dt;
+		_statistics.snapshotNs = elapsedNs(snapshotStart);
 		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
 			++_statistics.iterations;
 			double earliest = 1;
-			std::vector<Contact> contacts;
+			contacts.clear();
 			auto consider = [&](std::size_t a, std::size_t b, const Collider::ContactShape &source, const Collider::ContactShape &target, const ShapeCasting::Motion &motion) {
 				++_statistics.casts;
-				auto result = source.shape && target.shape ? ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
+				ShapeCasting::Result result{.status = ShapeCasting::Status::Unsupported};
+				if (source.shape && target.shape)
+				{
+					const auto blocking = b == Static && motion.rotation == Point{} ? ShapeCasting::tryBlockingCapsuleMeshCast(*source.shape, source.transform, *target.shape, target.transform, motion.translation, source.bounds, target.bounds, Physics::Constants::MotionContactTolerance) : std::nullopt;
+					result = blocking ? *blocking : ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
+				}
 				if (result.status == ShapeCasting::Status::Miss)
 				{
 					return;
@@ -496,12 +670,13 @@ namespace spk
 				}
 			};
 
-			struct Sweep
-			{
-				std::size_t index;
-				Geometry::AxisAlignedBox bounds;
-			};
-			std::vector<Sweep> sweeps;
+			const auto staticStart = Clock::now();
+			// Relative casts are unnecessary when all bodies have identical
+			// linear motion and no angular motion. Static queries still run.
+			const bool commonTranslation = std::all_of(states.begin(), states.end(), [&](const MotionState &state) {
+				return state.velocity == states.front().velocity && state.angular == Point{};
+			});
+			sweeps.clear();
 			for (std::size_t i = 0; i < states.size(); ++i)
 			{
 				auto &state = states[i];
@@ -511,20 +686,25 @@ namespace spk
 				}
 				const auto motion = state.motion(remaining);
 				auto bounds = ShapeCasting::motionBounds(state.shapes.front().bounds, motion);
-				for (const auto &source : state.shapes)
+				for (std::size_t shapeIndex = 0; shapeIndex < state.shapes.size(); ++shapeIndex)
 				{
-					const auto swept = ShapeCasting::motionBounds(source.bounds, motion);
-					bounds = bounds.merged(swept);
+					const auto &source = state.shapes[shapeIndex];
+					const auto swept = shapeIndex == 0 ? bounds : ShapeCasting::motionBounds(source.bounds, motion);
+					if (shapeIndex != 0)
+					{
+						bounds = bounds.merged(swept);
+					}
 					if (motion.translation == Point{} && motion.rotation == Point{})
 					{
 						continue;
 					}
 					query->query(swept, [&](const Collider &candidate) {
+						++_statistics.staticCandidates;
 						if (moving.contains(candidate.owner()))
 						{
 							return true;
 						}
-						std::vector<Collider::ContactShape> targets;
+						targets.clear();
 						candidate._collectContactShapes(targets);
 						for (const auto &target : targets)
 						{
@@ -536,9 +716,14 @@ namespace spk
 						return true;
 					});
 				}
-				sweeps.push_back({i, bounds});
+				if (!commonTranslation)
+				{
+					sweeps.push_back({i, bounds});
+				}
 			}
 
+			_statistics.staticQueryNs += elapsedNs(staticStart);
+			const auto movingStart = Clock::now();
 			std::sort(sweeps.begin(), sweeps.end(), [](const Sweep &a, const Sweep &b) {
 				return a.bounds.minimum.x < b.bounds.minimum.x;
 			});
@@ -546,6 +731,7 @@ namespace spk
 			{
 				for (std::size_t j = i + 1; j < sweeps.size() && sweeps[j].bounds.minimum.x <= sweeps[i].bounds.maximum.x; ++j)
 				{
+					++_statistics.movingPairCandidates;
 					if (!sweeps[i].bounds.overlaps(sweeps[j].bounds))
 					{
 						continue;
@@ -587,13 +773,16 @@ namespace spk
 				}
 			}
 
+			_statistics.movingPairNs += elapsedNs(movingStart);
+			const auto responseStart = Clock::now();
 			for (auto &state : states)
 			{
-				state.advance(remaining * earliest);
+				state.advance(remaining * earliest, !contacts.empty() && earliest < 1);
 			}
 			remaining *= 1 - earliest;
 			if (contacts.empty())
 			{
+				_statistics.advanceResponseNs += elapsedNs(responseStart);
 				break;
 			}
 
@@ -646,6 +835,7 @@ namespace spk
 				}
 				changed = changed || oldA != a.velocity || oldAngular != a.angular || (b != nullptr && oldB != b->velocity);
 			}
+			_statistics.advanceResponseNs += elapsedNs(responseStart);
 			if (!changed)
 			{
 				// Do not advance the unverified remainder of this frame.
@@ -653,6 +843,7 @@ namespace spk
 			}
 		}
 
+		const auto publicationStart = Clock::now();
 		// Only now publish the predicted poses. Callbacks can remove components.
 		for (auto &state : states)
 		{
@@ -674,5 +865,6 @@ namespace spk
 				transform.setPose({local.x, local.y, local.z}, parent->rotation(ReferenceFrame::World).inversed() * state.orientation);
 			}
 		}
+		_statistics.publicationNs = elapsedNs(publicationStart);
 	}
 }

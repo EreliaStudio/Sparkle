@@ -13,6 +13,54 @@ namespace
 	using namespace spk;
 	using namespace sparkle_test::collision;
 
+	TEST(DiscreteContactRegressionTest, PersistentSphereContactUpdatesReciprocalDepthWithoutDuplicateEvents)
+	{
+		EngineHeadless engine;
+		Entity3D first("first"), second("second");
+		auto &a = first.addComponent<SphereCollider>();
+		auto &b = second.addComponent<SphereCollider>();
+		a.setRadius(0.5f);
+		b.setRadius(0.5f);
+		second.transform().place({2, 0, 0});
+		engine.addEntity(&first);
+		engine.addEntity(&second);
+		int entersA = 0, entersB = 0, exitsA = 0, exitsB = 0;
+		auto entryA = a.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++entersA;
+		});
+		auto entryB = b.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+			++entersB;
+		});
+		auto exitA = a.OnPenetration().subscribe(Collision::Status::Exit, [&](const CollisionHit &hit) {
+			++exitsA;
+			ASSERT_TRUE(hit.penetrationDepth.has_value());
+			ASSERT_TRUE(hit.normal.has_value());
+			EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-6);
+			EXPECT_NEAR(hit.normal->x, -1, 1e-6);
+		});
+		auto exitB = b.OnPenetration().subscribe(Collision::Status::Exit, [&](const CollisionHit &hit) {
+			++exitsB;
+			ASSERT_TRUE(hit.penetrationDepth.has_value());
+			ASSERT_TRUE(hit.normal.has_value());
+			EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-6);
+			EXPECT_NEAR(hit.normal->x, 1, 1e-6);
+		});
+		second.transform().place({0.5f, 0, 0});
+		second.transform().place({0.75f, 0, 0});
+		EXPECT_EQ(a.penetrationCount(), 1u);
+		EXPECT_EQ(b.penetrationCount(), 1u);
+		EXPECT_EQ(entersA, 1);
+		EXPECT_EQ(entersB, 1);
+		second.transform().place({1, 0, 0});
+		EXPECT_EQ(exitsA, 1);
+		EXPECT_EQ(exitsB, 1);
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(b.contactCount(), 1u);
+		second.transform().place({2, 0, 0});
+		EXPECT_EQ(a.aabbContactCount(), 0u);
+		EXPECT_EQ(b.aabbContactCount(), 0u);
+	}
+
 	TEST(DiscreteContactRegressionTest, RotatedBoxesMatchIndependentSAT)
 	{
 		EngineHeadless engine;

@@ -52,6 +52,11 @@ namespace spk
 			}),
 		_localModelMatrix(
 			[this]() {
+				// Pure translation is already the complete local matrix.
+				if (_rotation == Quaternion::identity() && _scale == Vector3{1, 1, 1})
+				{
+					return Matrix4x4::translation(_position.x, _position.y, _position.z);
+				}
 				return Matrix4x4::translation(_position.x, _position.y, _position.z) * Matrix4x4::rotation(_rotation) * Matrix4x4::scale(_scale.x, _scale.y, _scale.z);
 			}),
 		_inverseLocalModelMatrix(
@@ -61,6 +66,10 @@ namespace spk
 					throw std::runtime_error("Can't invert a Transform3D containing a zero-scaled axis");
 				}
 
+				if (_rotation == Quaternion::identity() && _scale == Vector3{1, 1, 1})
+				{
+					return Matrix4x4::translation(-_position.x, -_position.y, -_position.z);
+				}
 				return Matrix4x4::scale(1.0f / _scale.x, 1.0f / _scale.y, 1.0f / _scale.z) * Matrix4x4::rotation(_rotation.inversed()) * Matrix4x4::translation(-_position.x, -_position.y, -_position.z);
 			}),
 		_modelMatrix(

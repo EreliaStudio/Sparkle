@@ -348,6 +348,24 @@ namespace spk::Geometry
 			return;
 		}
 
+		// A local edit that remains inside its parent's previous bounds
+		// cannot increase the cost of this subtree. Preserve its topology,
+		// refit exact bounds and stop as soon as the union is unchanged.
+		if (leaf._parent == nullptr || leaf._parent->_indexedBounds.contains(bounds))
+		{
+			leaf._indexedBounds = bounds;
+			for (auto *parent = leaf._parent; parent != nullptr; parent = parent->_parent)
+			{
+				const auto merged = parent->_left->_indexedBounds.merged(parent->_right->_indexedBounds);
+				if (merged == parent->_indexedBounds)
+				{
+					break;
+				}
+				parent->_indexedBounds = merged;
+			}
+			return;
+		}
+
 		// Reuse the detached branch directly without touching the pack allocator.
 		Branch *branch = _detachLeaf(leaf);
 		leaf._indexedBounds = bounds;

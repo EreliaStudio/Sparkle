@@ -27,6 +27,21 @@ namespace
 		}
 	};
 
+	class CallbackBehaviour final : public spk::Behaviour
+	{
+	public:
+		std::function<void()> callback;
+
+	protected:
+		void _updateState(spk::UpdateContext &) override
+		{
+			if (callback)
+			{
+				callback();
+			}
+		}
+	};
+
 	class CountingSystem final : public spk::System
 	{
 	public:
@@ -126,6 +141,36 @@ TEST(CoreEngineTest, SystemTraversalRemainsStableDuringMutation)
 	engine.updateState(context);
 	EXPECT_EQ(controller.updates, 2u);
 	EXPECT_EQ(added->updates, 1u);
+}
+
+TEST(CoreEngineTest, ChildTraversalSkipsRemovedAndDefersAddedSiblings)
+{
+	spk::EngineHeadless engine;
+	spk::Entity a("A"), b("B"), added("Added");
+	engine.addEntity(&a);
+	engine.addEntity(&b);
+	const auto *first = engine.root().children().front();
+	auto &controller = first == &a ? a : b;
+	auto &removed = first == &a ? b : a;
+	auto &removedBehaviour = removed.addBehaviour<CountingBehaviour>();
+	auto &addedBehaviour = added.addBehaviour<CountingBehaviour>();
+	auto &callback = controller.addBehaviour<CallbackBehaviour>();
+	bool mutated = false;
+	callback.callback = [&]() {
+		if (!mutated)
+		{
+			mutated = true;
+			engine.removeEntity(&removed);
+			engine.addEntity(&added);
+		}
+	};
+	spk::UpdateContext context{};
+	engine.updateState(context);
+	EXPECT_EQ(removedBehaviour.updates, 0u);
+	EXPECT_EQ(addedBehaviour.updates, 0u);
+	engine.updateState(context);
+	EXPECT_EQ(removedBehaviour.updates, 0u);
+	EXPECT_EQ(addedBehaviour.updates, 1u);
 }
 
 TEST(CoreEngineTest, GeometryAndContextStillPropagateWithoutGraphics)

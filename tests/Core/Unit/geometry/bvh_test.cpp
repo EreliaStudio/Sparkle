@@ -150,6 +150,32 @@ TEST(BVHTest, UpdatePreservesLeafIdentityAndMembership)
 	EXPECT_EQ(other.reads, 1u);
 }
 
+TEST(BVHTest, ContainedEditsRefitExactBoundsWithoutResamplingNeighbours)
+{
+	Tree tree;
+	TestLeaf enclosure({{0, 0, 0}, {8, 8, 8}}, 1);
+	TestLeaf moving(at(1, 1, 1), 2);
+	TestLeaf distant(at(100), 3);
+	tree.insert(enclosure);
+	tree.insert(moving);
+	tree.insert(distant);
+	for (int i = 0; i < 6; ++i)
+	{
+		const float x = static_cast<float>(i + 1);
+		moving.editBounds(at(x, 1, 1));
+		const Box oldPoint{{0.5f, 1.5f, 1.5f}, {0.5f, 1.5f, 1.5f}};
+		const Box newPoint{{x + 0.5f, 1.5f, 1.5f}, {x + 0.5f, 1.5f, 1.5f}};
+		EXPECT_EQ(collect(tree, oldPoint), (std::set<int>{1}));
+		EXPECT_EQ(collect(tree, newPoint), (std::set<int>{1, 2}));
+	}
+	moving.editBounds(at(20));
+	EXPECT_EQ(collect(tree, at(20)), (std::set<int>{2}));
+	EXPECT_EQ(collect(tree, at(1, 1, 1)), (std::set<int>{1}));
+	EXPECT_EQ(enclosure.reads, 1u);
+	EXPECT_EQ(distant.reads, 1u);
+	EXPECT_EQ(tree.size(), 3u);
+}
+
 TEST(BVHTest, SingleLeafUpdateKeepsMembership)
 {
 	Tree tree;

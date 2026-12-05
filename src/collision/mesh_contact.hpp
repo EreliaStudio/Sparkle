@@ -1,6 +1,7 @@
 #pragma once
 
 #include "collision/collision_geometry.hpp"
+#include "collision/shape_cast.hpp"
 #include "geometry/mesh_bvh.hpp"
 #include "geometry/ray.hpp"
 #include "math/matrix.hpp"
@@ -19,4 +20,16 @@ namespace spk::MeshContact
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);
 	[[nodiscard]] bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb);
+}
+
+namespace spk::ShapeCasting
+{
+	// Physics-only translation query. An empty optional means the ordinary
+	// cast must be used. Nonblocking contacts are skipped per triangle,
+	// not per mesh, so later impacts remain visible.
+	[[nodiscard]] std::optional<Result> tryBlockingCapsuleMeshCast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement, const Geometry::AxisAlignedBox &movingBounds, const Geometry::AxisAlignedBox &obstacleBounds, double tangentialTolerance);
+
+	// Internal positive-only shortcut for exact similarity spheres. Other
+	// shapes and separated cases retain the general contact path.
+	[[nodiscard]] std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb);
 }

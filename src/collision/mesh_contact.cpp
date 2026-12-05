@@ -164,48 +164,52 @@ namespace spk::MeshContact
 		}
 
 		template <typename TShape>
-		bool trianglePrimitive(const Triangle &triangle, const TShape &shape, const Matrix4x4 &m)
+		auto primitiveIntersection(const TShape &shape, const Matrix4x4 &m)
 		{
 			const D x{m[0][0], m[0][1], m[0][2]}, y{m[1][0], m[1][1], m[1][2]}, z{m[2][0], m[2][1], m[2][2]};
 			const D yz = y.cross(z), zx = z.cross(x), xy = x.cross(y);
 			const double determinant = x.dot(yz);
-			// A collapsed or ill-conditioned primitive uses its affine support instead of an inverse.
-			if (std::abs(determinant) <= ::spk::Collision::Constants::AffineDeterminantRelativeTolerance * x.length() * y.length() * z.length())
-			{
-				return ConvexContact::intersects([&](const D &direction) {
-					const auto p = std::max_element(triangle.begin(), triangle.end(), [&](const D &a, const D &b) {
-						return a.dot(direction) < b.dot(direction);
-					});
-					return *p - ConvexContact::support(shape, m, -direction);
-				});
-			}
+			const bool invertible = std::abs(determinant) > ::spk::Collision::Constants::AffineDeterminantRelativeTolerance * x.length() * y.length() * z.length();
 			const D center = transform(m, D(shape.center));
-			Triangle local;
-			for (std::size_t i = 0; i < 3; ++i)
-			{
-				const D p = triangle[i] - center;
-				local[i] = {p.dot(yz) / determinant, p.dot(zx) / determinant, p.dot(xy) / determinant};
-			}
-			if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
-			{
-				return triangleBox(local, times(D(shape.size), 0.5));
-			}
-			else
-			{
-				const double radius = shape.radius;
-				const double distance = [&] {
-					if constexpr (std::is_same_v<TShape, CollisionGeometry::Sphere>)
-					{
-						return pointTriangleSquared({}, local);
-					}
-					else
-					{
-						return segmentTriangleSquared({0, -shape.halfSegmentLength, 0}, {0, shape.halfSegmentLength, 0}, local);
-					}
-				}();
-				const double tolerance = ::spk::Collision::Constants::TrianglePrimitiveRelativeTolerance * (std::max)(radius * radius, distance);
-				return distance <= radius * radius + tolerance;
-			}
+			// Prepare the primitive's inverse once, not once per triangle.
+			return [&, yz, zx, xy, determinant, invertible, center](const Triangle &triangle) {
+				// A collapsed or ill-conditioned primitive uses affine support.
+				if (!invertible)
+				{
+					return ConvexContact::intersects([&](const D &direction) {
+						const auto p = std::max_element(triangle.begin(), triangle.end(), [&](const D &a, const D &b) {
+							return a.dot(direction) < b.dot(direction);
+						});
+						return *p - ConvexContact::support(shape, m, -direction);
+					});
+				}
+				Triangle local;
+				for (std::size_t i = 0; i < 3; ++i)
+				{
+					const D p = triangle[i] - center;
+					local[i] = {p.dot(yz) / determinant, p.dot(zx) / determinant, p.dot(xy) / determinant};
+				}
+				if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
+				{
+					return triangleBox(local, times(D(shape.size), 0.5));
+				}
+				else
+				{
+					const double radius = shape.radius;
+					const double distance = [&] {
+						if constexpr (std::is_same_v<TShape, CollisionGeometry::Sphere>)
+						{
+							return pointTriangleSquared({}, local);
+						}
+						else
+						{
+							return segmentTriangleSquared({0, -shape.halfSegmentLength, 0}, {0, shape.halfSegmentLength, 0}, local);
+						}
+					}();
+					const double tolerance = ::spk::Collision::Constants::TrianglePrimitiveRelativeTolerance * (std::max)(radius * radius, distance);
+					return distance <= radius * radius + tolerance;
+				}
+			};
 		}
 	}
 
@@ -217,6 +221,20 @@ namespace spk::MeshContact
 
 	Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix)
 	{
+		// Translation-only meshes (including ordinary voxel chunks) do not
+		// need nine products and interval selections for every BVH node.
+		const bool unitDiagonal = matrix[0][0] == 1 && matrix[1][1] == 1 && matrix[2][2] == 1;
+		const bool zeroOffDiagonal = matrix[0][1] == 0 && matrix[0][2] == 0 && matrix[1][0] == 0 && matrix[1][2] == 0 && matrix[2][0] == 0 && matrix[2][1] == 0;
+		if (unitDiagonal && zeroOffDiagonal)
+		{
+			const auto translate = [&](const Vector3 &point, bool upper) {
+				const auto x = PrimitiveBounds::outward(static_cast<double>(point.x) + matrix[3][0], upper);
+				const auto y = PrimitiveBounds::outward(static_cast<double>(point.y) + matrix[3][1], upper);
+				const auto z = PrimitiveBounds::outward(static_cast<double>(point.z) + matrix[3][2], upper);
+				return Vector3{x, y, z};
+			};
+			return {translate(box.minimum, false), translate(box.maximum, true)};
+		}
 		// Interval evaluation of the affine image: no inverse and no float midpoint/extent overflow.
 		const auto extent = [&](std::size_t row, bool upper) {
 			double value = matrix[3][row];
@@ -622,16 +640,12 @@ namespace spk::MeshContact
 			}
 			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
 			{
-				auto visitor = [&](const Triangle &triangle) {
-					return trianglePrimitive(triangle, sb, mb);
-				};
+				auto visitor = primitiveIntersection(sb, mb);
 				return sa.indexCount() && Traversal::query(Traversal::index(sa), 0, ma, bb, visitor);
 			}
 			else if constexpr (std::is_same_v<B, Geometry::Mesh>)
 			{
-				auto visitor = [&](const Triangle &triangle) {
-					return trianglePrimitive(triangle, sa, ma);
-				};
+				auto visitor = primitiveIntersection(sa, ma);
 				return sb.indexCount() && Traversal::query(Traversal::index(sb), 0, mb, ba, visitor);
 			}
 			else
@@ -1126,7 +1140,7 @@ namespace spk::ShapeCasting
 		// twice the nearest-pair difference dotted with the displacement.
 		// Bracket the minimum and then the first radius crossing. A positive
 		// lower bound is required before reporting a miss near tangency.
-		std::optional<Result> capsuleTriangleFallback(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const std::array<Point, 3> &triangle, const Point &motion)
+		std::optional<Result> capsuleTriangleFallback(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const std::array<Point, 3> &triangle, const Point &motion, double impactTolerance = ContactTolerance)
 		{
 			using ConvexContact::times;
 			const auto sphere = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
@@ -1162,8 +1176,8 @@ namespace spk::ShapeCasting
 				return result;
 			};
 			const Witness initial = sample(0);
-			const double toleranceRadius = sphere->radius + ContactTolerance;
-			if (length(initial) <= toleranceRadius)
+			const double toleranceRadius = sphere->radius + impactTolerance;
+			if (length(initial) <= sphere->radius + ContactTolerance)
 			{
 				return contact(0, initial);
 			}
@@ -1340,8 +1354,139 @@ namespace spk::ShapeCasting
 			return best;
 		}
 
+		// A physics sweep asks for the first blocking triangle, rather than
+		// the first touching triangle. A resting capsule may touch several
+		// coplanar triangles while still moving freely along their plane.
+		Result blockingCapsuleTriangle(const CollisionGeometry::Capsule &shape, const Matrix4x4 &matrix, const WorldSphere &sphere, const Point &half, const std::array<Point, 3> &triangle, const Point &displacement, double tangentialTolerance)
+		{
+			using ConvexContact::times;
+			const double impactTolerance = ::spk::Collision::Constants::GjkDistanceTolerance * (std::max)(1.0, sphere.radius);
+			const Point plane = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+			const double magnitude = plane.length();
+			if (magnitude > 0)
+			{
+				const Point unit = times(plane, 1 / magnitude);
+				const double offset = (sphere.center - triangle[0]).dot(unit);
+				const Point normal = offset < 0 ? -unit : unit;
+				const double clearance = std::abs(offset) - std::abs(half.dot(unit)) - sphere.radius;
+				const double advance = normal.dot(displacement);
+				if (clearance > ContactTolerance && clearance + advance > ContactTolerance)
+				{
+					return {};
+				}
+				// Predicted poses are stored in float matrices. A face impact
+				// rounded to that representation can sit slightly inside the
+				// plane, beyond the tighter cast convergence tolerance.
+				// For nonclosing motion only, use the existing physical contact
+				// depth policy: a capsule staying within this band cannot
+				// penetrate any feature of this triangle more deeply.
+				// New impacts still use the numerical cast tolerance.
+				constexpr double contactDepth = ::spk::Collision::Constants::ContactTolerance;
+				if (clearance >= -contactDepth && clearance + advance >= -contactDepth && advance >= -tangentialTolerance)
+				{
+					return {};
+				}
+				// An actual face hit is the earliest possible intersection with
+				// this triangle: the capsule cannot reach its plane any sooner.
+				// Do not use the contact band as an impact surface; doing so
+				// can select an adjacent triangle edge and tilt the normal.
+				if (clearance > ContactTolerance && advance < 0)
+				{
+					const double faceTime = -clearance / advance;
+					if (faceTime <= 1)
+					{
+						const Point translation = times(displacement, faceTime);
+						const Point center = sphere.center + translation;
+						// Try the nearest core endpoint first. If it projects
+						// inside the face, no segment/edge search is needed.
+						const Point core = center - times(half, half.dot(normal) >= 0 ? 1 : -1);
+						const Point projected = core - times(normal, sphere.radius);
+						if (MeshContact::inside(projected, triangle, plane))
+						{
+							return Result{.status = Status::Impact, .time = faceTime, .distance = displacement.length() * faceTime, .translation = translation, .witness = Witness{projected, projected}, .normal = normal};
+						}
+						auto witness = segmentTriangleWitness(center - half, center + half, triangle);
+						const Point offsetAtImpact = witness.moving - witness.obstacle;
+						if ((offsetAtImpact - times(normal, sphere.radius)).length() <= impactTolerance)
+						{
+							witness.moving -= times(normal, sphere.radius);
+							return Result{.status = Status::Impact, .time = faceTime, .distance = displacement.length() * faceTime, .translation = translation, .witness = witness, .normal = normal};
+						}
+					}
+				}
+			}
+
+			// Closest points on the capsule's segment and the triangle give
+			// the exact distance for similarity capsules. Advance using a
+			// supporting-plane lower bound instead of repeated GJK solves.
+			const double speed = displacement.length();
+			double time = 0;
+			for (int iteration = 0; iteration < ::spk::Collision::Constants::LinearShapeCastMaxIterations; ++iteration)
+			{
+				const Point translation = times(displacement, time);
+				const Point center = sphere.center + translation;
+				const Point first = center - half, second = center + half;
+				auto witness = segmentTriangleWitness(first, second, triangle);
+				const Point offset = witness.moving - witness.obstacle;
+				const double distance = offset.length();
+				if (distance <= sphere.radius + (time == 0 ? ContactTolerance : impactTolerance))
+				{
+					Result hit;
+					hit.status = time == 0 ? Status::InitialContact : Status::Impact;
+					hit.time = time;
+					hit.translation = translation;
+					hit.distance = speed * time;
+					if (distance > 0)
+					{
+						const Point normal = times(offset, 1 / distance);
+						if (time == 0 && normal.dot(displacement) >= -tangentialTolerance)
+						{
+							return {};
+						}
+						hit.normal = normal;
+						witness.moving -= times(normal, sphere.radius);
+					}
+					hit.witness = witness;
+					return hit;
+				}
+				const Point normal = times(offset, 1 / distance);
+				const Point &origin = triangle[0];
+				const double coreSupport = (std::min)((first - origin).dot(normal), (second - origin).dot(normal));
+				const double triangleSupport = (std::max)({0.0, (triangle[1] - origin).dot(normal), (triangle[2] - origin).dot(normal)});
+				const double lower = coreSupport - triangleSupport - sphere.radius;
+				const double safety = impactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction;
+				if (lower <= safety)
+				{
+					break;
+				}
+				const double closing = -normal.dot(displacement);
+				if (closing <= 0)
+				{
+					return {};
+				}
+				const double next = time + (lower - safety) / closing;
+				if (next > 1)
+				{
+					return {};
+				}
+				if (!std::isfinite(next) || next <= time)
+				{
+					break;
+				}
+				time = next;
+			}
+			// Retain the existing bracketed exact-distance fallback for
+			// numerically difficult grazing contacts; never assume a miss.
+			auto hit = capsuleTriangleFallback(shape, matrix, triangle, displacement, impactTolerance).value_or(Result{.status = Status::NonConvergent});
+			if (hit.status == Status::InitialContact && hit.normal && hit.normal->dot(displacement) >= -tangentialTolerance)
+			{
+				return {};
+			}
+			return hit;
+		}
+
 		template <typename Shape>
-		Result primitiveMesh(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Mesh &mesh, const Matrix4x4 &meshMatrix, const Point &displacement, const Geometry::AxisAlignedBox &swept)
+		Result primitiveMesh(const Shape &shape, const Matrix4x4 &matrix, const Geometry::Mesh &mesh, const Matrix4x4 &meshMatrix, const Point &displacement, const Geometry::AxisAlignedBox &swept, std::optional<double> tangentialTolerance = std::nullopt)
 		{
 			Result best;
 			if (mesh.empty())
@@ -1349,19 +1494,41 @@ namespace spk::ShapeCasting
 				return best;
 			}
 			const auto prepared = MeshContact::prepare(mesh);
+			std::optional<WorldSphere> capsule;
+			Point half{};
+			if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
+			{
+				if (tangentialTolerance)
+				{
+					capsule = worldSphere(CollisionGeometry::Sphere{shape.center, shape.radius}, matrix);
+					half = ConvexContact::times(Point{matrix[1][0], matrix[1][1], matrix[1][2]}, shape.halfSegmentLength);
+				}
+			}
 			bool unresolved = false;
 			auto visitor = [&](const std::array<Point, 3> &triangle) {
-				auto hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+				Result hit;
 				if constexpr (std::is_same_v<Shape, CollisionGeometry::Capsule>)
 				{
-					if (hit.status == Status::NonConvergent)
+					if (capsule)
 					{
-						const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
-						if (fallback)
+						hit = blockingCapsuleTriangle(shape, matrix, *capsule, half, triangle, displacement, *tangentialTolerance);
+					}
+					else
+					{
+						hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
+						if (hit.status == Status::NonConvergent)
 						{
-							hit = *fallback;
+							const auto fallback = capsuleTriangleFallback(shape, matrix, triangle, displacement);
+							if (fallback)
+							{
+								hit = *fallback;
+							}
 						}
 					}
+				}
+				else
+				{
+					hit = convexCast(primitiveSupport(shape, matrix), triangleSupport(triangle), displacement, true);
 				}
 				unresolved |= hit.status == Status::NonConvergent;
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
@@ -1377,6 +1544,46 @@ namespace spk::ShapeCasting
 			}
 			return best;
 		}
+	}
+
+	std::optional<Result> tryBlockingCapsuleMeshCast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement, const Geometry::AxisAlignedBox &movingBounds, const Geometry::AxisAlignedBox &obstacleBounds, double tangentialTolerance)
+	{
+		const auto *capsule = std::get_if<CollisionGeometry::Capsule>(&moving);
+		const auto *mesh = std::get_if<Geometry::Mesh>(&obstacle);
+		if (capsule == nullptr || mesh == nullptr || !worldSphere(CollisionGeometry::Sphere{capsule->center, capsule->radius}, movingTransform))
+		{
+			return std::nullopt;
+		}
+		const auto swept = sweptBounds(movingBounds, displacement);
+		if (!swept.overlaps(obstacleBounds))
+		{
+			return Result{};
+		}
+		return primitiveMesh(*capsule, movingTransform, *mesh, obstacleTransform, displacement, swept, tangentialTolerance);
+	}
+
+	std::optional<Result> tryInitialSphereContact(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const CollisionGeometry::Shape &b, const Matrix4x4 &mb)
+	{
+		const auto *sa = std::get_if<CollisionGeometry::Sphere>(&a);
+		const auto *sb = std::get_if<CollisionGeometry::Sphere>(&b);
+		if (sa == nullptr || sb == nullptr || !PrimitiveBounds::finite(sa->center) || !PrimitiveBounds::finite(sb->center) || !std::isfinite(sa->radius) || !std::isfinite(sb->radius) || sa->radius < 0 || sb->radius < 0)
+		{
+			return std::nullopt;
+		}
+		const auto wa = worldSphere(*sa, ma);
+		const auto wb = worldSphere(*sb, mb);
+		if (!wa || !wb)
+		{
+			return std::nullopt;
+		}
+		const auto result = sphereCast(*wa, *wb, {});
+		if (result.status != Status::InitialOverlap && result.status != Status::InitialContact)
+		{
+			return std::nullopt;
+		}
+		validateTransform(ma);
+		validateTransform(mb);
+		return result;
 	}
 
 	Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix)

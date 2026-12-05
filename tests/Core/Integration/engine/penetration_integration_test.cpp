@@ -122,6 +122,22 @@ namespace
 		EXPECT_EQ(cb.penetrationCount(), 0u);
 		EXPECT_EQ(cc.penetrationCount(), 0u);
 		EXPECT_GT(system.statistics().penetrationCorrections, 1u);
+		EXPECT_LE(system.statistics().penetrationIterations, 3u);
+		EXPECT_EQ(system.statistics().penetrationSupportAccelerations, 1u);
+	}
+
+	TEST(PenetrationIntegrationTest, SupportedPairDoesNotSkipAnObstructingCollider)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D a("static"), b("supported"), c("moving"), d("obstacle");
+		sphere(engine, a, {});
+		sphere(engine, b, {1, 0, 0}, true);
+		sphere(engine, c, {1.7f, 0, 0}, true);
+		sphere(engine, d, {2.75f, 0, 0});
+		step(engine);
+		EXPECT_EQ(system.statistics().penetrationSupportAccelerations, 0u);
+		EXPECT_GT(system.statistics().penetrationPairs, 0u);
 		EXPECT_LE(system.statistics().penetrationIterations, Physics::Constants::MaxPenetrationIterations);
 	}
 
@@ -134,7 +150,12 @@ namespace
 		sphere(engine, b, {}, true);
 		sphere(engine, c, {0.75f, 0, 0});
 		step(engine);
-		EXPECT_EQ(system.statistics().penetrationIterations, Physics::Constants::MaxPenetrationIterations);
+		EXPECT_LE(system.statistics().penetrationIterations, 5u);
+		EXPECT_EQ(system.statistics().penetrationCyclePeriod, 2u);
+		EXPECT_GT(system.statistics().penetrationPairs, 0u);
+		const auto position = b.transform().position();
+		step(engine);
+		EXPECT_EQ(b.transform().position(), position);
 		EXPECT_GT(system.statistics().penetrationPairs, 0u);
 	}
 

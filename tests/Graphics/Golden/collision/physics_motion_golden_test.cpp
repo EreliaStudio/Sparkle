@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <numbers>
@@ -10,8 +11,11 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "collision/box_collider.hpp"
 #include "collision/capsule_collider.hpp"
+#include "collision/chunk_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
@@ -149,6 +153,42 @@ namespace
 			return body;
 		}
 
+		template <typename TCollider = MeshCollider>
+		void voxelTerrain(sparkle_test::capsule_terrain::Layout layout, bool adjacentChunk = false)
+		{
+			sparkle_test::capsule_terrain::Terrain terrain;
+			terrain.add({0, 0, 0}, layout);
+			if (adjacentChunk)
+			{
+				terrain.add({1, 0, 0}, layout);
+			}
+			for (int i = 0; i < (adjacentChunk ? 2 : 1); ++i)
+			{
+				const auto geometry = terrain.bake({i, 0, 0});
+				Mesh3D::Builder visual;
+				for (const auto &vertex : geometry.opaqueMesh().vertices())
+				{
+					(void)visual.addVertex({vertex.position, vertex.normal});
+				}
+				visual.addIndices(geometry.opaqueMesh().indices());
+				auto &body = add({static_cast<float>(8 * i - (adjacentChunk ? 8 : 4)), -1, -4}, std::move(visual).build());
+				body.addComponent<TCollider>().bind(geometry.depthMesh());
+			}
+			const Vector3 eye{-9, 8, 12};
+			_camera.transform().place(eye);
+			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
+			if (adjacentChunk)
+			{
+				_camera.getComponent<CameraComponent3D>()->setOrthographic(-9, 9, -6.75f, 6.75f, 0.1f, 40);
+			}
+		}
+
+		void voxelCamera(Vector3 eye)
+		{
+			_camera.transform().place(eye);
+			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
+		}
+
 		Entity3D &emptyBody(Vector3 position)
 		{
 			auto body = std::make_unique<Entity3D>("physics parent");
@@ -195,6 +235,263 @@ namespace
 			sparkle_test::OpenGLTestContext::instance().reset();
 		}
 	};
+
+	template <typename TCollider>
+	void CapsuleVoxelWall(const char *name)
+	{
+		Scene scene;
+		scene.voxelTerrain<TCollider>(sparkle_test::capsule_terrain::Layout::Wall);
+		auto &capsule = scene.capsule({-2.5f, 1.1f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
+		scene.record(name);
+		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	template <typename TCollider>
+	void CapsuleVoxelCorridor(const char *name)
+	{
+		Scene scene;
+		scene.voxelTerrain<TCollider>(sparkle_test::capsule_terrain::Layout::Corridor);
+		auto &capsule = scene.capsule({-0.5f, 1.1f, -1.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({2, 0, 1});
+		scene.record(name);
+		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
+		EXPECT_NEAR(capsule.transform().position().z, 0.55f, 1e-3f);
+		EXPECT_NEAR(capsule.getComponent<PhysicsComponent3D>()->velocity().z, 1, 1e-4f);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	template <typename TCollider>
+	void CapsuleVoxelSlope(const char *name)
+	{
+		Scene scene;
+		scene.voxelTerrain<TCollider>(sparkle_test::capsule_terrain::Layout::Slope);
+		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
+		scene.record(name);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	template <typename TCollider>
+	void CapsuleVoxelStair(const char *name)
+	{
+		Scene scene;
+		scene.voxelTerrain<TCollider>(sparkle_test::capsule_terrain::Layout::Stair);
+		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
+		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
+		scene.record(name);
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWall)
+	{
+		CapsuleVoxelWall<MeshCollider>("CapsuleVoxelWall");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelWall)
+	{
+		CapsuleVoxelWall<ChunkCollider>("ChunkColliderCapsuleVoxelWall");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCorridor)
+	{
+		CapsuleVoxelCorridor<MeshCollider>("CapsuleVoxelCorridor");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelCorridor)
+	{
+		CapsuleVoxelCorridor<ChunkCollider>("ChunkColliderCapsuleVoxelCorridor");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSlope)
+	{
+		CapsuleVoxelSlope<MeshCollider>("CapsuleVoxelSlope");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelSlope)
+	{
+		CapsuleVoxelSlope<ChunkCollider>("ChunkColliderCapsuleVoxelSlope");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelStair)
+	{
+		CapsuleVoxelStair<MeshCollider>("CapsuleVoxelStair");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelStair)
+	{
+		CapsuleVoxelStair<ChunkCollider>("ChunkColliderCapsuleVoxelStair");
+	}
+
+	template <typename TCollider>
+	void recordMotionCase(const sparkle_test::capsule_terrain::MotionCase &test, const std::string &prefix)
+	{
+		Scene scene;
+		scene.voxelTerrain<TCollider>(test.layout, test.adjacentChunk);
+		if (test.layout == sparkle_test::capsule_terrain::Layout::Ceiling)
+		{
+			// View underneath the roof instead of hiding the capsule behind it.
+			scene.voxelCamera({-9, 1.5f, 12});
+		}
+		else if (test.start.x > 7 && test.layout == sparkle_test::capsule_terrain::Layout::Wall)
+		{
+			// Show the back face of the wall for a reverse-direction impact.
+			scene.voxelCamera({9, 8, 12});
+		}
+		const Vector3 origin{test.adjacentChunk ? -8.0f : -4.0f, -1, -4};
+		auto &capsule = scene.capsule(test.start + origin, test.radius, test.halfSegmentLength);
+		auto &physics = capsule.addComponent<PhysicsComponent3D>();
+		physics.setVelocity(test.velocity);
+		scene.record(prefix + test.name);
+		const Vector3 expected = test.expectedPosition + origin;
+		for (std::size_t axis = 0; axis < 3; ++axis)
+		{
+			EXPECT_NEAR(capsule.transform().position().data[axis], expected.data[axis], 1e-3f);
+			EXPECT_NEAR(physics.velocity().data[axis], test.expectedVelocity.data[axis], 1e-4f);
+		}
+		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelReverseWall)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[0], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelReverseWall)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[0], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFloorGlide)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[1], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelFloorGlide)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[1], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFallAndSlide)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[2], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelFallAndSlide)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[2], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[3], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[3], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousCorner)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[4], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousCorner)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[4], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlide)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[5], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlide)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[5], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlideIntoCorner)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[6], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlideIntoCorner)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[6], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelLeaveWall)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[7], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelLeaveWall)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[7], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelTraverseOpening)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[8], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelTraverseOpening)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[8], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningThenBackWall)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[9], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningThenBackWall)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[9], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[10], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[10], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCeilingContact)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[11], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelCeilingContact)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[11], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[12], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[12], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFastWallImpact)
+	{
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[13], "CapsuleVoxel");
+	}
+
+	TEST(ChunkColliderGoldenTest, CapsuleVoxelFastWallImpact)
+	{
+		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[13], "ChunkColliderCapsuleVoxel");
+	}
 
 	TEST(PhysicsMotionGoldenTest, FrontalStop)
 	{

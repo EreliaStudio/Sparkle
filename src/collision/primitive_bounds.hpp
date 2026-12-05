@@ -55,17 +55,37 @@ namespace spk::PrimitiveBounds
 		});
 	}
 
+	[[nodiscard]] inline double rowLength(const Matrix4x4 &matrix, std::size_t row)
+	{
+		const double x = matrix[0][row], y = matrix[1][row], z = matrix[2][row];
+		// Axis-aligned transforms have at most one nonzero entry per
+		// row. Preserve the robust hypot path for all other transforms.
+		if (x == 0 && y == 0)
+		{
+			return std::abs(z);
+		}
+		if (x == 0 && z == 0)
+		{
+			return std::abs(y);
+		}
+		if (y == 0 && z == 0)
+		{
+			return std::abs(x);
+		}
+		return std::hypot(x, y, z);
+	}
+
 	[[nodiscard]] inline Geometry::AxisAlignedBox sphere(const Matrix4x4 &matrix, const Vector3 &center, float radius)
 	{
 		return worldBounds(matrix, center, [&](std::size_t row) {
-			return radius * std::hypot(static_cast<double>(matrix[0][row]), static_cast<double>(matrix[1][row]), static_cast<double>(matrix[2][row]));
+			return radius * rowLength(matrix, row);
 		});
 	}
 
 	[[nodiscard]] inline Geometry::AxisAlignedBox capsule(const Matrix4x4 &matrix, const Vector3 &center, float radius, float halfSegmentLength)
 	{
 		return worldBounds(matrix, center, [&](std::size_t row) {
-			return radius * std::hypot(static_cast<double>(matrix[0][row]), static_cast<double>(matrix[1][row]), static_cast<double>(matrix[2][row])) +
+			return radius * rowLength(matrix, row) +
 				   halfSegmentLength * std::abs(static_cast<double>(matrix[1][row]));
 		});
 	}

@@ -62,6 +62,33 @@ namespace
 		EXPECT_NEAR(physics.velocity().length(), 0, 1e-5);
 	}
 
+	TEST(PhysicsMotionIntegrationTest, CommonTranslationRechecksRelativeMotionAfterStaticImpact)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D lead("lead"), trailing("trailing"), wall("wall");
+		lead.transform().place({2, 0, 0});
+		wall.transform().place({5, 0, 0});
+		for (auto *entity : {&lead, &trailing, &wall})
+		{
+			entity->addComponent<SphereCollider>().setRadius(0.5f);
+		}
+		auto &first = lead.addComponent<PhysicsComponent3D>();
+		auto &second = trailing.addComponent<PhysicsComponent3D>();
+		first.setVelocity({10, 0, 0});
+		second.setVelocity({10, 0, 0});
+		engine.addEntity(&lead);
+		engine.addEntity(&trailing);
+		engine.addEntity(&wall);
+		step(engine);
+		EXPECT_NEAR(lead.transform().position().x, 4, 1e-4);
+		EXPECT_NEAR(trailing.transform().position().x, 3, 1e-4);
+		EXPECT_EQ(first.velocity(), Vector3{});
+		EXPECT_EQ(second.velocity(), Vector3{});
+		EXPECT_GE(system.statistics().casts, 2u);
+		EXPECT_EQ(system.statistics().penetrationPairs, 0u);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, AngularSweepStopsAtAnalyticContact)
 	{
 		EngineHeadless engine;
