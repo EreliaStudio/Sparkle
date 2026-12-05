@@ -209,7 +209,7 @@ namespace
 #ifdef SPARKLE_ENABLE_JOLT_COMPARISON
 		// The rendered collision mesh uses the original triangles. For tunnels
 		// omit only occluding visual faces; the collider always binds the full mesh.
-		static Mesh3D surfaceVisual(const Geometry::Mesh &geometry, bool cutaway, bool showRoof, bool reverse)
+		static Mesh3D surfaceVisual(const Geometry::Mesh &geometry, bool cutaway, bool showRoof)
 		{
 			Mesh3D::Builder visual;
 			const auto vertices = geometry.vertices();
@@ -218,7 +218,7 @@ namespace
 			{
 				const auto a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
 				const auto center = (a + b + c) / 3.f;
-				if (cutaway && center.y > 1.f && ((reverse ? center.z < 3.f : center.z > 5.f) || (!showRoof && center.y >= 3.f)))
+				if (cutaway && center.y > 1.f && (center.z > 5.f || (!showRoof && center.y >= 3.f)))
 				{
 					continue;
 				}
@@ -242,9 +242,9 @@ namespace
 			std::optional<double> expected, bool reference, bool cutaway, bool showRoof, bool reverse)
 		{
 			const Vector3 offset = cutaway ? Vector3{-4, -1, -4} : Vector3{};
-			auto &obstacle = add(offset, surfaceVisual(terrain, cutaway, showRoof, reverse));
+			auto &obstacle = add(offset, surfaceVisual(terrain, cutaway, showRoof));
 			obstacle.addComponent<MeshCollider>().bind(terrain);
-			auto &player = add(start + offset, surfaceVisual(probe, false, false, false));
+			auto &player = add(start + offset, surfaceVisual(probe, false, false));
 			auto &collider = player.addComponent<MeshCollider>();
 			collider.bind(probe);
 			std::optional<double> fraction;
@@ -281,7 +281,7 @@ namespace
 			}
 			if (cutaway)
 			{
-				const Vector3 eye = reverse ? Vector3{9, 6, -12} : Vector3{-9, showRoof ? 2.f : 8.f, 12};
+				const Vector3 eye = reverse ? Vector3{9, 6, 12} : Vector3{-9, showRoof ? 2.f : 8.f, 12};
 				voxelCamera(eye);
 			}
 			else
