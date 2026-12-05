@@ -53,7 +53,11 @@ Attached entities are not physical movement obstacles, including for external ch
 
 ### G10.1 — Equipment contact reactions without physical response
 
-Equipped weapons and other attached objects must support a trigger-like reaction when their designated contact zone meets an eligible other object. Preserve independent Collider ownership and current attachment pose (G9.11), and physical movement exclusion (G9.14). Reporting contact does not stop either participant, move the host, or modify animation automatically. Ordinary detailed interaction queries remain on demand; explicitly enabled contact monitoring is a distinct behavior to specify. Whether it uses the optional interaction representation, the physics mesh fallback or another explicitly configured zone, whether it detects discrete or swept contact, and its filtering and event lifecycle remain undecided. The surface-only contract G1 does not by itself provide volume containment. No automatic global pair scan is required.
+Equipped weapons and other attached objects must support a trigger-like reaction when their designated contact zone meets an eligible other object. Preserve independent Collider ownership and current attachment pose (G9.11), and physical movement exclusion (G9.14). Reporting contact does not stop either participant, move the host, or modify animation automatically. Ordinary detailed interaction queries remain on demand; explicitly enabled contact monitoring uses Collider-owned Channel subscriptions (G10.1.1). Whether it uses the optional interaction representation, the physics mesh fallback or another explicitly configured zone, whether it detects discrete or swept contact, and its filtering and event lifecycle remain undecided. The surface-only contract G1 does not by itself provide volume containment. No automatic global pair scan is required.
+
+### G10.1.1 — Equipment contact channels (approved 2026-12-05)
+
+Use Collider-owned `Collision::Channel` subscriptions for equipment contact reactions instead of a separate Trigger component. Only active subscriptions require autonomous monitoring on behalf of their owning Collider; an unsubscribed entity may still be a target. Preserve independent attached-entity identity and physical exclusion. The previous ContractProvider subscription API is a reference; channel types, element selection, source/target geometry, filtering, event lifecycle and continuous versus discrete detection remain to be specified. Monitoring does not change host or target movement or animation.
 
 ## Voxel chunks
 

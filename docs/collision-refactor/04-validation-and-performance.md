@@ -48,6 +48,10 @@ Test external movers passing through attached equipment while remaining subject 
 
 Validate individual Collider physical filters against candidate entities' layers and tags, including asymmetric configurations and runtime changes once the pair acceptance/default semantics are approved. Preserve attachment exclusions and independent explicit-query filters. Measure filtering overhead, broad-phase pruning and avoided narrow-phase work. For G10.1, add equipment contact reaction cases for explicitly enabled detection during an attack, including attached pose updates, external target identity, and no physical blocking, pushing or host/animation correction. Test disabled monitoring with no autonomous detailed interaction pair scans. Additional enter/stay/exit, geometry selection, continuous motion and callback cases depend on the trigger/contact contract to be reviewed. Separate contact-monitoring cost from ordinary physical resolution and on-demand queries; no performance gain is assumed.
 
+### G10.1.1 — Collision channel validation
+
+Test subscription activation and release of the final contract, multiple subscribers, unsubscribed targets, attached equipment subscriptions and absence of physical response. Instrument idle scenes to confirm no autonomous detailed contact testing on behalf of unsubscribed colliders; distinguish necessary spatial maintenance, tests requested by other subscribed colliders, explicit queries and physical resolution. Benchmark sparse versus dense subscription workloads, monitoring cost, avoided narrow-phase work and lifecycle overhead. The old Channel API is a conceptual reference only. Additional channel-specific event, filter, continuous-detection and callback lifetime cases depend on the upcoming contract.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
