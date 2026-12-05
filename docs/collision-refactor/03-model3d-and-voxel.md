@@ -24,7 +24,7 @@ Open decisions: Can animation be blocked, or only report its collisions? Does a 
 
 ## Voxel chunks
 
-A chunk collision mesh can be generated from the same geometry used for depth/shadows when semantically appropriate; rendering transparency, decorative noncollidable geometry and gameplay collision may require different selection. Preserve exact boundary and winding, holes and overhangs; merged coplanar triangles must not change coverage. A chunk is often a static surface during a query, but chunks are streamed, regenerated, edited and removed. Adjacent chunk faces may be culled or temporarily present; define missing-neighbor policy and publication consistency. Do not require each chunk surface to form a closed solid. Support chunks with no occupied cells and with disconnected islands. No separate ChunkCollider algorithm is mandated.
+A chunk collision mesh can be generated from the same geometry used for depth/shadows when semantically appropriate; rendering transparency, decorative noncollidable geometry and gameplay collision may require different selection. Preserve exact boundary and winding, holes and overhangs; merged coplanar triangles must not change coverage. A chunk is often a static surface during a query, but chunks are streamed, regenerated, edited and removed. Adjacent chunk faces may be culled or temporarily present; define missing-neighbor policy and publication consistency. Under approved G1, each chunk is a set of oriented surfaces and need not be watertight. No solid containment inference is performed. Support chunks with no occupied cells and with disconnected islands. No separate ChunkCollider algorithm is mandated.
 
 | ID | Priority | Scenario | Expected behavior |
 |---|---|---|---|

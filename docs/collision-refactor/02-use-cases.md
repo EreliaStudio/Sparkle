@@ -10,7 +10,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | D04 | P0 | Coplanar overlap; shared edge; shared vertex; separated by small gap | Each classified according to approved tolerance; winding reversal tested |
 | D05 | P0 | Concave U-shaped mesh around a post; two disconnected target surfaces | Cavity clear; bridge contact only when actually reached |
 | D06 | P0 | Tunnel, hollow room, arch and overhang | Interior free space stays traversable |
-| D07 | P1 | Closed mesh entirely inside another, nested cavity and shell | Surface query misses if no surfaces intersect; solid overlap only per declared contract |
+| D07 | P0 | Closed mesh entirely inside another, nested cavity and shell | Approved G1: miss whenever no surfaces touch or intersect; no solid containment test |
 | D08 | P1 | Open wall approached from both directions | Follows approved sidedness; no accidental orientation dependence |
 | D09 | P1 | Duplicate/reversed triangles, nonmanifold seam, zero-area triangle | Deterministic acceptance/rejection; no crashes or NaNs |
 | D10 | P1 | Tiny gaps, grazing, nearly parallel triangles, very long skinny triangle, far origin | No false miss beyond approved error, no scale-dependent surprise |
@@ -34,7 +34,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | M03 | P0 | Two bodies approach head-on at high speed | Relative motion checked; no interpenetration due to independent old poses |
 | M04 | P0 | Two moving bodies collide diagonally | Preserve nonblocking component for both |
 | M05 | P1 | Simultaneous wall/floor corner, three-body contact chain | Stable deterministic response; no iteration-order artifact |
-| M06 | P1 | Initial intersecting surface or spawned inside declared solid | Defined detection and recovery/failure policy; no imaginary depth |
+| M06 | P1 | Initially crossing surfaces; spawn fully inside a closed mesh without contact | Detect crossing and define recovery/failure policy; fully contained with no contact is a miss (G1); no imaginary depth |
 | M07 | P1 | Immovable obstacle, impossible escape between walls | No movement of static object; explicit unresolved state |
 | M08 | P1 | Slopes, steps, convex and concave corners | Define slide and character stepping separately; don't silently add stair-climb |
 | M09 | P1 | Two bodies rotating, one moving and one rotating; angular/linear contact | Both trajectories considered, no endpoint-only misses |

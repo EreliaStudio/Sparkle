@@ -8,6 +8,10 @@ A collision and spatial-interaction system designed primarily for oriented trian
 
 The preferred direction is one geometric representation for ordinary collider queries. Box, sphere, capsule and other convenience shapes may become mesh generators; their approximation and performance trade-offs must be approved. No algorithm, BVH layout, SIMD width, numerical epsilon, class hierarchy, public API or solver is selected in this requirements phase.
 
+## Validated decisions
+
+- **G1 — Surface-only geometry (initial version): approved 2026-12-05.** Colliders represent oriented triangle surfaces, with no solid containment classification. Continuous collision detection and blocking/sliding are still required. A completely contained mesh with no surface contact is not a collision; deep overlap recovery is limited to information available from the surfaces. A separate volume query may be considered later, without changing this initial contract. Sidedness (G2) remains open.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.
