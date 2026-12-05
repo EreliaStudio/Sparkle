@@ -75,6 +75,13 @@ jobs:
       - name: Render synchronized animations
         if: success() || failure()
         run: ctest --test-dir build/jolt -R 'Graphics\.JoltComparisonGoldenTest\.' --verbose --output-on-failure --no-tests=error --parallel 1 --timeout 1200
+      - name: Upload voxel mesh candidate GIFs separately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxel-mesh-golden-candidates
+          path: build/jolt/tests/Graphics/results/rendering/jolt-comparison/voxel-mesh
+          if-no-files-found: warn
       - name: Upload comparison report and animations
         if: always()
         uses: actions/upload-artifact@v4
