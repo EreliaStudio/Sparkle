@@ -104,7 +104,7 @@ namespace spk
 		return {hit.other.colliderId, hit.self.elementId, hit.self.geometryIndex, hit.other.elementId, hit.other.geometryIndex};
 	}
 
-	void Collider::_replaceContacts(ContactCandidates next)
+	void Collider::_replaceContacts(ContactCandidates &&next)
 	{
 		const auto reversed = [&](const Contact &contact) {
 			auto hit = contact.hit;
@@ -113,7 +113,12 @@ namespace spk
 			{
 				*hit.normal = -*hit.normal;
 			}
-			return Contact{std::move(hit), _contactLifetime, contact.classification};
+			auto hint = contact.meshHint;
+			if (hint)
+			{
+				std::swap(hint->first, hint->second);
+			}
+			return Contact{std::move(hit), _contactLifetime, contact.classification, hint};
 		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
@@ -223,14 +228,13 @@ namespace spk
 			return;
 		}
 
-		ContactCandidates next;
-		next.reserve(_contacts.size());
 		// Scratch is local to the thread and borrowed only during the query.
 		// A custom collider that reenters collection receives private storage.
 		struct Scratch
 		{
 			std::vector<ContactShape> ownShapes;
 			std::vector<ContactShape> otherShapes;
+			ContactCandidates next;
 			bool busy = false;
 		};
 		static thread_local Scratch shared;
@@ -248,11 +252,14 @@ namespace spk
 			{
 				scratch.ownShapes.clear();
 				scratch.otherShapes.clear();
+				scratch.next.clear();
 				scratch.busy = false;
 			}
 		};
 		{
 			const Lease lease(scratch);
+			auto &next = scratch.next;
+			next.reserve(_contacts.size());
 			auto &ownShapes = scratch.ownShapes;
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
@@ -277,8 +284,18 @@ namespace spk
 							continue;
 						}
 						Contact contact{{a.participant, b.participant}, other._contactLifetime};
+						const auto key = _contactKey(contact.hit);
+						const bool meshPair = a.shape && b.shape && std::holds_alternative<Geometry::Mesh>(*a.shape) && std::holds_alternative<Geometry::Mesh>(*b.shape);
+						if (meshPair)
+						{
+							const auto old = _contacts.find(key);
+							if (old != _contacts.end())
+							{
+								contact.meshHint = old->second.meshHint;
+							}
+						}
 						const auto analytic = a.shape && b.shape ? ShapeCasting::tryInitialSphereContact(*a.shape, a.transform, *b.shape, b.transform) : std::nullopt;
-						if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds)))
+						if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, meshPair ? &contact.meshHint : nullptr)))
 						{
 							if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
 							{
@@ -302,13 +319,13 @@ namespace spk
 								}
 							}
 						}
-						next.emplace_back(_contactKey(contact.hit), std::move(contact));
+						next.emplace_back(key, std::move(contact));
 					}
 				}
 				return true;
 			});
+			_replaceContacts(std::move(next));
 		}
-		_replaceContacts(std::move(next));
 	}
 
 	void Collider::_watchActivation()
