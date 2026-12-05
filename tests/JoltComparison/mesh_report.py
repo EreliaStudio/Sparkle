@@ -21,7 +21,7 @@ report = [
     "# Sparkle mesh vs Jolt convex hull on the same runner", "",
     "Jolt 5.3.0, single thread, full simulation updates, same input vertices and voxel terrain.",
     "Sharp convex hull (zero convex radius); contact and solver semantics are different.",
-    "Times are median milliseconds. Error columns are maximum absolute wall penetration and tangential position error.",
+    "Times are median milliseconds. Error columns are maximum positive wall penetration and tangential position error.",
     "The 1.5x goal is a timing target, not proof of equivalent collision response.", "",
     "| Triangles | Motion | Objects | Sparkle ms | Jolt ms | Ratio | Sparkle overlap | Jolt overlap | Sparkle lateral error | Jolt lateral error |",
     "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
