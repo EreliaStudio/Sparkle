@@ -83,9 +83,9 @@ jobs:
               ratio = old / new if new > 0 else float("inf")
               lines.append(f"| {key[0]} | {key[1]} | {old:.5f} | {new:.5f} | {ratio:.2f}x |")
           missing = base.keys() ^ candidate.keys()
-          lines += ["", f"Matched rows: {len(base.keys() & candidate.keys())}/32. Unmatched: {sorted(missing)}."]
+          lines += ["", f"Matched rows: {len(base.keys() & candidate.keys())}/35. Unmatched: {sorted(missing)}."]
           Path("mesh-report/comparison.md").write_text("\n".join(lines) + "\n")
-          if missing or len(base.keys() & candidate.keys()) != 32:
+          if missing or len(base.keys() & candidate.keys()) != 35:
               raise SystemExit("Incomplete benchmark comparison")
           PY
             cat mesh-report/comparison.md >> "$GITHUB_STEP_SUMMARY"
