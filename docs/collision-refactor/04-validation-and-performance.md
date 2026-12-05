@@ -92,6 +92,10 @@ Preserve 128-bit category capacity in acceptance tests, including high bits abov
 
 Test omitted predicates against explicit always-true and always-false predicates in raycasts, interaction shape casts and active channel subscriptions, including entities with empty memberships. Verify independent geometric and ownership exclusions, absent-subscription monitoring behavior and the contrasting empty physical target-layer default. Measure whether the no-predicate path avoids unnecessary callable invocation. No performance gain is presumed.
 
+### G10.9 — Predicate ownership validation
+
+Test Collider-owned physical predicates, independent per-request raycast predicates, and multiple subscribers sharing channel selection. Preserve no-subscription monitoring exclusion and attachment rules. Finalize tests for channel/physical filter sharing and physical predicate arguments after confirmation. Benchmark arbitrary callable physical filtering as well as simple layer-intersection cases; do not assume aggregate-mask pruning is sound for an arbitrary predicate or that an existing mask fast path is available automatically. Preserve prior default semantics unless revised. No measured performance improvement is assumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
