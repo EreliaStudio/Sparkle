@@ -52,6 +52,10 @@ Validate individual Collider physical filters against candidate entities' layers
 
 Test subscription activation and release of the final contract, multiple subscribers, unsubscribed targets, attached equipment subscriptions and absence of physical response. Instrument idle scenes to confirm no autonomous detailed contact testing on behalf of unsubscribed colliders; distinguish necessary spatial maintenance, tests requested by other subscribed colliders, explicit queries and physical resolution. Benchmark sparse versus dense subscription workloads, monitoring cost, avoided narrow-phase work and lifecycle overhead. The old Channel API is a conceptual reference only. Additional channel-specific event, filter, continuous-detection and callback lifetime cases depend on the upcoming contract.
 
+### G10.2 — Directional filter investigation (not yet a final acceptance contract)
+
+Exercise multi-layer memberships, unilateral acceptance in both directions, neither/both accepting, stationary versus moving participants, simultaneous relative motion and initial crossing. Establish the intended per-participant response and limits of nonpenetration before promoting expectations to acceptance gates. Verify attachment exclusions and independent channel/query filters. Compare directed candidate filtering costs with reciprocal filtering only as an investigation; no performance gain or final asymmetric solver is assumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |

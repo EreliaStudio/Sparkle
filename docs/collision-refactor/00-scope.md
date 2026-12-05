@@ -47,6 +47,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 **G10.1.1 — Approved 2026-12-05:** retain `Collision::Channel` integrated into Collider, rather than introduce a separate Trigger component. Reuse the subscription/contract concept from the previous collision API, not its implementation. Detailed contact monitoring is opt-in through active subscriptions, including for attached equipment, and does not participate in physical movement resolution. G9.8 remains the default in the absence of subscriptions. Exact channel types, geometry selection, filter semantics, event lifecycle, continuous detection and dispatch remain to be reviewed.
 
+**G10.2 — Provisional preference 2026-12-05 (option C):** an object has its own list of layer memberships; physical acceptance may be directional, evaluated from the moving object's individual Collider filter against the other entity's memberships. The reverse filter need not agree. The maintainer expressed uncertainty; do not treat asymmetric response or penetration guarantees as finalized. Membership, query filter and physical response are distinct concepts. Confirm the layer/filter API, defaults and simultaneous-motion response before implementation.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies using their movement geometry, articulated contact queries, voxel streaming.
