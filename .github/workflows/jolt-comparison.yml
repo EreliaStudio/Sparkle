@@ -52,6 +52,9 @@ jobs:
       - name: Benchmark all three backends on the same runner
         run: |
           New-Item -ItemType Directory -Force build/jolt/report | Out-Null
+          @("Commit: $(git rev-parse HEAD)", "Runner: $env:RUNNER_OS $env:RUNNER_ARCH") | Set-Content build/jolt/report/environment.txt
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Out-File -Append build/jolt/report/environment.txt
+          clang-cl --version | Out-File -Append build/jolt/report/environment.txt
           ctest --test-dir build/jolt -R 'Core\.(PhysicsMotionBenchmark\.(CapsulesInVoxelChunks|CapsulesInNativeChunkColliderBaseline|ObliqueCapsulesInVoxelChunks|ObliqueCapsulesInNativeChunkColliderBaseline)|JoltComparisonBenchmark\..*)$' --verbose --output-on-failure --no-tests=error --parallel 1 2>&1 | Tee-Object -FilePath build/jolt/report/benchmark.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Summarize measurements
@@ -61,6 +64,9 @@ jobs:
             python tests/JoltComparison/report.py build/jolt/report/benchmark.log build/jolt/report
             if (Test-Path build/jolt/report/comparison.md) {
               Get-Content build/jolt/report/comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+            if (Test-Path build/jolt/report/surface-comparison.md) {
+              Get-Content build/jolt/report/surface-comparison.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             }
           }
       - name: Install software OpenGL
