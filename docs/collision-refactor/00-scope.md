@@ -17,6 +17,8 @@ The initial version uses exactly one collision geometry representation: oriented
 
 - **G3 — Mesh-only collision representation: approved 2026-12-05.** No specialized primitive colliders or analytic primitive collision paths in the initial version. All queries operate on the same triangle mesh contract. Any future specialized paths require a separate reviewed decision.
 
+- **G4 — Fixed physical penetration tolerance: approved 2026-12-05.** The initial physical response may leave a small residual penetration; the proposed fixed value is 0.02 world units (U), to be confirmed through validation. This is not a geometric intersection epsilon or an allowance for tunneling.
+
 ## Proposed scope
 
 - First-class: mesh registration, broad-phase candidates, discrete contact, nearest/all/any raycast, picking, closest linear shape cast, angular and combined continuous motion, contact lifecycle, movement of two or more bodies and articulated elements, voxel streaming.

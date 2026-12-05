@@ -33,7 +33,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | A03 | P1 | Translation + rotation where neither alone hits | Detect combined-motion impact |
 | A04 | P1 | Thin rapidly rotating blade, near-tangent sweep | No unsafe miss; bounded conservative error or unresolved |
 | M01 | P0 | Intended movement into wall, then diagonal movement | Stop inward component, preserve allowed tangential movement |
-| M02 | P0 | Floor glide, fall onto floor, wall slide, ceiling stop | Stable resting contact without sticky triangle seams |
+| M02 | P0 | Floor glide, fall onto floor, wall slide, ceiling stop | Stable resting contact without sticky triangle seams; locally measurable residual penetration at resolved blocking contacts within fixed G4 tolerance (working value 0.02 U) |
 | M03 | P0 | Two bodies approach head-on at high speed | Relative motion checked; no interpenetration due to independent old poses |
 | M04 | P0 | Two moving bodies collide diagonally | Preserve nonblocking component for both |
 | M05 | P1 | Simultaneous wall/floor corner, three-body contact chain | Stable deterministic response; no iteration-order artifact |
@@ -41,6 +41,7 @@ Priority P0 = core correctness; P1 = required extended behavior to design for; P
 | M07 | P1 | Immovable obstacle, impossible escape between walls | No movement of static object; explicit unresolved state |
 | M08 | P1 | Slopes, steps, convex and concave corners | Define slide and character stepping separately; don't silently add stair-climb |
 | M09 | P1 | Two bodies rotating, one moving and one rotating; angular/linear contact | Both trajectories considered, no endpoint-only misses |
+| M10 | P0 | Persistent blocking contacts, thin wall below tolerance, small object, repeated inward movement | Residual local penetration bounded by G4 where resolvable; no accumulating drift or tunneling; geometry queries unaffected by physical tolerance |
 | E01 | P0 | Add/remove/disable/re-enable collider; change mesh and transform | Queries reflect committed state; no stale bounds/contact |
 | E02 | P0 | Entity parents move; hierarchy detach; two engine contexts | Correct global transforms, isolated worlds and safe lifetime |
 | E03 | P1 | Layer/tag filter change during persistent contact; callback moves entity | Predictable ordering/reentrancy, no stale references |
