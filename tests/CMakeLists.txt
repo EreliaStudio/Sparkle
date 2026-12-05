@@ -33,13 +33,16 @@ if(SPARKLE_BUILD_JOLT_COMPARISON)
     )
     FetchContent_MakeAvailable(jolt)
 
-    add_executable(SparkleJoltComparison JoltComparison/jolt_capsule_benchmark.cpp)
+    add_executable(SparkleJoltComparison
+        JoltComparison/jolt_capsule_benchmark.cpp
+        JoltComparison/jolt_voxel_mesh_benchmark.cpp
+    )
     target_compile_features(SparkleJoltComparison PRIVATE cxx_std_23)
     target_compile_definitions(SparkleJoltComparison PRIVATE
         SPARKLE_VOXEL_SHAPES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Core/resources/voxel/shapes")
     target_link_libraries(SparkleJoltComparison PRIVATE sparkle::core Jolt GTest::gtest_main)
     sparkle_discover_category(SparkleJoltComparison Core "JoltComparisonBenchmark.*"
-        "Core;Benchmark;JoltComparison" RUN_SERIAL TRUE TIMEOUT 300)
+        "Core;Benchmark;JoltComparison" RUN_SERIAL TRUE TIMEOUT 600)
     if(SPARKLE_BUILD_GRAPHICS)
         target_link_libraries(SparkleGraphicsTestSuite PRIVATE Jolt)
         target_compile_definitions(SparkleGraphicsTestSuite PRIVATE SPARKLE_ENABLE_JOLT_COMPARISON)
