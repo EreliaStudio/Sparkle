@@ -1,5 +1,7 @@
 # Geometry and query contract (draft)
 
+> **G12.1 — Approved (option A):** public Collider membership manipulation is name-based only (`addGroup(name)`, `removeGroup(name)`, `hasGroup(name)`; illustrative signatures). No mask-based membership mutation overloads. `Collider::Group` remains the CategoryMask alias and the common predicate still receives three masks. Registry ownership, name registration/lookup, unknown-name behavior and exact signatures remain open. No production implementation authorized.
+
 > **G11.5 — Approved naming (2026-12-06):** the independent Collider classification dimension is **Groups**. `spk::Collider::Group` is an alias of `spk::CategoryMask` (`std::bitset<128>`), representing a mask of zero or more memberships, not a single ID. Groups have an independent name registry, with no reserved names or implicit inheritance/union with Entity layers or tags. The common predicate receives owner layers, owner tags and candidate Collider Groups separately. Registry and membership APIs, storage and Physics source selection remain open. No implementation authorized.
 
 > **G11.4 category override:** Collider categories are independent from Entity layers and tags. The common predicate receives three separate masks. All earlier effective-layer-union and two-argument predicate descriptions are superseded; G11.3's generic Collider remains approved. Group naming is approved by G11.5; Physics source selection remains open.
