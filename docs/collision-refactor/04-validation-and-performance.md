@@ -1,5 +1,7 @@
 # Validation and performance requirements (draft)
 
+> **Current architecture override (G11.3):** the generic single-geometry Collider, multiple Colliders per Entity and predicate-driven consumers supersede all earlier fixed physics/interaction role, dual-mesh, two-entry limit and Collider-owned physics predicate descriptions. Earlier statements are retained as decision history where incompatible. Geometry, CCD, layers/tags union, channels and other compatible requirements remain in force.
+
 ## Correctness gate
 
 G3 approves one mesh-only collision pipeline. Test generated primitive meshes against identical manually supplied meshes; benchmark different tessellation levels and measure geometric approximation separately from collision algorithm error. Do not compare an approximate mesh against an ideal analytic primitive as if their geometry were identical.
@@ -111,6 +113,10 @@ Test all four combinations of geometry presence, explicit reuse of identical mes
 ### G11.2 — Effective layer validation
 
 Test union with empty/nonempty masks, duplicate memberships, high bits, owner and local edits, removal of a local bit also present on the owner, and owner changes. Verify cached index masks and query results against direct effective-mask evaluation, independent of arbitrary predicates. Preserve EngineView and shadow-map filtering on Entity layers; Collider-local changes must not affect those consumers. If multiple Colliders per entity are approved, verify sibling isolation and owner-change fan-out. Measure category update cost and storage; no performance gain is presumed.
+
+### G11.3 — Generic Collider validation
+
+Validate arbitrary numbers of same-type Colliders per Entity, distinct geometry and independent identity, local and owner layer updates, empty geometry lifecycle, and a single Collider used by multiple consumers. Test user-defined layers (no reserved role semantics), source/reference selection once approved, predicate-driven candidate selection, channels without physical side effects, and correct attached-equipment exclusion. Preserve aggregate articulated bounds and cache correctness. Measure memory, index registration/refit, query traversal, category edit fan-out and contact monitoring across multiple Colliders per Entity. Geometry asset sharing must not conflate distinct Collider identities. Replace former fixed dual-role/fallback acceptance tests with generic composition cases G61–G63; source selection, same-owner policy and physical response remain open. No performance gain or implementation is asserted.
 
 ## Benchmark families
 
