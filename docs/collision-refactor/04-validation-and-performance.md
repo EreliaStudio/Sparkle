@@ -108,6 +108,10 @@ Validate physical and interaction predicates using both full layer and tag masks
 
 Test all four combinations of geometry presence, explicit reuse of identical mesh/pose, distinct pose/mesh entries, transitions on assignment/removal, empty geometry, teardown and domain isolation. A physics-only collider is not an interaction target; an interaction-only collider does not block movement. Neither geometry means no spatial entry. Predicates and subscription contracts can exist before geometry; exact transition events remain to be specified. Test animated and attached equipment, chunks assigned to both domains, aggregate bounds and sharing without duplicate results. Benchmark entry count, memory, registration/refit and traversal costs; no speedup is assumed. The surface-only baseline does not yet define volume occupancy.
 
+### G11.2 — Effective layer validation
+
+Test union with empty/nonempty masks, duplicate memberships, high bits, owner and local edits, removal of a local bit also present on the owner, and owner changes. Verify cached index masks and query results against direct effective-mask evaluation, independent of arbitrary predicates. Preserve EngineView and shadow-map filtering on Entity layers; Collider-local changes must not affect those consumers. If multiple Colliders per entity are approved, verify sibling isolation and owner-change fan-out. Measure category update cost and storage; no performance gain is presumed.
+
 ## Benchmark families
 
 | Family | Suggested workload | Report |
