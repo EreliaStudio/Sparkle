@@ -1,8 +1,10 @@
 # Validation and performance requirements (draft)
 
-> **G11.4 category override:** Collider categories are independent from Entity layers and tags. The common predicate receives three separate masks. All earlier effective-layer-union and two-argument predicate descriptions are superseded; G11.3's generic Collider remains approved. Naming and Physics source selection are still open.
+> **G11.5 — Approved naming (2026-12-06):** the independent Collider classification dimension is **Groups**. `spk::Collider::Group` is an alias of `spk::CategoryMask` (`std::bitset<128>`), representing a mask of zero or more memberships, not a single ID. Groups have an independent name registry, with no reserved names or implicit inheritance/union with Entity layers or tags. The common predicate receives owner layers, owner tags and candidate Collider Groups separately. Registry and membership APIs, storage and Physics source selection remain open. No implementation authorized.
 
-> **Current architecture override (G11.3):** the generic single-geometry Collider, multiple Colliders per Entity and predicate-driven consumers supersede all earlier fixed physics/interaction role, dual-mesh, two-entry limit and Collider-owned physics predicate descriptions. Earlier statements are retained as decision history where incompatible. Geometry, CCD, layers/tags union, channels and other compatible requirements remain in force.
+> **G11.4 category override:** Collider categories are independent from Entity layers and tags. The common predicate receives three separate masks. All earlier effective-layer-union and two-argument predicate descriptions are superseded; G11.3's generic Collider remains approved. Group naming is approved by G11.5; Physics source selection remains open.
+
+> **Current architecture override (G11.3):** the generic single-geometry Collider, multiple Colliders per Entity and predicate-driven consumers supersede all earlier fixed physics/interaction role, dual-mesh, two-entry limit and Collider-owned physics predicate descriptions. Earlier statements are retained as decision history where incompatible. Geometry, CCD, independent category masks, channels and other compatible requirements remain in force.
 
 ## Correctness gate
 
