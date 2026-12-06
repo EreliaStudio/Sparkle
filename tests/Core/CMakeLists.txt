@@ -47,22 +47,7 @@ string(JOIN ":" memorySuites
 )
 string(JOIN ":" lifecycleCases
     "NetworkConcurrencyTest.ClientDestructor*"
-    "ColliderTest.OwnerDestroyedBeforeExternalCollider"
-    "ColliderTest.EngineAndOwnerDestructionDetachSurvivingCollider"
-    "ColliderTest.ExternalColliderDestructionAndStandaloneIndexTransfer"
-    "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
-    "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
-    "ColliderTest.ReciprocalContactsFollowLifecycleAndFilters"
-    "ColliderTest.CollisionTransitionsAreDistinctFromAABBTransitions"
-    "ColliderTest.CallbackMovementQueuesReciprocalExitWithoutRecursion"
-    "ColliderTest.AncestorDeactivationAndDestructionRemoveContacts"
-    "Model3DColliderTest.*"
-    "RaycastIntegrationTest.*"
-    "ShapeCastIntegrationTest.*"
-    "AngularShapeCastIntegrationTest.*"
     "EngineServicesTest.*"
-    "DiscreteContactRegressionTest.*"
-    "PenetrationIntegrationTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
@@ -84,7 +69,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:PrimitiveColliderBenchmark.*:RaycastBenchmark.*:ShapeCastBenchmark.*:AngularShapeCastBenchmark.*:PhysicsMotionBenchmark.*:MeshPairBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")
@@ -100,9 +85,7 @@ sparkle_discover_category(SparkleCoreTestSuite Core
 sparkle_discover_category(SparkleCoreTestSuite Core
     "${voxelPerformance}" "Core;Performance;Benchmark;Randomized" RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
-    "RaycastBenchmark.SparsePerformanceRegression" "Core;Performance;Benchmark" RUN_SERIAL TRUE)
-sparkle_discover_category(SparkleCoreTestSuite Core
-    "${benchmarkSuites}-${voxelPerformance}:RaycastBenchmark.SparsePerformanceRegression" "Core;Benchmark" RUN_SERIAL TRUE)
+    "${benchmarkSuites}-${voxelPerformance}" "Core;Benchmark" RUN_SERIAL TRUE)
 sparkle_discover_category(SparkleCoreTestSuite Core
     "*-${stressSuites}:${memorySuites}:${lifecycleCases}:${benchmarkSuites}:${routineSuites}:${routineStressSuites}" "Core;Fast")
 
@@ -116,4 +99,4 @@ set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 # Existing CI explicitly builds SparkleCoreTestSuite.
 add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)
 sparkle_discover_category(SparkleBVHMemoryBenchmark Core
-    "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*:ShapeCastMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
+    "BVHMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)

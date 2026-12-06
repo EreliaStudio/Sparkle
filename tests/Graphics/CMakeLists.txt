@@ -123,15 +123,6 @@ string(JOIN ":" goldenSuites
     "*/Object3DGoldenTest.*"
     "EngineViewModel3DRoomGoldenTest.*"
     "EngineViewFirstImageTest.*"
-    "*/ColliderGoldenTest.*"
-    "ColliderArticulationGoldenTest.*"
-    "ColliderMeshGoldenTest.*"
-    "RaycastGoldenTest.*"
-    "ShapeCastGoldenTest.*"
-    "PhysicsMotionGoldenTest.*"
-    "ChunkColliderGoldenTest.*"
-    "ChunkColliderShapeCastGoldenTest.*"
-    "ChunkColliderRaycastGoldenTest.*"
 )
 
 string(JOIN ":" cpuPerformance

@@ -12,10 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "collision/collider.hpp"
 #include "engine/constants.hpp"
 #include "engine/entity.hpp"
-#include "engine/spatial_query_services.hpp"
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
@@ -35,15 +33,8 @@ namespace spk
 		using SystemCollection::registerSystem;
 		using SystemCollection::unregisterSystem;
 
-		friend class Collider;
-		friend class RaycastService;
-		friend class ShapeCastService;
 		friend Services services(const EngineHeadless *engine);
 
-		Geometry::BVH _collisionBVH;
-		ColliderQueryService _colliderQueryService;
-		RaycastService _raycastService;
-		ShapeCastService _shapeCastService;
 		const Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
