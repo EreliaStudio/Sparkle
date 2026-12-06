@@ -1,5 +1,7 @@
 # Validation and performance requirements (draft)
 
+> **G11.4 category override:** Collider categories are independent from Entity layers and tags. The common predicate receives three separate masks. All earlier effective-layer-union and two-argument predicate descriptions are superseded; G11.3's generic Collider remains approved. Naming and Physics source selection are still open.
+
 > **Current architecture override (G11.3):** the generic single-geometry Collider, multiple Colliders per Entity and predicate-driven consumers supersede all earlier fixed physics/interaction role, dual-mesh, two-entry limit and Collider-owned physics predicate descriptions. Earlier statements are retained as decision history where incompatible. Geometry, CCD, layers/tags union, channels and other compatible requirements remain in force.
 
 ## Correctness gate
@@ -117,6 +119,10 @@ Test union with empty/nonempty masks, duplicate memberships, high bits, owner an
 ### G11.3 — Generic Collider validation
 
 Validate arbitrary numbers of same-type Colliders per Entity, distinct geometry and independent identity, local and owner layer updates, empty geometry lifecycle, and a single Collider used by multiple consumers. Test user-defined layers (no reserved role semantics), source/reference selection once approved, predicate-driven candidate selection, channels without physical side effects, and correct attached-equipment exclusion. Preserve aggregate articulated bounds and cache correctness. Measure memory, index registration/refit, query traversal, category edit fan-out and contact monitoring across multiple Colliders per Entity. Geometry asset sharing must not conflate distinct Collider identities. Replace former fixed dual-role/fallback acceptance tests with generic composition cases G61–G63; source selection, same-owner policy and physical response remain open. No performance gain or implementation is asserted.
+
+### G11.4 — Three independent mask dimensions
+
+Validate exact predicates receiving owner layers, owner tags and candidate Collider categories; same spelling across independent namespaces, empty masks, multiple memberships, high bits, owner edits and local edits, unchanged rendering/shadow filtering, sibling isolation and shared-owner update fan-out. Replace G11.2 union-specific tests with these contracts. Benchmark additional mask storage, category update costs, predicate evaluation and BVH traversal. No branch aggregation of the third dimension is required without evidence and conservative correctness; no performance gain is presumed. Final naming, registry API and Physics source selection remain open.
 
 ## Benchmark families
 
