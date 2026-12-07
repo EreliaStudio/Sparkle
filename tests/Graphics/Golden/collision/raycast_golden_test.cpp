@@ -5,16 +5,11 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
-#include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
@@ -98,18 +93,14 @@ namespace
 			}
 		}
 
-		template <typename TCollider>
 		spk::Entity3D &add(const spk::Vector3 &position, spk::Mesh3D mesh)
 		{
 			auto entity = std::make_unique<spk::Entity3D>("ray target");
 			entity->transform().place(position);
-			auto &collider = entity->addComponent<TCollider>();
-			if constexpr (std::is_same_v<TCollider, spk::MeshCollider>)
-			{
-				collider.bind(spk::Geometry::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
-					return vertex.position;
-				}));
-			}
+			auto &collider = entity->addComponent<spk::MeshCollider>();
+			collider.bind(spk::Geometry::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
+				return vertex.position;
+			}));
 			auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
 			renderer.bind(std::move(mesh));
 			renderer.setColor(Gray);
@@ -120,10 +111,10 @@ namespace
 
 		void addPrimitives()
 		{
-			add<spk::BoxCollider>({-2, 0, 0}, spk::Primitive3D::cubeMesh({}, 1));
-			add<spk::SphereCollider>({0, 0, 0}, spk::Primitive3D::sphereMesh({}, 0.5f));
-			add<spk::CapsuleCollider>({2, 0, 0}, spk::Primitive3D::capsuleMesh({}, 0.5f, 0.5f));
-			add<spk::BoxCollider>({0, 0, -2}, spk::Primitive3D::cubeMesh({}, 1));
+			add({-2, 0, 0}, spk::Primitive3D::cubeMesh({}, 1));
+			add({0, 0, 0}, spk::Primitive3D::sphereMesh({}, 0.5f));
+			add({2, 0, 0}, spk::Primitive3D::capsuleMesh({}, 0.5f, 0.5f));
+			add({0, 0, -2}, spk::Primitive3D::cubeMesh({}, 1));
 		}
 
 		void addMeshGap()
@@ -135,15 +126,15 @@ namespace
 				const spk::Vector3 normal{0, 0, 1};
 				builder.addShape({{x, 1, 0}, normal}, {{x, -1, 0}, normal}, {{x + width, -1, 0}, normal}, {{x + width, 1, 0}, normal});
 			}
-			add<spk::MeshCollider>({}, std::move(builder).build());
+			add({}, std::move(builder).build());
 		}
 
-		void addChunkOpening()
+		void addVoxelOpening()
 		{
 			const auto geometry = sparkle_test::shape_cast::voxelOpening();
 			auto entity = std::make_unique<spk::Entity3D>("voxel chunk");
 			entity->transform().place({-0.5f, -2, -0.5f});
-			auto &collider = entity->addComponent<spk::ChunkCollider>();
+			auto &collider = entity->addComponent<spk::MeshCollider>();
 			collider.bind(geometry.depthMesh());
 			spk::Mesh3D::Builder visual;
 			for (const auto &vertex : geometry.opaqueMesh().vertices())
@@ -372,11 +363,11 @@ TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
 	compare("OrthographicPicking", frames);
 }
 
-TEST(ChunkColliderRaycastGoldenTest, VoxelOpeningAndBackground)
+TEST(RaycastGoldenTest, VoxelOpeningAndBackground)
 {
 	Scene scene;
-	scene.addChunkOpening();
-	scene.add<spk::BoxCollider>({0, 0, -2}, spk::Primitive3D::cubeMesh({}, 1));
+	scene.addVoxelOpening();
+	scene.add({0, 0, -2}, spk::Primitive3D::cubeMesh({}, 1));
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < 32; ++frame)
 	{
