@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/mesh_collider.hpp"
@@ -8,6 +11,70 @@
 #include "engine/entity3d.hpp"
 #include "math/camera_3d.hpp"
 #include "system/services.hpp"
+
+namespace
+{
+	// Brute force Moller-Trumbore reference: no BVH and no production
+	// ray/triangle intersection. At shared vertices several face normals
+	// are valid, so accept any nearest incident face.
+	void checkFacetedRay(const spk::MeshCollider &collider, const spk::Matrix4x4 &matrix, const spk::Geometry::Ray &ray, double distance, const spk::Vector3 &normal)
+	{
+		using Point = spk::TVector3<double>;
+		const auto vertices = collider.mesh().vertices();
+		const auto indices = collider.mesh().indices();
+		const auto world = [&](std::size_t index) {
+			const auto &p = vertices[index];
+			const auto transformed = matrix * spk::Vector4{p.x, p.y, p.z, 1};
+			return Point{transformed.x, transformed.y, transformed.z};
+		};
+		const Point origin(ray.origin()), direction(ray.direction());
+		constexpr double Tolerance = 1e-6;
+		double nearest = std::numeric_limits<double>::infinity();
+		std::vector<Point> normals;
+		for (std::size_t i = 0; i < indices.size(); i += 3)
+		{
+			const auto a = world(indices[i]);
+			const auto e1 = world(indices[i + 1]) - a;
+			const auto e2 = world(indices[i + 2]) - a;
+			const auto p = direction.cross(e2);
+			const double determinant = e1.dot(p);
+			if (std::abs(determinant) < Tolerance)
+			{
+				continue;
+			}
+			const auto offset = origin - a;
+			const double u = offset.dot(p) / determinant;
+			const auto q = offset.cross(e1);
+			const double v = direction.dot(q) / determinant;
+			const double time = e2.dot(q) / determinant;
+			if (u < -Tolerance || v < -Tolerance || u + v > 1 + Tolerance || time < 0 || time > ray.length())
+			{
+				continue;
+			}
+			if (time < nearest - Tolerance)
+			{
+				normals.clear();
+			}
+			if (time <= nearest + Tolerance)
+			{
+				nearest = (std::min)(nearest, time);
+				auto n = e1.cross(e2);
+				const double length = n.length();
+				n = n / Point{length, length, length};
+				normals.push_back(n.dot(direction) > 0 ? -n : n);
+			}
+		}
+		ASSERT_FALSE(normals.empty());
+		EXPECT_NEAR(distance, nearest, Tolerance);
+		EXPECT_NEAR(normal.length(), 1, Tolerance);
+		bool matches = false;
+		for (const auto &n : normals)
+		{
+			matches = matches || (n - Point(normal)).length() <= Tolerance;
+		}
+		EXPECT_TRUE(matches);
+	}
+}
 
 TEST(RaycastGeometryTest, RayPointAndClosedDistanceRange)
 {
@@ -35,20 +102,21 @@ TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
 	sphere.bind(sparkle_test::collision::Sphere{{}, 1});
 	body.transform().rescale({-2, 1, 0.5f});
 	engine.addEntity(&body);
-	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
+	const spk::Geometry::Ray centralRay({-5, 0, 0}, {1, 0, 0}, 10);
+	const auto hit = spk::services(&engine)->raycast->cast(centralRay);
 	ASSERT_TRUE(hit);
-	EXPECT_DOUBLE_EQ(hit->distance, 3);
-	EXPECT_EQ(hit->normal, spk::Vector3(-1, 0, 0));
-	const auto tangent = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 1, 0}, {1, 0, 0}, 10));
+	EXPECT_NEAR(hit->distance, 3, 1e-6);
+	checkFacetedRay(sphere, body.transform().modelMatrix(), centralRay, hit->distance, hit->normal);
+	const spk::Geometry::Ray tangentRay({-5, 1, 0}, {1, 0, 0}, 10);
+	const auto tangent = spk::services(&engine)->raycast->cast(tangentRay);
 	ASSERT_TRUE(tangent);
-	EXPECT_NEAR(tangent->distance, 5, 1e-8);
-	EXPECT_EQ(tangent->normal, spk::Vector3(0, 1, 0));
+	EXPECT_NEAR(tangent->distance, 5, 1e-6);
+	checkFacetedRay(sphere, body.transform().modelMatrix(), tangentRay, tangent->distance, tangent->normal);
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({-5, 1.01f, 0}, {1, 0, 0}, 10)));
-	const auto oblique = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 0.6f, 0}, {1, 0, 0}, 10));
+	const spk::Geometry::Ray obliqueRay({-5, 0.6f, 0}, {1, 0, 0}, 10);
+	const auto oblique = spk::services(&engine)->raycast->cast(obliqueRay);
 	ASSERT_TRUE(oblique);
-	EXPECT_NEAR(oblique->distance, 3.4, 1e-6);
-	EXPECT_NEAR(oblique->normal.x, -0.4 / std::sqrt(0.52), 1e-6);
-	EXPECT_NEAR(oblique->normal.y, 0.6 / std::sqrt(0.52), 1e-6);
+	checkFacetedRay(sphere, body.transform().modelMatrix(), obliqueRay, oblique->distance, oblique->normal);
 }
 
 TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
@@ -58,18 +126,22 @@ TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 	auto &capsule = sparkle_test::collision::addMesh(body, sparkle_test::collision::Capsule{});
 	capsule.bind(sparkle_test::collision::Capsule{{}, 1, 2});
 	engine.addEntity(&body);
-	const auto side = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-4, 0, 0}, {1, 0, 0}, 10));
-	const auto cap = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({0, 5, 0}, {0, -1, 0}, 10));
-	const auto inside = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
+	const spk::Geometry::Ray sideRay({-4, 0, 0}, {1, 0, 0}, 10);
+	const spk::Geometry::Ray capRay({0, 5, 0}, {0, -1, 0}, 10);
+	const spk::Geometry::Ray insideRay({}, {0, 1, 0}, 10);
+	const auto side = spk::services(&engine)->raycast->cast(sideRay);
+	const auto cap = spk::services(&engine)->raycast->cast(capRay);
+	const auto inside = spk::services(&engine)->raycast->cast(insideRay);
 	ASSERT_TRUE(side);
 	ASSERT_TRUE(cap);
 	ASSERT_TRUE(inside);
-	EXPECT_DOUBLE_EQ(side->distance, 3);
-	EXPECT_DOUBLE_EQ(cap->distance, 2);
-	EXPECT_DOUBLE_EQ(inside->distance, 3);
-	EXPECT_EQ(side->normal, spk::Vector3(-1, 0, 0));
-	EXPECT_EQ(cap->normal, spk::Vector3(0, 1, 0));
-	EXPECT_EQ(inside->normal, spk::Vector3(0, 1, 0));
+	EXPECT_NEAR(side->distance, 3, 1e-6);
+	EXPECT_NEAR(cap->distance, 2, 1e-6);
+	EXPECT_NEAR(inside->distance, 3, 1e-6);
+	const auto matrix = body.transform().modelMatrix();
+	checkFacetedRay(capsule, matrix, sideRay, side->distance, side->normal);
+	checkFacetedRay(capsule, matrix, capRay, cap->distance, cap->normal);
+	checkFacetedRay(capsule, matrix, insideRay, inside->distance, inside->normal);
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({-4, 2.9f, 0.9f}, {1, 0, 0}, 10)));
 }
 
