@@ -42,3 +42,34 @@ TEST(PenetrationIntegrationTest, SeparatesCrossingSurfacesAndKeepsRestingContact
 	EXPECT_NEAR(first.transform().position().x, -0.125, 1e-6);
 	EXPECT_NEAR(second.transform().position().x, 0.875, 1e-6);
 }
+
+TEST(PenetrationIntegrationTest, RestingContactCanBecomeCrossingWithoutNewEntry)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D moving("moving"), fixed("fixed");
+	auto &a = moving.addComponent<spk::MeshCollider>();
+	auto &b = fixed.addComponent<spk::MeshCollider>();
+	const auto mesh = spk::Geometry::Primitives::cube({}, 1);
+	a.bind(mesh);
+	b.bind(mesh);
+	moving.addComponent<spk::PhysicsComponent3D>();
+	moving.transform().place({-1, 0, 0});
+	engine.addEntity(&moving);
+	engine.addEntity(&fixed);
+	auto &physics = engine.addSystem<spk::PhysicsSystem3D>();
+	spk::UpdateContext tick{std::chrono::milliseconds(16), std::chrono::milliseconds(16)};
+	ASSERT_EQ(a.contactCount(), 1u);
+	engine.updateState(tick);
+	EXPECT_EQ(physics.statistics().penetrationCorrections, 0u);
+	int entries = 0;
+	auto subscription = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+		++entries;
+	});
+	moving.transform().place({-0.75f, 0, 0});
+	ASSERT_EQ(a.contactCount(), 1u);
+	engine.updateState(tick);
+	EXPECT_NEAR(moving.transform().position().x, -1, 1e-6);
+	EXPECT_EQ(physics.statistics().penetrationCorrections, 1u);
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(entries, 0);
+}

@@ -604,6 +604,14 @@ namespace spk
 		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
 			++_statistics.iterations;
+			if (std::all_of(states.begin(), states.end(), [](const MotionState &state) {
+					return state.velocity == Point{} && state.angular == Point{};
+				}))
+			{
+				// All bodies are stationary: there is no remaining sweep or
+				// relative motion, including after a simultaneous stop.
+				break;
+			}
 			double earliest = 1;
 			contacts.clear();
 			auto consider = [&](std::size_t a, std::size_t b, const Collider::ContactShape &source, const Collider::ContactShape &target, const ShapeCasting::Motion &motion) {

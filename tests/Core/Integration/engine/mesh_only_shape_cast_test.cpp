@@ -131,3 +131,25 @@ TEST(MeshOnlyShapeCastTest, EarlierTriangleStillWinsAfterFirstConfirmedImpact)
 	EXPECT_NEAR(closest.hits.front().geometry.time, 0.3, 1e-9);
 	EXPECT_EQ(service->any(source, {10, 0, 0}), ShapeCastAnyResult::Hit);
 }
+
+TEST(MeshOnlyShapeCastTest, BoundsEntryIsNotAHitWithoutTriangleIntersection)
+{
+	Geometry::Mesh::Builder builder;
+	const auto addFace = [&](float x, float y) {
+		const auto a = builder.addVertex({x, y - 1, -1});
+		const auto b = builder.addVertex({x, y + 1, -1});
+		const auto c = builder.addVertex({x, y, 1});
+		builder.addTriangle(a, b, c);
+	};
+	addFace(2, 4);
+	addFace(6, 0);
+	const auto target = std::move(builder).build();
+	const auto source = triangle({0, -0.25f, -0.25f}, {0, 0.25f, -0.25f}, {0, 0, 0.25f});
+	const auto identity = Matrix4x4::identity();
+	const auto hit = ShapeCasting::cast(source, identity, target, identity, {10, 0, 0});
+	ASSERT_EQ(hit.status, ShapeCasting::Status::Impact);
+	EXPECT_NEAR(hit.time, 0.6, 1e-9);
+	ASSERT_TRUE(hit.witness);
+	EXPECT_NEAR((hit.witness->moving - hit.witness->obstacle).length(), 0, 1e-7);
+	EXPECT_EQ(ShapeCasting::cast(source, identity, target, identity, {4, 0, 0}).status, ShapeCasting::Status::Miss);
+}

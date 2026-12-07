@@ -133,7 +133,7 @@ namespace spk::MeshContact
 		}
 
 		template <typename Clip>
-		bool clipTriangleAxes(const Triangle &ea, const D &na, const Triangle &eb, const D &nb, const Clip &clip)
+		bool clipTriangleAxes(const Triangle &ea, const D &na, const Triangle &eb, const D &nb, const Clip &clip, bool parallel = false)
 		{
 			if (!clip(na) || !clip(nb))
 			{
@@ -145,11 +145,14 @@ namespace spk::MeshContact
 				{
 					return false;
 				}
-				for (const auto &y : eb)
+				if (!parallel)
 				{
-					if (!clip(x.cross(y)))
+					for (const auto &y : eb)
 					{
-						return false;
+						if (!clip(x.cross(y)))
+						{
+							return false;
+						}
 					}
 				}
 			}
@@ -597,11 +600,29 @@ namespace spk::MeshContact
 		return Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, hint);
 	}
 
+	bool hasSeparationDepth(const Bounds &a, const Bounds &b)
+	{
+		for (std::size_t axis = 0; axis < 3; ++axis)
+		{
+			const double negative = static_cast<double>(a.maximum.data[axis]) - b.minimum.data[axis];
+			const double positive = static_cast<double>(b.maximum.data[axis]) - a.minimum.data[axis];
+			if ((std::min)(negative, positive) <= ShapeCasting::ContactTolerance)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Bounds &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
+		if (a.empty() || b.empty() || !hasSeparationDepth(ba, bb))
+		{
+			return std::nullopt;
+		}
 		const auto first = prepare(a);
 		const auto second = prepare(b);
-		if (first.empty() || second.empty() || !ba.overlaps(bb) || !Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, nullptr))
+		if (!Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, nullptr))
 		{
 			return std::nullopt;
 		}
@@ -620,10 +641,6 @@ namespace spk::MeshContact
 				direction = {};
 				direction.data[axis] = negative <= positive ? -1 : 1;
 			}
-		}
-		if (shortest <= ShapeCasting::ContactTolerance)
-		{
-			return std::nullopt;
 		}
 		double exit = 0;
 		std::vector<std::pair<double, double>> later;
@@ -718,7 +735,7 @@ namespace spk::ShapeCasting
 			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
 			const std::array<Point, 3> eb{b[1] - b[0], b[2] - b[1], b[0] - b[2]};
 			const Point na = ea[0].cross(ea[1]), nb = eb[0].cross(eb[1]);
-			if (na.length() == 0 || nb.length() == 0)
+			if (na.dot(na) == 0 || nb.dot(nb) == 0)
 			{
 				return convexCast(triangleSupport(a), triangleSupport(b), motion);
 			}
@@ -752,7 +769,9 @@ namespace spk::ShapeCasting
 				exit = (std::min)(exit, last);
 				return entry <= exit && entry < earlierThan;
 			};
-			if (!MeshContact::clipTriangleAxes(ea, na, eb, nb, clip))
+			// For exactly parallel face planes, every edge-edge cross axis
+			// is parallel to an already tested face normal (or is zero).
+			if (!MeshContact::clipTriangleAxes(ea, na, eb, nb, clip, na.cross(nb) == Point{}))
 			{
 				return {};
 			}
@@ -797,6 +816,26 @@ namespace spk::ShapeCasting
 			return false;
 		}
 
+		// The outward-rounded world bounds enclose every triangle. Their
+		// entry time is therefore a lower bound for exact triangle SAT.
+		double boundsEntryTime(const Geometry::AxisAlignedBox &a, const Geometry::AxisAlignedBox &b, const Point &motion)
+		{
+			double entry = 0;
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				const double velocity = motion.data[axis];
+				if (velocity > 0)
+				{
+					entry = (std::max)(entry, (static_cast<double>(b.minimum.data[axis]) - a.maximum.data[axis]) / velocity);
+				}
+				else if (velocity < 0)
+				{
+					entry = (std::max)(entry, (static_cast<double>(b.maximum.data[axis]) - a.minimum.data[axis]) / velocity);
+				}
+			}
+			return entry;
+		}
+
 		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &aBounds, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bBounds, const Point &motion, bool blockingOnly)
 		{
 			if (a.empty() || b.empty())
@@ -806,6 +845,7 @@ namespace spk::ShapeCasting
 			const auto first = MeshContact::prepare(a), second = MeshContact::prepare(b);
 			Result best;
 			double maximumTime = 1;
+			double certifiedEntry = 0;
 			std::optional<Result> unresolved;
 			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
 				if (blockingOnly && remainsOutside(aBounds, MeshContact::triangleBounds(tb), motion))
@@ -822,9 +862,52 @@ namespace spk::ShapeCasting
 					best = hit;
 					maximumTime = best.time;
 				}
-				return best.hit() && best.time == 0;
+				return best.hit() && best.time <= certifiedEntry;
 			};
-			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, visitor, maximumTime);
+			using Traversal = MeshContact::Traversal;
+			const auto &firstTree = Traversal::index(first);
+			const auto &secondTree = Traversal::index(second);
+			constexpr auto capacity = Geometry::Constants::MeshBVHDirectThreshold;
+			if (!Traversal::branch(firstTree, 0) && !Traversal::branch(secondTree, 0) && firstTree.triangleCount() <= capacity && secondTree.triangleCount() <= capacity)
+			{
+				// Small meshes fit in stack storage. Transform each triangle
+				// once and certify that no world-degenerate triangle needs the
+				// approximate convex fallback before using the exact time bound.
+				std::array<Traversal::BoundedTriangle, capacity> sourceTriangles, targetTriangles;
+				std::size_t sourceCount = 0, targetCount = 0;
+				bool exactSAT = true;
+				const auto collect = [&](const auto &tree, const Matrix4x4 &matrix, auto &triangles, std::size_t &count) {
+					Traversal::visitIndexedLeaf(tree, 0, matrix, [&](const auto &triangle, std::size_t index) {
+						const auto normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+						exactSAT = exactSAT && normal.dot(normal) != 0;
+						triangles[count++] = {triangle, MeshContact::triangleBounds(triangle), index};
+						return false;
+					});
+				};
+				collect(firstTree, ma, sourceTriangles, sourceCount);
+				collect(secondTree, mb, targetTriangles, targetCount);
+				if (exactSAT)
+				{
+					certifiedEntry = boundsEntryTime(aBounds, bBounds, motion);
+				}
+				bool finished = false;
+				for (std::size_t i = 0; i < sourceCount && !finished; ++i)
+				{
+					const auto swept = sweptBounds(sourceTriangles[i].bounds, ConvexContact::times(motion, maximumTime));
+					for (std::size_t j = 0; j < targetCount; ++j)
+					{
+						if (swept.overlaps(targetTriangles[j].bounds) && visitor(sourceTriangles[i].triangle, targetTriangles[j].triangle))
+						{
+							finished = true;
+							break;
+						}
+					}
+				}
+			}
+			else
+			{
+				Traversal::sweepPair(firstTree, 0, ma, secondTree, 0, mb, motion, visitor, maximumTime);
+			}
 			if (unresolved && (!best.hit() || unresolved->time < best.time))
 			{
 				return *unresolved;

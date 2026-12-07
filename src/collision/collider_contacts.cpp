@@ -129,7 +129,7 @@ namespace spk
 			{
 				std::swap(hint->first, hint->second);
 			}
-			return Contact{std::move(hit), _contactLifetime, contact.classification, hint};
+			return Contact{std::move(hit), _contactLifetime, contact.classification, hint, contact.surfaceSeparationChecked};
 		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
@@ -310,6 +310,10 @@ namespace spk
 							// Surface intersection has no general volumetric penetration depth.
 							contact.classification = Classification::Contact;
 							contact.hit.surfaceOnly = true;
+							// A contact with no possible axis-aligned escape depth
+							// cannot need a penetration correction. Re-evaluate on
+							// every contact refresh, even without an Entry event.
+							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
 						}
 						next.emplace_back(key, std::move(contact));
 					}
