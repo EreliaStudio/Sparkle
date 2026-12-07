@@ -105,8 +105,7 @@ namespace
 		const auto touching = cast(a, Matrix4x4::translation(4, 0, 0), b, identity, {-10, 0, 0});
 		EXPECT_EQ(touching.status, Status::InitialContact);
 		EXPECT_DOUBLE_EQ(touching.time, 0);
-		ASSERT_TRUE(touching.penetrationDepth);
-		EXPECT_DOUBLE_EQ(*touching.penetrationDepth, 0);
+		EXPECT_FALSE(touching.penetrationDepth);
 	}
 
 	TEST(ShapeCastTest, NonuniformReflectedSphereUsesAffineGeometry)
