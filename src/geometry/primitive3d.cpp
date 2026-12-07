@@ -1,7 +1,11 @@
 #include "primitive3d/mesh.hpp"
+#include "geometry/primitive_mesh.hpp"
 
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <limits>
+#include <map>
 #include <numbers>
 #include <stdexcept>
 #include <utility>
@@ -54,22 +58,22 @@ namespace spk::Primitive3D
 			float verticalNormal;
 		};
 
-		[[nodiscard]] Mesh3DVertex vertex(const Vector3 &center, const Ring &ring, int segment)
+		[[nodiscard]] Mesh3DVertex vertex(const Vector3 &center, const Ring &ring, int segment, int segments = Segments)
 		{
-			const float angle = 2 * Pi * static_cast<float>(segment % Segments) / Segments;
+			const float angle = 2 * Pi * static_cast<float>(segment % segments) / segments;
 			const float x = std::cos(angle);
 			const float z = std::sin(angle);
 			return {center + Vector3{ring.radius * x, ring.y, ring.radius * z}, {ring.radialNormal * x, ring.verticalNormal, ring.radialNormal * z}};
 		}
 
-		void connect(Mesh3D::Builder &mesh, const Vector3 &center, const Ring &low, const Ring &high)
+		void connect(Mesh3D::Builder &mesh, const Vector3 &center, const Ring &low, const Ring &high, int segments = Segments)
 		{
-			for (int i = 0; i < Segments; ++i)
+			for (int i = 0; i < segments; ++i)
 			{
-				const auto a = vertex(center, low, i);
-				const auto b = vertex(center, high, i);
-				const auto c = vertex(center, high, i + 1);
-				const auto d = vertex(center, low, i + 1);
+				const auto a = vertex(center, low, i, segments);
+				const auto b = vertex(center, high, i, segments);
+				const auto c = vertex(center, high, i + 1, segments);
+				const auto d = vertex(center, low, i + 1, segments);
 				if (high.radius != 0.0f)
 				{
 					triangle(mesh, a, b, c);
@@ -101,7 +105,7 @@ namespace spk::Primitive3D
 			}
 		}
 
-		[[nodiscard]] Mesh3D capsuleGeometry(const Vector3 &center, float radius, float halfSegmentLength)
+		[[nodiscard]] Mesh3D capsuleGeometry(const Vector3 &center, float radius, float halfSegmentLength, int segments = Segments, int hemisphereRings = HemisphereRings)
 		{
 			validateCenter(center);
 			validateDimension(radius);
@@ -110,16 +114,27 @@ namespace spk::Primitive3D
 				throw std::invalid_argument("Primitive3D requires a finite nonnegative half segment length");
 			}
 
+			if (segments < 3 || hemisphereRings < 1)
+			{
+				throw std::invalid_argument("Primitive3D requires at least three segments and one hemisphere ring");
+			}
+			// The render mesh uses three vertices per triangle. Check before allocating.
+			const auto vertexCount = 12ULL * static_cast<std::uint64_t>(hemisphereRings);
+			if (vertexCount > std::numeric_limits<Mesh3D::Index>::max() / static_cast<std::uint64_t>(segments))
+			{
+				throw std::overflow_error("Primitive3D tessellation exceeds the mesh index range");
+			}
+
 			std::vector<Ring> rings;
 			rings.push_back({0, -halfSegmentLength - radius, 0, -1});
-			for (int i = 1; i <= HemisphereRings; ++i)
+			for (int i = 1; i <= hemisphereRings; ++i)
 			{
-				const float angle = -Pi * 0.5f + Pi * 0.5f * static_cast<float>(i) / HemisphereRings;
+				const float angle = i == hemisphereRings ? 0.0f : -Pi * 0.5f + Pi * 0.5f * static_cast<float>(i) / hemisphereRings;
 				rings.push_back({radius * std::cos(angle), -halfSegmentLength + radius * std::sin(angle), std::cos(angle), std::sin(angle)});
 			}
-			for (int i = halfSegmentLength == 0 ? 1 : 0; i < HemisphereRings; ++i)
+			for (int i = halfSegmentLength == 0 ? 1 : 0; i < hemisphereRings; ++i)
 			{
-				const float angle = Pi * 0.5f * static_cast<float>(i) / HemisphereRings;
+				const float angle = Pi * 0.5f * static_cast<float>(i) / hemisphereRings;
 				rings.push_back({radius * std::cos(angle), halfSegmentLength + radius * std::sin(angle), std::cos(angle), std::sin(angle)});
 			}
 			rings.push_back({0, halfSegmentLength + radius, 0, 1});
@@ -127,7 +142,7 @@ namespace spk::Primitive3D
 			Mesh3D::Builder mesh;
 			for (std::size_t i = 1; i < rings.size(); ++i)
 			{
-				connect(mesh, center, rings[i - 1], rings[i]);
+				connect(mesh, center, rings[i - 1], rings[i], segments);
 			}
 			return std::move(mesh).build();
 		}
@@ -166,6 +181,16 @@ namespace spk::Primitive3D
 	Mesh3D capsuleMesh(const Vector3 &center, float radius, float halfSegmentLength)
 	{
 		return capsuleGeometry(center, radius, halfSegmentLength);
+	}
+
+	Mesh3D sphereMesh(const Vector3 &center, float radius, int segments, int hemisphereRings)
+	{
+		return capsuleGeometry(center, radius, 0, segments, hemisphereRings);
+	}
+
+	Mesh3D capsuleMesh(const Vector3 &center, float radius, float halfSegmentLength, int segments, int hemisphereRings)
+	{
+		return capsuleGeometry(center, radius, halfSegmentLength, segments, hemisphereRings);
 	}
 
 	Mesh3D cylinderMesh(const Vector3 &center, float radius, float height)
@@ -216,5 +241,73 @@ namespace spk::Primitive3D
 			triangle(mesh, {a, normal}, {apex, normal}, {b, normal});
 		}
 		return std::move(mesh).build();
+	}
+}
+
+namespace spk::Geometry::Primitives
+{
+	namespace
+	{
+		Mesh geometryFrom(const Mesh3D &source)
+		{
+			Mesh::Builder builder;
+			std::map<std::array<float, 3>, Mesh::Index> unique;
+			std::vector<Mesh::Index> remap;
+			const auto vertices = source.vertices();
+			remap.reserve(vertices.size());
+			for (const auto &vertex : vertices)
+			{
+				const auto &p = vertex.position;
+				if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+				{
+					throw std::invalid_argument("Primitive mesh requires finite vertices");
+				}
+				const std::array<float, 3> key{p.x, p.y, p.z};
+				const auto existing = unique.find(key);
+				if (existing != unique.end())
+				{
+					remap.push_back(existing->second);
+				}
+				else
+				{
+					const auto index = builder.addVertex(p);
+					unique.emplace(key, index);
+					remap.push_back(index);
+				}
+			}
+			const auto indices = source.indices();
+			for (std::size_t i = 0; i < indices.size(); i += 3)
+			{
+				const TVector3<double> a(vertices[indices[i]].position);
+				const TVector3<double> b(vertices[indices[i + 1]].position);
+				const TVector3<double> c(vertices[indices[i + 2]].position);
+				if ((b - a).cross(c - a).length() == 0)
+				{
+					throw std::invalid_argument("Primitive dimensions collapse a triangle at mesh precision");
+				}
+				builder.addTriangle(remap[indices[i]], remap[indices[i + 1]], remap[indices[i + 2]]);
+			}
+			return std::move(builder).build();
+		}
+	}
+
+	Mesh box(const Vector3 &center, const Vector3 &size)
+	{
+		return geometryFrom(Primitive3D::boxMesh(center, size));
+	}
+
+	Mesh cube(const Vector3 &center, float side)
+	{
+		return geometryFrom(Primitive3D::cubeMesh(center, side));
+	}
+
+	Mesh sphere(const Vector3 &center, float radius, int segments, int hemisphereRings)
+	{
+		return geometryFrom(Primitive3D::sphereMesh(center, radius, segments, hemisphereRings));
+	}
+
+	Mesh capsule(const Vector3 &center, float radius, float halfSegmentLength, int segments, int hemisphereRings)
+	{
+		return geometryFrom(Primitive3D::capsuleMesh(center, radius, halfSegmentLength, segments, hemisphereRings));
 	}
 }
