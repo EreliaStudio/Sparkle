@@ -299,7 +299,7 @@ namespace spk
 						}
 						Contact contact{{a.participant, b.participant}, other._contactLifetime};
 						const auto key = _contactKey(contact.hit);
-						const bool meshPair = a.shape && b.shape && std::holds_alternative<Geometry::Mesh>(*a.shape) && std::holds_alternative<Geometry::Mesh>(*b.shape);
+						const bool meshPair = a.shape && b.shape;
 						if (meshPair)
 						{
 							const auto old = _contacts.find(key);
@@ -308,30 +308,11 @@ namespace spk
 								contact.meshHint = old->second.meshHint;
 							}
 						}
-						const auto analytic = a.shape && b.shape ? ShapeCasting::tryInitialSphereContact(*a.shape, a.transform, *b.shape, b.transform) : std::nullopt;
-						if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, meshPair ? &contact.meshHint : nullptr)))
+						if (meshPair && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
 						{
-							if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
-							{
-								// Triangle surfaces do not expose a global solid depth.
-								contact.classification = Classification::Contact;
-								contact.hit.surfaceOnly = true;
-							}
-							else
-							{
-								const auto result = analytic ? *analytic : ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
-								if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
-								{
-									contact.hit.normal = result.normal;
-									contact.hit.penetrationDepth = result.penetrationDepth;
-									contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
-								}
-								else
-								{
-									// No false contact event when classification fails.
-									contact.classification = Classification::Unclassified;
-								}
-							}
+							// Surface intersection has no general volumetric penetration depth.
+							contact.classification = Classification::Contact;
+							contact.hit.surfaceOnly = true;
 						}
 						next.emplace_back(key, std::move(contact));
 					}

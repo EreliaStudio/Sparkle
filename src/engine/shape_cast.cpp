@@ -75,7 +75,7 @@ namespace spk
 		return true;
 	}
 
-	ShapeCastReport ShapeCastService::all(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::all(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
@@ -103,7 +103,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport ShapeCastService::cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::cast(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		double maximumTime = 1;
@@ -149,7 +149,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastAnyResult ShapeCastService::any(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastAnyResult ShapeCastService::any(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		auto result = ShapeCastAnyResult::Miss;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {

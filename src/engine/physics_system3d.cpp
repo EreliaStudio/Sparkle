@@ -643,8 +643,7 @@ namespace spk
 				ShapeCasting::Result result{.status = ShapeCasting::Status::Unsupported};
 				if (source.shape && target.shape)
 				{
-					const auto blocking = b == Static && motion.rotation == Point{} ? ShapeCasting::tryBlockingCapsuleMeshCast(*source.shape, source.transform, *target.shape, target.transform, motion.translation, source.bounds, target.bounds, Physics::Constants::MotionContactTolerance) : std::nullopt;
-					result = blocking ? *blocking : ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
+					result = ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
 				}
 				if (result.status == ShapeCasting::Status::Miss)
 				{
