@@ -20,6 +20,7 @@
 #include "geometry/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
+#include "geometry/mesh_intersection.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -560,9 +561,12 @@ TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 	sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 	target.transform().place({5, 0, 0});
 	engine.addEntity(&target);
-	const sparkle_test::collision::Sphere sphere{};
+	spk::MeshCollider source;
+	source.bind(sparkle_test::collision::Sphere{});
+	const auto &sphere = source.mesh();
 	const auto identity = spk::Matrix4x4::identity();
 	const spk::ShapeCasting::Point motion{10, 0, 0};
+	ASSERT_EQ(shapeCastService->cast(sphere, identity, motion).hits.size(), 1u);
 	for (int mode = 0; mode < 3; ++mode)
 	{
 		const auto before = counters.live;
@@ -592,18 +596,20 @@ TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 
 TEST(ShapeCastMemoryBenchmark, SurfaceIntersectionAllocationsAreReleased)
 {
-	const sparkle_test::collision::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+	spk::MeshCollider a, b;
+	a.bind(sparkle_test::collision::Box{{}, {2, 2, 2}});
+	b.bind(sparkle_test::collision::Box{{1.5f, 0, 0}, {2, 2, 2}});
 	const auto identity = spk::Matrix4x4::identity();
+	ASSERT_TRUE(spk::Geometry::intersects(a.mesh(), identity, b.mesh(), identity));
 	const auto before = counters.live;
 	std::size_t checksum = 0;
 	const auto query = [&] {
 		for (int i = 0; i < 1000; ++i)
 		{
-			const auto hit = spk::ShapeCasting::cast(a, identity, b, identity, {});
-			checksum += hit.status == spk::ShapeCasting::Status::InitialContact;
+			checksum += spk::Geometry::intersects(a.mesh(), identity, b.mesh(), identity);
 		}
 	};
-	phase("epa_query", 0, 0, 1000, query);
+	phase("surface_intersection", 0, 0, 1000, query);
 	EXPECT_EQ(checksum, 1000u);
 	EXPECT_EQ(counters.live, before);
 }
@@ -624,13 +630,16 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 	spk::Entity3D entity("mesh");
 	entity.addComponent<spk::MeshCollider>().bind(std::move(builder).build());
 	engine.addEntity(&entity);
+	spk::MeshCollider source;
+	source.bind(sparkle_test::collision::Sphere{{}, 0.1f});
+	ASSERT_EQ(shapeCastService->cast(source.mesh(), spk::Matrix4x4::translation(0.25f, 0.25f, 0), {0, 0, -10}).hits.size(), 1u);
 	const auto before = counters.live;
 	std::size_t hits = 0;
 	const auto query = [&] {
 		for (int i = 0; i < 1000; ++i)
 		{
-			const sparkle_test::collision::Sphere sphere{{3.0f * (i % 256) + 0.25f, 0.25f, 0}, 0.1f};
-			hits += shapeCastService->cast(sphere, spk::Matrix4x4::identity(), {0, 0, -10}).hits.size();
+			const auto transform = spk::Matrix4x4::translation(3.0f * (i % 256) + 0.25f, 0.25f, 0);
+			hits += shapeCastService->cast(source.mesh(), transform, {0, 0, -10}).hits.size();
 		}
 	};
 	phase("prepared_mesh_query", 256, 1, 1000, query);

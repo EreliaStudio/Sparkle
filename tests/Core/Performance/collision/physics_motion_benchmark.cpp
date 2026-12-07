@@ -33,19 +33,25 @@ namespace
 	{
 		EngineHeadless engine;
 		auto &physics = engine.addSystem<PhysicsSystem3D>();
+		const Geometry::Mesh sphere = sparkle_test::collision::Sphere{};
+		std::vector<std::unique_ptr<Entity>> clusters;
 		std::vector<std::unique_ptr<Entity3D>> entities;
 		entities.reserve(count);
 		for (int i = 0; i < count; ++i)
 		{
-			auto entity = std::make_unique<Entity3D>("body");
+			if (i % 256 == 0)
+			{
+				auto &cluster = clusters.emplace_back(std::make_unique<Entity>("body cluster"));
+				engine.addEntity(cluster.get());
+			}
+			auto entity = std::make_unique<Entity3D>("body", clusters.back().get());
 			entity->transform().place({static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0});
-			sparkle_test::collision::addMesh(*entity, sparkle_test::collision::Sphere{{}, 0.5f});
+			entity->addComponent<MeshCollider>().bind(sphere);
 			auto &component = entity->addComponent<PhysicsComponent3D>();
 			if (i < active)
 			{
 				component.setVelocity({0, 0, 1});
 			}
-			engine.addEntity(entity.get());
 			entities.push_back(std::move(entity));
 		}
 		std::vector<double> samples;
