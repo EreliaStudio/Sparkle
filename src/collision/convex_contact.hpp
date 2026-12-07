@@ -184,42 +184,4 @@ namespace spk::ConvexContact
 		return closest;
 	}
 
-	// GJK distance test, inclusive of tangency within numeric tolerance.
-	// Nonconvergence is not a reported collision.
-	template <typename TDifference>
-	inline bool intersects(TDifference difference)
-	{
-		std::array<D, 4> simplex{};
-		simplex[0] = difference({1, 0, 0});
-		std::size_t count = 1;
-		D closest = simplex[0];
-		double scale = (std::max)(1.0, closest.length());
-		for (int iteration = 0; iteration < ::spk::Collision::Constants::GjkIntersectionMaxIterations; ++iteration)
-		{
-			const double tolerance = ::spk::Collision::Constants::GjkIntersectionRelativeTolerance * scale;
-			const double distance = closest.length();
-			if (distance <= tolerance)
-			{
-				return true;
-			}
-			const D next = difference(times(closest, -1.0 / distance));
-			scale = (std::max)(scale, next.length());
-			if (next.dot(closest) > tolerance * distance)
-			{
-				return false;
-			}
-			if (count == simplex.size())
-			{
-				return false;
-			}
-			const auto end = simplex.begin() + static_cast<std::ptrdiff_t>(count);
-			if (std::find(simplex.begin(), end, next) != end)
-			{
-				return false;
-			}
-			simplex[count++] = next;
-			closest = reduce(simplex, count);
-		}
-		return closest.length() <= ::spk::Collision::Constants::GjkIntersectionRelativeTolerance * scale;
-	}
 }

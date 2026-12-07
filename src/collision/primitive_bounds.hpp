@@ -10,11 +10,6 @@
 
 namespace spk::PrimitiveBounds
 {
-	[[nodiscard]] inline bool finite(const Vector3 &value) noexcept
-	{
-		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-	}
-
 	[[nodiscard]] inline float outward(double value, bool upper)
 	{
 		constexpr double limit = (std::numeric_limits<float>::max)();
