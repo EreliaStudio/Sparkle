@@ -588,3 +588,101 @@ jobs:
             build/coverage/Testing
             build/coverage/tests/Graphics/results
             build/coverage/CMakeFiles/CMakeConfigureLog.yaml
+
+  # One-time, user-approved reference import. Never runs for other PRs.
+  import-approved-goldens:
+    name: Import approved PR 139 golden GIFs
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 139 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/v0.1.5-mesh-only-collisions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7d875b43439d6f5aad02c140c8f12542b7d78df5
+      - name: Download the exact reviewed Release artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 47925099974 --repo EreliaStudio/Sparkle --name graphics-unit-tests-Golden-Release --dir "$RUNNER_TEMP/approved-goldens"
+      - name: Verify and stage only the approved GIFs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import subprocess
+          from pathlib import Path
+          files = """collision/ArticulatedHandVsWall_actual.gif
+          collision/BoxVsBox_actual.gif
+          collision/BoxVsCapsule_actual.gif
+          collision/BoxVsSphere_actual.gif
+          collision/CapsuleEndCapVsSphere_actual.gif
+          collision/CapsuleVsBox_actual.gif
+          collision/CapsuleVsCapsule_actual.gif
+          collision/CapsuleVsSphere_actual.gif
+          collision/CrossingMovingPaths_actual.gif
+          collision/EntityRotationLongBoxVsSphere_actual.gif
+          collision/HorizontalCapsuleVsBox_actual.gif
+          collision/MirroredOffsetBoxVsSphere_actual.gif
+          collision/MultipleMovingAndFixed_actual.gif
+          collision/NonUniformSphereVsCapsule_actual.gif
+          collision/RotatedBoxPair_actual.gif
+          collision/RotatedBoxVsSphere_actual.gif
+          collision/SphereVsBox_actual.gif
+          collision/SphereVsCapsule_actual.gif
+          collision/SphereVsSphere_actual.gif
+          collision/ThreeFixedObstacles_actual.gif
+          collision/TwoMovingOppositeDirections_actual.gif
+          collision/VerticalSpherePass_actual.gif
+          physics-motion/AngularStop_actual.gif
+          physics-motion/CapsuleVoxelFloorGlide_actual.gif
+          physics-motion/CapsuleVoxelGlideAcrossChunkSeam_actual.gif
+          physics-motion/CapsuleVoxelStair_actual.gif
+          physics-motion/ChunkColliderCapsuleVoxelFloorGlide_actual.gif
+          physics-motion/ChunkColliderCapsuleVoxelGlideAcrossChunkSeam_actual.gif
+          physics-motion/ChunkColliderCapsuleVoxelStair_actual.gif
+          physics-motion/CombinedMotion_actual.gif
+          physics-motion/TwoRotatingBars_actual.gif
+          physics-motion/TwoRotatingBodies_actual.gif
+          physics-motion/WallSlide_actual.gif
+          shape-casting/CapsuleEndCapGrazing_actual.gif
+          shape-casting/CapsuleSphere_actual.gif
+          shape-casting/CapsuleVoxelStairs_actual.gif
+          shape-casting/ChunkColliderCapsuleVoxelStairs_actual.gif
+          shape-casting/Grazing_actual.gif
+          shape-casting/InitialSurfaceIntersection_actual.gif
+          shape-casting/InitialSurfaceSweep_actual.gif
+          shape-casting/MeshSeamCrossing_actual.gif
+          shape-casting/MirroredScaledObstacle_actual.gif
+          shape-casting/NarrowPassage_actual.gif
+          shape-casting/SphereBox_actual.gif
+          shape-casting/ThinWall_actual.gif
+          shape-casting/UnobstructedMotion_actual.gif""".split()
+          assert len(files) == len(set(files)) == 46
+          root = Path(os.environ["RUNNER_TEMP"]) / "approved-goldens/tests/Graphics/results/rendering"
+          destination = Path("tests/Graphics/resources/expectedImages/rendering")
+          payloads = {name: (root / name).read_bytes() for name in sorted(files)}
+          manifest = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in payloads.items())
+          assert hashlib.sha256(manifest.encode()).hexdigest() == "b55ffeb6b286226172a669fb938934e9dbd9f671cf2d2b3bc7610cda3f33e991", "Approved artifact differs"
+          for name, data in payloads.items():
+              assert data[:6] in (b"GIF87a", b"GIF89a")
+              target = destination / name.replace("_actual.gif", "_expected.gif")
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(data)
+              subprocess.run(["git", "add", "--", str(target)], check=True)
+          subprocess.run(["git", "diff", "--cached", "--stat"], check=True)
+          PY
+      - name: Publish reviewed GIF commit on staging branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update 46 user-approved collision golden references"
+          git push origin HEAD:refs/heads/automation/pr139-approved-goldens-7d875b4
