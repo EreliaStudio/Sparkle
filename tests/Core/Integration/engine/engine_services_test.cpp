@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "collision/box_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
@@ -59,11 +59,11 @@ TEST(EngineServicesTest, SpatialQueriesAreIsolated)
 	EXPECT_NE(raycast, b->raycast);
 	EXPECT_NE(shapeCast, b->shapeCast);
 	spk::Entity3D target("target");
-	auto &collider = target.addComponent<spk::BoxCollider>();
+	auto &collider = sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 	target.transform().place({5, 0, 0});
 	first->addEntity(&target);
 	const spk::Geometry::Ray ray{{0, 0, 0}, {1, 0, 0}, 10};
-	const spk::CollisionGeometry::Sphere sphere{};
+	const sparkle_test::collision::Sphere sphere{};
 	const auto identity = spk::Matrix4x4::identity();
 	EXPECT_EQ(colliders->count(), 1u);
 	EXPECT_EQ(b->colliders->count(), 0u);
@@ -94,7 +94,7 @@ TEST(EngineServicesTest, ReconstructingEngineAtSameAddressStartsWithEmptyIndex)
 	alignas(spk::EngineHeadless) std::byte storage[sizeof(spk::EngineHeadless)];
 	auto *first = std::construct_at(reinterpret_cast<spk::EngineHeadless *>(storage));
 	spk::Entity3D target("target");
-	target.addComponent<spk::BoxCollider>();
+	sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 	first->addEntity(&target);
 	const auto old = spk::services(first);
 	EXPECT_EQ(old->colliders->count(), 1u);

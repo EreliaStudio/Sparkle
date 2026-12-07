@@ -7,11 +7,10 @@
 #include <random>
 #include <vector>
 
-#include "collision/box_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "geometry/primitive_mesh.hpp"
@@ -22,8 +21,8 @@ TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D a("near"), b("far");
-	auto &nearBox = a.addComponent<spk::BoxCollider>();
-	auto &farBox = b.addComponent<spk::BoxCollider>();
+	auto &nearBox = sparkle_test::collision::addMesh(a, sparkle_test::collision::Box{});
+	auto &farBox = sparkle_test::collision::addMesh(b, sparkle_test::collision::Box{});
 	a.transform().place({0, 0, -3});
 	b.transform().place({0, 0, -6});
 	a.setLayers({"raycast-near"});
@@ -60,7 +59,7 @@ TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray, filter));
 }
 
-TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveReference)
+TEST(RaycastIntegrationTest, SeededBoxMeshSceneMatchesIndependentExhaustiveReference)
 {
 	spk::EngineHeadless engine;
 	std::vector<std::unique_ptr<spk::Entity3D>> objects;
@@ -72,8 +71,8 @@ TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveRefere
 		{
 			for (int z = 0; z < 5; ++z)
 			{
-				auto object = std::make_unique<spk::Entity3D>("reference sphere");
-				auto &sphere = object->addComponent<spk::SphereCollider>();
+				auto object = std::make_unique<spk::Entity3D>("reference box mesh");
+				auto &sphere = sparkle_test::collision::addMesh(*object, sparkle_test::collision::Box{});
 				const spk::Vector3 center{2.0f * x - 4, 2.0f * y - 4, -2.0f * z - 2};
 				object->transform().place(center);
 				engine.addEntity(object.get());
@@ -95,10 +94,9 @@ TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveRefere
 		{
 			const double dx = static_cast<double>(origin.x) - centers[j].x;
 			const double dy = static_cast<double>(origin.y) - centers[j].y;
-			const double remaining = 0.25 - dx * dx - dy * dy;
-			if (remaining >= 0)
+			if (std::abs(dx) <= 0.5 && std::abs(dy) <= 0.5)
 			{
-				const double distance = origin.z - centers[j].z - std::sqrt(remaining);
+				const double distance = origin.z - centers[j].z - 0.5;
 				if (distance >= 0 && distance <= ray.length())
 				{
 					reference.emplace_back(distance, j);
@@ -246,8 +244,8 @@ TEST(RaycastIntegrationTest, EmptySceneAndStableTies)
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 	EXPECT_TRUE(spk::services(&engine)->raycast->all(ray).empty());
 	spk::Entity3D first("first"), second("second");
-	first.addComponent<spk::BoxCollider>();
-	second.addComponent<spk::BoxCollider>();
+	sparkle_test::collision::addMesh(first, sparkle_test::collision::Box{});
+	sparkle_test::collision::addMesh(second, sparkle_test::collision::Box{});
 	first.transform().place({0, 0, -5});
 	second.transform().place({0, 0, -5});
 	engine.addEntity(&second);
