@@ -524,10 +524,10 @@ namespace spk::MeshContact
 		}
 
 		template <typename Visitor>
-		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor)
+		static bool sweepPair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, const D &motion, Visitor &visitor, const double &maximumTime = 1.0)
 		{
 			const auto sourceBounds = [&](const Bounds &box) {
-				return ShapeCasting::sweptBounds(box, motion);
+				return ShapeCasting::sweptBounds(box, times(motion, maximumTime));
 			};
 			const auto indexedVisitor = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
 				return visitor(ta, tb);
@@ -805,6 +805,7 @@ namespace spk::ShapeCasting
 			}
 			const auto first = MeshContact::prepare(a), second = MeshContact::prepare(b);
 			Result best;
+			double maximumTime = 1;
 			std::optional<Result> unresolved;
 			auto visitor = [&](const std::array<Point, 3> &ta, const std::array<Point, 3> &tb) {
 				if (blockingOnly && remainsOutside(aBounds, MeshContact::triangleBounds(tb), motion))
@@ -819,10 +820,11 @@ namespace spk::ShapeCasting
 				if (hit.hit() && (!best.hit() || hit.time < best.time))
 				{
 					best = hit;
+					maximumTime = best.time;
 				}
 				return best.hit() && best.time == 0;
 			};
-			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, visitor);
+			MeshContact::Traversal::sweepPair(MeshContact::Traversal::index(first), 0, ma, MeshContact::Traversal::index(second), 0, mb, motion, visitor, maximumTime);
 			if (unresolved && (!best.hit() || unresolved->time < best.time))
 			{
 				return *unresolved;
@@ -916,6 +918,13 @@ namespace spk::ShapeCasting
 
 namespace spk::MeshContact
 {
+	ShapeCasting::Result castSurface(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement)
+	{
+		ShapeCasting::validateTransform(movingTransform);
+		ShapeCasting::validateTransform(obstacleTransform);
+		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, false);
+	}
+
 	ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement)
 	{
 		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, true);

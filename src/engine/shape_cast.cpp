@@ -1,5 +1,7 @@
 #include "engine/engine_headless.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include <algorithm>
 #include <tuple>
 
@@ -45,7 +47,8 @@ namespace spk
 		std::vector<Collider::ContactShape> obstacles;
 		for (const auto &source : moving)
 		{
-			const auto swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{maximumTime, maximumTime, maximumTime});
+			double sweptTime = maximumTime;
+			auto swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{sweptTime, sweptTime, sweptTime});
 			const auto visitCandidate = [&](const Collider &candidate) {
 				if (&candidate == excludedCollider || (excludedOwner != nullptr && candidate.owner() == excludedOwner))
 				{
@@ -55,11 +58,16 @@ namespace spk
 				candidate._collectContactShapes(obstacles);
 				for (const auto &target : obstacles)
 				{
-					if (!ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{maximumTime, maximumTime, maximumTime}).overlaps(target.bounds))
+					if (maximumTime != sweptTime)
+					{
+						sweptTime = maximumTime;
+						swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{sweptTime, sweptTime, sweptTime});
+					}
+					if (!swept.overlaps(target.bounds))
 					{
 						continue;
 					}
-					const auto result = source.shape && target.shape ? ShapeCasting::cast(*source.shape, source.transform, *target.shape, target.transform, displacement) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
+					const auto result = source.shape && target.shape ? MeshContact::castSurface(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
 					if (result.status != ShapeCasting::Status::Miss && !visitor({source.participant, target.participant, result}))
 					{
 						return false;

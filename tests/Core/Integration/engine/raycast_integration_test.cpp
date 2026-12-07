@@ -295,3 +295,32 @@ TEST(RaycastIntegrationTest, EmptySceneAndStableTies)
 	ASSERT_TRUE(closest);
 	EXPECT_EQ(closest->participant.colliderId, all[0].participant.colliderId);
 }
+
+TEST(RaycastIntegrationTest, NearestAndAllAgreeOnClosedDistanceLimit)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D first("first"), second("second"), far("far");
+	const auto box = spk::Geometry::Primitives::cube({}, 1);
+	first.addComponent<spk::MeshCollider>().bind(box);
+	second.addComponent<spk::MeshCollider>().bind(box);
+	far.addComponent<spk::MeshCollider>().bind(box);
+	first.transform().place({0, 0, -5});
+	second.transform().place({0, 0, -5});
+	far.transform().place({0, 0, -8});
+	engine.addEntity(&far);
+	engine.addEntity(&second);
+	engine.addEntity(&first);
+	const auto service = spk::services(&engine)->raycast;
+	for (const double length : {4.5, 10.0})
+	{
+		const spk::Geometry::Ray ray({}, {0, 0, -1}, length);
+		const auto all = service->all(ray);
+		ASSERT_EQ(all.size(), length == 4.5 ? 2u : 3u);
+		const auto closest = service->cast(ray);
+		ASSERT_TRUE(closest);
+		EXPECT_EQ(closest->participant.colliderId, all.front().participant.colliderId);
+		EXPECT_EQ(closest->distance, 4.5);
+		EXPECT_EQ(all[0].distance, all[1].distance);
+		EXPECT_TRUE(service->any(ray));
+	}
+}

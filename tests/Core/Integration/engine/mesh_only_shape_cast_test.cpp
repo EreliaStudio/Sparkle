@@ -100,3 +100,34 @@ TEST(MeshOnlyShapeCastTest, TranslationAndRotationAreBothRequired)
 	ASSERT_EQ(report.hits.size(), 1u);
 	EXPECT_NEAR(report.hits.front().geometry.time, 0.5, 1e-5);
 }
+
+TEST(MeshOnlyShapeCastTest, EarlierTriangleStillWinsAfterFirstConfirmedImpact)
+{
+	EngineHeadless engine;
+	Entity3D moving("moving"), obstacle("obstacle");
+	auto &source = moving.addComponent<MeshCollider>();
+	source.bind(triangle({0, -0.25f, -0.25f}, {0, 0.25f, -0.25f}, {0, 0, 0.25f}));
+	Geometry::Mesh::Builder builder;
+	const auto addFace = [&](float x, float y) {
+		const auto a = builder.addVertex({x, y - 2, -2});
+		const auto b = builder.addVertex({x, y + 2, -2});
+		const auto c = builder.addVertex({x, y, 2});
+		builder.addTriangle(a, b, c);
+	};
+	addFace(5, 0);
+	addFace(1, 10); // Earlier AABB entry, but not a surface impact.
+	addFace(3, 0);
+	obstacle.addComponent<MeshCollider>().bind(std::move(builder).build());
+	engine.addEntity(&moving);
+	engine.addEntity(&obstacle);
+	const auto service = services(&engine)->shapeCast;
+	const auto all = service->all(source, {10, 0, 0});
+	ASSERT_TRUE(all.unresolved.empty());
+	ASSERT_EQ(all.hits.size(), 1u);
+	EXPECT_NEAR(all.hits.front().geometry.time, 0.3, 1e-9);
+	const auto closest = service->cast(source, {10, 0, 0});
+	ASSERT_TRUE(closest.unresolved.empty());
+	ASSERT_EQ(closest.hits.size(), 1u);
+	EXPECT_NEAR(closest.hits.front().geometry.time, 0.3, 1e-9);
+	EXPECT_EQ(service->any(source, {10, 0, 0}), ShapeCastAnyResult::Hit);
+}
