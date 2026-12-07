@@ -20,6 +20,7 @@
 #include "engine/physics_system3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
+#include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -130,22 +131,25 @@ namespace
 
 		Entity3D &box(Vector3 position, Vector3 size)
 		{
-			auto &body = add(position, Primitive3D::boxMesh({}, size));
-			body.addComponent<MeshCollider>().bind(Geometry::Primitives::box({}, size));
+			const auto mesh = Geometry::Primitives::box({}, size);
+			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
+			body.addComponent<MeshCollider>().bind(mesh);
 			return body;
 		}
 
 		Entity3D &sphere(Vector3 position, float radius)
 		{
-			auto &body = add(position, Primitive3D::sphereMesh({}, radius));
-			body.addComponent<MeshCollider>().bind(Geometry::Primitives::sphere({}, radius));
+			const auto mesh = Geometry::Primitives::sphere({}, radius);
+			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
+			body.addComponent<MeshCollider>().bind(mesh);
 			return body;
 		}
 
 		Entity3D &capsule(Vector3 position, float radius, float halfSegmentLength)
 		{
-			auto &body = add(position, Primitive3D::capsuleMesh({}, radius, halfSegmentLength));
-			body.addComponent<MeshCollider>().bind(Geometry::Primitives::capsule({}, radius, halfSegmentLength));
+			const auto mesh = Geometry::Primitives::capsule({}, radius, halfSegmentLength);
+			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
+			body.addComponent<MeshCollider>().bind(mesh);
 			return body;
 		}
 

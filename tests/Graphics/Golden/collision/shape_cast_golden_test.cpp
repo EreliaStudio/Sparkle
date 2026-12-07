@@ -19,6 +19,7 @@
 #include "engine/entity3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
+#include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -153,7 +154,7 @@ namespace
 			}
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(Geometry::Primitives::box({}, size));
-			add(std::move(entity), Primitive3D::boxMesh({}, size));
+			add(std::move(entity), sparkle_test::collision::previewMesh(collider.mesh()));
 		}
 
 		void sphere(Vector3 position, float radius)
@@ -162,7 +163,7 @@ namespace
 			entity->transform().place(position);
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(Geometry::Primitives::sphere({}, radius));
-			add(std::move(entity), Primitive3D::sphereMesh({}, radius));
+			add(std::move(entity), sparkle_test::collision::previewMesh(collider.mesh()));
 		}
 
 		void mesh()
@@ -212,20 +213,7 @@ namespace
 			auto entity = std::make_unique<Entity3D>("custom mesh");
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(geometry);
-			Mesh3D::Builder visual;
-			const auto vertices = geometry.vertices();
-			const auto indices = geometry.indices();
-			for (std::size_t i = 0; i < indices.size(); i += 3)
-			{
-				const auto a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
-				const auto cross = (b - a).cross(c - a);
-				const auto length = static_cast<float>(cross.length());
-				const auto normal = cross / Vector3{length, length, length};
-				visual.addIndex(visual.addVertex({a, normal}));
-				visual.addIndex(visual.addVertex({b, normal}));
-				visual.addIndex(visual.addVertex({c, normal}));
-			}
-			add(std::move(entity), std::move(visual).build());
+			add(std::move(entity), sparkle_test::collision::previewMesh(geometry));
 		}
 
 		void rotatedBox(Vector3 position, Vector3 size, float angle)
@@ -235,7 +223,7 @@ namespace
 			entity->transform().setEulerRotation({0, 0, angle});
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(Geometry::Primitives::box({}, size));
-			add(std::move(entity), Primitive3D::boxMesh({}, size));
+			add(std::move(entity), sparkle_test::collision::previewMesh(collider.mesh()));
 		}
 
 		void mirroredBox(Vector3 position, Vector3 size)
@@ -245,7 +233,7 @@ namespace
 			entity->transform().rescale({-2, 0.5f, 1});
 			auto &collider = entity->addComponent<MeshCollider>();
 			collider.bind(Geometry::Primitives::box({}, size));
-			add(std::move(entity), Primitive3D::boxMesh({}, size));
+			add(std::move(entity), sparkle_test::collision::previewMesh(collider.mesh()));
 		}
 
 		void articulated()

@@ -20,6 +20,7 @@
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
+#include "mesh_preview.hpp"
 #include "model3d/animator.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
@@ -169,7 +170,7 @@ namespace
 			auto &box = entity->addComponent<spk::MeshCollider>();
 			box.bind(spk::Geometry::Primitives::box(spec.center, {1.2f, 1.2f, 1.2f}));
 			collider = &box;
-			mesh = spk::Primitive3D::boxMesh(spec.center, {1.2f, 1.2f, 1.2f});
+			mesh = sparkle_test::collision::previewMesh(box.mesh());
 			break;
 		}
 		case Shape::Sphere:
@@ -177,7 +178,7 @@ namespace
 			auto &sphere = entity->addComponent<spk::MeshCollider>();
 			sphere.bind(spk::Geometry::Primitives::sphere(spec.center, 0.6f));
 			collider = &sphere;
-			mesh = spk::Primitive3D::sphereMesh(spec.center, 0.6f);
+			mesh = sparkle_test::collision::previewMesh(sphere.mesh());
 			break;
 		}
 		case Shape::Capsule:
@@ -185,16 +186,14 @@ namespace
 			auto &capsule = entity->addComponent<spk::MeshCollider>();
 			capsule.bind(spk::Geometry::Primitives::capsule(spec.center, 0.45f, 0.65f));
 			collider = &capsule;
-			mesh = spk::Primitive3D::capsuleMesh(spec.center, 0.45f, 0.65f);
+			mesh = sparkle_test::collision::previewMesh(capsule.mesh());
 			break;
 		}
 		}
 		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
 		renderer.bind(mesh);
 		auto &shadow = entity->addComponent<spk::ShadowMap::Contributor>();
-		shadow.bind(spk::Geometry::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
-			return vertex.position;
-		}));
+		shadow.bind(static_cast<const spk::MeshCollider &>(*collider).mesh());
 		shadow.setShadowMode(spec.moving ? spk::ShadowMap::Mode::Dynamic : spk::ShadowMap::Mode::Static);
 		return {spec, std::move(entity), collider, &renderer};
 	}
