@@ -88,6 +88,19 @@ TEST(PrimitiveGeometryMeshTest, CurvedMeshesAreClosedAndResolutionIsExplicit)
 	EXPECT_GT(radialDeficit(Geometry::Primitives::sphere({}, 1, 8, 2)), radialDeficit(Geometry::Primitives::sphere({}, 1, 32, 8)));
 }
 
+TEST(PrimitiveGeometryMeshTest, CardinalVerticesAreExact)
+{
+	const Vector3 center{5, 2, 3};
+	for (const int segments : {4, 8, 32})
+	{
+		const auto mesh = Geometry::Primitives::sphere(center, 0.5f, segments, 2);
+		for (const auto &offset : {Vector3{0.5f, 0, 0}, Vector3{-0.5f, 0, 0}, Vector3{0, 0.5f, 0}, Vector3{0, -0.5f, 0}, Vector3{0, 0, 0.5f}, Vector3{0, 0, -0.5f}})
+		{
+			EXPECT_NE(std::ranges::find(mesh.vertices(), center + offset), mesh.vertices().end());
+		}
+	}
+}
+
 TEST(PrimitiveGeometryMeshTest, ZeroSegmentCapsuleMatchesSphere)
 {
 	const auto sphere = Geometry::Primitives::sphere({}, 1, 8, 3);
