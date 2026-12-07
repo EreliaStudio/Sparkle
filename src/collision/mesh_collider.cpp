@@ -33,6 +33,11 @@ namespace spk
 		}
 	}
 
+	const Geometry::Mesh &MeshCollider::mesh() const noexcept
+	{
+		return _mesh;
+	}
+
 	bool MeshCollider::hasGeometry() const noexcept
 	{
 		return _mesh.indexCount() != 0;

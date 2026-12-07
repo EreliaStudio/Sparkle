@@ -23,6 +23,7 @@ namespace spk
 	class Collider;
 	class EngineHeadless;
 	class RaycastService;
+	class IntersectionService;
 	class ShapeCastService;
 
 	class Collider : public Component3D,
@@ -82,6 +83,7 @@ namespace spk
 	private:
 		friend class EngineHeadless;
 		friend class RaycastService;
+		friend class IntersectionService;
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;

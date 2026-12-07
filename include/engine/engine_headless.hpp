@@ -42,6 +42,7 @@ namespace spk
 
 		Geometry::BVH _collisionBVH;
 		ColliderQueryService _colliderQueryService;
+		IntersectionService _intersectionService;
 		RaycastService _raycastService;
 		ShapeCastService _shapeCastService;
 		const Services _services;

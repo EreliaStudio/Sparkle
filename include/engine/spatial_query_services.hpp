@@ -73,6 +73,25 @@ namespace spk
 		}
 	};
 
+	class IntersectionService final
+	{
+	private:
+		friend class EngineHeadless;
+		const ColliderQueryService &_colliders;
+		explicit IntersectionService(const ColliderQueryService &colliders) noexcept :
+			_colliders(colliders)
+		{
+		}
+
+	public:
+		IntersectionService(const IntersectionService &) = delete;
+		IntersectionService &operator=(const IntersectionService &) = delete;
+
+		// Mesh-only surface queries. Legacy analytic shapes are not accepted.
+		[[nodiscard]] bool intersects(const Collider &a, const Collider &b) const;
+		[[nodiscard]] bool any(const Collider &source, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
+	};
+
 	class RaycastService final
 	{
 	private:
