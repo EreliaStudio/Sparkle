@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-#include "collision/box_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
@@ -23,7 +23,7 @@ namespace
 		for (int i = 0; i < count; ++i)
 		{
 			auto body = std::make_unique<spk::Entity3D>("raycast benchmark");
-			body->addComponent<spk::BoxCollider>();
+			sparkle_test::collision::addMesh(*body, sparkle_test::collision::Box{});
 			body->transform().place(dense ? spk::Vector3{0, 0, -2.0f * (i + 1)} : spk::Vector3{2.0f * (i % 100), 2.0f * (i / 100), -5});
 			engine.addEntity(body.get());
 			bodies.push_back(std::move(body));

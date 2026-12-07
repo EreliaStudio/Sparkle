@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "collision/box_collider.hpp"
+#include "../../Common/collision/mesh_fixtures.hpp"
 #include "collision/collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -557,10 +557,10 @@ TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 	spk::EngineHeadless engine;
 	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D target("target");
-	target.addComponent<spk::BoxCollider>();
+	sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 	target.transform().place({5, 0, 0});
 	engine.addEntity(&target);
-	const spk::CollisionGeometry::Sphere sphere{};
+	const sparkle_test::collision::Sphere sphere{};
 	const auto identity = spk::Matrix4x4::identity();
 	const spk::ShapeCasting::Point motion{10, 0, 0};
 	for (int mode = 0; mode < 3; ++mode)
@@ -590,9 +590,9 @@ TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 	}
 }
 
-TEST(ShapeCastMemoryBenchmark, PenetrationAllocationsAreReleased)
+TEST(ShapeCastMemoryBenchmark, SurfaceIntersectionAllocationsAreReleased)
 {
-	const spk::CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+	const sparkle_test::collision::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
 	const auto identity = spk::Matrix4x4::identity();
 	const auto before = counters.live;
 	std::size_t checksum = 0;
@@ -600,7 +600,7 @@ TEST(ShapeCastMemoryBenchmark, PenetrationAllocationsAreReleased)
 		for (int i = 0; i < 1000; ++i)
 		{
 			const auto hit = spk::ShapeCasting::cast(a, identity, b, identity, {});
-			checksum += hit.status == spk::ShapeCasting::Status::InitialOverlap;
+			checksum += hit.status == spk::ShapeCasting::Status::InitialContact;
 		}
 	};
 	phase("epa_query", 0, 0, 1000, query);
@@ -629,7 +629,7 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 	const auto query = [&] {
 		for (int i = 0; i < 1000; ++i)
 		{
-			const spk::CollisionGeometry::Sphere sphere{{3.0f * (i % 256) + 0.25f, 0.25f, 0}, 0.1f};
+			const sparkle_test::collision::Sphere sphere{{3.0f * (i % 256) + 0.25f, 0.25f, 0}, 0.1f};
 			hits += shapeCastService->cast(sphere, spk::Matrix4x4::identity(), {0, 0, -10}).hits.size();
 		}
 	};

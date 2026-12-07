@@ -7,11 +7,10 @@
 #include <numeric>
 #include <vector>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "collision/box_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "geometry/primitive_mesh.hpp"
@@ -45,7 +44,7 @@ namespace
 		for (int i = 0; i < count; ++i)
 		{
 			auto object = std::make_unique<spk::Entity3D>("cast target");
-			object->addComponent<spk::BoxCollider>();
+			sparkle_test::collision::addMesh(*object, sparkle_test::collision::Box{});
 			object->setLayers({i % 2 == 0 ? "benchmark-cast-target" : "benchmark-cast-other"});
 			object->setTags({i % 2 == 0 ? "benchmark-cast-tag" : "benchmark-cast-other-tag"});
 			object->transform().place(dense ? spk::Vector3{2.0f * (i + 1), 0, 0} : spk::Vector3{5, 2.0f * (i % 100), 2.0f * (i / 100)});
@@ -54,7 +53,7 @@ namespace
 		}
 		const double construction = micros(start);
 		spk::Entity3D source("cast source");
-		auto &shape = source.addComponent<spk::BoxCollider>();
+		auto &shape = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
 		engine.addEntity(&source);
 		const spk::ShapeCasting::Point motion{dense ? 2.0 * count + 1 : 10.0, 0, 0};
 		const int queries = dense ? 10 : 200;
@@ -154,8 +153,8 @@ TEST(ShapeCastBenchmark, TriangleMeshScaling)
 		engine.addEntity(&entity);
 		const double prepare = micros(prepareStart);
 		spk::Entity3D source("sphere probe");
-		auto &sphere = source.addComponent<spk::SphereCollider>();
-		sphere.setRadius(0.1f);
+		auto &sphere = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sphere.bind(sparkle_test::collision::Sphere{{}, 0.1f});
 		engine.addEntity(&source);
 		const auto queryStart = Clock::now();
 		for (int i = 0; i < 200; ++i)
@@ -175,17 +174,16 @@ TEST(ShapeCastBenchmark, TriangleMeshScaling)
 	}
 }
 
-TEST(ShapeCastBenchmark, ConvexPenetration)
+TEST(ShapeCastBenchmark, InitialSurfaceIntersection)
 {
-	const spk::CollisionGeometry::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
+	const sparkle_test::collision::Box a{{}, {2, 2, 2}}, b{{1.5f, 0, 0}, {2, 2, 2}};
 	const auto identity = spk::Matrix4x4::identity();
 	const auto start = Clock::now();
 	for (int i = 0; i < 1000; ++i)
 	{
 		const auto result = spk::ShapeCasting::cast(a, identity, b, identity, {});
-		ASSERT_EQ(result.status, spk::ShapeCasting::Status::InitialOverlap);
-		ASSERT_TRUE(result.penetrationDepth);
-		EXPECT_NEAR(*result.penetrationDepth, 0.5, 1e-6);
+		ASSERT_EQ(result.status, spk::ShapeCasting::Status::InitialContact);
+		EXPECT_FALSE(result.penetrationDepth);
 	}
 	std::cout << "[Shape cast EPA] query_us=" << micros(start) / 1000 << '\n';
 }
@@ -297,7 +295,7 @@ TEST(ShapeCastBenchmark, LargeMovingComposite)
 	spk::Entity3D source("composite"), target("target");
 	auto &collider = source.addComponent<spk::Model3DCollider>();
 	collider.bind(&model);
-	target.addComponent<spk::BoxCollider>();
+	sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 	target.transform().place({5, 0, 0});
 	engine.addEntity(&source);
 	engine.addEntity(&target);
@@ -329,8 +327,8 @@ TEST(ShapeCastBenchmark, ArticulatedPoseQueries)
 	entity.addComponent<spk::Model3DCollider>().bind(&model);
 	engine.addEntity(&entity);
 	spk::Entity3D source("articulated probe");
-	auto &sphere = source.addComponent<spk::SphereCollider>();
-	sphere.setRadius(0.1f);
+	auto &sphere = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+	sphere.bind(sparkle_test::collision::Sphere{{}, 0.1f});
 	source.transform().place({1, 0, 3});
 	engine.addEntity(&source);
 	std::vector<double> latencies;
@@ -356,8 +354,8 @@ TEST(ShapeCastBenchmark, RepeatedVoxelTerrainCasts)
 	terrain.addComponent<spk::MeshCollider>().bind(voxel.depthMesh());
 	engine.addEntity(&terrain);
 	spk::Entity3D source("terrain probe");
-	auto &box = source.addComponent<spk::BoxCollider>();
-	box.setSize({0.5f, 0.5f, 0.5f});
+	auto &box = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+	box.bind(sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}});
 	engine.addEntity(&source);
 	std::vector<double> latencies;
 	latencies.reserve(1000);

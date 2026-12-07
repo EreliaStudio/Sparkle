@@ -3,20 +3,20 @@
 #include <chrono>
 #include <iostream>
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
-#include "collision/sphere_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
-namespace
+TEST(MeshBoundsBenchmark, RecomputeWorldBounds)
 {
-	template <typename TCollider, typename TEdit>
-	void measureBounds(const char *name, TEdit edit)
+	const spk::Geometry::Mesh meshes[] = {spk::Geometry::Primitives::cube({}, 1), spk::Geometry::Primitives::sphere({}, 1), spk::Geometry::Primitives::capsule({}, 1, 2)};
+	for (const auto &mesh : meshes)
 	{
 		spk::EngineHeadless engine;
 		spk::Entity3D entity("benchmark entity");
-		auto &collider = entity.addComponent<TCollider>();
+		auto &collider = entity.addComponent<spk::MeshCollider>();
+		collider.bind(mesh);
 		entity.transform().rescale({2, 3, 4});
 		entity.transform().setEulerRotation({17, 31, 53});
 		engine.addEntity(&entity);
@@ -26,25 +26,12 @@ namespace
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i)
 		{
-			edit(collider, i);
+			entity.transform().place({static_cast<float>(i % 7), 0, 0});
 			checksum += collider.boundingBox().maximum.x;
 		}
 		const double elapsed = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
-		std::cout << "[Primitive collider] " << name << " | ns/op=" << elapsed / count << " | total_ms=" << elapsed / 1e6 << " | checksum=" << checksum << '\n';
+		std::cout << "[Mesh bounds] triangles=" << mesh.indexCount() / 3 << " ns/op=" << elapsed / count << " total_ms=" << elapsed / 1e6 << " checksum=" << checksum << '\n';
 		EXPECT_GT(checksum, 0);
 		EXPECT_TRUE(collider.boundingBox().isValid());
 	}
-}
-
-TEST(PrimitiveColliderBenchmark, RecomputeWorldBounds)
-{
-	measureBounds<spk::BoxCollider>("box", [](spk::BoxCollider &collider, int i) {
-		collider.setSize({1.0f + static_cast<float>(i % 7), 2, 3});
-	});
-	measureBounds<spk::SphereCollider>("sphere", [](spk::SphereCollider &collider, int i) {
-		collider.setRadius(1.0f + static_cast<float>(i % 7));
-	});
-	measureBounds<spk::CapsuleCollider>("capsule", [](spk::CapsuleCollider &collider, int i) {
-		collider.setHalfSegmentLength(1.0f + static_cast<float>(i % 7));
-	});
 }
