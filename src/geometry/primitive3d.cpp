@@ -60,9 +60,32 @@ namespace spk::Primitive3D
 
 		[[nodiscard]] Mesh3DVertex vertex(const Vector3 &center, const Ring &ring, int segment, int segments = Segments)
 		{
-			const float angle = 2 * Pi * static_cast<float>(segment % segments) / segments;
-			const float x = std::cos(angle);
-			const float z = std::sin(angle);
+			const int index = segment % segments;
+			const float angle = 2 * Pi * static_cast<float>(index) / segments;
+			float x = std::cos(angle);
+			float z = std::sin(angle);
+			// Preserve exact axis vertices instead of allowing trigonometric
+			// roundoff to separate two meshes that meet at a cardinal point.
+			if (index == 0)
+			{
+				x = 1;
+				z = 0;
+			}
+			else if (segments % 2 == 0 && index == segments / 2)
+			{
+				x = -1;
+				z = 0;
+			}
+			else if (segments % 4 == 0 && index == segments / 4)
+			{
+				x = 0;
+				z = 1;
+			}
+			else if (segments % 4 == 0 && index == segments - segments / 4)
+			{
+				x = 0;
+				z = -1;
+			}
 			return {center + Vector3{ring.radius * x, ring.y, ring.radius * z}, {ring.radialNormal * x, ring.verticalNormal, ring.radialNormal * z}};
 		}
 
