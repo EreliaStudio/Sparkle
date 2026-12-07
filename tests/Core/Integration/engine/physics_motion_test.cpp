@@ -11,6 +11,7 @@
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
 #include "engine/transform3d.hpp"
+#include "geometry/mesh_intersection.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -21,6 +22,31 @@ namespace
 	{
 		UpdateContext context{std::chrono::seconds(1), std::chrono::seconds(1)};
 		engine.updateState(context);
+	}
+
+	double firstBarContactAngle(const Entity3D &bar, const Entity3D &obstacle)
+	{
+		const auto &source = bar.getComponent<MeshCollider>()->mesh();
+		const auto &target = obstacle.getComponent<MeshCollider>()->mesh();
+		const auto intersects = [&](float angle) {
+			return Geometry::intersects(source, Matrix4x4::rotation(0, 0, angle), target, obstacle.transform().modelMatrix());
+		};
+		float low = 0, high = 90;
+		EXPECT_FALSE(intersects(low));
+		EXPECT_TRUE(intersects(high));
+		for (int iteration = 0; iteration < 22; ++iteration)
+		{
+			const auto middle = (low + high) / 2;
+			if (intersects(middle))
+			{
+				high = middle;
+			}
+			else
+			{
+				low = middle;
+			}
+		}
+		return high;
 	}
 
 	TEST(PhysicsMotionIntegrationTest, FreeTranslationAndRotation)
@@ -88,7 +114,7 @@ namespace
 		EXPECT_EQ(system.statistics().penetrationPairs, 0u);
 	}
 
-	TEST(PhysicsMotionIntegrationTest, AngularSweepStopsAtAnalyticContact)
+	TEST(PhysicsMotionIntegrationTest, AngularSweepStopsAtFacetedContact)
 	{
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
@@ -101,7 +127,7 @@ namespace
 		engine.addEntity(&bar);
 		engine.addEntity(&obstacle);
 		step(engine);
-		EXPECT_NEAR(bar.transform().eulerRotation().z, std::acos(0.35 / 1.5) * 180 / std::numbers::pi, 1e-3);
+		EXPECT_NEAR(bar.transform().eulerRotation().z, firstBarContactAngle(bar, obstacle), 1e-3);
 		EXPECT_EQ(physics.angularVelocity(), Vector3{});
 		EXPECT_EQ(bar.transform().position(), Vector3{});
 	}
@@ -166,8 +192,9 @@ namespace
 		pb.setAngularVelocity({0, 0, 0.5f});
 		engine.addEntity(&bar);
 		engine.addEntity(&sphere);
+		const auto expected = firstBarContactAngle(bar, sphere);
 		ASSERT_NO_THROW(step(engine));
-		EXPECT_NEAR(bar.transform().eulerRotation().z, std::acos(0.35 / 1.5) * 180 / std::numbers::pi, 1e-3);
+		EXPECT_NEAR(bar.transform().eulerRotation().z, expected, 1e-3);
 		EXPECT_EQ(pa.angularVelocity(), Vector3{});
 		EXPECT_EQ(bar.transform().position(), Vector3{});
 	}
@@ -218,12 +245,12 @@ namespace
 		engine.addEntity(&obstacle);
 		physics.setVelocity({-1, 1, 0});
 		step(engine);
-		EXPECT_EQ(body.transform().position(), Vector3(-1.75f, 1, 0));
+		EXPECT_EQ(body.transform().position(), Vector3(-2, 1, 0));
 		EXPECT_EQ(physics.velocity(), Vector3(-1, 1, 0));
 		body.transform().place({-0.75f, 0, 0});
 		physics.setVelocity({1, 1, 0});
 		step(engine);
-		EXPECT_NEAR(body.transform().position().x, -0.75f, 1e-5);
+		EXPECT_NEAR(body.transform().position().x, -1, 1e-5);
 		EXPECT_NEAR(body.transform().position().y, 1, 1e-5);
 		EXPECT_EQ(physics.velocity(), Vector3(0, 1, 0));
 	}
@@ -249,8 +276,8 @@ namespace
 		engine.addEntity(&b);
 		engine.addEntity(&independent);
 		ASSERT_NO_THROW(step(engine));
-		EXPECT_NEAR(a.transform().position().x, -1.3, 1e-5);
-		EXPECT_NEAR(b.transform().position().x, 1.3, 1e-5);
+		EXPECT_NEAR(a.transform().position().x, -1.5, 1e-5);
+		EXPECT_NEAR(b.transform().position().x, 1.5, 1e-5);
 		EXPECT_EQ(pa.angularVelocity(), Vector3{});
 		EXPECT_EQ(pb.angularVelocity(), Vector3{});
 		EXPECT_EQ(pa.velocity(), Vector3(-1, 0, 0));
@@ -372,5 +399,33 @@ namespace
 		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
 		physics.setCollisionMode(PhysicsComponent3D::CollisionMode::Physics);
 		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, PickingMeshCanBeExcludedFromPhysicalMotion)
+	{
+		EngineHeadless engine;
+		auto &physics = engine.addSystem<PhysicsSystem3D>();
+		Entity3D moving("moving"), obstacle("two meshes");
+		auto &solid = sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Box{});
+		auto &picking = sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Box{{-2.25f, 0, 0}});
+		const auto physical = NamedMaskRegistry::groups().registerName("physics-motion-test");
+		const auto mouse = NamedMaskRegistry::groups().registerName("mouse-motion-test");
+		physics.setColliderGroups(physical);
+		solid.setGroupMask(physical);
+		picking.setGroupMask(mouse);
+		sparkle_test::collision::addMesh(moving, sparkle_test::collision::Box{}).setGroupMask(physical | mouse);
+		moving.transform().place({-4, 0, 0});
+		moving.addComponent<PhysicsComponent3D>().setVelocity({6, 0, 0});
+		engine.addEntity(&moving);
+		engine.addEntity(&obstacle);
+
+		const Geometry::Ray ray({-3, 0, 0}, {1, 0, 0}, 10);
+		const auto hit = services(&engine)->raycast->cast(ray, {.groups = mouse});
+		ASSERT_TRUE(hit);
+		EXPECT_EQ(hit->participant.collider, &picking);
+		step(engine);
+		EXPECT_NEAR(moving.transform().position().x, -1, 1e-5);
+		EXPECT_EQ(solid.contactCount(), 0u);
+		EXPECT_EQ(picking.contactCount(), 0u);
 	}
 }

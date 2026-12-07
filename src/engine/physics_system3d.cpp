@@ -3,6 +3,7 @@
 #include "../collision/mesh_contact.hpp"
 
 #include "collision/collider.hpp"
+#include "collision/constants.hpp"
 #include "collision/penetration_solver.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
@@ -124,6 +125,21 @@ namespace spk
 	{
 	}
 
+	void PhysicsSystem3D::setColliderGroups(std::optional<CategoryMask> groups) noexcept
+	{
+		_colliderGroups = std::move(groups);
+	}
+
+	const std::optional<CategoryMask> &PhysicsSystem3D::colliderGroups() const noexcept
+	{
+		return _colliderGroups;
+	}
+
+	bool PhysicsSystem3D::_includes(const Collider &collider) const noexcept
+	{
+		return !_colliderGroups || (*_colliderGroups & collider.groupMask()).any();
+	}
+
 	void PhysicsSystem3D::attach(EngineHeadless *next)
 	{
 		if (engine() == next)
@@ -132,7 +148,7 @@ namespace spk
 		}
 		_addition.resign();
 		_removal.resign();
-		_penetrations.clear();
+		_surfaceContacts.clear();
 		_watchIds.clear();
 		_watches.clear();
 		System::attach(next);
@@ -161,10 +177,10 @@ namespace spk
 			return;
 		}
 		const auto id = collider->_contactId;
-		auto entry = collider->OnPenetration().subscribe(Collision::Status::Entry, [this](const CollisionHit &hit) {
+		auto entry = collider->OnContact().subscribe(Collision::Status::Entry, [this](const CollisionHit &hit) {
 			_track(hit, Collision::Status::Entry);
 		});
-		auto exit = collider->OnPenetration().subscribe(Collision::Status::Exit, [this](const CollisionHit &hit) {
+		auto exit = collider->OnContact().subscribe(Collision::Status::Exit, [this](const CollisionHit &hit) {
 			_track(hit, Collision::Status::Exit);
 		});
 		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});
@@ -172,7 +188,7 @@ namespace spk
 		// Contacts may predate the system or the addition subscription.
 		for (const auto &[key, contact] : collider->_contacts)
 		{
-			if (contact.classification == Collider::Classification::Penetration && !contact.otherLifetime.expired())
+			if (contact.classification == Collider::Classification::Contact && !contact.otherLifetime.expired())
 			{
 				_track(contact.hit, Collision::Status::Entry);
 			}
@@ -191,7 +207,7 @@ namespace spk
 		const auto id = found->second;
 		_watchIds.erase(found);
 		_watches.erase(id);
-		std::erase_if(_penetrations, [id](const PenetrationKey &key) {
+		std::erase_if(_surfaceContacts, [id](const PenetrationKey &key) {
 			return std::get<0>(key) == id || std::get<3>(key) == id;
 		});
 	}
@@ -203,11 +219,11 @@ namespace spk
 		const PenetrationKey key{first.colliderId, first.elementId, first.geometryIndex, second.colliderId, second.elementId, second.geometryIndex};
 		if (status == Collision::Status::Exit)
 		{
-			_penetrations.erase(key);
+			_surfaceContacts.erase(key);
 		}
 		else if (_watches.contains(first.colliderId) && _watches.contains(second.colliderId))
 		{
-			_penetrations.insert(key);
+			_surfaceContacts.insert(key);
 		}
 	}
 
@@ -304,45 +320,57 @@ namespace spk
 
 	void PhysicsSystem3D::_solvePenetrations()
 	{
-		_statistics.initialPenetrationPairs = _penetrations.size();
 		std::vector<PenetrationKey> pairs;
+		std::vector<Collider::ContactShape> sourceMeshes, targetMeshes;
+		const auto geometry = [](const Collider &collider, std::uint64_t element, std::size_t index, std::vector<Collider::ContactShape> &meshes) -> const Collider::ContactShape * {
+			meshes.clear();
+			collider._collectContactShapes(meshes);
+			const auto part = std::ranges::find_if(meshes, [&](const Collider::ContactShape &mesh) {
+				return mesh.participant.elementId == element && mesh.participant.geometryIndex == index;
+			});
+			return part != meshes.end() && part->shape ? &*part : nullptr;
+		};
 		// Only simple fixed-obstacle constraints are eligible for cycle detection.
 		// Dynamic pairs and hierarchies retain the full iterative solver.
 		using CorrectionState = std::tuple<PenetrationKey, Vector3, Vector3, Point, Point>;
 		std::vector<CorrectionState> pass, previous, older;
-		for (std::size_t iteration = 0; !_penetrations.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
+		for (std::size_t iteration = 0; !_surfaceContacts.empty() && iteration < Physics::Constants::MaxPenetrationIterations; ++iteration)
 		{
-			++_statistics.penetrationIterations;
 			bool changed = false;
 			// Transform publication emits Entry/Exit synchronously. Iterate
 			// a snapshot of keys and look up fresh contact geometry each time.
-			pairs.assign(_penetrations.begin(), _penetrations.end());
+			pairs.assign(_surfaceContacts.begin(), _surfaceContacts.end());
 			pass.clear();
+			_statistics.penetrationPairs = 0;
 			bool cycleEligible = iteration != 0;
 			for (const auto &key : pairs)
 			{
-				if (!_penetrations.contains(key))
+				if (!_surfaceContacts.contains(key))
 				{
 					cycleEligible = false;
 					continue;
 				}
-				++_statistics.penetrationPairVisits;
 				const auto &[firstId, firstElement, firstGeometry, secondId, secondElement, secondGeometry] = key;
 				const auto first = _watches.find(firstId);
 				const auto second = _watches.find(secondId);
 				if (first == _watches.end() || second == _watches.end() || first->second.lifetime.expired() || second->second.lifetime.expired())
 				{
 					cycleEligible = false;
-					_penetrations.erase(key);
+					_surfaceContacts.erase(key);
 					continue;
 				}
 				auto &a = *first->second.collider;
 				auto &b = *second->second.collider;
 				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
-				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Penetration || current->second.otherLifetime.expired())
+				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Contact || current->second.otherLifetime.expired())
 				{
 					cycleEligible = false;
-					_penetrations.erase(key);
+					_surfaceContacts.erase(key);
+					continue;
+				}
+				if (current->second.surfaceSeparationChecked || !_includes(a) || !_includes(b))
+				{
+					cycleEligible = false;
 					continue;
 				}
 				auto *bodyA = _physicalBody(a);
@@ -352,11 +380,28 @@ namespace spk
 					cycleEligible = false;
 					continue;
 				}
-				auto correction = Collision::PenetrationSolver::solve(current->second.hit, bodyA != nullptr, bodyB != nullptr);
-				if (!correction)
+				const auto *source = geometry(a, firstElement, firstGeometry, sourceMeshes);
+				const auto *target = geometry(b, secondElement, secondGeometry, targetMeshes);
+				if (!source || !target)
 				{
 					cycleEligible = false;
 					continue;
+				}
+				const auto separation = MeshContact::separation(*source->shape, source->transform, source->bounds, *target->shape, target->transform, target->bounds);
+				if (!separation)
+				{
+					// Either collider's next contact refresh replaces this entry.
+					current->second.surfaceSeparationChecked = true;
+					cycleEligible = false;
+					continue;
+				}
+				const auto displacement = bodyA != nullptr && bodyB != nullptr ? scaled(*separation, 0.5) : *separation;
+				const Collision::PenetrationSolver::Correction correction{bodyA != nullptr ? displacement : Point{}, bodyB != nullptr ? -displacement : Point{}};
+				++_statistics.penetrationPairs;
+				++_statistics.penetrationPairVisits;
+				if (iteration == 0)
+				{
+					++_statistics.initialPenetrationPairs;
 				}
 				if (cycleEligible)
 				{
@@ -365,14 +410,14 @@ namespace spk
 					cycleEligible = (bodyA == nullptr || bodyB == nullptr) && ownerA != nullptr && ownerB != nullptr && parentTransform(*ownerA) == nullptr && parentTransform(*ownerB) == nullptr && ownerA->children().empty() && ownerB->children().empty();
 					if (cycleEligible)
 					{
-						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction->self, correction->other);
+						pass.emplace_back(key, ownerA->transform().position(), ownerB->transform().position(), correction.self, correction.other);
 					}
 				}
 				const std::weak_ptr<int> lifetimeB = bodyB == nullptr ? std::weak_ptr<int>{} : bodyB->_lifetime;
-				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction->self);
+				bool moved = bodyA != nullptr && _translateBody(*bodyA, correction.self);
 				if (!lifetimeB.expired())
 				{
-					moved = _translateBody(*bodyB, correction->other) || moved;
+					moved = _translateBody(*bodyB, correction.other) || moved;
 				}
 				if (moved)
 				{
@@ -384,6 +429,7 @@ namespace spk
 			{
 				break;
 			}
+			++_statistics.penetrationIterations;
 			if (!cycleEligible || pass.size() != pairs.size())
 			{
 				previous.clear();
@@ -402,7 +448,10 @@ namespace spk
 			older.swap(previous);
 			previous.swap(pass);
 		}
-		_statistics.penetrationPairs = _penetrations.size();
+		if (_surfaceContacts.empty())
+		{
+			_statistics.penetrationPairs = 0;
+		}
 	}
 
 	const PhysicsSystem3D::Statistics &PhysicsSystem3D::statistics() const noexcept
@@ -418,10 +467,16 @@ namespace spk
 		{
 			return;
 		}
-		_advanceMotion(dt);
 		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
 		_statistics.penetrationNs = elapsedNs(penetrationStart);
+		_advanceMotion(dt);
+		if (_statistics.activeBodies != 0)
+		{
+			const auto residualStart = Clock::now();
+			_solvePenetrations();
+			_statistics.penetrationNs += elapsedNs(residualStart);
+		}
 	}
 
 	void PhysicsSystem3D::_advanceMotion(double dt)
@@ -472,7 +527,7 @@ namespace spk
 				moving.insert(&entity);
 				for (const auto *collider : entity.getComponents<Collider>())
 				{
-					if (collider->isEffectivelyActive() && collider->hasGeometry())
+					if (collider->isEffectivelyActive() && collider->hasGeometry() && _includes(*collider))
 					{
 						collider->_collectContactShapes(shapes);
 					}
@@ -552,11 +607,25 @@ namespace spk
 			double earliest = 1;
 			contacts.clear();
 			auto consider = [&](std::size_t a, std::size_t b, const Collider::ContactShape &source, const Collider::ContactShape &target, const ShapeCasting::Motion &motion) {
+				const auto *sourceCollider = source.participant.collider;
+				const auto *targetCollider = target.participant.collider;
+				if (sourceCollider != nullptr && targetCollider != nullptr &&
+					(!sourceCollider->_acceptsContact(*targetCollider) || !targetCollider->_acceptsContact(*sourceCollider)))
+				{
+					return;
+				}
 				++_statistics.casts;
 				ShapeCasting::Result result{.status = ShapeCasting::Status::Unsupported};
 				if (source.shape && target.shape)
 				{
-					result = ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
+					if (motion.rotation == Point{})
+					{
+						result = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, motion.translation);
+					}
+					else
+					{
+						result = ShapeCasting::castMotion(*source.shape, source.transform, *target.shape, target.transform, motion);
+					}
 				}
 				if (result.status == ShapeCasting::Status::Miss)
 				{
@@ -613,9 +682,15 @@ namespace spk
 					{
 						continue;
 					}
-					query->query(swept, [&](const Collider &candidate) {
+					const auto *sourceCollider = source.participant.collider;
+					auto filter = sourceCollider == nullptr ? Geometry::BVH::Filter{} : sourceCollider->_contactFilter;
+					if (_colliderGroups && !filter.groups)
+					{
+						filter.groups = _colliderGroups;
+					}
+					query->query(swept, filter, [&](const Collider &candidate) {
 						++_statistics.staticCandidates;
-						if (moving.contains(candidate.owner()))
+						if (moving.contains(candidate.owner()) || !_includes(candidate))
 						{
 							return true;
 						}
@@ -690,9 +765,26 @@ namespace spk
 
 			_statistics.movingPairNs += elapsedNs(movingStart);
 			const auto responseStart = Clock::now();
+			double safeTime = earliest;
+			for (const auto &contact : contacts)
+			{
+				if (contact.angular || !contact.result.normal || contact.result.status != ShapeCasting::Status::Impact)
+				{
+					continue;
+				}
+				const auto targetVelocity = contact.second == Static ? Point{} : states[contact.second].velocity;
+				const double closing = -(states[contact.first].velocity - targetVelocity).dot(*contact.result.normal);
+				if (closing > Physics::Constants::MotionContactTolerance)
+				{
+					// Keep the next cast outside the numerical contact band so
+					// tangential movement can reach other faces of the same mesh.
+					const double clearance = 8 * Collision::Constants::ShapeCastImpactTolerance;
+					safeTime = (std::min)(safeTime, (std::max)(0.0, earliest - clearance / (closing * remaining)));
+				}
+			}
 			for (auto &state : states)
 			{
-				state.advance(remaining * earliest, !contacts.empty() && earliest < 1);
+				state.advance(remaining * safeTime, !contacts.empty() && earliest < 1);
 			}
 			remaining *= 1 - earliest;
 			if (contacts.empty())

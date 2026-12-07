@@ -422,13 +422,10 @@ namespace
 	{
 		Blueprint::Builder builder;
 		auto &torso = builder.setRoot<spk::ColorMeshModelElement>("torso", spk::Primitive3D::boxMesh({}, {1, 2, 1}));
-		torso.addCollisionGeometry(spk::Geometry::Primitives::box({}, {1, 2, 1}));
 		torso.addAttachmentPoint("shoulder", {0.5f, 0.75f, 0});
 		auto &arm = torso.attach<spk::ColorMeshModelElement>("shoulder", "arm", spk::Primitive3D::boxMesh({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
-		arm.addCollisionGeometry(spk::Geometry::Primitives::box({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
 		arm.addAttachmentPoint("wrist", {0, -1, 0});
-		auto &hand = arm.attach<spk::ColorMeshModelElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
-		hand.addCollisionGeometry(spk::Geometry::Primitives::sphere({0, -0.15f, 0}, 0.15f));
+		arm.attach<spk::ColorMeshModelElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
 		return builder.build();
 	}
 

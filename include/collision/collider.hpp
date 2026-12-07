@@ -109,6 +109,7 @@ namespace spk
 			std::weak_ptr<int> otherLifetime;
 			Classification classification = Classification::None;
 			std::optional<std::pair<std::size_t, std::size_t>> meshHint{};
+			bool surfaceSeparationChecked = false;
 		};
 		using ContactKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::size_t>;
 		using Contacts = std::map<ContactKey, Contact>;
@@ -141,6 +142,7 @@ namespace spk
 		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;
 		void _replaceContacts(ContactCandidates &&next);
 		void _refreshContacts();
+		[[nodiscard]] bool _acceptsContact(const Collider &other) const;
 		void _watchActivation();
 		void _clearContacts();
 

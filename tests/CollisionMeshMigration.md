@@ -324,3 +324,24 @@ movement/slide tests and golden tests remain visible; failures are not suppresse
 The old special capsule blocking sweep has been removed; generic mesh movement
 response requires validation. Do not merge until the remaining numerical tests,
 CI and reviewed golden baselines are complete.
+
+## Physical and interactive meshes
+
+Select physics colliders with `PhysicsSystem3D::setColliderGroups` and use the
+raycast filter's `groups` field for picking. Group masks use the independent
+128-bit collider group registry. An unset physics mask includes all colliders.
+An explicitly empty physics mask disables collider response.
+
+Put an animated character's approximate movement mesh on a separate
+`MeshCollider`. Bind the animated instance to a `Model3DCollider` for element
+picking. Color-mesh and voxel elements supply their rendered triangle positions
+to the model collider. Headless elements can declare their meshes explicitly.
+Element poses affect the detailed collider independently of the movement mesh.
+
+The physics system now corrects intersecting triangle surfaces through cached
+mesh BVHs. It batches triangle exit intervals along one escape axis, publishes
+the resulting body translations, and rechecks edited contacts. It splits a
+correction between two movable bodies and applies the full correction against
+a fixed collider. Surface queries and contact notifications retain their binary
+surface semantics. This correction policy does not infer a solid volume or a
+general minimum translation.

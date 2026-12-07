@@ -3,11 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
 #include <tuple>
 #include <unordered_map>
 
 #include "collision/channel.hpp"
+#include "container/named_mask.hpp"
 #include "engine/component3d.hpp"
 #include "engine/system.hpp"
 
@@ -55,10 +57,11 @@ namespace spk
 		};
 
 		Statistics _statistics;
+		std::optional<CategoryMask> _colliderGroups;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
-		std::set<PenetrationKey> _penetrations;
+		std::set<PenetrationKey> _surfaceContacts;
 		ColliderRegistry::OnEditionContract _addition;
 		ColliderRegistry::OnEditionContract _removal;
 
@@ -67,6 +70,7 @@ namespace spk
 		void _track(const CollisionHit &hit, Collision::Status status);
 		void _advanceMotion(double dt);
 		void _solvePenetrations();
+		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
 		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
 
@@ -76,6 +80,9 @@ namespace spk
 	public:
 		PhysicsSystem3D();
 		void attach(EngineHeadless *engine) override;
+		// An unset mask includes all groups. An empty mask disables collider response.
+		void setColliderGroups(std::optional<CategoryMask> groups) noexcept;
+		[[nodiscard]] const std::optional<CategoryMask> &colliderGroups() const noexcept;
 		[[nodiscard]] const Statistics &statistics() const noexcept;
 	};
 }

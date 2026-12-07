@@ -45,9 +45,15 @@ namespace
 			ASSERT_EQ(hit.status, Status::Impact);
 			EXPECT_NEAR(hit.distance, 3.99, 5e-4);
 			ASSERT_TRUE(hit.normal);
-			EXPECT_NEAR(std::abs(hit.normal->y), 1, 1e-4);
+			// Several faces meet at the obstacle corner. A blocking axis
+			// can be horizontal or point toward the grazing side.
+			EXPECT_NEAR(hit.normal->length(), 1, 1e-8);
+			EXPECT_LE(hit.normal->x, 0);
+			EXPECT_GE(hit.normal->y * height, 0);
 			ASSERT_TRUE(hit.witness);
 			EXPECT_LT((hit.witness->moving - hit.witness->obstacle).length(), 1e-6);
+			EXPECT_NEAR(hit.witness->obstacle.x, -0.01, 1e-7);
+			EXPECT_NEAR(hit.witness->obstacle.y, std::copysign(1, height), 1e-7);
 		}
 		EXPECT_EQ(cast(sphere, Matrix4x4::translation(-4, -1.5001f, 0), wall, identity, {9, 0, 0}).status, Status::Miss);
 	}

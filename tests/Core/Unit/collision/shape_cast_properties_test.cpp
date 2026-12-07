@@ -110,20 +110,22 @@ namespace
 	TEST(ShapeCastPropertyTest, CapsuleBarrelAndEndCapHaveDifferentImpactTimes)
 	{
 		const auto identity = Matrix4x4::identity();
-		const sparkle_test::collision::Capsule capsule{{}, 0.5f, 1};
-		const sparkle_test::collision::Sphere sphere{{}, 0.25f};
+		const Geometry::Mesh capsule = sparkle_test::collision::Capsule{{}, 0.5f, 1};
+		const Geometry::Mesh sphere = sparkle_test::collision::Sphere{{}, 0.25f};
+		const auto target = positiveMeridian(capsule);
 		for (const float height : {0.0f, 1.0f, 1.5f, 1.75f, 2.0f})
 		{
+			SCOPED_TRACE(height);
+			const auto expected = meridianSweep(positiveMeridian(sphere, height), target, 5);
 			const auto hit = cast(sphere, Matrix4x4::translation(-5, height, 0), capsule, identity, {10, 0, 0});
-			if (height > 1.75f)
+			if (!expected)
 			{
 				EXPECT_EQ(hit.status, Status::Miss);
 			}
 			else
 			{
 				ASSERT_EQ(hit.status, Status::Impact);
-				const double cap = (std::max)(0.0, static_cast<double>(height) - 1);
-				EXPECT_NEAR(hit.distance, 5 - std::sqrt(0.5625 - cap * cap), 2e-4);
+				EXPECT_NEAR(hit.distance, *expected, 1e-8);
 			}
 		}
 	}

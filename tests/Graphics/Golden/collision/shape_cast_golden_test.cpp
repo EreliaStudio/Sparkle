@@ -252,10 +252,8 @@ namespace
 		{
 			Model3D::Blueprint::Builder builder;
 			auto &root = builder.setRoot<ColorMeshModelElement>("torso", Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), Gray);
-			root.addCollisionGeometry(Geometry::Primitives::box({}, {0.5f, 2, 0.5f}));
 			root.addAttachmentPoint("joint", {});
-			auto &arm = root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
-			arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 1, 0.4f}));
+			root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
 			_model = std::make_unique<ColorMeshModel3D>(builder.build());
 			_model->synchronize();
 			EXPECT_EQ(_model->graphicsCount(), 2u);
@@ -698,17 +696,18 @@ TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
 	Scene scene;
 	scene.sphere({}, 0.5f);
 	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
+	const auto target = sparkle_test::collision::positiveMeridian(Geometry::Primitives::sphere({}, 0.5f));
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
 		const int step = sweepStep(frame);
 		const float height = 1.5f - 0.125f * step;
+		const auto expected = sparkle_test::collision::meridianSweep(sparkle_test::collision::positiveMeridian(capsule, height), target, 4);
 		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
-		ASSERT_EQ(report.hits.size(), height <= 1.25f ? 1u : 0u);
-		if (!report.hits.empty())
+		ASSERT_EQ(report.hits.size(), expected ? 1u : 0u);
+		if (expected)
 		{
-			const double cap = (std::max)(0.0, static_cast<double>(height) - 0.5);
-			EXPECT_NEAR(report.hits.front().geometry.distance, 4 - std::sqrt(0.5625 - cap * cap), 1e-8);
+			EXPECT_NEAR(report.hits.front().geometry.distance, *expected, 1e-8);
 		}
 		frames.push_back(scene.capture());
 	}
@@ -720,17 +719,18 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 	Scene scene;
 	scene.mirroredBox({}, {1, 2, 2});
 	const sparkle_test::collision::Sphere sphere{};
+	const std::vector<sparkle_test::collision::MeridianPoint> target{{-0.5, 1}, {0.5, 1}};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
 		const int step = sweepStep(frame);
 		const float height = -1.5f + 0.25f * step;
+		const auto expected = sparkle_test::collision::meridianSweep(sparkle_test::collision::positiveMeridian(sphere, height), target, 4);
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
-		ASSERT_EQ(report.hits.size(), std::abs(height) <= 1 ? 1u : 0u);
-		if (!report.hits.empty())
+		ASSERT_EQ(report.hits.size(), expected ? 1u : 0u);
+		if (expected)
 		{
-			const double dy = (std::max)(0.0, std::abs(static_cast<double>(height)) - 0.5);
-			EXPECT_NEAR(report.hits.front().geometry.distance, 3 - std::sqrt(0.25 - dy * dy), 1e-8);
+			EXPECT_NEAR(report.hits.front().geometry.distance, *expected, 1e-8);
 		}
 		frames.push_back(scene.capture());
 	}

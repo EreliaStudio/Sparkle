@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <functional>
 #include <utility>
 
 #include "collision/shape_cast.hpp"
@@ -20,4 +22,8 @@ namespace spk::MeshContact
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);
 	[[nodiscard]] bool intersects(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint = nullptr);
+	[[nodiscard]] std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb);
+	[[nodiscard]] ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement);
+	using WorldTriangle = std::array<ShapeCasting::Point, 3>;
+	void visitMotionPairs(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const ShapeCasting::Motion &motion, const std::function<bool(const WorldTriangle &, const WorldTriangle &)> &visitor);
 }

@@ -1,13 +1,14 @@
 #include <gtest/gtest.h>
 
 #include "collision/mesh_collider.hpp"
+#include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
-TEST(PenetrationIntegrationTest, SurfaceIntersectionDoesNotProvideVolumetricCorrection)
+TEST(PenetrationIntegrationTest, SeparatesCrossingSurfacesAndKeepsRestingContact)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D first("first"), second("second");
@@ -20,10 +21,24 @@ TEST(PenetrationIntegrationTest, SurfaceIntersectionDoesNotProvideVolumetricCorr
 	second.transform().place({0.75f, 0, 0});
 	engine.addEntity(&first);
 	engine.addEntity(&second);
-	engine.addSystem<spk::PhysicsSystem3D>();
+	auto &physics = engine.addSystem<spk::PhysicsSystem3D>();
 	EXPECT_TRUE(spk::services(&engine)->intersection->intersects(a, b));
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
 	EXPECT_EQ(a.penetrationCount(), 0u);
 	EXPECT_EQ(b.penetrationCount(), 0u);
+
+	spk::UpdateContext tick{std::chrono::milliseconds(16), std::chrono::milliseconds(16)};
+	engine.updateState(tick);
+	EXPECT_NEAR(first.transform().position().x, -0.125, 1e-6);
+	EXPECT_NEAR(second.transform().position().x, 0.875, 1e-6);
+	EXPECT_EQ(physics.statistics().penetrationCorrections, 1u);
+	EXPECT_EQ(physics.statistics().penetrationPairs, 0u);
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
+
+	engine.updateState(tick);
+	EXPECT_EQ(physics.statistics().penetrationCorrections, 0u);
+	EXPECT_NEAR(first.transform().position().x, -0.125, 1e-6);
+	EXPECT_NEAR(second.transform().position().x, 0.875, 1e-6);
 }

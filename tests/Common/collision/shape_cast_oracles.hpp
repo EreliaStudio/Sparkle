@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <optional>
+#include <vector>
 
 #include "collision/shape_cast.hpp"
 #include "mesh_fixtures.hpp"
@@ -12,27 +14,68 @@ namespace sparkle_test::collision
 {
 	using spk::ShapeCasting::Point;
 
-	struct RoundedCore
+	struct MeridianPoint
 	{
-		spk::Geometry::Mesh shape;
-		Point half;
-		double radius;
+		double y;
+		double x;
 	};
 
-	inline const std::array<RoundedCore, 3> Cores{{
-		{sparkle_test::collision::Box{{}, {1, 1.5f, 2}}, {0.5, 0.75, 1}, 0},
-		{sparkle_test::collision::Sphere{{}, 0.5f}, {}, 0.5},
-		{sparkle_test::collision::Capsule{{}, 0.375f, 0.75f}, {0, 0.75, 0}, 0.375},
-	}};
-
-	// The Minkowski sum of axis-aligned box/segment/point cores is a box.
-	// Its signed distance minus the combined rounding radius is exact.
-	inline double signedDistance(const RoundedCore &a, const RoundedCore &b, const Point &offset)
+	// The round fixtures have their widest X extent in the Z=0 meridian.
+	// Its positive profile follows the connected cardinal mesh vertices.
+	inline std::vector<MeridianPoint> positiveMeridian(const spk::Geometry::Mesh &mesh, double offsetY = 0)
 	{
-		const auto half = a.half + b.half;
-		const Point q{std::abs(offset.x) - half.x, std::abs(offset.y) - half.y, std::abs(offset.z) - half.z};
-		const Point outside{(std::max)(0.0, q.x), (std::max)(0.0, q.y), (std::max)(0.0, q.z)};
-		return outside.length() + (std::min)(0.0, (std::max)({q.x, q.y, q.z})) - a.radius - b.radius;
+		std::vector<MeridianPoint> profile;
+		for (const auto &vertex : mesh.vertices())
+		{
+			if (vertex.z == 0 && vertex.x >= 0)
+			{
+				profile.push_back({vertex.y + offsetY, vertex.x});
+			}
+		}
+		std::ranges::sort(profile, {}, &MeridianPoint::y);
+		return profile;
+	}
+
+	inline std::optional<double> meridianExtent(const std::vector<MeridianPoint> &profile, double y)
+	{
+		const auto upper = std::ranges::lower_bound(profile, y, {}, &MeridianPoint::y);
+		if (upper == profile.end())
+		{
+			return std::nullopt;
+		}
+		if (upper->y == y)
+		{
+			return upper->x;
+		}
+		if (upper == profile.begin())
+		{
+			return std::nullopt;
+		}
+		const auto &lower = *std::prev(upper);
+		return std::lerp(lower.x, upper->x, (y - lower.y) / (upper->y - lower.y));
+	}
+
+	// Between profile vertices the horizontal reach is linear in Y, so
+	// its maximum occurs at a vertex of either overlapping profile.
+	inline std::optional<double> meridianSweep(const std::vector<MeridianPoint> &source, const std::vector<MeridianPoint> &target, double separation)
+	{
+		std::optional<double> distance;
+		const auto visit = [&](const auto &vertices, const auto &other) {
+			for (const auto &point : vertices)
+			{
+				if (const auto extent = meridianExtent(other, point.y))
+				{
+					const double candidate = separation - point.x - *extent;
+					if (!distance || candidate < *distance)
+					{
+						distance = candidate;
+					}
+				}
+			}
+		};
+		visit(source, target);
+		visit(target, source);
+		return distance;
 	}
 
 	// Independent projection oracle for two boxes rotated about Z. Their

@@ -13,14 +13,11 @@
 
 namespace spk
 {
-	namespace
+	bool Collider::_acceptsContact(const Collider &other) const
 	{
-		bool matches(const Geometry::BVH::Filter &filter, const Collider &collider)
-		{
-			return (!filter.layers || (*filter.layers & collider.layerMask()).any()) &&
-				   (!filter.tags || (*filter.tags & collider.tagMask()).any()) &&
-				   (!filter.groups || (*filter.groups & collider.groupMask()).any());
-		}
+		return (!_contactFilter.layers || (*_contactFilter.layers & other.layerMask()).any()) &&
+			   (!_contactFilter.tags || (*_contactFilter.tags & other.tagMask()).any()) &&
+			   (!_contactFilter.groups || (*_contactFilter.groups & other.groupMask()).any());
 	}
 
 	struct Collider::Dispatch
@@ -278,7 +275,7 @@ namespace spk
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
 			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
-				if (&other == this || !matches(other._contactFilter, *this))
+				if (&other == this || !other._acceptsContact(*this))
 				{
 					return true;
 				}
