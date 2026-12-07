@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -11,6 +12,7 @@
 
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/mesh_intersection.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -18,6 +20,48 @@ namespace
 	using namespace spk;
 	using namespace spk::ShapeCasting;
 	constexpr double Pi = std::numbers::pi_v<double>;
+
+	// Reference for the broad, non-grazing contacts below. Sample the
+	// actual faceted surfaces, then refine the first observed crossing
+	// with the discrete intersection algorithm, not the angular cast.
+	std::optional<double> firstSurfaceContact(Entity3D &source, Entity3D &target, const Motion &motion)
+	{
+		const auto &a = source.getComponent<MeshCollider>()->mesh();
+		const auto &b = target.getComponent<MeshCollider>()->mesh();
+		const auto initial = source.transform().modelMatrix();
+		const auto obstacle = target.transform().modelMatrix();
+		const auto intersectsAt = [&](double time) {
+			return Geometry::intersects(a, transformAt(initial, motion, time), b, obstacle);
+		};
+		if (intersectsAt(0))
+		{
+			return 0;
+		}
+		constexpr int Samples = 256;
+		for (int i = 1; i <= Samples; ++i)
+		{
+			double high = static_cast<double>(i) / Samples;
+			if (!intersectsAt(high))
+			{
+				continue;
+			}
+			double low = static_cast<double>(i - 1) / Samples;
+			for (int iteration = 0; iteration < 24; ++iteration)
+			{
+				const double middle = (low + high) / 2;
+				if (intersectsAt(middle))
+				{
+					high = middle;
+				}
+				else
+				{
+					low = middle;
+				}
+			}
+			return high;
+		}
+		return std::nullopt;
+	}
 
 	TEST(AngularShapeCastIntegrationTest, OrbitHitsBetweenIdenticalEndpointPoses)
 	{
@@ -37,8 +81,9 @@ namespace
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &hit = report.hits.front();
 		EXPECT_EQ(hit.participant.collider, &obstacle);
-		const double expected = (Pi / 2 - 2 * std::asin(0.25)) / (2 * Pi);
-		EXPECT_NEAR(hit.geometry.time, expected, 1e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(hit.geometry.time, *expected, 2e-6);
 		EXPECT_NEAR(hit.geometry.distance, 0, 1e-9);
 		ASSERT_TRUE(hit.geometry.witness);
 		EXPECT_NEAR((hit.geometry.witness->moving - hit.geometry.witness->obstacle).length(), 0, 1e-6);
@@ -56,13 +101,16 @@ namespace
 		target.transform().place({0, 1.5f, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
-		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, Motion{.rotation = {0, 0, Pi}});
+		const Motion motion{.rotation = {0, 0, Pi}};
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		EXPECT_NEAR(report.hits.front().geometry.time, std::acos(0.35 / 1.5) / Pi, 2e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(report.hits.front().geometry.time, *expected, 2e-6);
 	}
 
-	TEST(AngularShapeCastIntegrationTest, CombinedMotionAnalyticCenteredSphere)
+	TEST(AngularShapeCastIntegrationTest, CombinedMotionFacetedCenteredSphere)
 	{
 		EngineHeadless engine;
 		Entity3D source("sphere"), target("target");
@@ -75,13 +123,15 @@ namespace
 		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		EXPECT_NEAR(report.hits.front().geometry.time, 0.4, 1e-6);
-		EXPECT_NEAR(report.hits.front().geometry.translation.x, 4, 1e-5);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(report.hits.front().geometry.time, *expected, 2e-6);
+		EXPECT_NEAR(report.hits.front().geometry.translation.x, 10 * (*expected), 2e-5);
 	}
 
 	// The moving sphere follows a helix. Both angular and linear displacement
 	// change the first contact time; a translation-only implementation cannot hit.
-	TEST(AngularShapeCastIntegrationTest, CombinedHelicalMotionAnalyticFirstContact)
+	TEST(AngularShapeCastIntegrationTest, CombinedHelicalMotionFacetedFirstContact)
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
@@ -99,23 +149,10 @@ namespace
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &hit = report.hits.front();
 		EXPECT_EQ(hit.participant.collider, &obstacle);
-		double low = 0, high = 0.5;
-		for (int i = 0; i < 60; ++i)
-		{
-			const double t = (low + high) / 2;
-			const double dz = 3 * t - 1.5;
-			const double squaredDistance = 8 * (1 - std::sin(Pi * t)) + dz * dz;
-			if (squaredDistance > 0.25)
-			{
-				low = t;
-			}
-			else
-			{
-				high = t;
-			}
-		}
-		EXPECT_NEAR(hit.geometry.time, high, 1e-6);
-		EXPECT_NEAR(hit.geometry.translation.z, 3 * high, 1e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(hit.geometry.time, *expected, 2e-6);
+		EXPECT_NEAR(hit.geometry.translation.z, 3 * (*expected), 6e-6);
 		ASSERT_TRUE(hit.geometry.witness);
 		EXPECT_NEAR((hit.geometry.witness->moving - hit.geometry.witness->obstacle).length(), 0, 1e-6);
 		EXPECT_EQ(source.transform().position(), Vector3(2, 0, 0));
@@ -137,8 +174,9 @@ namespace
 		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		const double expected = (Pi / 2 - 2 * std::asin(0.125)) / Pi;
-		EXPECT_NEAR(report.hits.front().geometry.time, expected, 1e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(report.hits.front().geometry.time, *expected, 2e-6);
 		const auto initial = Matrix4x4::translation(3, 0, 0) * Matrix4x4::scale(2, 1, 1);
 		const auto pose = transformAt(initial, Motion{.translation = {0, 0, 4}, .rotation = motion.rotation, .pivot = motion.pivot}, 0.5);
 		EXPECT_NEAR(pose[3][0], 1, 1e-6);
@@ -204,28 +242,15 @@ namespace
 		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		double lo = 0, hi = 0.5;
-		for (int i = 0; i < 64; ++i)
-		{
-			const double t = (lo + hi) * 0.5;
-			const double dz = 2 * t - 1;
-			const double squared = 8 - 8 * std::sin(Pi * t) + dz * dz;
-			if (squared > 1)
-			{
-				lo = t;
-			}
-			else
-			{
-				hi = t;
-			}
-		}
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
 		const double time = report.hits.front().geometry.time;
-		EXPECT_NEAR(time, hi, 1e-6);
-		EXPECT_NEAR(report.hits.front().geometry.translation.z, 2 * hi, 1e-6);
+		EXPECT_NEAR(time, *expected, 2e-6);
+		EXPECT_NEAR(report.hits.front().geometry.translation.z, 2 * (*expected), 4e-6);
 		const auto pose = transformAt(source.transform().modelMatrix(), motion, time);
-		EXPECT_NEAR(pose[3][0], 2 * std::cos(Pi * hi), 1e-6);
-		EXPECT_NEAR(pose[3][1], 2 * std::sin(Pi * hi), 1e-6);
-		EXPECT_NEAR(pose[3][2], 2 * hi, 1e-6);
+		EXPECT_NEAR(pose[3][0], 2 * std::cos(Pi * time), 1e-6);
+		EXPECT_NEAR(pose[3][1], 2 * std::sin(Pi * time), 1e-6);
+		EXPECT_NEAR(pose[3][2], 2 * time, 1e-6);
 	}
 
 	TEST(AngularShapeCastIntegrationTest, RotatingSphereAgainstTriangleSurface)
@@ -243,10 +268,13 @@ namespace
 		source.transform().place({2, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
-		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, Motion{.rotation = {0, 0, Pi}});
+		const Motion motion{.rotation = {0, 0, Pi}};
+		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		EXPECT_NEAR(report.hits.front().geometry.time, 1.0 / 6, 1e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(report.hits.front().geometry.time, *expected, 2e-6);
 	}
 
 	TEST(AngularShapeCastIntegrationTest, InitialOverlapAndStationaryQuery)
@@ -266,9 +294,8 @@ namespace
 		EXPECT_FALSE(report.hits.front().geometry.penetrationDepth);
 	}
 
-	// Distance to the capsule's rotating unit segment, plus the axial
-	// translation along Z, gives an independent first-contact oracle.
-	TEST(AngularShapeCastIntegrationTest, CombinedCapsuleAgainstSphereAnalyticContact)
+	// The capsule's faceted end and barrel rotate while translating along Z.
+	TEST(AngularShapeCastIntegrationTest, CombinedCapsuleAgainstSphereFacetedContact)
 	{
 		EngineHeadless engine;
 		Entity3D source("capsule"), target("sphere");
@@ -283,24 +310,10 @@ namespace
 		const auto report = service->shapeCast->castMotion(moving, motion);
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		double lo = 0, hi = 0.5;
-		const double radius = 0.2 + 0.25;
-		for (int i = 0; i < 60; ++i)
-		{
-			const double t = (lo + hi) / 2;
-			const double lateral = std::cos(Pi * t);
-			const double axial = 1.5 - 3 * t;
-			if (lateral * lateral + axial * axial > radius * radius)
-			{
-				lo = t;
-			}
-			else
-			{
-				hi = t;
-			}
-		}
-		EXPECT_NEAR(report.hits.front().geometry.time, hi, 1e-6);
-		EXPECT_NEAR(report.hits.front().geometry.translation.z, 3 * hi, 1e-6);
+		const auto expected = firstSurfaceContact(source, target, motion);
+		ASSERT_TRUE(expected);
+		EXPECT_NEAR(report.hits.front().geometry.time, *expected, 2e-6);
+		EXPECT_NEAR(report.hits.front().geometry.translation.z, 3 * (*expected), 6e-6);
 		ASSERT_TRUE(report.hits.front().geometry.witness);
 		EXPECT_NEAR((report.hits.front().geometry.witness->moving - report.hits.front().geometry.witness->obstacle).length(), 0, 1e-6);
 		EXPECT_EQ(service->shapeCast->any(moving, motion.translation), ShapeCastAnyResult::Miss);
@@ -332,7 +345,12 @@ namespace
 		ASSERT_EQ(all.hits.size(), 2u);
 		EXPECT_EQ(all.hits[0].participant.collider, &earlyCollider);
 		EXPECT_EQ(all.hits[1].participant.collider, &lateCollider);
-		EXPECT_NEAR(all.hits[1].geometry.time - all.hits[0].geometry.time, 0.5, 1e-6);
+		const auto earlyTime = firstSurfaceContact(source, early, motion);
+		const auto lateTime = firstSurfaceContact(source, late, motion);
+		ASSERT_TRUE(earlyTime);
+		ASSERT_TRUE(lateTime);
+		EXPECT_NEAR(all.hits[0].geometry.time, *earlyTime, 2e-6);
+		EXPECT_NEAR(all.hits[1].geometry.time, *lateTime, 2e-6);
 		const auto nearest = service->shapeCast->castMotion(moving, motion);
 		ASSERT_EQ(nearest.hits.size(), 1u);
 		EXPECT_EQ(nearest.hits.front().participant.collider, &earlyCollider);
