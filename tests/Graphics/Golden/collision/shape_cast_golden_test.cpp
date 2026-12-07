@@ -19,6 +19,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
@@ -281,10 +282,10 @@ namespace
 		{
 			Model3D::Blueprint::Builder builder;
 			auto &root = builder.setRoot<ColorMeshModelElement>("torso", Primitive3D::boxMesh({}, {0.5f, 2, 0.5f}), Gray);
-			root.addCollisionGeometry(CollisionGeometry::Box{{}, {0.5f, 2, 0.5f}});
+			root.addCollisionGeometry(Geometry::Primitives::box({}, {0.5f, 2, 0.5f}));
 			root.addAttachmentPoint("joint", {});
 			auto &arm = root.attach<ColorMeshModelElement>("joint", "arm", Primitive3D::boxMesh({0, -1, 0}, {0.4f, 1, 0.4f}), Gray);
-			arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 1, 0.4f}});
+			arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 1, 0.4f}));
 			_model = std::make_unique<ColorMeshModel3D>(builder.build());
 			_model->synchronize();
 			EXPECT_EQ(_model->graphicsCount(), 2u);
@@ -393,7 +394,7 @@ namespace
 				auto &root = builder.setRoot<Model3D::Blueprint::Element>("source");
 				for (const float x : {-0.75f, 0.75f})
 				{
-					root.addCollisionGeometry(CollisionGeometry::Box{{x, 0, 0}, {0.5f, 0.5f, 0.5f}});
+					root.addCollisionGeometry(Geometry::Primitives::box({x, 0, 0}, {0.5f, 0.5f, 0.5f}));
 				}
 				_sourceModel = std::make_unique<Model3D::ObjectHeadless>(builder.build());
 				_sourceEntity = std::make_unique<Entity3D>("moving composite");

@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <type_traits>
+
+#include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -12,13 +16,13 @@ namespace
 	{
 		Model3D::Blueprint::Builder builder;
 		auto &torso = builder.setRoot<Model3D::Blueprint::Element>("torso");
-		torso.addCollisionGeometry(CollisionGeometry::Box{{}, {1, 2, 1}});
+		torso.addCollisionGeometry(Geometry::Primitives::box({}, {1, 2, 1}));
 		torso.addAttachmentPoint("shoulder", {0.5f, 0.75f, 0});
 		auto &arm = torso.attach<Model3D::Blueprint::Element>("shoulder", "arm");
-		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -0.5f, 0}, {0.2f, 1, 0.2f}});
+		arm.addCollisionGeometry(Geometry::Primitives::box({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
 		arm.addAttachmentPoint("wrist", {0, -1, 0});
 		auto &hand = arm.attach<Model3D::Blueprint::Element>("wrist", "hand");
-		hand.addCollisionGeometry(CollisionGeometry::Sphere{{0, -handRadius, 0}, handRadius});
+		hand.addCollisionGeometry(Geometry::Primitives::sphere({0, -handRadius, 0}, handRadius));
 		return builder.build();
 	}
 
@@ -128,10 +132,8 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 		EXPECT_EQ(hit.self.elementName, "hand");
 		EXPECT_EQ(hit.other.elementName, "hand");
 		EXPECT_EQ(hit.other.collider, &b);
-		ASSERT_TRUE(hit.penetrationDepth);
-		EXPECT_DOUBLE_EQ(*hit.penetrationDepth, 0);
-		ASSERT_TRUE(hit.normal);
-		EXPECT_NEAR(hit.normal->y, -1, 1e-7);
+		EXPECT_TRUE(hit.surfaceOnly);
+		EXPECT_FALSE(hit.penetrationDepth);
 		++contactEntries;
 	});
 	auto contactExit = a.element("hand").OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
@@ -139,10 +141,8 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 	});
 	auto reciprocal = b.element("hand").OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.other.collider, &a);
-		ASSERT_TRUE(hit.penetrationDepth);
-		EXPECT_DOUBLE_EQ(*hit.penetrationDepth, 0);
-		ASSERT_TRUE(hit.normal);
-		EXPECT_NEAR(hit.normal->y, 1, 1e-7);
+		EXPECT_TRUE(hit.surfaceOnly);
+		EXPECT_FALSE(hit.penetrationDepth);
 		++reciprocalEntries;
 	});
 	auto reciprocalExit = b.element("hand").OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
@@ -186,4 +186,46 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 	EXPECT_EQ(a.aabbContactCount(), 0u);
 	EXPECT_EQ(b.aabbContactCount(), 0u);
 	EXPECT_EQ(penetrations, 0);
+}
+
+TEST(Model3DColliderTest, MultipleGroupsAndAutomaticCompositeBinding)
+{
+	static_assert(std::is_base_of_v<spk::CompositeCollider, spk::Model3DCollider>);
+	spk::Model3D::Blueprint::Builder builder;
+	auto &root = builder.setRoot<spk::Model3D::Blueprint::Element>("root");
+	root.addAttachmentPoint("joint", {0, 0, -2});
+	auto &child = root.attach<spk::Model3D::Blueprint::Element>("joint", "child");
+	child.addCollisionGeometry(spk::Geometry::Primitives::cube({}, 1));
+	child.addCollisionGeometry(spk::Geometry::Primitives::cube({0, 0, -2}, 1));
+	spk::Model3D::ObjectHeadless model(builder.build());
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("character");
+	auto &body = entity.addComponent<spk::MeshCollider>();
+	body.bind(spk::Geometry::Primitives::cube({}, 1));
+	const auto movement = spk::Collider::GroupMask{}.set(0);
+	const auto interaction = spk::Collider::GroupMask{}.set(1);
+	body.setGroupMask(movement);
+	auto &detail = entity.addComponent<spk::Model3DCollider>();
+	detail.setGroupMask(interaction);
+	detail.bind(&model);
+	engine.addEntity(&entity);
+	EXPECT_EQ(detail.meshCount(), 2u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 2u);
+	const spk::Geometry::Ray ray({0, 0, 2}, {0, 0, -1}, 10);
+	const auto raycast = spk::services(&engine)->raycast;
+	const auto hits = raycast->all(ray, {.groups = interaction});
+	ASSERT_EQ(hits.size(), 2u);
+	EXPECT_EQ(hits[0].participant.elementName, "child");
+	EXPECT_EQ(hits[0].participant.elementId, model.element("child").collisionIdentity());
+	EXPECT_EQ(hits[0].participant.geometryIndex, 0u);
+	EXPECT_EQ(hits[1].participant.geometryIndex, 1u);
+	const auto coarse = raycast->all(ray, {.groups = movement});
+	ASSERT_EQ(coarse.size(), 1u);
+	EXPECT_EQ(coarse.front().participant.collider, &body);
+	model.attachment("root", "joint").setRotation(spk::Vector3{0, 90, 0});
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 2u);
+	EXPECT_EQ(detail.meshCount(), 2u);
+	detail.bind(nullptr);
+	EXPECT_EQ(detail.meshCount(), 0u);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 }

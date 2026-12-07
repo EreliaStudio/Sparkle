@@ -13,12 +13,29 @@ namespace spk
 	public:
 		using PartId = std::size_t;
 
+	protected:
+		struct ModelPart
+		{
+			Geometry::Mesh mesh;
+			Matrix4x4 transform;
+			std::uint64_t elementId;
+			std::string elementName;
+			std::size_t geometryIndex;
+		};
+
+		void _replaceModelParts(std::vector<ModelPart> parts);
+
 	private:
 		struct Part
 		{
 			PartId id;
 			Geometry::Mesh mesh;
 			Matrix4x4 transform;
+			std::uint64_t elementId = 0;
+			std::string elementName;
+			std::size_t geometryIndex = 0;
+			mutable Matrix4x4 worldTransform = Matrix4x4::identity();
+			mutable std::optional<Geometry::AxisAlignedBox> worldBounds;
 		};
 
 		std::vector<Part> _parts;

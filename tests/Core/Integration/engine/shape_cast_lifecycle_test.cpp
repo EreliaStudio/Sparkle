@@ -10,6 +10,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -176,8 +177,8 @@ namespace
 		auto &arm = root.attach<Model3D::Blueprint::Element>("shoulder", "arm");
 		arm.addAttachmentPoint("wrist", {0, -1, 0});
 		auto &hand = arm.attach<Model3D::Blueprint::Element>("wrist", "hand");
-		hand.addCollisionGeometry(CollisionGeometry::Sphere{{0, -1, 0}, 0.25f});
-		hand.addCollisionGeometry(CollisionGeometry::Sphere{{0, -2, 0}, 0.25f});
+		hand.addCollisionGeometry(Geometry::Primitives::sphere({0, -1, 0}, 0.25f));
+		hand.addCollisionGeometry(Geometry::Primitives::sphere({0, -2, 0}, 0.25f));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D entity("nested model");
@@ -200,8 +201,8 @@ namespace
 	{
 		Model3D::Blueprint::Builder builder;
 		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
-		root.addCollisionGeometry(CollisionGeometry::Box{{-1, 0, 0}, {1, 1, 1}});
-		root.addCollisionGeometry(CollisionGeometry::Box{{1, 0, 0}, {1, 1, 1}});
+		root.addCollisionGeometry(Geometry::Primitives::box({-1, 0, 0}, {1, 1, 1}));
+		root.addCollisionGeometry(Geometry::Primitives::box({1, 0, 0}, {1, 1, 1}));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");

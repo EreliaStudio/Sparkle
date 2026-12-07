@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -59,7 +60,7 @@ namespace spk
 			throw std::overflow_error("Composite mesh IDs exhausted");
 		}
 		const auto id = _nextPartId;
-		_parts.push_back({id, MeshContact::prepare(std::move(mesh)), localTransform});
+		_parts.push_back({id, MeshContact::prepare(std::move(mesh)), localTransform, 0, {}, id});
 		++_nextPartId;
 		_notifyEdition();
 		return id;
@@ -69,6 +70,7 @@ namespace spk
 	{
 		auto &part = _part(id);
 		part.mesh = MeshContact::prepare(std::move(mesh));
+		part.worldBounds.reset();
 		_worldParts.clear();
 		_notifyEdition();
 	}
@@ -106,6 +108,45 @@ namespace spk
 		}
 	}
 
+	void CompositeCollider::_replaceModelParts(std::vector<ModelPart> parts)
+	{
+		std::map<std::pair<std::uint64_t, std::size_t>, std::size_t> previous;
+		for (std::size_t i = 0; i < _parts.size(); ++i)
+		{
+			previous.emplace(std::pair{_parts[i].elementId, _parts[i].geometryIndex}, i);
+		}
+		std::vector<Part> next;
+		next.reserve(parts.size());
+		for (auto &part : parts)
+		{
+			validateTransform(part.transform);
+			const auto existing = previous.find({part.elementId, part.geometryIndex});
+			if (existing != previous.end())
+			{
+				auto retained = _parts[existing->second];
+				if (retained.mesh.indexCount() == 0 || part.mesh.indexCount() == 0 || &retained.mesh.content() != &part.mesh.content())
+				{
+					retained.mesh = MeshContact::prepare(std::move(part.mesh));
+					retained.worldBounds.reset();
+				}
+				retained.transform = part.transform;
+				retained.elementName = std::move(part.elementName);
+				next.push_back(std::move(retained));
+			}
+			else
+			{
+				if (_nextPartId == (std::numeric_limits<PartId>::max)())
+				{
+					throw std::overflow_error("Composite mesh IDs exhausted");
+				}
+				next.push_back({_nextPartId++, MeshContact::prepare(std::move(part.mesh)), part.transform, part.elementId, std::move(part.elementName), part.geometryIndex});
+			}
+		}
+		_parts = std::move(next);
+		_worldParts.clear();
+		_notifyEdition();
+	}
+
 	std::size_t CompositeCollider::meshCount() const noexcept
 	{
 		return _parts.size();
@@ -141,13 +182,18 @@ namespace spk
 				continue;
 			}
 			const auto transform = world * part.transform;
-			const auto bounds = MeshContact::worldBounds(part.mesh.bounds(), transform);
-			if (!bounds.isValid())
+			if (!part.worldBounds || part.worldTransform != transform)
 			{
-				throw std::invalid_argument("Composite mesh requires finite world bounds");
+				const auto bounds = MeshContact::worldBounds(part.mesh.bounds(), transform);
+				if (!bounds.isValid())
+				{
+					throw std::invalid_argument("Composite mesh requires finite world bounds");
+				}
+				part.worldTransform = transform;
+				part.worldBounds = bounds;
 			}
-			_worldParts.push_back({_participant(0, {}, part.id), bounds, part.mesh, transform});
-			result = result ? result->merged(bounds) : bounds;
+			_worldParts.push_back({_participant(part.elementId, part.elementName, part.geometryIndex), *part.worldBounds, part.mesh, transform});
+			result = result ? result->merged(*part.worldBounds) : *part.worldBounds;
 		}
 		if (!result)
 		{
@@ -172,9 +218,6 @@ namespace spk
 			throw std::logic_error("An empty composite mesh has no bounding box");
 		}
 		(void)boundingBox();
-		const auto found = std::ranges::find_if(_worldParts, [id](const ContactShape &shape) {
-			return shape.participant.geometryIndex == id;
-		});
-		return found->bounds;
+		return *_part(id).worldBounds;
 	}
 }

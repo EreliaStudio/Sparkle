@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "collision/model_3d_collider.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
 #include "voxel/model_3d.hpp"
@@ -342,7 +343,7 @@ TEST(ObjectTest, VoxelModelAliasSharesPoseAndSupportsEmptyGeometry)
 	auto &root = builder.setRoot<spk::Voxel::Model3DElement>("root", spk::Voxel::Geometry{}, spk::Palette{});
 	root.addAttachmentPoint("joint");
 	auto &part = root.attach<spk::Voxel::Model3DElement>("joint", "part", spk::Voxel::Geometry{}, spk::Palette{});
-	part.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
+	part.addCollisionGeometry(spk::Geometry::Primitives::box({}, {1, 2, 1}));
 	spk::Voxel::Model3D model(builder.build());
 	spk::Entity3D entity("voxel model");
 	auto &renderer = entity.addComponent<spk::Voxel::Model3DRenderer>();

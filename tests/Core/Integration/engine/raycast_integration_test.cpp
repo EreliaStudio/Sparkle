@@ -14,6 +14,7 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 #include "voxel/mesher.hpp"
 
@@ -128,7 +129,7 @@ TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
 	auto &root = builder.setRoot<spk::Model3D::Blueprint::Element>("root");
 	root.addAttachmentPoint("joint", {});
 	auto &arm = root.attach<spk::Model3D::Blueprint::Element>("joint", "arm");
-	arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+	arm.addCollisionGeometry(spk::Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 	spk::Model3D::ObjectHeadless model(builder.build());
 	spk::EngineHeadless engine;
 	spk::Entity3D entity("character");

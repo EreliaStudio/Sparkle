@@ -14,6 +14,7 @@
 #include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -288,7 +289,7 @@ TEST(ShapeCastBenchmark, LargeMovingComposite)
 	constexpr int count = 64;
 	for (int i = 0; i < count; ++i)
 	{
-		root.addCollisionGeometry(spk::CollisionGeometry::Box{{-2.0f * i, 0, 0}, {1, 1, 1}});
+		root.addCollisionGeometry(spk::Geometry::Primitives::box({-2.0f * i, 0, 0}, {1, 1, 1}));
 	}
 	spk::Model3D::ObjectHeadless model(builder.build());
 	spk::EngineHeadless engine;
@@ -320,7 +321,7 @@ TEST(ShapeCastBenchmark, ArticulatedPoseQueries)
 	auto &root = builder.setRoot<spk::Model3D::Blueprint::Element>("root");
 	root.addAttachmentPoint("joint", {});
 	auto &arm = root.attach<spk::Model3D::Blueprint::Element>("joint", "arm");
-	arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+	arm.addCollisionGeometry(spk::Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 	spk::Model3D::ObjectHeadless model(builder.build());
 	spk::EngineHeadless engine;
 	const auto shapeCastService = spk::services(&engine)->shapeCast;

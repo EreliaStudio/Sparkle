@@ -12,6 +12,7 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "geometry/mesh_bvh.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -131,7 +132,7 @@ namespace
 		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
 		root.addAttachmentPoint("joint", {});
 		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
-		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D entity("character");
@@ -383,10 +384,10 @@ namespace
 	{
 		Model3D::Blueprint::Builder builder;
 		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
-		root.addCollisionGeometry(CollisionGeometry::Box{{0, 3, 0}, {1, 1, 1}});
+		root.addCollisionGeometry(Geometry::Primitives::box({0, 3, 0}, {1, 1, 1}));
 		root.addAttachmentPoint("joint", {});
 		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
-		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D source("moving model"), target("target");
