@@ -29,6 +29,8 @@ namespace spk
 					 public Geometry::BVH::Leaf
 	{
 	public:
+		using GroupMask = CategoryMask;
+		using Group = GroupMask;
 		using OnEditionContractProvider = ContractProvider<const Collider &>;
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
@@ -115,6 +117,7 @@ namespace spk
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
 		Geometry::BVH::Filter _contactFilter;
+		GroupMask _groups;
 		Collision::Channel _aabbChannel, _contactChannel, _penetrationChannel;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
@@ -159,6 +162,7 @@ namespace spk
 
 		[[nodiscard]] CategoryMask getLayerMask() const noexcept override final;
 		[[nodiscard]] CategoryMask getTagMask() const noexcept override final;
+		[[nodiscard]] CategoryMask getGroupMask() const noexcept override final;
 
 		// Concrete shapes supply world-space bounds; the base caches them.
 		[[nodiscard]] virtual Geometry::AxisAlignedBox _computeBoundingBox() const = 0;
@@ -179,6 +183,7 @@ namespace spk
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
 		// Optional bilateral category filter. Unset dimensions accept all.
+		void setGroupMask(GroupMask groups);
 		void setContactFilter(Geometry::BVH::Filter filter);
 		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
 		[[nodiscard]] std::size_t collisionContactCount() const noexcept;

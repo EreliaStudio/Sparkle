@@ -13,7 +13,7 @@ namespace spk
 {
 	using CategoryMask = std::bitset<128>;
 
-	// Stable process-wide names; layers and tags use separate registries.
+	// Stable process-wide names; layers, tags and collider groups use separate registries.
 	// A name is assigned a single bit and is never recycled.
 	class NamedMaskRegistry
 	{
@@ -95,6 +95,12 @@ namespace spk
 		}
 
 		[[nodiscard]] static NamedMaskRegistry &layers()
+		{
+			static NamedMaskRegistry registry;
+			return registry;
+		}
+
+		[[nodiscard]] static NamedMaskRegistry &groups()
 		{
 			static NamedMaskRegistry registry;
 			return registry;

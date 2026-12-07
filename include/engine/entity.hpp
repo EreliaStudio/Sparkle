@@ -36,6 +36,8 @@ namespace spk
 				   public LifeCycle
 	{
 	public:
+		using LayerMask = CategoryMask;
+		using TagMask = CategoryMask;
 		using CategoryNames = std::vector<std::string>;
 		using OnCategoryEditionProvider = ContractProvider<const Entity &>;
 		using OnCategoryEditionContract = OnCategoryEditionProvider::Contract;

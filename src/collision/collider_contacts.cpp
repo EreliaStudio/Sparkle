@@ -18,7 +18,8 @@ namespace spk
 		bool matches(const Geometry::BVH::Filter &filter, const Collider &collider)
 		{
 			return (!filter.layers || (*filter.layers & collider.layerMask()).any()) &&
-				   (!filter.tags || (*filter.tags & collider.tagMask()).any());
+				   (!filter.tags || (*filter.tags & collider.tagMask()).any()) &&
+				   (!filter.groups || (*filter.groups & collider.groupMask()).any());
 		}
 	}
 
@@ -363,7 +364,7 @@ namespace spk
 
 	void Collider::setContactFilter(Geometry::BVH::Filter filter)
 	{
-		if (_contactFilter.layers == filter.layers && _contactFilter.tags == filter.tags)
+		if (_contactFilter.layers == filter.layers && _contactFilter.tags == filter.tags && _contactFilter.groups == filter.groups)
 		{
 			return;
 		}

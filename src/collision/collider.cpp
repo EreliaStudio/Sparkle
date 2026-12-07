@@ -92,6 +92,27 @@ namespace spk
 		return owner() == nullptr ? CategoryMask{} : owner()->tagMask();
 	}
 
+	CategoryMask Collider::getGroupMask() const noexcept
+	{
+		return _groups;
+	}
+
+	void Collider::setGroupMask(GroupMask groups)
+	{
+		if (_groups == groups)
+		{
+			return;
+		}
+		_groups = groups;
+		refreshCategoryMasks();
+		const std::weak_ptr<int> lifetime = _contactLifetime;
+		_refreshContacts();
+		if (!lifetime.expired())
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		}
+	}
+
 	void Collider::attach(Entity *owner)
 	{
 		if (owner == Component::owner())
