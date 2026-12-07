@@ -19,9 +19,10 @@ namespace spk
 			collider._collectContactShapes(shapes);
 			for (const auto &shape : shapes)
 			{
-				if (shape.shape && ray.intersect(shape.bounds, ray.length()))
+				const auto *mesh = shape.shape ? std::get_if<Geometry::Mesh>(&*shape.shape) : nullptr;
+				if (mesh != nullptr && ray.intersect(shape.bounds, ray.length()))
 				{
-					const auto hit = MeshContact::raycast(*shape.shape, shape.transform, ray);
+					const auto hit = MeshContact::raycast(*mesh, shape.transform, ray);
 					if (hit && !visitor({shape.participant, ray.pointAt(hit->distance), hit->normal, hit->distance}))
 					{
 						return false;

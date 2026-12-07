@@ -17,7 +17,6 @@ namespace spk::MeshContact
 	};
 
 	[[nodiscard]] std::optional<RayHit> raycast(const Geometry::Mesh &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray);
-	[[nodiscard]] std::optional<RayHit> raycast(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray);
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::Mesh mesh);
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] bool hasGeometry(const CollisionGeometry::Shape &shape) noexcept;
