@@ -425,7 +425,7 @@ namespace
 		EXPECT_EQ(hit->participant.collider, &picking);
 		step(engine);
 		EXPECT_NEAR(moving.transform().position().x, -1, 1e-5);
-		EXPECT_EQ(solid.contactCount(), 0u);
+		EXPECT_EQ(solid.contactCount(), 1u);
 		EXPECT_EQ(picking.contactCount(), 0u);
 	}
 }

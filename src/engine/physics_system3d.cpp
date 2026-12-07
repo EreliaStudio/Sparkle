@@ -773,8 +773,10 @@ namespace spk
 					continue;
 				}
 				const auto targetVelocity = contact.second == Static ? Point{} : states[contact.second].velocity;
-				const double closing = -(states[contact.first].velocity - targetVelocity).dot(*contact.result.normal);
-				if (closing > Physics::Constants::MotionContactTolerance)
+				const auto relative = states[contact.first].velocity - targetVelocity;
+				const double closing = -relative.dot(*contact.result.normal);
+				const auto tangent = relative + scaled(*contact.result.normal, closing);
+				if (closing > Physics::Constants::MotionContactTolerance && tangent.length() > Physics::Constants::MotionContactTolerance)
 				{
 					// Keep the next cast outside the numerical contact band so
 					// tangential movement can reach other faces of the same mesh.
