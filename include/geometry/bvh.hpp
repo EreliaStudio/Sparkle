@@ -237,7 +237,7 @@ namespace spk::Geometry
 				{
 					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
 						(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
-					(!filter.groups || (current->_groupMask & *filter.groups).any()) && ray.intersect(current->_indexedBounds, ray.length()))
+						(!filter.groups || (current->_groupMask & *filter.groups).any()) && ray.intersect(current->_indexedBounds, ray.length()))
 					{
 						if (current->_height == 0)
 						{
@@ -275,7 +275,7 @@ namespace spk::Geometry
 				{
 					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
 						(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
-					(!filter.groups || (current->_groupMask & *filter.groups).any()) && current->_indexedBounds.overlaps(bounds))
+						(!filter.groups || (current->_groupMask & *filter.groups).any()) && current->_indexedBounds.overlaps(bounds))
 					{
 						if (current->_height == 0)
 						{

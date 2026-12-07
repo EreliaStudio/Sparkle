@@ -24,7 +24,7 @@ jobs:
       run:
         shell: bash
     env:
-      BASE_SHA: 0b2726f7e7ced21cc136635967eafdab3776e6d8
+      BASE_SHA: ${{ github.event.pull_request.base.sha || 'origin/V0.1.5' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +35,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/sparkle-baseline" "$base"
           cp tests/Core/Performance/collision/mesh_pair_benchmark.cpp "$RUNNER_TEMP/sparkle-baseline/tests/Core/Performance/collision/mesh_pair_benchmark.cpp"
           mkdir -p mesh-report
-          printf 'Pass 1 baseline: %s\nCandidate: %s\n' "$base" "$(git rev-parse HEAD)" | tee mesh-report/environment.txt
+          printf 'Baseline: %s\nCandidate: %s\n' "$base" "$(git rev-parse HEAD)" | tee mesh-report/environment.txt
           lscpu >> mesh-report/environment.txt
           clang++ --version >> mesh-report/environment.txt
       - name: Compile baseline and candidate in Release
@@ -77,7 +77,7 @@ jobs:
               return rows
           base = read("mesh-report/baseline.log")
           candidate = read("mesh-report/candidate.log")
-          lines = ["# Mesh/mesh optimization comparison", "", "Median times in milliseconds against the verified first optimization pass; speedup above 1 is faster.", "", "| Scenario | Triangles per mesh / pairs | Baseline ms | Candidate ms | Speedup |", "|---|---:|---:|---:|---:|"]
+          lines = ["# Mesh/mesh optimization comparison", "", "Median times in milliseconds against the PR base (or V0.1.5 for manual runs); speedup above 1 is faster.", "", "| Scenario | Triangles per mesh / pairs | Baseline ms | Candidate ms | Speedup |", "|---|---:|---:|---:|---:|"]
           for key in sorted(base.keys() & candidate.keys()):
               old, new = float(base[key]["median_ms"]), float(candidate[key]["median_ms"])
               ratio = old / new if new > 0 else float("inf")

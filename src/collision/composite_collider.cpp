@@ -69,6 +69,7 @@ namespace spk
 	{
 		auto &part = _part(id);
 		part.mesh = MeshContact::prepare(std::move(mesh));
+		_worldParts.clear();
 		_notifyEdition();
 	}
 

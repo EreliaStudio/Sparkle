@@ -1,7 +1,7 @@
 #include "geometry/mesh_intersection.hpp"
 
-#include "collision/shape_cast.hpp"
 #include "../collision/mesh_contact.hpp"
+#include "collision/shape_cast.hpp"
 
 namespace spk::Geometry
 {

@@ -1,5 +1,5 @@
-#include "primitive3d/mesh.hpp"
 #include "geometry/primitive_mesh.hpp"
+#include "primitive3d/mesh.hpp"
 
 #include <array>
 #include <cmath>
@@ -120,7 +120,7 @@ namespace spk::Primitive3D
 			}
 			// The render mesh uses three vertices per triangle. Check before allocating.
 			const auto vertexCount = 12ULL * static_cast<std::uint64_t>(hemisphereRings);
-			if (vertexCount > std::numeric_limits<Mesh3D::Index>::max() / static_cast<std::uint64_t>(segments))
+			if (vertexCount > (std::numeric_limits<Mesh3D::Index>::max)() / static_cast<std::uint64_t>(segments))
 			{
 				throw std::overflow_error("Primitive3D tessellation exceeds the mesh index range");
 			}

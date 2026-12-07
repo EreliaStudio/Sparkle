@@ -1,5 +1,6 @@
 #include "engine/spatial_query_services.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "../collision/mesh_contact.hpp"
