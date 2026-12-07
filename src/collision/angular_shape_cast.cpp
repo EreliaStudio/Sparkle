@@ -5,7 +5,6 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <type_traits>
 
 #include "collision/constants.hpp"
 #include "convex_contact.hpp"
@@ -75,27 +74,22 @@ namespace spk::ShapeCasting
 		}
 
 		// A mesh is a union of triangle surfaces, not its convex hull.
-		template <typename Shape, typename Visitor>
-		void visitSupports(const Shape &shape, const Matrix4x4 &matrix, const Visitor &visitor)
+		template <typename Visitor>
+		void visitSupports(const Geometry::Mesh &mesh, const Matrix4x4 &matrix, const Visitor &visitor)
 		{
-			if constexpr (std::is_same_v<Shape, Geometry::Mesh>)
+			const auto vertices = mesh.vertices();
+			const auto indices = mesh.indices();
+			for (std::size_t i = 0; i < indices.size(); i += 3)
 			{
-				const auto vertices = shape.vertices();
-				const auto indices = shape.indices();
-				for (std::size_t i = 0; i < indices.size(); i += 3)
+				const std::array<Point, 3> triangle{worldPoint(matrix, vertices[indices[i]]), worldPoint(matrix, vertices[indices[i + 1]]), worldPoint(matrix, vertices[indices[i + 2]])};
+				if ((triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]).length() == 0)
 				{
-					const std::array<Point, 3> triangle{worldPoint(matrix, vertices[indices[i]]), worldPoint(matrix, vertices[indices[i + 1]]), worldPoint(matrix, vertices[indices[i + 2]])};
-					visitor([&](const Point &direction) {
-						return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
-							return a.dot(direction) < b.dot(direction);
-						});
-					});
+					continue;
 				}
-			}
-			else
-			{
 				visitor([&](const Point &direction) {
-					return ConvexContact::support(shape, matrix, direction);
+					return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
+						return a.dot(direction) < b.dot(direction);
+					});
 				});
 			}
 		}
@@ -191,11 +185,10 @@ namespace spk::ShapeCasting
 		return result;
 	}
 
-	template <typename A, typename B, typename Dispatch>
-	Result castMotionImpl(const A &moving, const Matrix4x4 &movingTransform, const B &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion, const Dispatch &dispatch)
+	Result castMotion(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
 	{
 		validate(motion);
-		if (motion.rotation == Point{})
+		if (motion.rotation == Point{} || moving.empty() || obstacle.empty())
 		{
 			return cast(moving, movingTransform, obstacle, obstacleTransform, motion.translation);
 		}
@@ -228,7 +221,7 @@ namespace spk::ShapeCasting
 				});
 			});
 		};
-		dispatch(visitPair);
+		visitPair(moving, obstacle);
 		if (unresolved && (!best.hit() || unresolved->time < best.time))
 		{
 			return *unresolved;
@@ -236,31 +229,4 @@ namespace spk::ShapeCasting
 		return best;
 	}
 
-	Result castMotion(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
-	{
-		if (moving.indexCount() == 0 || obstacle.indexCount() == 0)
-		{
-			(void)bounds(moving, movingTransform);
-			(void)bounds(obstacle, obstacleTransform);
-			validate(motion);
-			return {};
-		}
-		return castMotionImpl(moving, movingTransform, obstacle, obstacleTransform, motion, [&](const auto &visitPair) {
-			visitPair(moving, obstacle);
-		});
-	}
-
-	Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
-	{
-		if (const auto *first = std::get_if<Geometry::Mesh>(&moving))
-		{
-			if (const auto *second = std::get_if<Geometry::Mesh>(&obstacle))
-			{
-				return castMotion(*first, movingTransform, *second, obstacleTransform, motion);
-			}
-		}
-		return castMotionImpl(moving, movingTransform, obstacle, obstacleTransform, motion, [&](const auto &visitPair) {
-			std::visit(visitPair, moving, obstacle);
-		});
-	}
 }
