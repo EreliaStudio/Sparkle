@@ -22,6 +22,7 @@ namespace
 		using namespace spk;
 		using namespace sparkle_test::capsule_terrain;
 		using Clock = std::chrono::steady_clock;
+		const Geometry::Mesh capsule = sparkle_test::collision::Capsule{{}, 0.35f, 0.6f};
 		for (const int count : {1, 16, 64, 100, 500, 1000, 2000})
 		{
 			EngineHeadless engine;
@@ -38,8 +39,8 @@ namespace
 			for (int i = 0; i < count; ++i)
 			{
 				auto player = std::make_unique<Entity3D>("capsule");
-				auto &collider = sparkle_test::collision::addMesh(*player, sparkle_test::collision::Capsule{});
-				collider.bind(sparkle_test::collision::Capsule{{}, 0.35f, 0.6f});
+				player->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
+				player->addComponent<MeshCollider>().bind(capsule);
 				player->addComponent<PhysicsComponent3D>();
 				engine.addEntity(player.get());
 				players.push_back(std::move(player));

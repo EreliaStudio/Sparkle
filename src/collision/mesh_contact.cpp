@@ -11,6 +11,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace spk::MeshContact
 {
@@ -162,7 +163,7 @@ namespace spk::MeshContact
 			return true;
 		}
 
-		double crossingExit(const Triangle &a, const Triangle &b, const D &direction)
+		std::optional<std::pair<double, double>> crossingInterval(const Triangle &a, const Triangle &b, const D &direction, double limit)
 		{
 			const Triangle ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
 			const Triangle eb{b[1] - b[0], b[2] - b[1], b[0] - b[2]};
@@ -171,7 +172,7 @@ namespace spk::MeshContact
 			const double normalScale = na.length() * nb.length();
 			if (normalScale == 0)
 			{
-				return 0;
+				return std::nullopt;
 			}
 			constexpr double angularTolerance = 8 * std::numeric_limits<float>::epsilon();
 			const bool parallel = na.cross(nb).length() <= normalScale * angularTolerance;
@@ -180,8 +181,9 @@ namespace spk::MeshContact
 			// two aligned boxes sharing a side plane.
 			if (parallel && (na.dot(nb) <= 0 || std::abs(direction.dot(na)) > na.length() * angularTolerance))
 			{
-				return 0;
+				return std::nullopt;
 			}
+			double entry = -std::numeric_limits<double>::infinity();
 			double exit = std::numeric_limits<double>::infinity();
 			const auto clip = [&](const D &axis) {
 				const auto length = axis.length();
@@ -199,18 +201,22 @@ namespace spk::MeshContact
 				{
 					return towardNegative >= -tolerance && towardPositive >= -tolerance;
 				}
-				if (towardNegative <= tolerance || towardPositive <= tolerance)
-				{
-					return false;
-				}
 				const double speed = direction.dot(axis);
-				if (speed != 0)
+				if (speed == 0)
 				{
-					exit = (std::min)(exit, speed > 0 ? towardPositive / speed : -towardNegative / speed);
+					return towardNegative > tolerance && towardPositive > tolerance;
 				}
-				return true;
+				const double first = speed > 0 ? -towardNegative / speed : towardPositive / speed;
+				const double last = speed > 0 ? towardPositive / speed : -towardNegative / speed;
+				entry = (std::max)(entry, first);
+				exit = (std::min)(exit, last);
+				return entry < exit && entry < limit && exit > ShapeCasting::ContactTolerance;
 			};
-			return clipTriangleAxes(ea, na, eb, nb, clip) && std::isfinite(exit) ? exit : 0;
+			if (!clipTriangleAxes(ea, na, eb, nb, clip) || !std::isfinite(exit))
+			{
+				return std::nullopt;
+			}
+			return std::pair{entry, exit};
 		}
 
 	}
@@ -620,17 +626,37 @@ namespace spk::MeshContact
 			return std::nullopt;
 		}
 		double exit = 0;
-		const auto staticBounds = [](const Bounds &box) {
-			return box;
-		};
-		const auto visit = [&](const Triangle &source, const Triangle &target, std::size_t, std::size_t) {
-			exit = (std::max)(exit, crossingExit(source, target, direction));
+		std::vector<std::pair<double, double>> later;
+		auto visit = [&](const Triangle &source, const Triangle &target) {
+			const auto interval = crossingInterval(source, target, direction, shortest);
+			if (interval)
+			{
+				if (interval->first < -ShapeCasting::ContactTolerance)
+				{
+					exit = (std::max)(exit, interval->second);
+				}
+				else
+				{
+					later.push_back(*interval);
+				}
+			}
 			return false;
 		};
-		Traversal::traversePair(Traversal::index(first), 0, ma, ba, Traversal::index(second), 0, mb, bb, staticBounds, visit);
+		Traversal::sweepPair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, times(direction, shortest), visit);
 		if (exit == 0)
 		{
 			return std::nullopt;
+		}
+		// New triangle intersections can begin before the initial ones end.
+		// Advance to the end of the connected interval in a single correction.
+		std::ranges::sort(later);
+		for (const auto &[entry, end] : later)
+		{
+			if (entry >= exit - ShapeCasting::ContactTolerance)
+			{
+				break;
+			}
+			exit = (std::max)(exit, end);
 		}
 		return times(direction, exit);
 	}

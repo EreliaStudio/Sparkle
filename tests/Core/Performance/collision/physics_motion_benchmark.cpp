@@ -166,17 +166,20 @@ namespace
 		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 	}
 
-	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable)
+	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable, Entity *parent = nullptr)
 	{
 		static const Geometry::Mesh mesh = sparkle_test::collision::Sphere{};
-		auto body = std::make_unique<Entity3D>("surface contact benchmark body");
+		auto body = std::make_unique<Entity3D>("surface contact benchmark body", parent);
 		body->transform().place(position);
 		body->addComponent<MeshCollider>().bind(mesh);
 		if (movable)
 		{
 			body->addComponent<PhysicsComponent3D>();
 		}
-		engine.addEntity(body.get());
+		if (parent == nullptr)
+		{
+			engine.addEntity(body.get());
+		}
 		bodies.push_back(std::move(body));
 		return *bodies.back();
 	}
@@ -228,6 +231,7 @@ namespace
 	{
 		EngineHeadless engine;
 		auto &system = engine.addSystem<PhysicsSystem3D>();
+		std::vector<std::unique_ptr<Entity3D>> backgroundParents;
 		std::vector<std::unique_ptr<Entity3D>> bodies;
 		bodies.reserve(count * 2 + background);
 		for (int i = 0; i < count; ++i)
@@ -238,7 +242,14 @@ namespace
 		}
 		for (int i = 0; i < background; ++i)
 		{
-			addSphere(engine, bodies, {20.0f + static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0}, true);
+			// A shallow hierarchy avoids repeatedly sorting 100,000 siblings
+			// during setup while retaining one world BVH leaf per mesh.
+			if (i % 256 == 0)
+			{
+				auto &parent = backgroundParents.emplace_back(std::make_unique<Entity3D>("background group"));
+				engine.addEntity(parent.get());
+			}
+			addSphere(engine, bodies, {20.0f + static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0}, true, backgroundParents.back().get());
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<double> samples;
