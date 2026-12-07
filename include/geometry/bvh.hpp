@@ -228,6 +228,12 @@ namespace spk::Geometry
 		template <typename TVisitor>
 		bool queryRay(const Ray &ray, const Filter &filter, TVisitor &&visitor) const
 		{
+			return queryRay(ray, filter, ray.length(), std::forward<TVisitor>(visitor));
+		}
+
+		template <typename TVisitor>
+		bool queryRay(const Ray &ray, const Filter &filter, const double &maximumDistance, TVisitor &&visitor) const
+		{
 			const Object *current = _root;
 			const Object *previous = nullptr;
 			while (current != nullptr)
@@ -237,7 +243,7 @@ namespace spk::Geometry
 				{
 					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
 						(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
-						(!filter.groups || (current->_groupMask & *filter.groups).any()) && ray.intersect(current->_indexedBounds, ray.length()))
+						(!filter.groups || (current->_groupMask & *filter.groups).any()) && ray.intersect(current->_indexedBounds, maximumDistance))
 					{
 						if (current->_height == 0)
 						{

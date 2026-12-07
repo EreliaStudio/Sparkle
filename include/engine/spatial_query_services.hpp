@@ -101,7 +101,7 @@ namespace spk
 			_engine(engine)
 		{
 		}
-		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const;
+		bool _visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const double &maximumDistance, const std::function<bool(const RaycastHit &)> &visitor) const;
 
 	public:
 		RaycastService(const RaycastService &) = delete;

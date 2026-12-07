@@ -26,15 +26,6 @@ namespace spk
 			}
 			return report;
 		}
-
-		ShapeCastAnyResult anyMotionResult(const ShapeCastReport &report)
-		{
-			if (!report.hits.empty())
-			{
-				return ShapeCastAnyResult::Hit;
-			}
-			return report.unresolved.empty() ? ShapeCastAnyResult::Miss : ShapeCastAnyResult::Indeterminate;
-		}
 	}
 
 	bool ShapeCastService::_visitMotionCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const std::function<bool(const ShapeCastHit &)> &visitor) const
@@ -112,11 +103,27 @@ namespace spk
 
 	ShapeCastAnyResult ShapeCastService::anyMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		return anyMotionResult(allMotion(shape, transform, motion, filter, excludedOwner));
+		auto result = ShapeCastAnyResult::Miss;
+		_visitMotionCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, motion, filter, excludedOwner, nullptr, [&](const ShapeCastHit &hit) {
+			result = hit.geometry.hit() ? ShapeCastAnyResult::Hit : ShapeCastAnyResult::Indeterminate;
+			return !hit.geometry.hit();
+		});
+		return result;
 	}
 
 	ShapeCastAnyResult ShapeCastService::anyMotion(const Collider &collider, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		return anyMotionResult(allMotion(collider, motion, filter, excludedOwner));
+		_validateContext(collider);
+		std::vector<Collider::ContactShape> shapes;
+		if (collider.hasGeometry())
+		{
+			collider._collectContactShapes(shapes);
+		}
+		auto result = ShapeCastAnyResult::Miss;
+		_visitMotionCasts(shapes, motion, filter, excludedOwner, &collider, [&](const ShapeCastHit &hit) {
+			result = hit.geometry.hit() ? ShapeCastAnyResult::Hit : ShapeCastAnyResult::Indeterminate;
+			return !hit.geometry.hit();
+		});
+		return result;
 	}
 }

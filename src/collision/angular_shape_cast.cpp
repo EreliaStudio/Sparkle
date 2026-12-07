@@ -73,8 +73,9 @@ namespace spk::ShapeCasting
 		}
 
 		template <typename A, typename B>
-		Result advance(const A &a, const B &b, const Motion &motion, double speed, double maximumTime)
+		Result advance(const A &a, const B &b, const Motion &motion, double triangleRadius, double maximumTime)
 		{
+			const double speed = motion.translation.length() + motion.rotation.length() * triangleRadius;
 			double time = 0;
 			std::optional<Point> lastNormal;
 			for (int iteration = 0; iteration < ::spk::Collision::Constants::AngularShapeCastMaxIterations; ++iteration)
@@ -104,10 +105,20 @@ namespace spk::ShapeCasting
 				{
 					lastNormal = separation.separatingNormal;
 				}
-				// Every point moves at most speed * dt. A lower bound on
-				// separation certifies that no contact is skipped, including
-				// complete revolutions and impacts between endpoint poses.
-				const double next = time + (separation.lower - ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction) / speed;
+				// Bound the closing speed along the current fixed separating plane.
+				// The rotational contribution is bounded for the entire remaining orbit.
+				const auto normal = separation.separatingNormal;
+				double closing = speed;
+				if (normal.length() > 0)
+				{
+					const double projected = -normal.dot(motion.translation) + motion.rotation.cross(normal).length() * triangleRadius;
+					closing = (std::min)(speed, projected + 8 * std::numeric_limits<double>::epsilon() * speed);
+				}
+				if (closing <= 0)
+				{
+					return {};
+				}
+				const double next = time + (separation.lower - ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction) / closing;
 				if (next > maximumTime)
 				{
 					return {};
@@ -189,8 +200,6 @@ namespace spk::ShapeCasting
 		{
 			return initial;
 		}
-		const double linearSpeed = motion.translation.length();
-		const double angularSpeed = motion.rotation.length();
 		Result best;
 		std::optional<Result> unresolved;
 		const auto visitPair = [&](const MeshContact::WorldTriangle &first, const MeshContact::WorldTriangle &second) {
@@ -200,7 +209,7 @@ namespace spk::ShapeCasting
 				return false;
 			}
 			const auto triangleRadius = (std::max)({(first[0] - motion.pivot).length(), (first[1] - motion.pivot).length(), (first[2] - motion.pivot).length()});
-			const auto result = advance(triangleSupport(first), triangleSupport(second), motion, linearSpeed + angularSpeed * triangleRadius, best.hit() ? best.time : 1.0);
+			const auto result = advance(triangleSupport(first), triangleSupport(second), motion, triangleRadius, best.hit() ? best.time : 1.0);
 			if (result.hit() && (!best.hit() || result.time < best.time))
 			{
 				best = result;

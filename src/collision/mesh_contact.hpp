@@ -2,6 +2,7 @@
 
 #include <array>
 #include <functional>
+#include <limits>
 #include <utility>
 
 #include "collision/shape_cast.hpp"
@@ -17,7 +18,7 @@ namespace spk::MeshContact
 		Vector3 normal;
 	};
 
-	[[nodiscard]] std::optional<RayHit> raycast(const Geometry::Mesh &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray);
+	[[nodiscard]] std::optional<RayHit> raycast(const Geometry::Mesh &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray, double maximumDistance = (std::numeric_limits<double>::max)());
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::Mesh mesh);
 	[[nodiscard]] Geometry::Mesh prepare(Geometry::MeshBVH mesh);
 	[[nodiscard]] Geometry::AxisAlignedBox worldBounds(const Geometry::AxisAlignedBox &box, const Matrix4x4 &matrix);

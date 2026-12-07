@@ -7,9 +7,9 @@
 
 namespace spk
 {
-	bool RaycastService::_visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const std::function<bool(const RaycastHit &)> &visitor) const
+	bool RaycastService::_visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const double &maximumDistance, const std::function<bool(const RaycastHit &)> &visitor) const
 	{
-		return _engine._collisionBVH.queryRay(ray, filter, [&](const Geometry::BVH::Leaf &leaf) {
+		return _engine._collisionBVH.queryRay(ray, filter, maximumDistance, [&](const Geometry::BVH::Leaf &leaf) {
 			const auto &collider = static_cast<const Collider &>(leaf);
 			if (!collider.isEffectivelyActive() || (excludedOwner != nullptr && collider.owner() == excludedOwner))
 			{
@@ -20,9 +20,9 @@ namespace spk
 			for (const auto &shape : shapes)
 			{
 				const auto *mesh = shape.shape ? &*shape.shape : nullptr;
-				if (mesh != nullptr && ray.intersect(shape.bounds, ray.length()))
+				if (mesh != nullptr && ray.intersect(shape.bounds, maximumDistance))
 				{
-					const auto hit = MeshContact::raycast(*mesh, shape.transform, ray);
+					const auto hit = MeshContact::raycast(*mesh, shape.transform, ray, maximumDistance);
 					if (hit && !visitor({shape.participant, ray.pointAt(hit->distance), hit->normal, hit->distance}))
 					{
 						return false;
@@ -44,10 +44,12 @@ namespace spk
 	std::optional<RaycastHit> RaycastService::cast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		std::optional<RaycastHit> result;
-		_visitRayHits(ray, filter, excludedOwner, [&](const RaycastHit &hit) {
+		double maximumDistance = ray.length();
+		_visitRayHits(ray, filter, excludedOwner, maximumDistance, [&](const RaycastHit &hit) {
 			if (!result || nearer(hit, *result))
 			{
 				result = hit;
+				maximumDistance = hit.distance;
 			}
 			return true;
 		});
@@ -56,7 +58,7 @@ namespace spk
 
 	bool RaycastService::any(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
-		return !_visitRayHits(ray, filter, excludedOwner, [](const RaycastHit &) {
+		return !_visitRayHits(ray, filter, excludedOwner, ray.length(), [](const RaycastHit &) {
 			return false;
 		});
 	}
@@ -64,7 +66,7 @@ namespace spk
 	std::vector<RaycastHit> RaycastService::all(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		std::vector<RaycastHit> result;
-		_visitRayHits(ray, filter, excludedOwner, [&](const RaycastHit &hit) {
+		_visitRayHits(ray, filter, excludedOwner, ray.length(), [&](const RaycastHit &hit) {
 			result.push_back(hit);
 			return true;
 		});

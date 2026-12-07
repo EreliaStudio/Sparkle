@@ -371,17 +371,17 @@ namespace spk::MeshContact
 			});
 		}
 
-		static void raycast(const Tree &tree, std::size_t node, const Matrix4x4 &matrix, const Geometry::Ray &ray, std::optional<RayHit> &best)
+		static void raycast(const Tree &tree, std::size_t node, const Matrix4x4 &matrix, const Geometry::Ray &ray, double maximumDistance, std::optional<RayHit> &best)
 		{
-			const double limit = best ? best->distance : ray.length();
+			const double limit = best ? best->distance : maximumDistance;
 			if (!ray.intersect(bounds(tree, node, matrix), limit))
 			{
 				return;
 			}
 			if (branch(tree, node))
 			{
-				raycast(tree, node + 1, matrix, ray, best);
-				raycast(tree, tree._data->nodes[node].first, matrix, ray, best);
+				raycast(tree, node + 1, matrix, ray, maximumDistance, best);
+				raycast(tree, tree._data->nodes[node].first, matrix, ray, maximumDistance, best);
 				return;
 			}
 			visitLeaf(tree, node, matrix, [&](const Triangle &triangle) {
@@ -410,7 +410,7 @@ namespace spk::MeshContact
 					{
 						return false;
 					}
-					double exit = best ? best->distance : ray.length();
+					double exit = best ? best->distance : maximumDistance;
 					for (std::size_t i = 0; i < 3; ++i)
 					{
 						const D edge = triangle[(i + 1) % 3] - triangle[i];
@@ -437,7 +437,7 @@ namespace spk::MeshContact
 						return false;
 					}
 				}
-				if (distance >= 0 && distance <= ray.length() && (!best || distance < best->distance))
+				if (distance >= 0 && distance <= maximumDistance && (!best || distance < best->distance))
 				{
 					best = RayHit{distance, Vector3(times(normal, (denominator > 0 ? -1.0 : 1.0) / magnitude))};
 				}
@@ -565,13 +565,13 @@ namespace spk::MeshContact
 		}
 	};
 
-	std::optional<RayHit> raycast(const Geometry::Mesh &mesh, const Matrix4x4 &matrix, const Geometry::Ray &ray)
+	std::optional<RayHit> raycast(const Geometry::Mesh &mesh, const Matrix4x4 &matrix, const Geometry::Ray &ray, double maximumDistance)
 	{
 		std::optional<RayHit> result;
 		if (mesh.indexCount() != 0)
 		{
 			const auto prepared = Traversal::prepare(mesh);
-			Traversal::raycast(Traversal::index(prepared), 0, matrix, ray, result);
+			Traversal::raycast(Traversal::index(prepared), 0, matrix, ray, (std::min)(maximumDistance, ray.length()), result);
 		}
 		return result;
 	}
@@ -601,7 +601,7 @@ namespace spk::MeshContact
 	{
 		const auto first = prepare(a);
 		const auto second = prepare(b);
-		if (first.empty() || second.empty() || !ba.overlaps(bb))
+		if (first.empty() || second.empty() || !ba.overlaps(bb) || !Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, nullptr))
 		{
 			return std::nullopt;
 		}
