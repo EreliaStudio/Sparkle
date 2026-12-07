@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "design_pattern/trait/updatable_trait.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
@@ -993,8 +993,8 @@ TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
 	spk::Entity3D left("left");
 	spk::Entity3D right("right");
 	right.transform().place({3, 0, 0});
-	auto &a = left.addComponent<spk::SphereCollider>();
-	auto &b = right.addComponent<spk::SphereCollider>();
+	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Sphere{});
+	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
 
 	struct Events
 	{
@@ -1016,8 +1016,8 @@ TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
 		};
 		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, callback(events.broadEnter)));
 		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, callback(events.broadExit)));
-		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Entry, callback(events.exactEnter)));
-		contracts.push_back(self.OnPenetration().subscribe(spk::Collision::Status::Exit, callback(events.exactExit)));
+		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Entry, callback(events.exactEnter)));
+		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Exit, callback(events.exactExit)));
 	};
 	subscribe(a, b, leftEvents);
 	subscribe(b, a, rightEvents);
@@ -1109,94 +1109,34 @@ TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
 	EXPECT_EQ(a.aabbContactCount(), 0u);
 }
 
-TEST(ColliderTest, CollisionChannelsDistinguishContactAndPenetration)
+TEST(ColliderTest, SurfaceIntersectionDoesNotInventPenetration)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D left("left"), right("right");
-	auto &a = left.addComponent<spk::SphereCollider>();
-	auto &b = right.addComponent<spk::SphereCollider>();
+	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Box{});
+	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Box{});
 	right.transform().place({3, 0, 0});
-	using Status = spk::Collision::Status;
-	std::vector<int> events;
-	auto broadEntry = a.OnAABBIntersect().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
-		events.push_back(1);
+	int entries = 0, exits = 0, penetrations = 0;
+	auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+		EXPECT_TRUE(hit.surfaceOnly);
+		EXPECT_FALSE(hit.penetrationDepth);
+		EXPECT_EQ(hit.other.collider, &b);
+		++entries;
 	});
-	auto broadExit = a.OnAABBIntersect().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
-		events.push_back(-1);
+	auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+		++exits;
 	});
-	auto contactEntry = a.OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
-		events.push_back(2);
-	});
-	auto contactExit = a.OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
-		events.push_back(-2);
-	});
-	auto penetrationEntry = a.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
-		ASSERT_TRUE(hit.normal && hit.penetrationDepth);
-		EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-7);
-		EXPECT_NEAR(hit.normal->x, -1, 1e-7);
-		events.push_back(3);
-	});
-	auto penetrationExit = a.OnPenetration().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
-		events.push_back(-3);
-	});
-	auto reciprocal = b.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
-		ASSERT_TRUE(hit.normal);
-		EXPECT_NEAR(hit.normal->x, 1, 1e-7);
+	auto penetration = a.OnPenetration().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+		++penetrations;
 	});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	right.transform().place({1, 0, 0});
-	EXPECT_EQ(a.contactCount(), 1u);
-	EXPECT_EQ(a.penetrationCount(), 0u);
 	right.transform().place({0.75f, 0, 0});
-	EXPECT_EQ(a.contactCount(), 0u);
-	EXPECT_EQ(a.penetrationCount(), 1u);
-	right.transform().place({1, 0, 0});
-	right.transform().place({3, 0, 0});
-	EXPECT_EQ(events, (std::vector<int>{1, 2, -2, 3, -3, 2, -2, -1}));
-}
-
-TEST(ColliderTest, CollisionChannelsUseEngineContactTolerance)
-{
-	spk::EngineHeadless engine;
-	spk::Entity3D left("left"), right("right");
-	auto &a = left.addComponent<spk::SphereCollider>();
-	auto &b = right.addComponent<spk::SphereCollider>();
-	right.transform().place({3, 0, 0});
-	using Status = spk::Collision::Status;
-	constexpr float tolerance = spk::Collision::Constants::ContactTolerance;
-	std::vector<int> events;
-	auto contactEntry = a.OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
-		ASSERT_TRUE(hit.penetrationDepth);
-		EXPECT_LE(*hit.penetrationDepth, tolerance);
-		events.push_back(1);
-	});
-	auto contactExit = a.OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
-		events.push_back(-1);
-	});
-	auto penetrationEntry = a.OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
-		ASSERT_TRUE(hit.penetrationDepth);
-		EXPECT_GT(*hit.penetrationDepth, tolerance);
-		events.push_back(2);
-	});
-	auto penetrationExit = a.OnPenetration().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
-		events.push_back(-2);
-	});
-	engine.addEntity(&left);
-	engine.addEntity(&right);
-	right.transform().place({1, 0, 0});
-	right.transform().place({1 - tolerance * 0.5f, 0, 0});
+	EXPECT_EQ(entries, 1);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
-	EXPECT_EQ(a.penetrationCount(), 0u);
-	EXPECT_EQ(events, (std::vector<int>{1}));
-	right.transform().place({1 - tolerance * 2, 0, 0});
-	EXPECT_EQ(a.contactCount(), 0u);
-	EXPECT_EQ(b.contactCount(), 0u);
-	EXPECT_EQ(a.penetrationCount(), 1u);
-	EXPECT_EQ(b.penetrationCount(), 1u);
-	EXPECT_EQ(events, (std::vector<int>{1, -1, 2}));
-	right.transform().place({1 - tolerance * 0.5f, 0, 0});
+	EXPECT_EQ(penetrations, 0);
 	right.transform().place({3, 0, 0});
-	EXPECT_EQ(events, (std::vector<int>{1, -1, 2, -2, 1, -1}));
+	EXPECT_EQ(exits, 1);
 }

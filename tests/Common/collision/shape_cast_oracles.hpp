@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "collision/shape_cast.hpp"
+#include "mesh_fixtures.hpp"
 
 namespace sparkle_test::collision
 {
@@ -13,15 +14,15 @@ namespace sparkle_test::collision
 
 	struct RoundedCore
 	{
-		spk::CollisionGeometry::Shape shape;
+		spk::Geometry::Mesh shape;
 		Point half;
 		double radius;
 	};
 
 	inline const std::array<RoundedCore, 3> Cores{{
-		{spk::CollisionGeometry::Box{{}, {1, 1.5f, 2}}, {0.5, 0.75, 1}, 0},
-		{spk::CollisionGeometry::Sphere{{}, 0.5f}, {}, 0.5},
-		{spk::CollisionGeometry::Capsule{{}, 0.375f, 0.75f}, {0, 0.75, 0}, 0.375},
+		{sparkle_test::collision::Box{{}, {1, 1.5f, 2}}, {0.5, 0.75, 1}, 0},
+		{sparkle_test::collision::Sphere{{}, 0.5f}, {}, 0.5},
+		{sparkle_test::collision::Capsule{{}, 0.375f, 0.75f}, {0, 0.75, 0}, 0.375},
 	}};
 
 	// The Minkowski sum of axis-aligned box/segment/point cores is a box.
@@ -36,7 +37,7 @@ namespace sparkle_test::collision
 
 	// Independent projection oracle for two boxes rotated about Z. Their
 	// five separating axes are the four in-plane face normals and Z.
-	inline std::optional<double> planarBoxSweep(const spk::CollisionGeometry::Box &a, const spk::Matrix4x4 &ma, const spk::CollisionGeometry::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
+	inline std::optional<double> planarBoxSweep(const sparkle_test::collision::Box &a, const spk::Matrix4x4 &ma, const sparkle_test::collision::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
 	{
 		const auto column = [](const spk::Matrix4x4 &m, std::size_t i) {
 			return Point{m[i][0], m[i][1], m[i][2]};
@@ -79,14 +80,14 @@ namespace sparkle_test::collision
 
 	// General full-rank affine parallelepipeds: 3 face normals from each
 	// solid and 9 edge-cross-edge axes. Independent interval clipping.
-	inline std::optional<double> affineBoxSweep(const spk::CollisionGeometry::Box &a, const spk::Matrix4x4 &ma, const spk::CollisionGeometry::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
+	inline std::optional<double> affineBoxSweep(const sparkle_test::collision::Box &a, const spk::Matrix4x4 &ma, const sparkle_test::collision::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
 	{
 		const auto column = [](const spk::Matrix4x4 &m, std::size_t i) {
 			return Point{m[i][0], m[i][1], m[i][2]};
 		};
 		const std::array<Point, 3> ea{column(ma, 0), column(ma, 1), column(ma, 2)};
 		const std::array<Point, 3> eb{column(mb, 0), column(mb, 1), column(mb, 2)};
-		const auto center = [&](const spk::CollisionGeometry::Box &box, const spk::Matrix4x4 &matrix) {
+		const auto center = [&](const sparkle_test::collision::Box &box, const spk::Matrix4x4 &matrix) {
 			Point result = column(matrix, 3);
 			for (std::size_t i = 0; i < 3; ++i)
 			{

@@ -2,10 +2,9 @@
 
 #include <random>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
-#include "collision/box_collider.hpp"
 #include "collision/mesh_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 
 namespace
@@ -13,63 +12,15 @@ namespace
 	using namespace spk;
 	using namespace sparkle_test::collision;
 
-	TEST(DiscreteContactRegressionTest, PersistentSphereContactUpdatesReciprocalDepthWithoutDuplicateEvents)
-	{
-		EngineHeadless engine;
-		Entity3D first("first"), second("second");
-		auto &a = first.addComponent<SphereCollider>();
-		auto &b = second.addComponent<SphereCollider>();
-		a.setRadius(0.5f);
-		b.setRadius(0.5f);
-		second.transform().place({2, 0, 0});
-		engine.addEntity(&first);
-		engine.addEntity(&second);
-		int entersA = 0, entersB = 0, exitsA = 0, exitsB = 0;
-		auto entryA = a.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
-			++entersA;
-		});
-		auto entryB = b.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
-			++entersB;
-		});
-		auto exitA = a.OnPenetration().subscribe(Collision::Status::Exit, [&](const CollisionHit &hit) {
-			++exitsA;
-			ASSERT_TRUE(hit.penetrationDepth.has_value());
-			ASSERT_TRUE(hit.normal.has_value());
-			EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-6);
-			EXPECT_NEAR(hit.normal->x, -1, 1e-6);
-		});
-		auto exitB = b.OnPenetration().subscribe(Collision::Status::Exit, [&](const CollisionHit &hit) {
-			++exitsB;
-			ASSERT_TRUE(hit.penetrationDepth.has_value());
-			ASSERT_TRUE(hit.normal.has_value());
-			EXPECT_NEAR(*hit.penetrationDepth, 0.25, 1e-6);
-			EXPECT_NEAR(hit.normal->x, 1, 1e-6);
-		});
-		second.transform().place({0.5f, 0, 0});
-		second.transform().place({0.75f, 0, 0});
-		EXPECT_EQ(a.penetrationCount(), 1u);
-		EXPECT_EQ(b.penetrationCount(), 1u);
-		EXPECT_EQ(entersA, 1);
-		EXPECT_EQ(entersB, 1);
-		second.transform().place({1, 0, 0});
-		EXPECT_EQ(exitsA, 1);
-		EXPECT_EQ(exitsB, 1);
-		EXPECT_EQ(a.contactCount(), 1u);
-		EXPECT_EQ(b.contactCount(), 1u);
-		second.transform().place({2, 0, 0});
-		EXPECT_EQ(a.aabbContactCount(), 0u);
-		EXPECT_EQ(b.aabbContactCount(), 0u);
-	}
-
 	TEST(DiscreteContactRegressionTest, RotatedBoxesMatchIndependentSAT)
 	{
 		EngineHeadless engine;
 		Entity3D first("first"), second("second");
-		auto &a = first.addComponent<BoxCollider>();
-		auto &b = second.addComponent<BoxCollider>();
-		const CollisionGeometry::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
-		a.setSize(sa.size);
-		b.setSize(sb.size);
+		auto &a = sparkle_test::collision::addMesh(first, sparkle_test::collision::Box{});
+		auto &b = sparkle_test::collision::addMesh(second, sparkle_test::collision::Box{});
+		const sparkle_test::collision::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
+		a.bind(sparkle_test::collision::Box{{}, sa.size});
+		b.bind(sparkle_test::collision::Box{{}, sb.size});
 		engine.addEntity(&first);
 		engine.addEntity(&second);
 		std::mt19937 random(0x73ac7u);
@@ -94,9 +45,9 @@ namespace
 			EngineHeadless engine;
 			Entity3D wall("wall"), probe("probe");
 			auto &mesh = wall.addComponent<MeshCollider>();
-			auto &sphere = probe.addComponent<SphereCollider>();
+			auto &sphere = sparkle_test::collision::addMesh(probe, sparkle_test::collision::Sphere{});
 			mesh.bind(wallWithOpening(reversed));
-			sphere.setRadius(0.25f);
+			sphere.bind(sparkle_test::collision::Sphere{{}, 0.25f});
 			engine.addEntity(&wall);
 			engine.addEntity(&probe);
 			for (const float y : {-2.0f, -0.5f, 0.0f, 0.5f, 2.0f})
@@ -115,7 +66,7 @@ namespace
 		EngineHeadless engine;
 		Entity3D wall("wall"), probe("probe");
 		auto &mesh = wall.addComponent<MeshCollider>();
-		auto &sphere = probe.addComponent<SphereCollider>();
+		auto &sphere = sparkle_test::collision::addMesh(probe, sparkle_test::collision::Sphere{});
 		mesh.bind(wallWithOpening());
 		probe.transform().place({2, -2, 0});
 		engine.addEntity(&wall);
@@ -145,10 +96,10 @@ namespace
 		EngineHeadless engine;
 		Entity3D wall("wall"), probe("probe");
 		auto &mesh = wall.addComponent<MeshCollider>();
-		auto &sphere = probe.addComponent<SphereCollider>();
+		auto &sphere = sparkle_test::collision::addMesh(probe, sparkle_test::collision::Sphere{});
 		mesh.bind(wallWithOpening());
 		wall.transform().rescale({-2, 2, 0.5f});
-		sphere.setRadius(0.25f);
+		sphere.bind(sparkle_test::collision::Sphere{{}, 0.25f});
 		engine.addEntity(&wall);
 		engine.addEntity(&probe);
 		probe.transform().place({0, 1, 0});
@@ -163,11 +114,11 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D parent("parent"), first("first", &parent), second("second");
-		auto &a = first.addComponent<BoxCollider>();
-		auto &b = second.addComponent<BoxCollider>();
-		const CollisionGeometry::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
-		a.setSize(sa.size);
-		b.setSize(sb.size);
+		auto &a = sparkle_test::collision::addMesh(first, sparkle_test::collision::Box{});
+		auto &b = sparkle_test::collision::addMesh(second, sparkle_test::collision::Box{});
+		const sparkle_test::collision::Box sa{{}, {1, 2, 1}}, sb{{}, {2, 1, 1}};
+		a.bind(sparkle_test::collision::Box{{}, sa.size});
+		b.bind(sparkle_test::collision::Box{{}, sb.size});
 		parent.transform().rescale({1.5f, 0.5f, 2});
 		second.transform().rescale({-1, 2, 0.75f});
 		engine.addEntity(&parent);
