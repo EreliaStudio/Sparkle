@@ -28,7 +28,7 @@ namespace spk
 		{
 			for (const auto &target : second)
 			{
-				if (source.bounds.overlaps(target.bounds) && MeshContact::intersects(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds))
+				if (source.bounds.overlaps(target.bounds) && MeshContact::intersects(std::get<Geometry::Mesh>(*source.shape), source.transform, source.bounds, std::get<Geometry::Mesh>(*target.shape), target.transform, target.bounds))
 				{
 					return true;
 				}

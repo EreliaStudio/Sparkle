@@ -17,6 +17,6 @@ namespace spk::Geometry
 		{
 			return false;
 		}
-		return MeshContact::intersects(MeshContact::prepare(a), aTransform, aBounds, MeshContact::prepare(b), bTransform, bBounds);
+		return MeshContact::intersects(a, aTransform, aBounds, b, bTransform, bBounds);
 	}
 }

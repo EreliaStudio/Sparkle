@@ -191,7 +191,8 @@ namespace spk::ShapeCasting
 		return result;
 	}
 
-	Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
+	template <typename A, typename B, typename Dispatch>
+	Result castMotionImpl(const A &moving, const Matrix4x4 &movingTransform, const B &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion, const Dispatch &dispatch)
 	{
 		validate(motion);
 		if (motion.rotation == Point{})
@@ -227,11 +228,39 @@ namespace spk::ShapeCasting
 				});
 			});
 		};
-		std::visit(visitPair, moving, obstacle);
+		dispatch(visitPair);
 		if (unresolved && (!best.hit() || unresolved->time < best.time))
 		{
 			return *unresolved;
 		}
 		return best;
+	}
+
+	Result castMotion(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
+	{
+		if (moving.indexCount() == 0 || obstacle.indexCount() == 0)
+		{
+			(void)bounds(moving, movingTransform);
+			(void)bounds(obstacle, obstacleTransform);
+			validate(motion);
+			return {};
+		}
+		return castMotionImpl(moving, movingTransform, obstacle, obstacleTransform, motion, [&](const auto &visitPair) {
+			visitPair(moving, obstacle);
+		});
+	}
+
+	Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
+	{
+		if (const auto *first = std::get_if<Geometry::Mesh>(&moving))
+		{
+			if (const auto *second = std::get_if<Geometry::Mesh>(&obstacle))
+			{
+				return castMotion(*first, movingTransform, *second, obstacleTransform, motion);
+			}
+		}
+		return castMotionImpl(moving, movingTransform, obstacle, obstacleTransform, motion, [&](const auto &visitPair) {
+			std::visit(visitPair, moving, obstacle);
+		});
 	}
 }

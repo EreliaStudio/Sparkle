@@ -69,10 +69,12 @@ namespace spk::ShapeCasting
 	// Rotation-aware queries use distinct names to preserve calls with {}.
 	[[nodiscard]] Matrix4x4 transformAt(const Matrix4x4 &initial, const Motion &motion, double time);
 	[[nodiscard]] Geometry::AxisAlignedBox motionBounds(const Geometry::AxisAlignedBox &initial, const Motion &motion);
+	[[nodiscard]] Result castMotion(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion);
 	[[nodiscard]] Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion);
 
 	// Meshes are triangle surfaces, not implicit solid volumes. Mesh distance
 	// is currently unsupported.
+	[[nodiscard]] Geometry::AxisAlignedBox bounds(const Geometry::Mesh &shape, const Matrix4x4 &transform);
 	[[nodiscard]] Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform);
 	[[nodiscard]] Geometry::AxisAlignedBox sweptBounds(const Geometry::AxisAlignedBox &initial, const Point &displacement);
 	// Empty optional means unsupported mesh distance. A nonconverged distance
@@ -80,5 +82,6 @@ namespace spk::ShapeCasting
 	[[nodiscard]] std::optional<Distance> distance(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform);
 	// Fixed orientation and scale; finite translation only. Contact is within
 	// a world-space numerical tolerance, not a symbolic intersection proof.
+	[[nodiscard]] Result cast(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement);
 	[[nodiscard]] Result cast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement);
 }

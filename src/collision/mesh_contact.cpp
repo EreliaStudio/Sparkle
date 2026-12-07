@@ -688,18 +688,24 @@ namespace spk::MeshContact
 		}
 	}
 
+	std::optional<RayHit> raycast(const Geometry::Mesh &mesh, const Matrix4x4 &matrix, const Geometry::Ray &ray)
+	{
+		std::optional<RayHit> result;
+		if (mesh.indexCount() != 0)
+		{
+			const auto prepared = Traversal::prepare(mesh);
+			Traversal::raycast(Traversal::index(prepared), 0, matrix, ray, result);
+		}
+		return result;
+	}
+
 	std::optional<RayHit> raycast(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix, const Geometry::Ray &ray)
 	{
 		const auto visitShape = [&](const auto &value) -> std::optional<RayHit> {
 			using T = std::decay_t<decltype(value)>;
 			if constexpr (std::is_same_v<T, Geometry::Mesh>)
 			{
-				std::optional<RayHit> result;
-				if (value.indexCount() != 0)
-				{
-					Traversal::raycast(Traversal::index(value), 0, matrix, ray, result);
-				}
-				return result;
+				return raycast(value, matrix, ray);
 			}
 			else
 			{
@@ -719,6 +725,17 @@ namespace spk::MeshContact
 		return Traversal::prepare(std::move(mesh));
 	}
 
+	bool intersects(const Geometry::Mesh &a, const Matrix4x4 &ma, const Bounds &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Bounds &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
+	{
+		if (a.indexCount() == 0 || b.indexCount() == 0 || !ba.overlaps(bb))
+		{
+			return false;
+		}
+		const auto first = Traversal::prepare(a);
+		const auto second = Traversal::prepare(b);
+		return Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, hint);
+	}
+
 	bool intersects(const CollisionGeometry::Shape &a, const Matrix4x4 &ma, const Bounds &ba, const CollisionGeometry::Shape &b, const Matrix4x4 &mb, const Bounds &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
 	{
 		const auto visitShapes = [&](const auto &sa, const auto &sb) {
@@ -726,7 +743,7 @@ namespace spk::MeshContact
 			using B = std::decay_t<decltype(sb)>;
 			if constexpr (std::is_same_v<A, Geometry::Mesh> && std::is_same_v<B, Geometry::Mesh>)
 			{
-				return sa.indexCount() && sb.indexCount() && Traversal::pair(Traversal::index(sa), 0, ma, Traversal::index(sb), 0, mb, hint);
+				return intersects(sa, ma, ba, sb, mb, bb, hint);
 			}
 			else if constexpr (std::is_same_v<A, Geometry::Mesh>)
 			{
@@ -1685,6 +1702,12 @@ namespace spk::ShapeCasting
 		return result;
 	}
 
+	Geometry::AxisAlignedBox bounds(const Geometry::Mesh &mesh, const Matrix4x4 &matrix)
+	{
+		validateTransform(matrix);
+		return MeshContact::worldBounds(mesh.bounds(), matrix);
+	}
+
 	Geometry::AxisAlignedBox bounds(const CollisionGeometry::Shape &shape, const Matrix4x4 &matrix)
 	{
 		validateTransform(matrix);
@@ -1774,6 +1797,18 @@ namespace spk::ShapeCasting
 			}
 		};
 		return std::visit(visitShapes, moving, obstacle);
+	}
+
+	Result cast(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement)
+	{
+		const auto aBounds = bounds(moving, movingTransform);
+		const auto bBounds = bounds(obstacle, obstacleTransform);
+		const auto swept = sweptBounds(aBounds, displacement);
+		if (moving.indexCount() == 0 || obstacle.indexCount() == 0 || !swept.overlaps(bBounds))
+		{
+			return {};
+		}
+		return meshMesh(moving, movingTransform, obstacle, obstacleTransform, displacement);
 	}
 
 	Result cast(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Point &displacement)
