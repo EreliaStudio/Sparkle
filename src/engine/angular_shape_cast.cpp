@@ -72,7 +72,7 @@ namespace spk
 		return true;
 	}
 
-	ShapeCastReport ShapeCastService::allMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::allMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		_visitMotionCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, motion, filter, excludedOwner, nullptr, [&](const ShapeCastHit &hit) {
@@ -100,7 +100,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport ShapeCastService::castMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::castMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		return nearestMotion(allMotion(shape, transform, motion, filter, excludedOwner));
 	}
@@ -110,7 +110,7 @@ namespace spk
 		return nearestMotion(allMotion(collider, motion, filter, excludedOwner));
 	}
 
-	ShapeCastAnyResult ShapeCastService::anyMotion(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastAnyResult ShapeCastService::anyMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		return anyMotionResult(allMotion(shape, transform, motion, filter, excludedOwner));
 	}

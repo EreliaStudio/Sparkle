@@ -11,12 +11,12 @@
 #include <vector>
 
 #include "collision/channel.hpp"
-#include "collision/collision_geometry.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/entity.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/bvh.hpp"
+#include "geometry/geometric_mesh.hpp"
 
 namespace spk
 {
@@ -71,12 +71,11 @@ namespace spk
 		{
 			CollisionParticipant participant;
 			Geometry::AxisAlignedBox bounds;
-			std::optional<CollisionGeometry::Shape> shape;
+			std::optional<Geometry::Mesh> shape;
 			Matrix4x4 transform = Matrix4x4::identity();
 		};
 
-		// Custom colliders may expose bounds only. No exact event is emitted
-		// unless both participants provide a supported convex shape.
+		// Bounds-only leaves may omit the mesh. Exact queries use triangle surfaces.
 		virtual void _collectContactShapes(std::vector<ContactShape> &shapes) const;
 		[[nodiscard]] CollisionParticipant _participant(std::uint64_t elementId = 0, std::string elementName = {}, std::size_t geometryIndex = 0) const;
 

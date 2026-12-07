@@ -18,7 +18,7 @@ namespace spk
 		a._collectContactShapes(first);
 		b._collectContactShapes(second);
 		const auto isMesh = [](const Collider::ContactShape &shape) {
-			return shape.shape && std::holds_alternative<Geometry::Mesh>(*shape.shape);
+			return shape.shape.has_value();
 		};
 		if (!std::ranges::all_of(first, isMesh) || !std::ranges::all_of(second, isMesh))
 		{
@@ -28,7 +28,7 @@ namespace spk
 		{
 			for (const auto &target : second)
 			{
-				if (source.bounds.overlaps(target.bounds) && MeshContact::intersects(std::get<Geometry::Mesh>(*source.shape), source.transform, source.bounds, std::get<Geometry::Mesh>(*target.shape), target.transform, target.bounds))
+				if (source.bounds.overlaps(target.bounds) && MeshContact::intersects(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds))
 				{
 					return true;
 				}

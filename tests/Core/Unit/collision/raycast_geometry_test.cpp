@@ -2,10 +2,8 @@
 
 #include <cmath>
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/mesh_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "math/camera_3d.hpp"
@@ -18,7 +16,7 @@ TEST(RaycastGeometryTest, RayPointAndClosedDistanceRange)
 	EXPECT_EQ(ray.pointAt(5), spk::Vector3(1, 5, 7));
 	spk::EngineHeadless engine;
 	spk::Entity3D body("box");
-	auto &box = body.addComponent<spk::BoxCollider>();
+	auto &box = sparkle_test::collision::addMesh(body, sparkle_test::collision::Box{});
 	body.transform().place({0, 0, -3});
 	engine.addEntity(&body);
 	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {0, 0, -2}, 2.5));
@@ -33,8 +31,8 @@ TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D body("ellipsoid");
-	auto &sphere = body.addComponent<spk::SphereCollider>();
-	sphere.setRadius(1);
+	auto &sphere = sparkle_test::collision::addMesh(body, sparkle_test::collision::Sphere{});
+	sphere.bind(sparkle_test::collision::Sphere{{}, 1});
 	body.transform().rescale({-2, 1, 0.5f});
 	engine.addEntity(&body);
 	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
@@ -57,9 +55,8 @@ TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D body("capsule");
-	auto &capsule = body.addComponent<spk::CapsuleCollider>();
-	capsule.setRadius(1);
-	capsule.setHalfSegmentLength(2);
+	auto &capsule = sparkle_test::collision::addMesh(body, sparkle_test::collision::Capsule{});
+	capsule.bind(sparkle_test::collision::Capsule{{}, 1, 2});
 	engine.addEntity(&body);
 	const auto side = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-4, 0, 0}, {1, 0, 0}, 10));
 	const auto cap = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({0, 5, 0}, {0, -1, 0}, 10));
@@ -80,8 +77,8 @@ TEST(RaycastGeometryTest, RotatedBoxAndInteriorExit)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D body("box");
-	auto &box = body.addComponent<spk::BoxCollider>();
-	box.setSize({4, 2, 1});
+	auto &box = sparkle_test::collision::addMesh(body, sparkle_test::collision::Box{});
+	box.bind(sparkle_test::collision::Box{{}, {4, 2, 1}});
 	body.transform().setEulerRotation({0, 0, 90});
 	engine.addEntity(&body);
 	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));

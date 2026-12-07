@@ -4,9 +4,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <type_traits>
 
-#include "collision/collision_geometry.hpp"
 #include "collision/constants.hpp"
 #include "math/matrix.hpp"
 
@@ -17,35 +15,6 @@ namespace spk::ConvexContact
 	inline D times(const D &v, double s)
 	{
 		return {v.x * s, v.y * s, v.z * s};
-	}
-
-	// Support of the affine image: transform the direction by A^T.
-	template <typename TShape>
-	inline D support(const TShape &shape, const Matrix4x4 &m, const D &d)
-	{
-		const D local{D{m[0][0], m[0][1], m[0][2]}.dot(d), D{m[1][0], m[1][1], m[1][2]}.dot(d), D{m[2][0], m[2][1], m[2][2]}.dot(d)};
-		using T = std::decay_t<TShape>;
-		D p(shape.center);
-		if constexpr (std::is_same_v<T, CollisionGeometry::Box>)
-		{
-			p += D{std::copysign(shape.size.x * 0.5, local.x), std::copysign(shape.size.y * 0.5, local.y), std::copysign(shape.size.z * 0.5, local.z)};
-		}
-		else
-		{
-			const double length = local.length();
-			if (length > 0)
-			{
-				p += times(local, shape.radius / length);
-			}
-			if constexpr (std::is_same_v<T, CollisionGeometry::Capsule>)
-			{
-				p.y += std::copysign(shape.halfSegmentLength, local.y);
-			}
-		}
-		return {
-			m[0][0] * p.x + m[1][0] * p.y + m[2][0] * p.z + m[3][0],
-			m[0][1] * p.x + m[1][1] * p.y + m[2][1] * p.z + m[3][1],
-			m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]};
 	}
 
 	// Find the closest point of a simplex by examining its nonempty faces.

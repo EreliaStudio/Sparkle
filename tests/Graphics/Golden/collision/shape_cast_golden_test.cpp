@@ -10,14 +10,12 @@
 #include <utility>
 #include <vector>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/entity3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
@@ -153,8 +151,8 @@ namespace
 				entity->transform().setEulerRotation({0, 25, 30});
 				entity->transform().rescale({1, 1.4f, 0.7f});
 			}
-			auto &collider = entity->addComponent<BoxCollider>();
-			collider.setSize(size);
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::box({}, size));
 			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
@@ -162,8 +160,8 @@ namespace
 		{
 			auto entity = std::make_unique<Entity3D>("sphere obstacle");
 			entity->transform().place(position);
-			auto &collider = entity->addComponent<SphereCollider>();
-			collider.setRadius(radius);
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::sphere({}, radius));
 			add(std::move(entity), Primitive3D::sphereMesh({}, radius));
 		}
 
@@ -235,8 +233,8 @@ namespace
 			auto entity = std::make_unique<Entity3D>("rotated box");
 			entity->transform().place(position);
 			entity->transform().setEulerRotation({0, 0, angle});
-			auto &collider = entity->addComponent<BoxCollider>();
-			collider.setSize(size);
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::box({}, size));
 			add(std::move(entity), Primitive3D::boxMesh({}, size));
 		}
 
@@ -245,37 +243,9 @@ namespace
 			auto entity = std::make_unique<Entity3D>("mirrored box");
 			entity->transform().place(position);
 			entity->transform().rescale({-2, 0.5f, 1});
-			auto &collider = entity->addComponent<BoxCollider>();
-			collider.setSize(size);
+			auto &collider = entity->addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::box({}, size));
 			add(std::move(entity), Primitive3D::boxMesh({}, size));
-		}
-
-		void previewSeparation(const ShapeCasting::Result &result)
-		{
-			if (result.normal && result.penetrationDepth)
-			{
-				const double depth = *result.penetrationDepth;
-				const auto translation = *result.normal * ShapeCasting::Point{depth, depth, depth};
-				const ShapeCasting::Motion motion{.translation = translation};
-				auto &requested = previewRequest(*_probe, motion);
-				_renderer.bindMotion(*_probe->getComponent<BoxCollider>(), motion, result, &requested);
-			}
-		}
-
-		void checkSeparatedSource(const Vector3 &position)
-		{
-			ASSERT_NE(_probe, nullptr);
-			const auto *collider = _probe->getComponent<BoxCollider>();
-			ASSERT_NE(collider, nullptr);
-			const auto original = _probe->transform().position();
-			const auto service = spk::services(&_engine)->shapeCast;
-			_probe->transform().place(position);
-			EXPECT_EQ(service->any(*collider, {}), ShapeCastAnyResult::Miss);
-			_probe->transform().place(original);
-			const auto restored = service->cast(*collider, {});
-			EXPECT_TRUE(restored.unresolved.empty());
-			ASSERT_EQ(restored.hits.size(), 1u);
-			EXPECT_EQ(restored.hits.front().geometry.status, ShapeCasting::Status::InitialOverlap);
 		}
 
 		void articulated()
@@ -333,7 +303,7 @@ namespace
 			return report;
 		}
 
-		ShapeCastReport cast(const CollisionGeometry::Shape &shape, Vector3 position, const ShapeCasting::Point &motion, const Quaternion &rotation = Quaternion::identity())
+		ShapeCastReport cast(const spk::Geometry::Mesh &shape, Vector3 position, const ShapeCasting::Point &motion, const Quaternion &rotation = Quaternion::identity())
 		{
 			const bool create = !_probe;
 			if (create)
@@ -342,41 +312,8 @@ namespace
 			}
 			_probe->transform().place(position);
 			_probe->transform().setRotation(rotation);
-			const auto select = [&](const auto &value) -> Collider & {
-				using T = std::decay_t<decltype(value)>;
-				if constexpr (std::is_same_v<T, CollisionGeometry::Box>)
-				{
-					auto &component = create ? _probe->addComponent<BoxCollider>() : *_probe->getComponent<BoxCollider>();
-					component.setCenter(value.center);
-					component.setSize(value.size);
-					return component;
-				}
-				else if constexpr (std::is_same_v<T, CollisionGeometry::Sphere>)
-				{
-					auto &component = create ? _probe->addComponent<SphereCollider>() : *_probe->getComponent<SphereCollider>();
-					component.setCenter(value.center);
-					component.setRadius(value.radius);
-					return component;
-				}
-				else if constexpr (std::is_same_v<T, CollisionGeometry::Capsule>)
-				{
-					auto &component = create ? _probe->addComponent<CapsuleCollider>() : *_probe->getComponent<CapsuleCollider>();
-					component.setCenter(value.center);
-					component.setRadius(value.radius);
-					component.setHalfSegmentLength(value.halfSegmentLength);
-					return component;
-				}
-				else
-				{
-					auto &component = create ? _probe->addComponent<MeshCollider>() : *_probe->getComponent<MeshCollider>();
-					if (create)
-					{
-						component.bind(value);
-					}
-					return component;
-				}
-			};
-			auto &collider = std::visit(select, shape);
+			auto &collider = create ? _probe->addComponent<MeshCollider>() : *_probe->getComponent<MeshCollider>();
+			collider.bind(shape);
 			if (create)
 			{
 				_engine.addEntity(_probe.get());
@@ -450,7 +387,7 @@ namespace
 		sparkle_test::OpenGLTestContext::instance().reset();
 	}
 
-	void sweep(Scene &scene, const std::string &name, const CollisionGeometry::Shape &shape, const ShapeCasting::Point &motion, bool expectHit = true, bool expectMultiple = false, bool initial = false)
+	void sweep(Scene &scene, const std::string &name, const spk::Geometry::Mesh &shape, const ShapeCasting::Point &motion, bool expectHit = true, bool expectMultiple = false, bool initial = false)
 	{
 		std::vector<sparkle_test::FramebufferImage> frames;
 		bool sawHit = false, sawMultiple = false, sawInitial = false;
@@ -485,49 +422,49 @@ TEST(ShapeCastGoldenTest, BoxWall)
 {
 	Scene scene;
 	scene.box({}, {0.4f, 1.5f, 2});
-	sweep(scene, "BoxWall", CollisionGeometry::Box{}, {8, 0, 0});
+	sweep(scene, "BoxWall", sparkle_test::collision::Box{}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, SphereBox)
 {
 	Scene scene;
 	scene.box({}, {1, 1, 1});
-	sweep(scene, "SphereBox", CollisionGeometry::Sphere{}, {8, 0, 0});
+	sweep(scene, "SphereBox", sparkle_test::collision::Sphere{}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, CapsuleSphere)
 {
 	Scene scene;
 	scene.sphere({}, 0.5f);
-	sweep(scene, "CapsuleSphere", CollisionGeometry::Capsule{}, {8, 0, 0});
+	sweep(scene, "CapsuleSphere", sparkle_test::collision::Capsule{}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, PrimitiveMesh)
 {
 	Scene scene;
 	scene.mesh();
-	sweep(scene, "PrimitiveMesh", CollisionGeometry::Box{}, {8, 0, 0});
+	sweep(scene, "PrimitiveMesh", sparkle_test::collision::Box{}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, ThinWall)
 {
 	Scene scene;
 	scene.box({}, {0.02f, 2, 2});
-	sweep(scene, "ThinWall", CollisionGeometry::Sphere{}, {9, 0, 0});
+	sweep(scene, "ThinWall", sparkle_test::collision::Sphere{}, {9, 0, 0});
 }
 
-TEST(ShapeCastGoldenTest, InitialPenetration)
+TEST(ShapeCastGoldenTest, InitialSurfaceSweep)
 {
 	Scene scene;
 	scene.sphere({}, 0.8f);
-	sweep(scene, "InitialPenetration", CollisionGeometry::Sphere{}, {5, 0, 0}, true, false, true);
+	sweep(scene, "InitialSurfaceSweep", sparkle_test::collision::Sphere{}, {5, 0, 0}, true, false, true);
 }
 
 TEST(ShapeCastGoldenTest, AffineObstacle)
 {
 	Scene scene;
 	scene.box({}, {0.5f, 2, 1}, true);
-	sweep(scene, "AffineObstacle", CollisionGeometry::Box{}, {8, 0, 0});
+	sweep(scene, "AffineObstacle", sparkle_test::collision::Box{}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, MultipleObstacles)
@@ -535,7 +472,7 @@ TEST(ShapeCastGoldenTest, MultipleObstacles)
 	Scene scene;
 	scene.box({}, {0.4f, 1.5f, 1});
 	scene.box({2, 0, 0}, {0.4f, 1.5f, 1});
-	sweep(scene, "MultipleObstacles", CollisionGeometry::Box{}, {8, 0, 0}, true, true);
+	sweep(scene, "MultipleObstacles", sparkle_test::collision::Box{}, {8, 0, 0}, true, true);
 }
 
 TEST(ShapeCastGoldenTest, SimultaneousImpacts)
@@ -543,21 +480,21 @@ TEST(ShapeCastGoldenTest, SimultaneousImpacts)
 	Scene scene;
 	scene.box({0, -0.75f, 0}, {0.4f, 0.6f, 1});
 	scene.box({0, 0.75f, 0}, {0.4f, 0.6f, 1});
-	sweep(scene, "SimultaneousImpacts", CollisionGeometry::Box{{}, {1, 2, 1}}, {8, 0, 0}, true, true);
+	sweep(scene, "SimultaneousImpacts", sparkle_test::collision::Box{{}, {1, 2, 1}}, {8, 0, 0}, true, true);
 }
 
 TEST(ShapeCastGoldenTest, UnobstructedMotion)
 {
 	Scene scene;
 	scene.box({0, 0, 3}, {1, 1, 1});
-	sweep(scene, "UnobstructedMotion", CollisionGeometry::Sphere{}, {8, 0, 0}, false);
+	sweep(scene, "UnobstructedMotion", sparkle_test::collision::Sphere{}, {8, 0, 0}, false);
 }
 
 TEST(ShapeCastGoldenTest, Grazing)
 {
 	Scene scene;
 	scene.box({}, {1, 1, 1});
-	const CollisionGeometry::Sphere sphere{};
+	const sparkle_test::collision::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -574,28 +511,28 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 {
 	Scene scene;
 	scene.voxelOpening();
-	sweep(scene, "VoxelTerrainOpening", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
+	sweep(scene, "VoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
 TEST(ChunkColliderShapeCastGoldenTest, VoxelTerrainOpening)
 {
 	Scene scene;
 	scene.voxelOpening<ChunkCollider>();
-	sweep(scene, "ChunkColliderVoxelTerrainOpening", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
+	sweep(scene, "ChunkColliderVoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, ArticulatedModel)
 {
 	Scene scene(false);
 	scene.articulated();
-	sweep(scene, "ArticulatedModel", CollisionGeometry::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0}, true, true);
+	sweep(scene, "ArticulatedModel", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0}, true, true);
 }
 
-TEST(ShapeCastGoldenTest, ConvexPenetration)
+TEST(ShapeCastGoldenTest, InitialSurfaceIntersection)
 {
 	Scene scene;
 	scene.box({}, {2, 2, 2});
-	const CollisionGeometry::Box box{};
+	const sparkle_test::collision::Box box{};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -604,13 +541,12 @@ TEST(ShapeCastGoldenTest, ConvexPenetration)
 		const auto report = scene.cast(box, {x, 0, 0}, {});
 		ASSERT_EQ(report.hits.size(), 1u);
 		const auto &geometry = report.hits.front().geometry;
-		EXPECT_EQ(geometry.status, step == 0 ? ShapeCasting::Status::InitialContact : ShapeCasting::Status::InitialOverlap);
-		ASSERT_TRUE(geometry.penetrationDepth);
-		EXPECT_NEAR(*geometry.penetrationDepth, 0.0625 * step, 1e-6);
+		EXPECT_EQ(geometry.status, ShapeCasting::Status::InitialContact);
+		EXPECT_FALSE(geometry.penetrationDepth);
 		frames.push_back(scene.capture());
 	}
 	EXPECT_NE(frames.front().pixels, frames[6].pixels);
-	compare("ConvexPenetration", frames);
+	compare("InitialSurfaceIntersection", frames);
 }
 
 TEST(ShapeCastGoldenTest, MeshMeshSweep)
@@ -645,7 +581,7 @@ TEST(ShapeCastGoldenTest, MeshMeshSweep)
 TEST(ShapeCastGoldenTest, RotatedBoxPair)
 {
 	Scene scene;
-	const CollisionGeometry::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
+	const sparkle_test::collision::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
 	scene.rotatedBox({}, b.size, -37);
 	const auto target = Matrix4x4::rotation(0, 0, -37);
 	const ShapeCasting::Point motion{8, 0, 0};
@@ -670,7 +606,7 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 {
 	Scene scene;
 	scene.voxelStairs();
-	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -687,7 +623,7 @@ TEST(ChunkColliderShapeCastGoldenTest, CapsuleVoxelStairs)
 {
 	Scene scene;
 	scene.voxelStairs<ChunkCollider>();
-	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -710,36 +646,13 @@ TEST(ShapeCastGoldenTest, NarrowPassage)
 	{
 		const int step = sweepStep(frame);
 		const float radius = 0.25f + 0.0625f * step;
-		const auto report = scene.cast(CollisionGeometry::Sphere{{}, radius}, {-4, 0, 0}, {8, 0, 0});
+		const auto report = scene.cast(sparkle_test::collision::Sphere{{}, radius}, {-4, 0, 0}, {8, 0, 0});
 		EXPECT_EQ(report.hits.size(), radius >= 0.5f ? 2u : 0u);
 		frames.push_back(scene.capture());
 	}
 	compare("NarrowPassage", frames);
 }
 
-TEST(ShapeCastGoldenTest, MinimumTranslationPreview)
-{
-	Scene scene;
-	scene.box({}, {2, 2, 2});
-	const CollisionGeometry::Box box{};
-	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < FrameCount; ++frame)
-	{
-		const int step = sweepStep(frame);
-		const auto report = scene.cast(box, {-1.4375f + 0.0625f * step, 0, 0}, {});
-		ASSERT_EQ(report.hits.size(), 1u);
-		const auto &geometry = report.hits.front().geometry;
-		ASSERT_EQ(geometry.status, ShapeCasting::Status::InitialOverlap);
-		ASSERT_TRUE(geometry.normal && geometry.penetrationDepth);
-		const double depth = *geometry.penetrationDepth;
-		EXPECT_NEAR(depth, 0.0625 * (step + 1), 1e-6);
-		const auto displacement = *geometry.normal * ShapeCasting::Point{depth + 0.001, depth + 0.001, depth + 0.001};
-		scene.checkSeparatedSource(Vector3{-1.4375f + 0.0625f * step, 0, 0} + Vector3(displacement));
-		scene.previewSeparation(geometry);
-		frames.push_back(scene.capture());
-	}
-	compare("MinimumTranslationPreview", frames);
-}
 
 TEST(ShapeCastGoldenTest, CompositeSource)
 {
@@ -768,7 +681,7 @@ TEST(ShapeCastGoldenTest, CustomMeshOpening)
 {
 	Scene scene;
 	scene.customMesh(sparkle_test::collision::wallWithOpening(true));
-	const CollisionGeometry::Box box{{}, {0.5f, 0.5f, 0.5f}};
+	const sparkle_test::collision::Box box{{}, {0.5f, 0.5f, 0.5f}};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -785,7 +698,7 @@ TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
 {
 	Scene scene;
 	scene.sphere({}, 0.5f);
-	const CollisionGeometry::Capsule capsule{{}, 0.25f, 0.5f};
+	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -807,7 +720,7 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 {
 	Scene scene;
 	scene.mirroredBox({}, {1, 2, 2});
-	const CollisionGeometry::Sphere sphere{};
+	const sparkle_test::collision::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -829,7 +742,7 @@ TEST(ShapeCastGoldenTest, DynamicArticulation)
 {
 	Scene scene(false);
 	scene.articulated();
-	const CollisionGeometry::Sphere sphere{{}, 0.1f};
+	const sparkle_test::collision::Sphere sphere{{}, 0.1f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -858,7 +771,7 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 {
 	Scene scene;
 	scene.mesh();
-	const CollisionGeometry::Sphere sphere{};
+	const sparkle_test::collision::Sphere sphere{};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)
 	{
@@ -918,9 +831,9 @@ namespace
 		auto entity = std::make_unique<Entity3D>("moving angular bar");
 		entity->transform().place(start);
 		entity->transform().setEulerRotation(initialRotation);
-		auto &collider = entity->addComponent<BoxCollider>();
+		auto &collider = entity->addComponent<MeshCollider>();
 		const Vector3 size{4, 0.2f, 0.2f};
-		collider.setSize(size);
+		collider.bind(Geometry::Primitives::box({}, size));
 		_engine.addEntity(entity.get());
 		sphere(target, 0.25f);
 		sweepMotion(name, *entity, collider, motion, expectHit ? 1u : 0u, requireBoth);
@@ -930,8 +843,8 @@ namespace
 	{
 		auto entity = std::make_unique<Entity3D>("moving angular sphere");
 		entity->transform().place(start);
-		auto &collider = entity->addComponent<SphereCollider>();
-		collider.setRadius(0.25f);
+		auto &collider = entity->addComponent<MeshCollider>();
+		collider.bind(Geometry::Primitives::sphere({}, 0.25f));
 		_engine.addEntity(entity.get());
 		for (const auto &target : targets)
 		{
@@ -943,9 +856,8 @@ namespace
 	void Scene::capsuleMotion(const std::string &name, Vector3 target, const ShapeCasting::Motion &motion, bool expectHit, bool requireBoth)
 	{
 		auto entity = std::make_unique<Entity3D>("moving angular capsule");
-		auto &collider = entity->addComponent<CapsuleCollider>();
-		collider.setRadius(0.2f);
-		collider.setHalfSegmentLength(1.0f);
+		auto &collider = entity->addComponent<MeshCollider>();
+		collider.bind(Geometry::Primitives::capsule({}, 0.2f, 1.0f));
 		_engine.addEntity(entity.get());
 		sphere(target, 0.25f);
 		sweepMotion(name, *entity, collider, motion, expectHit ? 1u : 0u, requireBoth);
@@ -1034,7 +946,7 @@ TEST(ShapeCastGoldenTest, FixedSourceProgressiveTranslation)
 {
 	Scene scene;
 	scene.box({}, {1, 1, 1});
-	const CollisionGeometry::Box box{};
+	const sparkle_test::collision::Box box{};
 	const Vector3 start{-4, 0, 0};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)

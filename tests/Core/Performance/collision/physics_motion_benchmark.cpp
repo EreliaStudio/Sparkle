@@ -8,7 +8,7 @@
 #include <numeric>
 #include <vector>
 
-#include "collision/sphere_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
@@ -41,7 +41,7 @@ namespace
 		{
 			auto entity = std::make_unique<Entity3D>("body");
 			entity->transform().place({static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0});
-			entity->addComponent<SphereCollider>().setRadius(0.5f);
+			sparkle_test::collision::addMesh(*entity, sparkle_test::collision::Sphere{{}, 0.5f});
 			auto &component = entity->addComponent<PhysicsComponent3D>();
 			if (i < active)
 			{
@@ -133,7 +133,7 @@ namespace
 			{
 				auto body = std::make_unique<Entity3D>("contact body");
 				body->transform().place({static_cast<float>(side), static_cast<float>(i * 4), 0});
-				body->addComponent<SphereCollider>().setRadius(0.5f);
+				sparkle_test::collision::addMesh(*body, sparkle_test::collision::Sphere{{}, 0.5f});
 				body->addComponent<PhysicsComponent3D>().setVelocity({-2.0f * side, 0, 0});
 				engine.addEntity(body.get());
 				bodies.push_back(std::move(body));
@@ -210,7 +210,7 @@ namespace
 	{
 		auto body = std::make_unique<Entity3D>("penetration benchmark body");
 		body->transform().place(position);
-		body->addComponent<SphereCollider>().setRadius(0.5f);
+		sparkle_test::collision::addMesh(*body, sparkle_test::collision::Sphere{{}, 0.5f});
 		if (movable)
 		{
 			body->addComponent<PhysicsComponent3D>();
@@ -257,7 +257,7 @@ namespace
 				}
 				for (const auto &body : bodies)
 				{
-					EXPECT_EQ(body->getComponent<SphereCollider>()->penetrationCount(), overlapping ? 1u : 0u);
+					EXPECT_EQ(body->getComponent<spk::MeshCollider>()->penetrationCount(), overlapping ? 1u : 0u);
 				}
 			}
 			std::sort(samples.begin(), samples.end());

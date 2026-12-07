@@ -6,11 +6,9 @@
 #include <string>
 #include <utility>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "collision/mesh_collider.hpp"
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "system/services.hpp"
@@ -25,10 +23,10 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		auto &obstacle = target.addComponent<SphereCollider>();
-		moving.setRadius(0.5f);
-		obstacle.setRadius(0.5f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		auto &obstacle = sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
+		moving.bind(sparkle_test::collision::Sphere{{}, 0.5f});
+		obstacle.bind(sparkle_test::collision::Sphere{{}, 0.5f});
 		source.transform().place({2, 0, 0});
 		target.transform().place({0, 2, 0});
 		engine.addEntity(&source);
@@ -52,9 +50,9 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("bar"), target("sphere");
-		auto &moving = source.addComponent<BoxCollider>();
-		moving.setSize({4, 0.2f, 0.2f});
-		target.addComponent<SphereCollider>().setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		moving.bind(sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{{}, 0.25f});
 		target.transform().place({0, 1.5f, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
@@ -68,8 +66,8 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("sphere"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		target.addComponent<SphereCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
 		target.transform().place({5, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
@@ -87,10 +85,10 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		auto &obstacle = target.addComponent<SphereCollider>();
-		moving.setRadius(0.25f);
-		obstacle.setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		auto &obstacle = sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
+		moving.bind(sparkle_test::collision::Sphere{{}, 0.25f});
+		obstacle.bind(sparkle_test::collision::Sphere{{}, 0.25f});
 		source.transform().place({2, 0, 0});
 		target.transform().place({0, 2, 1.5f});
 		engine.addEntity(&source);
@@ -128,9 +126,9 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		target.addComponent<SphereCollider>().setRadius(0.25f);
-		moving.setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{{}, 0.25f});
+		moving.bind(sparkle_test::collision::Sphere{{}, 0.25f});
 		source.transform().place({3, 0, 0});
 		target.transform().place({1, 2, 0});
 		engine.addEntity(&source);
@@ -155,8 +153,8 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		target.addComponent<SphereCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
 		source.transform().place({2, 0, 0});
 		target.transform().place({0, 2, 0});
 		source.setLayers({"angular-source"});
@@ -179,8 +177,8 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<BoxCollider>();
-		target.addComponent<BoxCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 		target.transform().place({5, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
@@ -196,8 +194,8 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("orbit"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		target.addComponent<SphereCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
 		source.transform().place({2, 0, 0});
 		target.transform().place({0, 2, 1});
 		engine.addEntity(&source);
@@ -234,7 +232,7 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("orbit"), target("surface");
-		auto &moving = source.addComponent<SphereCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
 		auto &surface = target.addComponent<MeshCollider>();
 		Geometry::Mesh::Builder builder;
 		const auto a = builder.addVertex({-4, 1.5f, -4});
@@ -255,18 +253,17 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &moving = source.addComponent<SphereCollider>();
-		target.addComponent<SphereCollider>();
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{});
 		target.transform().place({0.5f, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
 		const auto report = spk::services(&engine)->shapeCast->castMotion(moving, Motion{.rotation = {0, Pi, 0}});
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
-		EXPECT_EQ(report.hits.front().geometry.status, Status::InitialOverlap);
+		EXPECT_EQ(report.hits.front().geometry.status, Status::InitialContact);
 		EXPECT_EQ(report.hits.front().geometry.time, 0);
-		ASSERT_TRUE(report.hits.front().geometry.penetrationDepth);
-		EXPECT_NEAR(*report.hits.front().geometry.penetrationDepth, 0.5, 1e-6);
+		EXPECT_FALSE(report.hits.front().geometry.penetrationDepth);
 	}
 
 	// Distance to the capsule's rotating unit segment, plus the axial
@@ -275,10 +272,9 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("capsule"), target("sphere");
-		auto &moving = source.addComponent<CapsuleCollider>();
-		moving.setRadius(0.2f);
-		moving.setHalfSegmentLength(1);
-		target.addComponent<SphereCollider>().setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Capsule{});
+		moving.bind(sparkle_test::collision::Capsule{{}, 0.2f, 1});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{{}, 0.25f});
 		target.transform().place({1, 0, 1.5f});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
@@ -288,7 +284,7 @@ namespace
 		ASSERT_TRUE(report.unresolved.empty());
 		ASSERT_EQ(report.hits.size(), 1u);
 		double lo = 0, hi = 0.5;
-		const double radius = static_cast<double>(moving.radius()) + 0.25;
+		const double radius = 0.2 + 0.25;
 		for (int i = 0; i < 60; ++i)
 		{
 			const double t = (lo + hi) / 2;
@@ -317,12 +313,12 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("source"), late("late"), early("early");
-		auto &moving = source.addComponent<SphereCollider>();
-		auto &lateCollider = late.addComponent<SphereCollider>();
-		auto &earlyCollider = early.addComponent<SphereCollider>();
-		moving.setRadius(0.25f);
-		lateCollider.setRadius(0.25f);
-		earlyCollider.setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		auto &lateCollider = sparkle_test::collision::addMesh(late, sparkle_test::collision::Sphere{});
+		auto &earlyCollider = sparkle_test::collision::addMesh(early, sparkle_test::collision::Sphere{});
+		moving.bind(sparkle_test::collision::Sphere{{}, 0.25f});
+		lateCollider.bind(sparkle_test::collision::Sphere{{}, 0.25f});
+		earlyCollider.bind(sparkle_test::collision::Sphere{{}, 0.25f});
 		source.transform().place({2, 0, 0});
 		late.transform().place({-1.41421356f, 1.41421356f, 2.25f});
 		early.transform().place({1.41421356f, 1.41421356f, 0.75f});
@@ -349,9 +345,9 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D source("bar"), target("sphere");
-		auto &moving = source.addComponent<BoxCollider>();
-		moving.setSize({4, 0.2f, 0.2f});
-		target.addComponent<SphereCollider>().setRadius(0.25f);
+		auto &moving = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		moving.bind(sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Sphere{{}, 0.25f});
 		target.transform().place({0, 1.5f, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);

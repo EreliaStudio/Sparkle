@@ -3,7 +3,6 @@
 #include "collision/constants.hpp"
 #include "collision/shape_cast.hpp"
 #include "convex_contact.hpp"
-#include "penetration.hpp"
 
 namespace spk::ShapeCasting
 {
@@ -13,7 +12,7 @@ namespace spk::ShapeCasting
 	inline constexpr double DistanceTolerance = ::spk::Collision::Constants::GjkDistanceTolerance;
 
 	template <typename A, typename B>
-	Distance convexDistance(const A &a, const B &b, const Point &translation, Penetration::Seed *seed = nullptr)
+	Distance convexDistance(const A &a, const B &b, const Point &translation)
 	{
 		using ConvexContact::times;
 		std::array<Point, 4> simplex{};
@@ -39,11 +38,6 @@ namespace spk::ShapeCasting
 			if (upper <= DistanceTolerance)
 			{
 				result.converged = true;
-				if (seed != nullptr)
-				{
-					seed->vertices = witnesses;
-					seed->count = count;
-				}
 				return result;
 			}
 			const Point normal = times(closest, 1 / upper);
@@ -89,7 +83,7 @@ namespace spk::ShapeCasting
 	}
 
 	template <typename A, typename B>
-	Result convexCast(const A &a, const B &b, const Point &displacement, bool surface = false)
+	Result convexCast(const A &a, const B &b, const Point &displacement)
 	{
 		using ConvexContact::times;
 		Result result;
@@ -98,18 +92,13 @@ namespace spk::ShapeCasting
 		for (int iteration = 0; iteration < ::spk::Collision::Constants::LinearShapeCastMaxIterations; ++iteration)
 		{
 			const auto translation = times(displacement, time);
-			Penetration::Seed seed;
-			const auto separation = convexDistance(a, b, translation, time == 0 && !surface ? &seed : nullptr);
+			const auto separation = convexDistance(a, b, translation);
 			if (std::isfinite(separation.upper) && separation.upper <= ContactTolerance)
 			{
 				result.status = time == 0 ? Status::InitialContact : Status::Impact;
 				result.time = time;
 				result.translation = translation;
 				result.distance = displacement.length() * time;
-				if (time == 0 && !surface)
-				{
-					return Penetration::solve(a, b, separation.witness, separation.separatingNormal, seed);
-				}
 				result.witness = separation.witness;
 				result.normal = lastNormal;
 				return result;

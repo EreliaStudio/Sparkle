@@ -290,3 +290,37 @@ Reviewed the bodies of `shape_cast_golden_test.cpp`, `shape_cast_test.cpp` and `
 4. Compile and run non-golden suites first. Review the reduced golden scenario manifest and its independent numerical assertions. Only then regenerate the retained/new GIFs and compare the visual results. Do not regenerate old baselines simply to make a failing CI pass.
 
 This pass does not authorize changes to physics response or contact-event semantics, and does not constitute successful compilation or removal of legacy production code.
+
+## Production removal — 7 December 2026
+
+The public analytic primitive collider headers and implementations and the closed
+collision geometry variant have been removed from the candidate. All engine
+queries, contact collection, model geometry and preview rendering now accept
+triangle meshes. The previous triangle-pair intersection, continuous SAT
+translation and conservative angular advancement paths remain. The analytic
+sphere, box and capsule branches, primitive support functions and EPA depth
+implementation have been removed.
+
+Fixtures were migrated to real MeshCollider components, including legacy
+benchmarks and graphics fixtures. The remaining test-only Box/Sphere/Capsule
+descriptors are independent dimensions or mesh-construction inputs; they do not
+participate in runtime dispatch. The concurrent exhaustive triangle raycast oracle
+is preserved.
+
+Obsolete solid depth / EPA assertions were removed from the shape-cast unit
+properties, contact math, penetration integration and graphical minimum
+translation/penetration correction campaigns. Their replacements assert
+surface-only intersection, containment without intersection, no invented depth,
+mesh binding, affine bounds, and first surface impact. The earlier audit still
+applies: precision, symmetry, witness, randomized triangle cases, degenerate
+geometry, physics movement, performance and golden scenarios require further
+body-level review and execution. Removal of a test is not evidence that the
+replacement covers all of its applicable guarantees.
+
+The existing PhysicsSystem3D, PenetrationSolver public helper and contact
+channels are retained pending a separate scope decision. Without solid depth,
+automatic volumetric correction is not available for mesh surfaces. Existing
+movement/slide tests and golden tests remain visible; failures are not suppressed.
+The old special capsule blocking sweep has been removed; generic mesh movement
+response requires validation. Do not merge until the remaining numerical tests,
+CI and reviewed golden baselines are complete.

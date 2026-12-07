@@ -4,9 +4,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
-#include "collision/sphere_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "engine/engine_headless.hpp"
 #include "system/services.hpp"
 
@@ -36,67 +34,40 @@ namespace
 	}
 }
 
-TEST(PrimitiveColliderTest, DetachedDefaultsAndShapeEditions)
+TEST(MeshColliderBoundsTest, DetachedBindingAndReplacement)
 {
-	spk::BoxCollider box;
-	spk::SphereCollider sphere;
-	spk::CapsuleCollider capsule;
-	expectBounds(box.boundingBox(), {{-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}});
-	expectBounds(sphere.boundingBox(), box.boundingBox());
-	expectBounds(capsule.boundingBox(), {{-0.5f, -1.0f, -0.5f}, {0.5f, 1.0f, 0.5f}});
-
-	box.setCenter({2, 3, 4});
-	box.setSize({2, 4, 6});
-	expectBounds(box.boundingBox(), {{1, 1, 1}, {3, 5, 7}});
-	sphere.setCenter({2, 3, 4});
-	sphere.setRadius(2);
-	expectBounds(sphere.boundingBox(), {{0, 1, 2}, {4, 5, 6}});
-	capsule.setCenter({2, 3, 4});
-	capsule.setRadius(1);
-	capsule.setHalfSegmentLength(2);
-	expectBounds(capsule.boundingBox(), {{1, 0, 3}, {3, 6, 5}});
+	spk::MeshCollider collider;
+	EXPECT_FALSE(collider.hasGeometry());
+	collider.bind(spk::Geometry::Primitives::box({2, 3, 4}, {2, 4, 6}));
+	expectBounds(collider.boundingBox(), {{1, 1, 1}, {3, 5, 7}});
+	collider.bind(spk::Geometry::Primitives::sphere({2, 3, 4}, 2));
+	expectBounds(collider.boundingBox(), {{0, 1, 2}, {4, 5, 6}});
+	collider.bind(spk::Geometry::Primitives::capsule({2, 3, 4}, 1, 2));
+	expectBounds(collider.boundingBox(), {{1, 0, 3}, {3, 6, 5}});
+	collider.unbind();
+	EXPECT_FALSE(collider.hasGeometry());
 }
 
-TEST(PrimitiveColliderTest, InvalidLocalGeometryPreservesStateAndDoesNotNotify)
+TEST(MeshColliderBoundsTest, InvalidFactoryDoesNotReplaceBoundMesh)
 {
-	spk::BoxCollider box;
-	spk::SphereCollider sphere;
-	spk::CapsuleCollider capsule;
-	const float infinity = std::numeric_limits<float>::infinity();
-	const float nan = std::numeric_limits<float>::quiet_NaN();
+	spk::MeshCollider collider;
+	collider.bind(spk::Geometry::Primitives::cube({}, 1));
+	const auto previous = collider.boundingBox();
 	int editions = 0;
-	auto contract = box.subscribeToEdition([&](const spk::Collider &) {
+	auto contract = collider.subscribeToEdition([&](const spk::Collider &) {
 		++editions;
 	});
-	EXPECT_THROW(box.setSize({-1, 1, 1}), std::invalid_argument);
-	EXPECT_THROW(box.setCenter({nan, 0, 0}), std::invalid_argument);
-	EXPECT_THROW(sphere.setRadius(infinity), std::invalid_argument);
-	EXPECT_THROW(sphere.setCenter({0, infinity, 0}), std::invalid_argument);
-	EXPECT_THROW(capsule.setRadius(-1), std::invalid_argument);
-	EXPECT_THROW(capsule.setHalfSegmentLength(nan), std::invalid_argument);
-	box.setSize(box.size());
-	box.setCenter(box.center());
+	EXPECT_THROW(collider.bind(spk::Geometry::Primitives::cube({}, -1)), std::invalid_argument);
 	EXPECT_EQ(editions, 0);
-	EXPECT_EQ(box.size(), Vector3(1, 1, 1));
-	EXPECT_EQ(sphere.radius(), 0.5f);
-	EXPECT_EQ(capsule.halfSegmentLength(), 0.5f);
-	box.setSize({0, 0, 0});
-	EXPECT_EQ(editions, 1);
-	expectBounds(box.boundingBox(), {{0, 0, 0}, {0, 0, 0}});
-	capsule.setHalfSegmentLength(0);
-	expectBounds(capsule.boundingBox(), sphere.boundingBox());
+	expectBounds(collider.boundingBox(), previous);
 }
 
-TEST(PrimitiveColliderTest, RotationTranslationAndSignedNonUniformScale)
+TEST(MeshColliderBoundsTest, SignedScaleAndRotationConservativelyTransformLocalBounds)
 {
 	spk::Entity3D entity("entity");
-	auto &box = entity.addComponent<spk::BoxCollider>();
-	auto &sphere = entity.addComponent<spk::SphereCollider>();
-	auto &capsule = entity.addComponent<spk::CapsuleCollider>();
-	box.setSize({2, 4, 6});
-	sphere.setRadius(1);
-	capsule.setRadius(1);
-	capsule.setHalfSegmentLength(2);
+	auto &box = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Box{{}, {2, 4, 6}});
+	auto &sphere = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Sphere{{}, 1});
+	auto &capsule = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Capsule{{}, 1, 2});
 	entity.transform().rescale({-2, 3, 4});
 	entity.transform().setEulerRotation({0, 0, 90});
 	entity.transform().place({10, 20, 30});
@@ -110,44 +81,35 @@ TEST(PrimitiveColliderTest, RotationTranslationAndSignedNonUniformScale)
 	expectBounds(capsule.boundingBox(), point);
 }
 
-TEST(PrimitiveColliderTest, HierarchicalShearUsesFullAffineTransform)
+TEST(MeshColliderBoundsTest, HierarchicalShearTransformsMeshLocalAABB)
 {
 	spk::Entity3D parent("parent");
 	spk::Entity3D child("child", &parent);
-	auto &box = child.addComponent<spk::BoxCollider>();
-	auto &sphere = child.addComponent<spk::SphereCollider>();
-	auto &capsule = child.addComponent<spk::CapsuleCollider>();
+	auto &box = sparkle_test::collision::addMesh(child, sparkle_test::collision::Box{{}, {2, 2, 2}});
+	auto &sphere = sparkle_test::collision::addMesh(child, sparkle_test::collision::Sphere{{}, 1});
 	parent.transform().rescale({2, 1, 3});
 	child.transform().setEulerRotation({0, 0, 45});
-	box.setSize({2, 2, 2});
-	sphere.setRadius(1);
-	capsule.setRadius(1);
-	capsule.setHalfSegmentLength(1);
 	const float root2 = std::sqrt(2.0f);
-	const float halfRoot2 = root2 * 0.5f;
 	expectBounds(box.boundingBox(), {{-2 * root2, -root2, -3}, {2 * root2, root2, 3}});
-	expectBounds(sphere.boundingBox(), {{-2, -1, -3}, {2, 1, 3}});
-	expectBounds(capsule.boundingBox(), {{-2 - root2, -1 - halfRoot2, -3}, {2 + root2, 1 + halfRoot2, 3}});
+	expectBounds(sphere.boundingBox(), box.boundingBox());
 	parent.transform().move({10, 0, 0});
-	EXPECT_NEAR(sphere.boundingBox().minimum.x, 8, 0.0001f);
+	EXPECT_NEAR(sphere.boundingBox().minimum.x, 10 - 2 * root2, 0.0001f);
 }
 
-TEST(PrimitiveColliderTest, EngineQueriesTrackShapeAndTransformEditions)
+TEST(MeshColliderBoundsTest, EngineQueriesTrackMeshReplacement)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D entity("entity");
-	auto &box = entity.addComponent<spk::BoxCollider>();
-	auto &sphere = entity.addComponent<spk::SphereCollider>();
-	auto &capsule = entity.addComponent<spk::CapsuleCollider>();
+	auto &box = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Box{});
+	auto &sphere = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Sphere{});
+	auto &capsule = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Capsule{});
 	engine.addEntity(&entity);
 	const Box origin{{-1, -1, -1}, {1, 1, 1}};
-	EXPECT_EQ(spk::services(&engine)->colliders->count(), 3u);
 	EXPECT_EQ(count(engine, origin), 3u);
-	box.setCenter({10, 0, 0});
-	sphere.setCenter({20, 0, 0});
-	capsule.setCenter({30, 0, 0});
+	box.bind(sparkle_test::collision::Box{{10, 0, 0}});
+	sphere.bind(sparkle_test::collision::Sphere{{20, 0, 0}});
+	capsule.bind(sparkle_test::collision::Capsule{{30, 0, 0}});
 	EXPECT_EQ(count(engine, origin), 0u);
-	EXPECT_EQ(count(engine, {{9, -1, -1}, {11, 1, 1}}), 1u);
 	entity.transform().place({-10, 0, 0});
 	EXPECT_EQ(count(engine, origin), 1u);
 	box.deactivate();
@@ -158,17 +120,16 @@ TEST(PrimitiveColliderTest, EngineQueriesTrackShapeAndTransformEditions)
 	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 }
 
-TEST(PrimitiveColliderTest, InvalidWorldBoundsDetachAndRecover)
+TEST(MeshColliderBoundsTest, InvalidWorldBoundsDetachAndRecover)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D entity("entity");
-	auto &sphere = entity.addComponent<spk::SphereCollider>();
+	auto &collider = sparkle_test::collision::addMesh(entity, sparkle_test::collision::Box{{}, {4, 4, 4}});
 	engine.addEntity(&entity);
 	const float largest = (std::numeric_limits<float>::max)();
-	sphere.setRadius(2);
 	EXPECT_THROW(entity.transform().rescale({largest, 1, 1}), std::invalid_argument);
 	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
 	entity.transform().rescale({1, 1, 1});
 	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
-	expectBounds(sphere.boundingBox(), {{-2, -2, -2}, {2, 2, 2}});
+	expectBounds(collider.boundingBox(), {{-2, -2, -2}, {2, 2, 2}});
 }
