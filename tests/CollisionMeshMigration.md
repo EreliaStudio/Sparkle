@@ -264,3 +264,29 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 ## Outstanding audit
 
 This inventory covers 182 TEST/TEST_F/TEST_P declarations across 11 retrieved files. Other integration, angular casting, physics, memory instrumentation, performance, voxel and golden files registered in CMake still require source discovery and per-case review. Parameterized declarations are not counts of instantiated tests. No tests have been executed or rewritten by this inventory.
+
+## Second pass — body-level review and golden regeneration gate
+
+Reviewed the bodies of `shape_cast_golden_test.cpp`, `shape_cast_test.cpp` and `primitive_collider_test.cpp` on the mesh-only branch. Decisions below are a review record, not evidence that migration or test execution has finished.
+
+| Existing cases | Disposition and replacement coverage |
+| --- | --- |
+| Golden `BoxWall`, `SphereBox`, `CapsuleSphere`, `PrimitiveMesh` | Consolidate basic straight-line impact visuals into one representative generated-mesh case. The four fixtures call the same sweep helper with different old geometry types; retain mesh diversity and reciprocal impact in numerical tests, not four independent GIFs. |
+| Golden `AngularBarImpact`, `AngularBarMiss`, `CombinedBarImpact`, `CombinedBarMiss`, `CombinedBarRequiresBothMotions` | Keep distinct rotation hit/miss and a combined-motion case that demonstrably requires both motions. The small added translation in CombinedBarImpact does not independently demonstrate that property; consolidate its GIF after numerical coverage is confirmed. CombinedBarMiss may be a numerical-only regression, unless visual diagnostics demonstrate unique value. |
+| Golden `VoxelTerrainOpening` and `ChunkColliderShapeCastGoldenTest.VoxelTerrainOpening`; similarly both `CapsuleVoxelStairs` cases | The paired test bodies differ only in the selected collider implementation. Keep both numerical integration paths if both production adapters remain; produce one representative GIF per scene unless their rendering or spatial behavior intentionally differs. |
+| Golden `ConvexPenetration`, `MinimumTranslationPreview` | Both sweep static overlapping boxes and assert analytic depth. Do not regenerate until the mesh contact/depth contract is established. Retain a numerical overlap/contact classification test; only retain a separation preview if the final API actually guarantees separation geometry. |
+| Golden `CapsuleEndCapGrazing`, `MirroredScaledObstacle`, `Grazing` | Remove exact analytic radius/square-root oracles; replace with explicit triangulated fixtures. Preserve grazing, reflection and non-uniform scale as separate numerical behaviors; a second GIF is warranted only for a distinct visual failure mode. |
+| Golden `ThinWall`, `CustomMeshOpening`, `MeshSeamCrossing`, `CompositeSource`, `DynamicArticulation`, `CombinedBarRequiresBothMotions` | Prioritize these distinct mesh/CCD/composite regressions: tunneling, AABB false positive, seams, child hit ordering, animated bounds and combined pivot motion. Verify expected triangle-based hit/miss and time before recording. |
+| Unit `AnalyticSphereSphereTimeAndWitness`, `SphereBoxCrossSectionsAndReverseWitnesses`, `AllPrimitivePairsCrossThinObstacle` | Replace the old analytic oracles and dispatch matrix with parameterized mesh cases: planar faces with exact times, curved triangulations at different resolutions, triangle-edge/corner grazing, concave openings, reciprocal motion and thin obstacles. Do not drop the witness, symmetry or tunneling checks just because the old primitive APIs disappear. |
+| Unit `DegeneratePointAndPlane` | Replace the zero-radius sphere/zero-thickness box fixtures with explicit triangle-plane and degenerate-input cases consistent with the final mesh validation contract; do not preserve unsupported analytic point primitives. |
+| Unit `PrimitiveColliderTest.DetachedDefaultsAndShapeEditions`, `InvalidLocalGeometryPreservesStateAndDoesNotNotify` | Remove assertions about old primitive setters/default constructors. Cover dimensions, radius and resolution in generator tests; keep mesh rebind/no-op and failed-edit notification guarantees in collider tests as applicable. |
+| Remaining four `PrimitiveColliderTest` cases | Preserve affine bounds, hierarchical shear, index refresh and invalid-world-bounds recovery. Consolidate repeated primitive-specific assertions into mesh fixtures with independent bounds oracles. |
+
+### Required order
+
+1. Remove legacy analytic production types and branches; do not retain a compatibility dispatch path in the engine.
+2. Review every remaining collision test body and its assertions against the final mesh-only API. Record keep/rewrite/merge/remove with the replacement test name where applicable. Review CMake registrations and golden asset references as well.
+3. Implement the replacement numerical and integration coverage, then remove obsolete tests/assets only when no unique guarantee is lost. Keep precision, lifecycle, filter, composite and animation coverage; use real engine services for integration.
+4. Compile and run non-golden suites first. Review the reduced golden scenario manifest and its independent numerical assertions. Only then regenerate the retained/new GIFs and compare the visual results. Do not regenerate old baselines simply to make a failing CI pass.
+
+This pass does not authorize changes to physics response or contact-event semantics, and does not constitute successful compilation or removal of legacy production code.
