@@ -46,7 +46,7 @@ namespace spk
 			return x * Point{p.x, p.x, p.x} + y * Point{p.y, p.y, p.y} + z * Point{p.z, p.z, p.z} + Point{matrix[3][0], matrix[3][1], matrix[3][2]};
 		}
 
-		void outline(Mesh3D::Builder &builder, const Geometry::Mesh &mesh, const Matrix4x4 &transform, const Point &translation)
+		void outline(Mesh3D::Builder &builder, const spk::Geometry::Mesh &mesh, const Matrix4x4 &transform, const Point &translation)
 		{
 			const auto vertices = mesh.vertices();
 			const auto indices = mesh.indices();
@@ -66,17 +66,17 @@ namespace spk
 		_worldSpace = true;
 	}
 
-	void ShapeCastRenderer::bind(const Geometry::Mesh &shape, const Matrix4x4 &transform, const Point &displacement, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::bind(const spk::Geometry::Mesh &shape, const Matrix4x4 &transform, const Point &displacement, const ShapeCasting::Result &result)
 	{
 		bindMotion(shape, transform, ShapeCasting::Motion{.translation = displacement}, result);
 	}
 
-	void ShapeCastRenderer::bindMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
+	void ShapeCastRenderer::bindMotion(const spk::Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result)
 	{
 		_bindMotion(shape, transform, motion, result);
 	}
 
-	void ShapeCastRenderer::_bindMotion(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, std::vector<LineRenderer3D::Geometry> *requestedGeometry)
+	void ShapeCastRenderer::_bindMotion(const spk::Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Motion &motion, const ShapeCasting::Result &result, std::vector<LineRenderer3D::Geometry> *requestedGeometry)
 	{
 		const auto bounds = ShapeCasting::bounds(shape, transform);
 		(void)ShapeCasting::motionBounds(bounds, motion);

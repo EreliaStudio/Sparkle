@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/primitive_mesh.hpp"
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
@@ -19,6 +18,7 @@
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_constants.hpp"
 #include "engine/physics_system3d.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
@@ -626,17 +626,4 @@ namespace
 		EXPECT_NEAR(child.transform().position(ReferenceFrame::World).x, -0.75, 1e-3);
 		EXPECT_EQ(physics.velocity(), Vector3{});
 	}
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

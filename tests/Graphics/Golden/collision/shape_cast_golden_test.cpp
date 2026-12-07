@@ -653,7 +653,6 @@ TEST(ShapeCastGoldenTest, NarrowPassage)
 	compare("NarrowPassage", frames);
 }
 
-
 TEST(ShapeCastGoldenTest, CompositeSource)
 {
 	Scene scene;

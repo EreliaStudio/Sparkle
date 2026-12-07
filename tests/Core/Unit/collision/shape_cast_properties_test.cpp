@@ -4,8 +4,8 @@
 #include <limits>
 #include <random>
 
-#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../../src/collision/shape_cast_algorithm.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 
 namespace
@@ -13,9 +13,6 @@ namespace
 	using namespace spk;
 	using namespace spk::ShapeCasting;
 	using namespace sparkle_test::collision;
-
-
-
 
 	TEST(ShapeCastPropertyTest, RotatedBoxesMatchIndependentProjectionIntervals)
 	{
@@ -97,7 +94,6 @@ namespace
 		EXPECT_EQ(cast(sphere, start, sphere, target, {1e-12, 0, 0}).status, Status::Miss);
 	}
 
-
 	TEST(ShapeCastPropertyTest, NearlySingularAffineTransforms)
 	{
 		const sparkle_test::collision::Box box{};
@@ -132,7 +128,6 @@ namespace
 		}
 	}
 
-
 	TEST(ShapeCastPropertyTest, AlmostParallelBoxesPreserveImpactTime)
 	{
 		const sparkle_test::collision::Box a{{}, {1, 2, 1}}, b{{}, {2, 1, 1}};
@@ -148,10 +143,6 @@ namespace
 			EXPECT_NEAR(actual.time, *expected, 1e-6);
 		}
 	}
-
-
-	// Fault-injection test of the internal support-map failure boundary.
-	// Public inputs remain validated and cannot supply this invalid map.
 
 	TEST(ShapeCastPropertyTest, SeededObliqueSweepsMatchSAT)
 	{
@@ -212,7 +203,4 @@ namespace
 			}
 		}
 	}
-
-
-
 }

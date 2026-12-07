@@ -15,8 +15,6 @@ namespace
 	using namespace spk;
 	using namespace spk::ShapeCasting;
 
-
-
 	TEST(ShapeCastTest, AllPrimitivePairsCrossThinObstacle)
 	{
 		const auto identity = Matrix4x4::identity();
@@ -53,11 +51,6 @@ namespace
 		}
 		EXPECT_EQ(cast(sphere, Matrix4x4::translation(-4, -1.5001f, 0), wall, identity, {9, 0, 0}).status, Status::Miss);
 	}
-
-
-
-
-
 
 	TEST(ShapeCastTest, EngineQueriesDoNotChangeContactState)
 	{
@@ -136,6 +129,4 @@ namespace
 		EXPECT_TRUE(swept.contains(initial));
 		EXPECT_TRUE(swept.contains(Vector3{-4, 4.25f, -2.5f}));
 	}
-
-
 }

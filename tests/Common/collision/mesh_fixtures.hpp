@@ -9,9 +9,6 @@
 namespace sparkle_test::collision
 {
 	using spk::Geometry::Mesh;
-	using spk::Geometry::Primitives::box;
-	using spk::Geometry::Primitives::capsule;
-	using spk::Geometry::Primitives::sphere;
 	using spk::Vector3;
 
 	struct Box
@@ -21,7 +18,7 @@ namespace sparkle_test::collision
 
 		operator Mesh() const
 		{
-			return box(center, size);
+			return spk::Geometry::Primitives::box(center, size);
 		}
 	};
 
@@ -32,7 +29,7 @@ namespace sparkle_test::collision
 
 		operator Mesh() const
 		{
-			return sphere(center, radius, 8, 2);
+			return spk::Geometry::Primitives::sphere(center, radius, 8, 2);
 		}
 	};
 
@@ -44,7 +41,7 @@ namespace sparkle_test::collision
 
 		operator Mesh() const
 		{
-			return capsule(center, radius, halfSegmentLength, 8, 2);
+			return spk::Geometry::Primitives::capsule(center, radius, halfSegmentLength, 8, 2);
 		}
 	};
 
