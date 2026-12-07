@@ -285,6 +285,33 @@ namespace
 		EXPECT_EQ(independent.transform().position(), Vector3(0, 0, 2));
 	}
 
+	TEST(PhysicsMotionIntegrationTest, DetailedMeshCrossingDoesNotStopOutwardMotion)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D a("a"), b("b");
+		const auto mesh = Geometry::Primitives::sphere({}, 0.5f);
+		a.addComponent<MeshCollider>().bind(mesh);
+		b.addComponent<MeshCollider>().bind(mesh);
+		a.transform().place({-0.3f, 0, 0});
+		b.transform().place({0.3f, 0, 0});
+		auto &pa = a.addComponent<PhysicsComponent3D>();
+		auto &pb = b.addComponent<PhysicsComponent3D>();
+		pa.setVelocity({-1, 0, 0});
+		pb.setVelocity({1, 0, 0});
+		pa.setAngularVelocity({0, 0, 1});
+		pb.setAngularVelocity({0, 0, -1});
+		engine.addEntity(&a);
+		engine.addEntity(&b);
+		step(engine);
+		EXPECT_NEAR(a.transform().position().x, -1.5, 1e-5);
+		EXPECT_NEAR(b.transform().position().x, 1.5, 1e-5);
+		EXPECT_EQ(pa.velocity(), Vector3(-1, 0, 0));
+		EXPECT_EQ(pb.velocity(), Vector3(1, 0, 0));
+		EXPECT_EQ(pa.angularVelocity(), Vector3{});
+		EXPECT_EQ(pb.angularVelocity(), Vector3{});
+	}
+
 	TEST(PhysicsMotionIntegrationTest, WorldMotionUnderRotatedScaledParent)
 	{
 		EngineHeadless engine;

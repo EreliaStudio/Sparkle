@@ -664,12 +664,12 @@ namespace spk::MeshContact
 		{
 			return std::nullopt;
 		}
-		// New triangle intersections can begin before the initial ones end.
-		// Advance to the end of the connected interval in a single correction.
+		// Merge connected crossing intervals, including intervals that meet
+		// at a triangulation seam. A shared endpoint is not a free passage.
 		std::ranges::sort(later);
 		for (const auto &[entry, end] : later)
 		{
-			if (entry >= exit - ShapeCasting::ContactTolerance)
+			if (entry > exit + ShapeCasting::ContactTolerance)
 			{
 				break;
 			}
