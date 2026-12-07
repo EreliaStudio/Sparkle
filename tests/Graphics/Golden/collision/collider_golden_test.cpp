@@ -13,11 +13,8 @@
 #include <vector>
 
 #include "../../../Common/collision/shape_cast_oracles.hpp"
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/geometric_mesh.hpp"
@@ -169,30 +166,26 @@ namespace
 		{
 		case Shape::Box:
 		{
-			auto &box = entity->addComponent<spk::BoxCollider>();
-			box.setCenter(spec.center);
-			box.setSize({1.2f, 1.2f, 1.2f});
+			auto &box = entity->addComponent<spk::MeshCollider>();
+			box.bind(spk::Geometry::Primitives::box(spec.center, {1.2f, 1.2f, 1.2f}));
 			collider = &box;
-			mesh = spk::Primitive3D::boxMesh(box.center(), box.size());
+			mesh = spk::Primitive3D::boxMesh(spec.center, {1.2f, 1.2f, 1.2f});
 			break;
 		}
 		case Shape::Sphere:
 		{
-			auto &sphere = entity->addComponent<spk::SphereCollider>();
-			sphere.setCenter(spec.center);
-			sphere.setRadius(0.6f);
+			auto &sphere = entity->addComponent<spk::MeshCollider>();
+			sphere.bind(spk::Geometry::Primitives::sphere(spec.center, 0.6f));
 			collider = &sphere;
-			mesh = spk::Primitive3D::sphereMesh(sphere.center(), sphere.radius());
+			mesh = spk::Primitive3D::sphereMesh(spec.center, 0.6f);
 			break;
 		}
 		case Shape::Capsule:
 		{
-			auto &capsule = entity->addComponent<spk::CapsuleCollider>();
-			capsule.setCenter(spec.center);
-			capsule.setRadius(0.45f);
-			capsule.setHalfSegmentLength(0.65f);
+			auto &capsule = entity->addComponent<spk::MeshCollider>();
+			capsule.bind(spk::Geometry::Primitives::capsule(spec.center, 0.45f, 0.65f));
 			collider = &capsule;
-			mesh = spk::Primitive3D::capsuleMesh(capsule.center(), capsule.radius(), capsule.halfSegmentLength());
+			mesh = spk::Primitive3D::capsuleMesh(spec.center, 0.45f, 0.65f);
 			break;
 		}
 		}

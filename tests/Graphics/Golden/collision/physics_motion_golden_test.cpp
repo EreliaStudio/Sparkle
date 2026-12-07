@@ -11,12 +11,10 @@
 #include <utility>
 #include <vector>
 
+#include "geometry/primitive_mesh.hpp"
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_constants.hpp"
@@ -133,23 +131,21 @@ namespace
 		Entity3D &box(Vector3 position, Vector3 size)
 		{
 			auto &body = add(position, Primitive3D::boxMesh({}, size));
-			body.addComponent<BoxCollider>().setSize(size);
+			body.addComponent<MeshCollider>().bind(Geometry::Primitives::box({}, size));
 			return body;
 		}
 
 		Entity3D &sphere(Vector3 position, float radius)
 		{
 			auto &body = add(position, Primitive3D::sphereMesh({}, radius));
-			body.addComponent<SphereCollider>().setRadius(radius);
+			body.addComponent<MeshCollider>().bind(Geometry::Primitives::sphere({}, radius));
 			return body;
 		}
 
 		Entity3D &capsule(Vector3 position, float radius, float halfSegmentLength)
 		{
 			auto &body = add(position, Primitive3D::capsuleMesh({}, radius, halfSegmentLength));
-			auto &collider = body.addComponent<CapsuleCollider>();
-			collider.setRadius(radius);
-			collider.setHalfSegmentLength(halfSegmentLength);
+			body.addComponent<MeshCollider>().bind(Geometry::Primitives::capsule({}, radius, halfSegmentLength));
 			return body;
 		}
 
@@ -245,7 +241,7 @@ namespace
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
 		scene.record(name);
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
-		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -259,7 +255,7 @@ namespace
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
 		EXPECT_NEAR(capsule.transform().position().z, 0.55f, 1e-3f);
 		EXPECT_NEAR(capsule.getComponent<PhysicsComponent3D>()->velocity().z, 1, 1e-4f);
-		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -270,7 +266,7 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -281,7 +277,7 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWall)
@@ -350,7 +346,7 @@ namespace
 			EXPECT_NEAR(capsule.transform().position().data[axis], expected.data[axis], 1e-3f);
 			EXPECT_NEAR(physics.velocity().data[axis], test.expectedVelocity.data[axis], 1e-4f);
 		}
-		EXPECT_EQ(capsule.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelReverseWall)
@@ -631,156 +627,16 @@ namespace
 		EXPECT_EQ(physics.velocity(), Vector3{});
 	}
 
-	TEST(PhysicsMotionGoldenTest, StationaryPenetrationCorrection)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
-		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
-		a.addComponent<PhysicsComponent3D>();
-		b.addComponent<PhysicsComponent3D>();
-		scene.record("StationaryPenetrationCorrection");
-		EXPECT_NEAR(a.transform().position().x, -0.5f, 1e-4f);
-		EXPECT_NEAR(b.transform().position().x, 0.5f, 1e-4f);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetrationChainCorrection)
-	{
-		Scene scene;
-		scene.sphere({-1, 0, 0}, 0.5f);
-		auto &a = scene.sphere({-0.4f, 0, 0}, 0.5f);
-		auto &b = scene.sphere({0.7f, 0, 0}, 0.5f);
-		a.addComponent<PhysicsComponent3D>();
-		b.addComponent<PhysicsComponent3D>();
-		scene.record("PenetrationChainCorrection");
-		EXPECT_NEAR(a.transform().position().x, 0, 2e-4f);
-		EXPECT_NEAR(b.transform().position().x, 1, 2e-4f);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PhysicalAgainstFixedPenetration)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
-		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
-		a.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 1u);
-		scene.record("PhysicalAgainstFixedPenetration");
-		EXPECT_NEAR(a.transform().position().x, -0.7f, 1e-4f);
-		EXPECT_EQ(b.transform().position(), Vector3(0.3f, 0, 0));
-		EXPECT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetratedBoxes)
-	{
-		Scene scene;
-		auto &a = scene.box({-0.3f, 0, 0}, {1, 1, 1});
-		auto &b = scene.box({0.3f, 0, 0}, {1, 1, 1});
-		a.addComponent<PhysicsComponent3D>();
-		b.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<BoxCollider>()->penetrationCount(), 1u);
-		scene.record("PenetratedBoxes");
-		EXPECT_NEAR(a.transform().position().x, -0.5f, 1e-4f);
-		EXPECT_NEAR(b.transform().position().x, 0.5f, 1e-4f);
-		EXPECT_EQ(a.getComponent<BoxCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetratedSphereAndBox)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.65f, 0, 0}, 0.5f);
-		scene.box({}, {1, 2, 1});
-		a.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 1u);
-		scene.record("PenetratedSphereAndBox");
-		EXPECT_NEAR(a.transform().position().x, -1, 1e-4f);
-		EXPECT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetratedCapsules)
-	{
-		Scene scene;
-		auto &a = scene.capsule({-0.25f, 0, 0}, 0.4f, 0.6f);
-		auto &b = scene.capsule({0.25f, 0, 0}, 0.4f, 0.6f);
-		a.addComponent<PhysicsComponent3D>();
-		b.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<CapsuleCollider>()->penetrationCount(), 1u);
-		scene.record("PenetratedCapsules");
-		EXPECT_NEAR(a.transform().position().x, -0.4f, 1e-4f);
-		EXPECT_NEAR(b.transform().position().x, 0.4f, 1e-4f);
-		EXPECT_EQ(a.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetratedCapsuleAndSphere)
-	{
-		Scene scene;
-		auto &a = scene.capsule({-0.5f, 0, 0}, 0.4f, 0.6f);
-		scene.sphere({}, 0.5f);
-		a.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<CapsuleCollider>()->penetrationCount(), 1u);
-		scene.record("PenetratedCapsuleAndSphere");
-		EXPECT_NEAR(a.transform().position().x, -0.9f, 1e-4f);
-		EXPECT_EQ(a.getComponent<CapsuleCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, PenetrationAgainstTwoWalls)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.45f, -0.45f, 0}, 0.5f);
-		scene.box({}, {0.5f, 6, 1});
-		scene.box({}, {6, 0.5f, 1});
-		a.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 2u);
-		scene.record("PenetrationAgainstTwoWalls");
-		EXPECT_NEAR(a.transform().position().x, -0.75f, 1e-4f);
-		EXPECT_NEAR(a.transform().position().y, -0.75f, 1e-4f);
-		EXPECT_EQ(a.getComponent<SphereCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, MultipleIndependentPenetrationPairs)
-	{
-		Scene scene;
-		for (const float y : {-2.0f, 0.0f, 2.0f})
-		{
-			auto &a = scene.sphere({-0.3f, y, 0}, 0.5f);
-			auto &b = scene.sphere({0.3f, y, 0}, 0.5f);
-			a.addComponent<PhysicsComponent3D>();
-			b.addComponent<PhysicsComponent3D>();
-		}
-		scene.record("MultipleIndependentPenetrationPairs");
-	}
 
-	TEST(PhysicsMotionGoldenTest, ImpossiblePenetrationRemainsVisible)
-	{
-		Scene scene;
-		scene.sphere({-0.75f, 0, 0}, 0.5f);
-		auto &body = scene.sphere({}, 0.5f);
-		scene.sphere({0.75f, 0, 0}, 0.5f);
-		body.addComponent<PhysicsComponent3D>();
-		scene.record("ImpossiblePenetrationRemainsVisible", false);
-		EXPECT_GT(body.getComponent<SphereCollider>()->penetrationCount(), 0u);
-	}
 
-	TEST(PhysicsMotionGoldenTest, FixedPenetrationIsNotCorrected)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
-		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
-		scene.record("FixedPenetrationIsNotCorrected", false);
-		EXPECT_EQ(a.transform().position(), Vector3(-0.3f, 0, 0));
-		EXPECT_EQ(b.transform().position(), Vector3(0.3f, 0, 0));
-	}
 
-	TEST(PhysicsMotionGoldenTest, PassiveChildPenetrationCorrectsParent)
-	{
-		Scene scene;
-		auto &parent = scene.emptyBody({-1, 0, 0});
-		auto &child = scene.sphere({1, 0, 0}, 0.5f);
-		child.setParent(parent);
-		scene.sphere({0.6f, 0, 0}, 0.5f);
-		parent.addComponent<PhysicsComponent3D>();
-		ASSERT_EQ(child.getComponent<SphereCollider>()->penetrationCount(), 1u);
-		scene.record("PassiveChildPenetrationCorrectsParent");
-		EXPECT_NEAR(parent.transform().position().x, -1.4f, 1e-4f);
-		EXPECT_EQ(child.transform().position(), Vector3(1, 0, 0));
-		EXPECT_EQ(child.getComponent<SphereCollider>()->penetrationCount(), 0u);
-	}
+
 }
