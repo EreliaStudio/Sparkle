@@ -8,8 +8,8 @@
 
 namespace sparkle_test::collision
 {
-	using spk::Geometry::Mesh;
-	using spk::Vector3;
+	using Mesh = spk::Geometry::Mesh;
+	using Vector3 = spk::Vector3;
 
 	struct Box
 	{
