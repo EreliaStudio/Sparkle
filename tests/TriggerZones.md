@@ -9,7 +9,8 @@ for the existing bilateral layer, tag and group masks.
 Contacts are maintained by the collider on geometry and category editions.
 A closed, consistently oriented trigger mesh includes its interior. A contact
 persists when a target surface is entirely inside it, and leaving the volume
-emits Exit. AABB overlap alone is not a collision.
+emits Exit. AABB overlap alone is not a collision. The resting-contact distance
+band used by blocking colliders does not expand trigger volumes.
 
 PhysicsSystem3D also detects complete relative straight-line crossings
 between actual motion endpoints. Rotation, geometry replacement and

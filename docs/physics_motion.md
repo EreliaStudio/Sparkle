@@ -10,7 +10,9 @@ Golden references require maintainer approval; do not generate or replace expect
 
 ## Event-driven penetration resolution
 
-The system tracks exact mesh-pair constraints directly from the collider's committed contact set through the existing Component3D registry. It seeds pre-existing contacts at attachment, handles addition, removal and context changes, and uses stable collider/element/geometry identities. Public OnEntry and OnExit providers report whole collider-pair transitions, independently of the internal constraint keys.
+Blocking collider contacts use the world-space Collision::Constants::ContactTolerance band (0.0001 units). A BVH query expanded by this distance finds candidates, and triangle-to-triangle Euclidean distance confirms contact. This includes the small clearance left by shape casting during tangential motion. The stored bounds and strict intersection queries are unchanged; penetration correction still requires actual geometric intersection.
+
+The system tracks mesh-pair constraints directly from the collider's committed contact set through the existing Component3D registry. It seeds pre-existing contacts at attachment, handles addition, removal and context changes, and uses stable collider/element/geometry identities. Public OnEntry and OnExit providers report whole collider-pair transitions, independently of the internal constraint keys.
 
 Collision::PenetrationSolver is a stateless world-space correction algorithm. It distributes confirmed penetration depth along the normalized normal: equally for two active PhysicsComponent3D bodies, fully to the physical body against a collider without an active physical ancestor, and not at all for two fixed bodies or two shapes of one body. Zero velocity does not make a physical body fixed for positional correction. Passive child colliders are corrected through their physical ancestor; independent physical descendants retain their world position. Angular velocity is stopped when a correction is applied; linear velocity is not modified by the position solver. This runs after normal continuous motion, so an existing overlap that has already been escaped requires no correction.
 

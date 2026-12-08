@@ -7,9 +7,11 @@
 #include "voxel/mesher.hpp"
 
 #include "collision/chunk_collider.hpp"
+#include "collision/constants.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -331,4 +333,50 @@ TEST(MeshContactTest, ReciprocalEntryCallbackMaySubscribeBeforeDelivery)
 	EXPECT_EQ(entered, 1);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
+}
+
+
+TEST(MeshContactTest, RestingClearanceUsesTriangleDistanceAtEveryBVHLevel)
+{
+	for (const auto count : {1u, 64u})
+	{
+		SCOPED_TRACE(count);
+		spk::EngineHeadless engine;
+		spk::Entity3D left("left"), right("right");
+		auto &a = left.addComponent<spk::MeshCollider>();
+		auto &b = right.addComponent<spk::MeshCollider>();
+		const auto mesh = triangles(count);
+		a.bind(mesh);
+		b.bind(mesh);
+		constexpr float tolerance = spk::Collision::Constants::ContactTolerance;
+		right.transform().place({0, 0, 2 * tolerance});
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		int entries = 0, exits = 0;
+		auto entry = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
+			EXPECT_EQ(hit.other.collider, &b);
+			++entries;
+		});
+		auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
+			++exits;
+		});
+		EXPECT_EQ(a.contactCount(), 0u);
+		right.transform().place({0, 0, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(b.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_FALSE(spk::services(&engine)->intersection->intersects(a, b));
+		right.transform().place({0.25f, 0.25f, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 0);
+		// The expanded AABBs overlap, but the triangle interiors are far apart.
+		right.transform().place({1.5f, 1.5f, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 0u);
+		EXPECT_EQ(b.contactCount(), 0u);
+		EXPECT_EQ(exits, 1);
+		right.transform().place({0, 0, 2 * tolerance});
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 1);
+	}
 }

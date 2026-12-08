@@ -229,7 +229,8 @@ namespace spk
 		{
 			return _contactFilter;
 		}
-		// Number of currently intersecting mesh pairs. Entry and Exit are
+		// Number of mesh pairs in contact (blocking surfaces within ContactTolerance,
+		// or exact trigger surface/volume overlap). Entry and Exit are
 		// published once per collider pair, not once per mesh pair.
 		[[nodiscard]] std::size_t contactCount() const noexcept;
 	};

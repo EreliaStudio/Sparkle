@@ -335,7 +335,8 @@ namespace spk
 			auto &ownShapes = scratch.ownShapes;
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
-			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
+			const auto queryBounds = _isTrigger ? boundingBox() : MeshContact::contactBounds(boundingBox());
+			engine->_colliderQueryService.query(queryBounds, _contactFilter, [&](const Collider &other) {
 				if (&other == this || !other._acceptsContact(*this) ||
 					((_isTrigger || other._isTrigger) && owner() == other.owner()))
 				{
@@ -348,11 +349,12 @@ namespace spk
 				}
 				otherShapes.clear();
 				other._collectContactShapes(otherShapes);
+				const bool triggerPair = _isTrigger || other._isTrigger;
 				for (const auto &a : ownShapes)
 				{
 					for (const auto &b : otherShapes)
 					{
-						if (!a.bounds.overlaps(b.bounds))
+						if (!(triggerPair ? a.bounds : MeshContact::contactBounds(a.bounds)).overlaps(b.bounds))
 						{
 							continue;
 						}
@@ -367,7 +369,9 @@ namespace spk
 						{
 							contact.meshHint = old->second.meshHint;
 						}
-						if (MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
+						const bool touching = triggerPair ? MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint) :
+															 MeshContact::touches(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						if (touching)
 						{
 							contact.hit.surfaceOnly = true;
 							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);

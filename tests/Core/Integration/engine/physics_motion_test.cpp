@@ -85,6 +85,8 @@ namespace
 		step(engine);
 		EXPECT_NEAR(body.transform().position().x, 4, 1e-4);
 		EXPECT_NEAR(physics.velocity().length(), 0, 1e-5);
+		EXPECT_EQ(body.getComponent<MeshCollider>()->contactCount(), 1u);
+		EXPECT_EQ(wall.getComponent<MeshCollider>()->contactCount(), 1u);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, CommonTranslationRechecksRelativeMotionAfterStaticImpact)
@@ -130,6 +132,8 @@ namespace
 		EXPECT_NEAR(bar.transform().eulerRotation().z, firstBarContactAngle(bar, obstacle), 1e-3);
 		EXPECT_EQ(physics.angularVelocity(), Vector3{});
 		EXPECT_EQ(bar.transform().position(), Vector3{});
+		EXPECT_EQ(bar.getComponent<MeshCollider>()->contactCount(), 1u);
+		EXPECT_EQ(obstacle.getComponent<MeshCollider>()->contactCount(), 1u);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, OpposingDiagonalVelocitiesKeepTangent)
@@ -154,6 +158,48 @@ namespace
 		EXPECT_NEAR(b.transform().position().y, 1, 1e-4);
 		EXPECT_EQ(pa.velocity(), Vector3(0, 1, 0));
 		EXPECT_EQ(pb.velocity(), Vector3(0, 1, 0));
+		EXPECT_EQ(a.getComponent<MeshCollider>()->contactCount(), 1u);
+		EXPECT_EQ(b.getComponent<MeshCollider>()->contactCount(), 1u);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, SlidingContactPersistsUntilSeparation)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), wall("wall");
+		auto &moving = sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{});
+		auto &fixed = sparkle_test::collision::addPhysicalMesh(wall, sparkle_test::collision::Box{{}, {1, 8, 2}});
+		body.transform().place({-2, 0, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({2, 1, 0});
+		engine.addEntity(&body);
+		engine.addEntity(&wall);
+		int entries = 0, exits = 0;
+		auto entry = moving.OnEntry().subscribe([&](const CollisionHit &hit) {
+			EXPECT_EQ(hit.other.collider, &fixed);
+			++entries;
+		});
+		auto exit = moving.OnExit().subscribe([&](const CollisionHit &) {
+			++exits;
+		});
+		step(engine);
+		EXPECT_EQ(physics.velocity(), Vector3(0, 1, 0));
+		EXPECT_EQ(moving.contactCount(), 1u);
+		EXPECT_EQ(fixed.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 0);
+		step(engine);
+		EXPECT_NEAR(body.transform().position().y, 2, 1e-4);
+		EXPECT_EQ(moving.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 0);
+		EXPECT_EQ(system.statistics().penetrationCorrections, 0u);
+		physics.setVelocity({-1, 0, 0});
+		step(engine);
+		EXPECT_EQ(moving.contactCount(), 0u);
+		EXPECT_EQ(fixed.contactCount(), 0u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 1);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, SimultaneousRotationsWithOverlappingSweepBounds)

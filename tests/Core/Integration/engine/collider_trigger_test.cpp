@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "collision/composite_collider.hpp"
+#include "collision/constants.hpp"
 #include "collision/mesh_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
@@ -68,6 +69,34 @@ TEST(ColliderTriggerTest, ContactAndContainmentAreOneContinuousPresence)
 	EXPECT_EQ(events, (std::vector<std::string>{"entry"}));
 	player.transform().place({-5, 0, 0});
 	EXPECT_EQ(events, (std::vector<std::string>{"entry", "exit"}));
+}
+
+TEST(ColliderTriggerTest, RestingClearanceDoesNotEnterTriggerVolume)
+{
+	EngineHeadless engine;
+	Entity3D sensor("zone"), player("player");
+	auto &trigger = zone(sensor, {1, 1, 1});
+	auto &target = box(player, {1, 1, 1});
+	constexpr float tolerance = Collision::Constants::ContactTolerance;
+	player.transform().place({1 + tolerance / 2, 0, 0});
+	engine.addEntity(&sensor);
+	engine.addEntity(&player);
+	int entries = 0, exits = 0;
+	auto entry = trigger.OnEntry().subscribe([&](const CollisionHit &) {
+		++entries;
+	});
+	auto exit = trigger.OnExit().subscribe([&](const CollisionHit &) {
+		++exits;
+	});
+	EXPECT_EQ(trigger.contactCount(), 0u);
+	EXPECT_EQ(target.contactCount(), 0u);
+	player.transform().place({1 - tolerance / 2, 0, 0});
+	EXPECT_EQ(entries, 1);
+	EXPECT_EQ(trigger.contactCount(), 1u);
+	player.transform().place({1 + tolerance / 2, 0, 0});
+	EXPECT_EQ(exits, 1);
+	EXPECT_EQ(trigger.contactCount(), 0u);
+	EXPECT_EQ(target.contactCount(), 0u);
 }
 
 TEST(ColliderTriggerTest, LayerTagAndGroupFiltersFollowLiveEdits)
