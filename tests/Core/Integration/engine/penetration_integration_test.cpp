@@ -27,8 +27,6 @@ TEST(PenetrationIntegrationTest, SeparatesCrossingSurfacesAndKeepsRestingContact
 	EXPECT_TRUE(spk::services(&engine)->intersection->intersects(a, b));
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
-	EXPECT_EQ(a.penetrationCount(), 0u);
-	EXPECT_EQ(b.penetrationCount(), 0u);
 
 	spk::UpdateContext tick{std::chrono::milliseconds(16), std::chrono::milliseconds(16)};
 	engine.updateState(tick);
@@ -65,9 +63,12 @@ TEST(PenetrationIntegrationTest, RestingContactCanBecomeCrossingWithoutNewEntry)
 	ASSERT_EQ(a.contactCount(), 1u);
 	engine.updateState(tick);
 	EXPECT_EQ(physics.statistics().penetrationCorrections, 0u);
-	int entries = 0;
-	auto subscription = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+	int entries = 0, exits = 0;
+	auto subscription = a.OnEntry().subscribe([&](const spk::CollisionHit &) {
 		++entries;
+	});
+	auto exitSubscription = a.OnExit().subscribe([&](const spk::CollisionHit &) {
+		++exits;
 	});
 	moving.transform().place({-0.75f, 0, 0});
 	ASSERT_EQ(a.contactCount(), 1u);
@@ -76,4 +77,5 @@ TEST(PenetrationIntegrationTest, RestingContactCanBecomeCrossingWithoutNewEntry)
 	EXPECT_EQ(physics.statistics().penetrationCorrections, 1u);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(entries, 0);
+	EXPECT_EQ(exits, 0);
 }

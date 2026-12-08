@@ -171,10 +171,10 @@ TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
 	collider.bind(&model);
 	engine.addEntity(&entity);
 	int events = 0;
-	auto contact = collider.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+	auto entry = collider.OnEntry().subscribe([&](const spk::CollisionHit &) {
 		++events;
 	});
-	auto penetration = collider.OnPenetration().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+	auto exit = collider.OnExit().subscribe([&](const spk::CollisionHit &) {
 		++events;
 	});
 	const spk::Geometry::Ray ray({1, 0, 3}, {0, 0, -1}, 6);
@@ -188,6 +188,7 @@ TEST(RaycastIntegrationTest, ArticulatedPartMovesIntoRayWithoutCollisionEvents)
 	EXPECT_EQ(events, 0);
 	model.attachment("root", "joint").setRotation(spk::Vector3{});
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
+	EXPECT_EQ(events, 0);
 }
 
 TEST(RaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTransparencyOrBounds)

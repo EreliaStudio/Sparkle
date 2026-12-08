@@ -198,10 +198,10 @@ TEST(MeshPairBenchmark, PersistentContactPublication)
 		engine.addEntity(&target);
 		ASSERT_EQ(moving.contactCount(), 1u);
 		int transitions = 0;
-		auto enter = moving.OnContact().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+		auto enter = moving.OnEntry().subscribe([&](const CollisionHit &) {
 			++transitions;
 		});
-		auto exit = moving.OnContact().subscribe(Collision::Status::Exit, [&](const CollisionHit &) {
+		auto exit = moving.OnExit().subscribe([&](const CollisionHit &) {
 			++transitions;
 		});
 		std::vector<double> samples;
