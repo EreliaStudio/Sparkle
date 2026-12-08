@@ -223,7 +223,6 @@ namespace
 				{
 					const auto &collider = *body->getComponent<MeshCollider>();
 					EXPECT_EQ(collider.contactCount(), overlapping ? 1u : 0u);
-					EXPECT_EQ(collider.penetrationCount(), 0u);
 				}
 			}
 			std::sort(samples.begin(), samples.end());

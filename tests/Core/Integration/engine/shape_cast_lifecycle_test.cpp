@@ -298,12 +298,12 @@ namespace
 		ASSERT_TRUE(hit.unresolved.empty());
 		ASSERT_EQ(hit.hits.size(), 1u);
 		EXPECT_NEAR(hit.hits.front().geometry.distance, 3.5, 1e-5);
-		EXPECT_EQ(sphere.collisionContactCount(), 0u);
+		EXPECT_EQ(sphere.contactCount(), 0u);
 		source.transform().move({static_cast<float>(hit.hits.front().geometry.distance - 0.01), 0, 0});
-		EXPECT_EQ(sphere.collisionContactCount(), 0u);
+		EXPECT_EQ(sphere.contactCount(), 0u);
 		source.transform().move({0.02f, 0, 0});
-		EXPECT_EQ(sphere.collisionContactCount(), 1u);
-		EXPECT_EQ(wall.collisionContactCount(), 1u);
+		EXPECT_EQ(sphere.contactCount(), 1u);
+		EXPECT_EQ(wall.contactCount(), 1u);
 	}
 
 	TEST(ShapeCastIntegrationTest, DegenerateAndEmptyMeshSurfacesAreIgnored)

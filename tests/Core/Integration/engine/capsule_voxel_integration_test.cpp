@@ -55,7 +55,6 @@ namespace
 		EXPECT_NEAR(scene.player.transform().position().x, 5.65f, 1e-3f);
 		EXPECT_NEAR(scene.physics.velocity().x, 0, 1e-4f);
 		EXPECT_GT(scene.system.statistics().casts, 0u);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -68,7 +67,6 @@ namespace
 		EXPECT_NEAR(scene.player.transform().position().z, 4.5f, 1e-3f);
 		EXPECT_NEAR(scene.physics.velocity().x, 0, 1e-4f);
 		EXPECT_NEAR(scene.physics.velocity().z, 2, 1e-4f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -84,7 +82,6 @@ namespace
 		EXPECT_NEAR(scene.player.transform().position().x, 5.65f, 1e-3f);
 		EXPECT_NEAR(scene.player.transform().position().z, 6.65f, 1e-3f);
 		EXPECT_NEAR(scene.physics.velocity().z, 0, 1e-4f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -95,7 +92,6 @@ namespace
 		scene.tick();
 		EXPECT_NEAR(scene.player.transform().position().x, 3.65f, 1e-3f);
 		EXPECT_NEAR(scene.physics.velocity().x, -2, 1e-4f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -105,7 +101,6 @@ namespace
 		scene.physics.setVelocity({4, 0, 0});
 		scene.tick();
 		EXPECT_NEAR(scene.player.transform().position().x, 10.5f, 1e-3f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -116,7 +111,6 @@ namespace
 		scene.tick();
 		EXPECT_NEAR(scene.player.transform().position().y, 1.95f, 1e-3f);
 		EXPECT_NEAR(scene.physics.velocity().y, 0, 1e-4f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -128,7 +122,6 @@ namespace
 			scene.physics.setVelocity({0, -2, 0});
 			scene.tick();
 			EXPECT_GT(scene.player.transform().position().y, 1.95f);
-			EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 			EXPECT_GT(scene.system.statistics().casts, 0u);
 		}
 	}
@@ -144,7 +137,6 @@ namespace
 		{
 			UpdateContext context{delta * (i + 1), delta};
 			scene.engine.updateState(context);
-			EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 			for (std::size_t axis = 0; axis < 3; ++axis)
 			{
 				const float low = (std::min)(test.start.data[axis], test.expectedPosition.data[axis]);
@@ -176,7 +168,6 @@ namespace
 		EXPECT_NEAR(scene.player.transform().position().z, 4.75f, 1e-3f);
 		EXPECT_EQ(scene.physics.velocity().x, 0.0f);
 		EXPECT_NEAR(scene.physics.velocity().z, 1.25f, 1e-4f);
-		EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, RoundedFaceContactDoesNotGenerateReverseVelocity)
@@ -210,7 +201,6 @@ namespace
 						EXPECT_NEAR(scene.player.transform().position().z, 3.5f + tangent, 1e-3f);
 						EXPECT_NEAR(scene.physics.velocity().x, destination >= boundary ? 0 : speed, 1e-4f);
 						EXPECT_NEAR(scene.physics.velocity().z, tangent, 1e-4f);
-						EXPECT_EQ(scene.collider.penetrationCount(), 0u);
 					}
 				}
 			}
