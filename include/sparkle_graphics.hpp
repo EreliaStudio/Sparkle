@@ -75,7 +75,7 @@
 #include "rendering/engine/shape_cast_renderer.hpp"
 #include "rendering/engine/skybox.hpp"
 #include "rendering/engine/transform_gizmo_3d.hpp"
-#include "rendering/engine/trigger_zone_renderer.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 #include "rendering/render_command.hpp"
 #include "rendering/render_pass.hpp"
 #include "rendering/render_snapshot.hpp"

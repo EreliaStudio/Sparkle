@@ -7,19 +7,20 @@
 #include <set>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "collision/channel.hpp"
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
-#include "engine/collision_system3d.hpp"
 #include "engine/component3d.hpp"
+#include "engine/system.hpp"
 
 namespace spk
 {
 	class Collider;
 	class PhysicsComponent3D;
 
-	class PhysicsSystem3D final : public CollisionSystem3D
+	class PhysicsSystem3D final : public System
 	{
 	public:
 		struct Statistics
@@ -64,6 +65,7 @@ namespace spk
 		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
 		std::set<PenetrationKey> _surfaceContacts;
+		std::unordered_set<const Component3D *> _triggerColliders;
 		ColliderRegistry::OnEditionContract _addition;
 		ColliderRegistry::OnEditionContract _removal;
 
@@ -73,6 +75,7 @@ namespace spk
 		void _unwatchContacts(const Component3D *component);
 		void _track(const CollisionHit &hit, Collision::Status status);
 		void _advanceMotion(double dt);
+		void _advanceWithTriggerEvents(double dt);
 		void _solvePenetrations();
 		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);

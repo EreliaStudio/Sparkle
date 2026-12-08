@@ -88,9 +88,7 @@ namespace spk
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
-		friend class CollisionSystem3D;
-		friend class TriggerSystem3D;
-		friend class TriggerZoneRenderer;
+		friend class ColliderRenderer;
 
 		enum class ContactEvent
 		{
@@ -147,6 +145,8 @@ namespace spk
 		};
 		struct Dispatch;
 		static Dispatch &_dispatch();
+		static void _beginContactBatch();
+		static void _endContactBatch();
 		static void _flushContactEvents();
 		void _queueContactEvent(ContactEvent event, const Contact &contact);
 		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;

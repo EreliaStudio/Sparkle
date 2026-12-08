@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -136,7 +135,6 @@ namespace spk::Geometry
 		std::vector<std::unique_ptr<BranchPack>> _branchPackContainer;
 		std::vector<BranchPack *> _availableBranchPackContainer;
 		std::size_t _size = 0;
-		std::uint64_t _revision = 0;
 
 		[[nodiscard]] Branch *_allocateBranch();
 		void _releaseBranch(Branch &branch) noexcept;
@@ -160,10 +158,6 @@ namespace spk::Geometry
 		BVH(BVH &&) = delete;
 		BVH &operator=(BVH &&) = delete;
 
-		[[nodiscard]] std::uint64_t revision() const noexcept
-		{
-			return _revision;
-		}
 		[[nodiscard]] bool empty() const noexcept;
 		[[nodiscard]] std::size_t size() const noexcept;
 		[[nodiscard]] std::size_t height() const noexcept;

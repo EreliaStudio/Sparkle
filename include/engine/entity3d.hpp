@@ -1,9 +1,5 @@
 #pragma once
 
-#include <atomic>
-#include <cstdint>
-#include <memory>
-
 #include "engine/entity.hpp"
 
 namespace spk
@@ -14,10 +10,6 @@ namespace spk
 					 public Registry<Entity3D, EngineHeadless *>::Object
 	{
 	private:
-		friend class TriggerSystem3D;
-		inline static std::atomic_uint64_t _nextTriggerIdentity{1};
-		const std::uint64_t _triggerIdentity = _nextTriggerIdentity.fetch_add(1, std::memory_order_relaxed);
-		std::shared_ptr<int> _triggerLifetime;
 		Transform3D &_transform;
 		InherenceTrait<Entity>::OnParentEditionContract _onParentEditionContract;
 

@@ -20,7 +20,6 @@
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_constants.hpp"
 #include "engine/physics_system3d.hpp"
-#include "engine/trigger_system3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
 #include "mesh_preview.hpp"
@@ -30,7 +29,7 @@
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
-#include "rendering/engine/trigger_zone_renderer.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -211,10 +210,6 @@ namespace
 			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
 		}
 
-		void enableTriggers()
-		{
-			_engine.addSystem<TriggerSystem3D>();
-		}
 
 		Entity3D &emptyBody(Vector3 position)
 		{
@@ -669,18 +664,17 @@ namespace
 	void triggerWallGolden(bool player, const char *name)
 	{
 		Scene scene;
-		scene.enableTriggers();
 		scene.voxelCamera({-2, 3, 12});
 		auto &actor = scene.box({-4, 0, 0}, {0.65f, 0.65f, 0.65f});
 		auto &wall = scene.box({1.5f, 0, 0}, {0.5f, 2.4f, 1.5f});
 		auto &sensor = scene.emptyBody({-1.6f, 0, 0});
 		auto &collider = sensor.addComponent<MeshCollider>();
 		collider.bind(Geometry::Primitives::box({}, {2, 2, 2}));
-		collider.setGroupMask(TriggerComponent3D::TriggerMask);
-		auto &wire = sensor.addComponent<TriggerZoneRenderer>();
-		auto &trigger = sensor.addComponent<TriggerComponent3D>();
+		collider.setIsTrigger(true);
+		auto &wire = sensor.addComponent<ColliderRenderer>();
+		auto &trigger = collider;
 		const auto playerTag = NamedMaskRegistry::tags().registerName("trigger-golden-player");
-		trigger.setFilter({.tags = playerTag, .groups = PhysicsComponent3D::PhysicsMask});
+		trigger.setContactFilter({.tags = playerTag, .groups = PhysicsComponent3D::PhysicsMask});
 		if (player)
 		{
 			actor.addTag("trigger-golden-player");
@@ -693,14 +687,16 @@ namespace
 		motion.setVelocity({4, 0, 0});
 		auto &wallMotion = wall.addComponent<PhysicsComponent3D>();
 		int entries = 0, exits = 0;
-		auto entry = trigger.OnEntry().subscribe([&](const TriggerHit &hit) {
-			EXPECT_EQ(hit.entity(), &actor);
+		auto entry = trigger.OnEntry().subscribe([&](const CollisionHit &hit) {
+			ASSERT_NE(hit.other.collider, nullptr);
+			EXPECT_EQ(hit.other.collider->owner(), &actor);
 			++entries;
 			wire.setColor(Green);
 			wallMotion.setVelocity({0, 6, 0});
 		});
-		auto exit = trigger.OnExit().subscribe([&](const TriggerHit &hit) {
-			EXPECT_EQ(hit.entity(), &actor);
+		auto exit = trigger.OnExit().subscribe([&](const CollisionHit &hit) {
+			ASSERT_NE(hit.other.collider, nullptr);
+			EXPECT_EQ(hit.other.collider->owner(), &actor);
 			++exits;
 			wire.setColor({0.1f, 0.8f, 1});
 		});

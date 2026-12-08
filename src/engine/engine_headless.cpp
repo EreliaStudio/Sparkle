@@ -1,7 +1,6 @@
 #include "engine/engine_headless.hpp"
 
 #include "core/context/update_context.hpp"
-#include "engine/collision_system3d.hpp"
 #include "engine/entity3d.hpp"
 #include "exception.hpp"
 #include "light/contributor.hpp"
@@ -129,34 +128,6 @@ namespace spk
 
 	void EngineHeadless::updateState(UpdateContext &context)
 	{
-		const auto before = SystemCollection::snapshotElements();
-		std::size_t activeCollisionSystems = 0;
-		for (const auto &snapshot : before)
-		{
-			if (SystemCollection::containsSnapshotElement(snapshot) && snapshot.element->isActive() && dynamic_cast<CollisionSystem3D *>(snapshot.element) != nullptr)
-			{
-				++activeCollisionSystems;
-			}
-		}
-		_collisionFrame.begin(activeCollisionSystems > 1);
-		struct EndFrame
-		{
-			CollisionSystem3D::FrameCache &cache;
-			~EndFrame()
-			{
-				cache.end();
-			}
-		} endFrame{_collisionFrame};
-		for (const auto &snapshot : before)
-		{
-			if (SystemCollection::containsSnapshotElement(snapshot))
-			{
-				if (auto *collision = dynamic_cast<CollisionSystem3D *>(snapshot.element))
-				{
-					collision->_beginFrame();
-				}
-			}
-		}
 		_root.updateState(context);
 
 		const auto systemSnapshot = SystemCollection::snapshotElements();
@@ -164,22 +135,7 @@ namespace spk
 		{
 			if (SystemCollection::containsSnapshotElement(snapshot))
 			{
-				const auto *collision = dynamic_cast<const CollisionSystem3D *>(snapshot.element);
-				if (collision == nullptr || !collision->_updatesAfterSystems())
-				{
-					snapshot.element->updateState(context);
-				}
-			}
-		}
-		for (const auto &snapshot : systemSnapshot)
-		{
-			if (SystemCollection::containsSnapshotElement(snapshot))
-			{
-				const auto *collision = dynamic_cast<const CollisionSystem3D *>(snapshot.element);
-				if (collision != nullptr && collision->_updatesAfterSystems())
-				{
-					snapshot.element->updateState(context);
-				}
+				snapshot.element->updateState(context);
 			}
 		}
 	}

@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include "geometry/mesh_intersection.hpp"
 #include <deque>
 #include <exception>
 #include <utility>
@@ -62,10 +61,6 @@ namespace spk
 			{
 				return false;
 			}
-			if (Geometry::intersects(*zone.shape, zone.transform, *target.shape, target.transform))
-			{
-				return true;
-			}
 			// A target is a surface, not an implicit solid. Test referenced
 			// vertices, including disconnected pieces wholly inside the zone.
 			const auto vertices = target.shape->vertices();
@@ -91,6 +86,7 @@ namespace spk
 	{
 		std::deque<PendingEvent> pending;
 		bool running = false;
+		std::size_t batchDepth = 0;
 	};
 
 	Collider::Dispatch &Collider::_dispatch()
@@ -117,10 +113,21 @@ namespace spk
 		state.pending.push_back({this, _contactLifetime, event, contact});
 	}
 
+	void Collider::_beginContactBatch()
+	{
+		++_dispatch().batchDepth;
+	}
+
+	void Collider::_endContactBatch()
+	{
+		--_dispatch().batchDepth;
+		_flushContactEvents();
+	}
+
 	void Collider::_flushContactEvents()
 	{
 		auto &state = _dispatch();
-		if (state.running)
+		if (state.running || state.batchDepth != 0)
 		{
 			return;
 		}

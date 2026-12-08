@@ -1,4 +1,4 @@
-#include "rendering/engine/trigger_zone_renderer.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,30 +7,30 @@
 #include <utility>
 #include <vector>
 
-#include "engine/trigger_component3d.hpp"
+#include "collision/collider.hpp"
 
 namespace spk
 {
-	TriggerZoneRenderer::TriggerZoneRenderer(const std::string &name) :
+	ColliderRenderer::ColliderRenderer(const std::string &name) :
 		LineRenderer3D(name)
 	{
 	}
 
-	void TriggerZoneRenderer::setColor(RGB color)
+	void ColliderRenderer::setColor(RGB color)
 	{
 		if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || color.r < 0 || color.g < 0 || color.b < 0)
 		{
-			throw std::invalid_argument("TriggerZoneRenderer requires finite nonnegative color channels");
+			throw std::invalid_argument("ColliderRenderer requires finite nonnegative color channels");
 		}
 		_color = color;
 	}
 
-	const RGB &TriggerZoneRenderer::color() const noexcept
+	const RGB &ColliderRenderer::color() const noexcept
 	{
 		return _color;
 	}
 
-	void TriggerZoneRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
+	void ColliderRenderer::buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context)
 	{
 		if (owner() == nullptr || !canContribute() || !context.isLayerMaskCompatible(effectiveLayerMask()))
 		{
@@ -39,7 +39,7 @@ namespace spk
 		std::vector<LineRenderer3D::Geometry> lines;
 		for (const auto *collider : owner()->getComponents<Collider>())
 		{
-			if (!collider->hasGeometry() || !collider->isEffectivelyActive() || (collider->groupMask() & TriggerComponent3D::TriggerMask).none())
+			if (!collider->hasGeometry() || !collider->isEffectivelyActive())
 			{
 				continue;
 			}

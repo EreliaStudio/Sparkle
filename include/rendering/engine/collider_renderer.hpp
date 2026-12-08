@@ -4,14 +4,14 @@
 
 namespace spk
 {
-	// Debug view of actual Trigger-group mesh edges, not their bounding boxes.
-	class TriggerZoneRenderer final : public LineRenderer3D
+	// Debug view of actual collider mesh edges, not their bounding boxes.
+	class ColliderRenderer final : public LineRenderer3D
 	{
 	private:
 		RGB _color{0.1f, 0.8f, 1};
 
 	public:
-		explicit TriggerZoneRenderer(const std::string &name = "Trigger zone renderer");
+		explicit ColliderRenderer(const std::string &name = "Collider renderer");
 		void setColor(RGB color);
 		[[nodiscard]] const RGB &color() const noexcept;
 		void buildViewRenderSnapshot(RenderSnapshot::Builder &builder, const EngineView::CaptureContext &context) override;

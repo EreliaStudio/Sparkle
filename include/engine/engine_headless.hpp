@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "collision/collider.hpp"
-#include "engine/collision_system3d.hpp"
 #include "engine/constants.hpp"
 #include "engine/entity.hpp"
 #include "engine/spatial_query_services.hpp"
@@ -37,13 +36,11 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
-		friend class CollisionSystem3D;
 		friend class RaycastService;
 		friend class ShapeCastService;
 		friend Services services(const EngineHeadless *engine);
 
 		Geometry::BVH _collisionBVH;
-		mutable CollisionSystem3D::FrameCache _collisionFrame;
 		ColliderQueryService _colliderQueryService;
 		IntersectionService _intersectionService;
 		RaycastService _raycastService;
