@@ -1,5 +1,7 @@
 #include "engine/physics_component3d.hpp"
 
+#include "engine/transform3d.hpp"
+
 #include <cmath>
 #include <stdexcept>
 
@@ -26,6 +28,7 @@ namespace spk
 		Component3D(name)
 	{
 		_contextContract = subscribeToContextEdition([this](EngineHeadless *const &, EngineHeadless *const &) {
+			_clearGrounding();
 			_refreshRegistration();
 		});
 	}
@@ -45,7 +48,15 @@ namespace spk
 				throw std::logic_error("An entity can only own one PhysicsComponent3D");
 			}
 		}
+		_groundTransformEdition.resign();
+		_clearGrounding();
 		Component3D::attach(entity);
+		if (owner() != nullptr)
+		{
+			_groundTransformEdition = owner()->transform().subscribeToEdition([this](const Transform3D &) {
+				_groundDirty = true;
+			});
+		}
 		_refreshRegistration();
 	}
 
@@ -69,7 +80,7 @@ namespace spk
 
 	void PhysicsComponent3D::_refreshRegistration()
 	{
-		auto *desired = hasMotion() && owner() != nullptr ? context() : nullptr;
+		auto *desired = (hasMotion() || _traversalEnabled() || _grounded._support != nullptr) && owner() != nullptr ? context() : nullptr;
 		if (_registered != desired)
 		{
 			_unregister();
@@ -85,6 +96,7 @@ namespace spk
 	{
 		validateVelocity(value);
 		_velocity = value;
+		_groundDirty = true;
 		_refreshRegistration();
 	}
 
@@ -92,7 +104,82 @@ namespace spk
 	{
 		validateVelocity(value);
 		_angularVelocity = value;
+		_groundDirty = true;
 		_refreshRegistration();
+	}
+
+	void PhysicsComponent3D::addVelocity(const Vector3 &value)
+	{
+		setVelocity(_velocity + value);
+	}
+
+	void PhysicsComponent3D::addAngularVelocity(const Vector3 &value)
+	{
+		setAngularVelocity(_angularVelocity + value);
+	}
+
+	void PhysicsComponent3D::setGravityEnabled(bool enabled)
+	{
+		_gravityEnabled = enabled;
+		_groundDirty = true;
+		_refreshRegistration();
+	}
+
+	bool PhysicsComponent3D::isGravityEnabled() const noexcept
+	{
+		return _gravityEnabled;
+	}
+
+	void PhysicsComponent3D::setMaxSlopeAngle(float degrees)
+	{
+		if (!std::isfinite(degrees) || degrees < 0 || degrees >= 90)
+		{
+			throw std::invalid_argument("Maximum slope angle must be in [0, 90) degrees");
+		}
+		_maxSlopeAngle = degrees;
+		_groundDirty = true;
+	}
+
+	float PhysicsComponent3D::maxSlopeAngle() const noexcept
+	{
+		return _maxSlopeAngle;
+	}
+
+	void PhysicsComponent3D::setStepHeight(float height)
+	{
+		if (!std::isfinite(height) || height < 0)
+		{
+			throw std::invalid_argument("Step height must be finite and nonnegative");
+		}
+		_stepHeight = height;
+		_groundDirty = true;
+		_refreshRegistration();
+	}
+
+	float PhysicsComponent3D::stepHeight() const noexcept
+	{
+		return _stepHeight;
+	}
+
+	bool PhysicsComponent3D::_traversalEnabled() const noexcept
+	{
+		return _gravityEnabled || _stepHeight > 0;
+	}
+
+	void PhysicsComponent3D::_clearGrounding()
+	{
+		const bool hadSupport = _grounded._support != nullptr;
+		const auto *previous = _grounded.support();
+		_grounded._support = nullptr;
+		_grounded._supportLifetime.reset();
+		_grounded._normal = {};
+		_supportEdition.resign();
+		_groundShapeEditions.clear();
+		_groundDirty = true;
+		if (hadSupport)
+		{
+			_grounded._onUngrounded.triggerAll(previous);
+		}
 	}
 
 	const Vector3 &PhysicsComponent3D::velocity() const noexcept

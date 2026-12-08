@@ -59,6 +59,7 @@ namespace spk
 		};
 
 		Statistics _statistics;
+		Vector3 _gravityForce{0, -9.81f, 0};
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
 		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
@@ -76,6 +77,8 @@ namespace spk
 		void _advanceMotion(double dt);
 		void _advanceWithTriggerEvents(double dt);
 		void _solvePenetrations();
+		void _updateGrounding(bool beforeMotion, double dt);
+		void _probeGround(PhysicsComponent3D &body);
 		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
 		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
@@ -85,6 +88,8 @@ namespace spk
 
 	public:
 		PhysicsSystem3D();
+		void setGravityForce(const Vector3 &gravity);
+		[[nodiscard]] const Vector3 &gravityForce() const noexcept;
 		void attach(EngineHeadless *engine) override;
 		[[nodiscard]] const Statistics &statistics() const noexcept;
 	};

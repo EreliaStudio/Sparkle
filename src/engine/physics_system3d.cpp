@@ -18,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <stdexcept>
 #include <typeinfo>
 #include <unordered_set>
@@ -518,6 +519,207 @@ namespace spk
 		}
 	}
 
+	void PhysicsSystem3D::setGravityForce(const Vector3 &gravity)
+	{
+		if (!std::isfinite(gravity.x) || !std::isfinite(gravity.y) || !std::isfinite(gravity.z))
+		{
+			throw std::invalid_argument("Gravity acceleration must be finite");
+		}
+		_gravityForce = gravity;
+	}
+
+	const Vector3 &PhysicsSystem3D::gravityForce() const noexcept
+	{
+		return _gravityForce;
+	}
+
+	void PhysicsSystem3D::_probeGround(PhysicsComponent3D &body)
+	{
+		std::vector<Collider::ContactShape> shapes;
+		std::vector<const Collider *> sources;
+		const auto collect = [&](const auto &self, Entity &entity) -> void {
+			for (const auto *collider : entity.getComponents<Collider>())
+			{
+				if (collider->isEffectivelyActive() && collider->hasGeometry() && _includes(*collider))
+				{
+					collider->_collectContactShapes(shapes);
+					sources.push_back(collider);
+				}
+			}
+			for (auto *child : entity.children())
+			{
+				if (child != nullptr && child->getComponent<Transform3D>() != nullptr)
+				{
+					const auto *physics = child->getComponent<PhysicsComponent3D>();
+					if (physics == nullptr || !physics->isEffectivelyActive())
+					{
+						self(self, *child);
+					}
+				}
+			}
+		};
+		collect(collect, *body.owner());
+		const double minimumY = std::cos(body.maxSlopeAngle() * std::numbers::pi_v<double> / 180.0);
+		const Point down{0, -Collision::Constants::ContactTolerance, 0};
+		const Collider *support = nullptr;
+		Point normal{};
+		double best = 1.0;
+		bool unresolved = false;
+		std::vector<Collider::ContactShape> targets;
+		const auto *previous = body._grounded.support();
+		const auto query = services(engine())->colliders;
+		for (const auto &source : shapes)
+		{
+			if (!source.shape || source.participant.collider == nullptr)
+			{
+				continue;
+			}
+			const auto *collider = source.participant.collider;
+			auto filter = collider->contactFilter();
+			filter.groups = PhysicsComponent3D::PhysicsMask;
+			const auto swept = ShapeCasting::sweptBounds(source.bounds, down);
+			query->query(swept, filter, [&](const Collider &candidate) {
+				if (!_includes(candidate) || _physicalBody(const_cast<Collider &>(candidate)) == &body ||
+					!collider->_acceptsContact(candidate) || !candidate._acceptsContact(*collider))
+				{
+					return true;
+				}
+				targets.clear();
+				candidate._collectContactShapes(targets);
+				for (const auto &target : targets)
+				{
+					if (!swept.overlaps(target.bounds))
+					{
+						continue;
+					}
+					if (!target.shape)
+					{
+						unresolved = true;
+						continue;
+					}
+					++_statistics.casts;
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down);
+					if (hit.status == ShapeCasting::Status::Unsupported || hit.status == ShapeCasting::Status::NonConvergent)
+					{
+						unresolved = true;
+					}
+					if ((hit.status != ShapeCasting::Status::Impact && hit.status != ShapeCasting::Status::InitialContact) ||
+						!hit.normal || hit.normal->y < minimumY - Physics::Constants::MotionContactTolerance)
+					{
+						continue;
+					}
+					const bool prefer = support == nullptr || &candidate == previous ||
+						(support != previous && (hit.time < best || (hit.time == best && candidate._contactId < support->_contactId)));
+					if (prefer)
+					{
+						support = &candidate;
+						normal = *hit.normal;
+						best = hit.time;
+					}
+				}
+				return true;
+			});
+		}
+		if (unresolved)
+		{
+			support = nullptr;
+		}
+		const std::weak_ptr<int> lifetime = body._lifetime;
+		if (body._grounded._support != support || (body._grounded._support != nullptr && previous == nullptr))
+		{
+			body._clearGrounding();
+			if (lifetime.expired() || body.context() != engine() || body.owner() == nullptr)
+			{
+				return;
+			}
+			if (support != nullptr)
+			{
+				// Check the registry again after arbitrary OnUngrounded callbacks.
+				const auto watched = _watchIds.find(support);
+				if (watched != _watchIds.end())
+				{
+					body._grounded._support = support;
+					body._grounded._supportLifetime = support->_contactLifetime;
+					body._grounded._normal = Vector3(normal);
+					body._supportEdition = const_cast<Collider *>(support)->subscribeToEdition([&body](const Collider &) {
+						body._groundDirty = true;
+					});
+					body._grounded._onGrounded.triggerAll(support);
+				}
+			}
+		}
+		else if (support != nullptr)
+		{
+			body._grounded._normal = Vector3(normal);
+		}
+		if (lifetime.expired() || body.context() != engine())
+		{
+			return;
+		}
+		body._groundShapeEditions.clear();
+		if (body.isGrounded())
+		{
+			for (const auto *source : sources)
+			{
+				if (_watchIds.contains(source))
+				{
+					body._groundShapeEditions.push_back(const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
+						body._groundDirty = true;
+					}));
+				}
+			}
+		}
+		body._groundDirty = false;
+		body._refreshRegistration();
+	}
+
+	void PhysicsSystem3D::_updateGrounding(bool beforeMotion, double dt)
+	{
+		const auto &active = PhysicsComponent3D::_active();
+		const auto found = active.find(engine());
+		if (found == active.end())
+		{
+			return;
+		}
+		std::vector<std::pair<PhysicsComponent3D *, std::weak_ptr<int>>> bodies;
+		for (auto *body : found->second)
+		{
+			if (body->isEffectivelyActive() && body->owner() != nullptr && (body->_traversalEnabled() || body->_grounded._support != nullptr))
+			{
+				bodies.emplace_back(body, body->_lifetime);
+			}
+		}
+		for (const auto &[body, lifetime] : bodies)
+		{
+			if (lifetime.expired() || body->context() != engine() || !body->isEffectivelyActive() || body->owner() == nullptr)
+			{
+				continue;
+			}
+			const auto *support = body->_grounded.support();
+			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support);
+			if (body->_groundDirty || invalid || (!beforeMotion && body->_groundProbeAfterMotion))
+			{
+				_probeGround(*body);
+			}
+			if (lifetime.expired() || body->context() != engine() || !body->isEffectivelyActive())
+			{
+				continue;
+			}
+			if (beforeMotion)
+			{
+				if (body->isGravityEnabled() && !body->isGrounded())
+				{
+					body->addVelocity(Vector3(scaled(Point(_gravityForce), dt)));
+				}
+				body->_groundProbeAfterMotion = body->hasMotion();
+			}
+			else
+			{
+				body->_groundProbeAfterMotion = false;
+			}
+		}
+	}
+
 	const PhysicsSystem3D::Statistics &PhysicsSystem3D::statistics() const noexcept
 	{
 		return _statistics;
@@ -535,6 +737,7 @@ namespace spk
 		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
 		_statistics.penetrationNs = elapsedNs(penetrationStart);
+		_updateGrounding(true, dt);
 		_advanceWithTriggerEvents(dt);
 		if (_statistics.activeBodies != 0)
 		{
@@ -542,6 +745,7 @@ namespace spk
 			_solvePenetrations();
 			_statistics.penetrationNs += elapsedNs(residualStart);
 		}
+		_updateGrounding(false, dt);
 	}
 
 	void PhysicsSystem3D::_advanceWithTriggerEvents(double dt)

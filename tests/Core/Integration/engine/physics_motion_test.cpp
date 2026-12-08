@@ -49,6 +49,77 @@ namespace
 		return high;
 	}
 
+	TEST(PhysicsMotionIntegrationTest, GravityIsOptInAndAcceleratesStationaryBody)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		system.setGravityForce({0, -10, 0});
+		Entity3D falling("falling"), floating("floating");
+		auto &physics = falling.addComponent<PhysicsComponent3D>();
+		auto &other = floating.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		engine.addEntity(&falling);
+		engine.addEntity(&floating);
+		step(engine);
+		EXPECT_EQ(physics.velocity(), Vector3(0, -10, 0));
+		EXPECT_EQ(falling.transform().position(), Vector3(0, -10, 0));
+		EXPECT_EQ(other.velocity(), Vector3{});
+		EXPECT_EQ(floating.transform().position(), Vector3{});
+		step(engine);
+		EXPECT_EQ(physics.velocity(), Vector3(0, -20, 0));
+		EXPECT_EQ(falling.transform().position(), Vector3(0, -30, 0));
+	}
+
+	TEST(PhysicsMotionIntegrationTest, GravityLandingAndSupportRemoval)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		system.setGravityForce({0, -10, 0});
+		Entity3D falling("falling"), ground("ground");
+		sparkle_test::collision::addPhysicalMesh(falling, sparkle_test::collision::Box{});
+		auto &support = sparkle_test::collision::addPhysicalMesh(ground, sparkle_test::collision::Box{{}, {10, 1, 10}});
+		falling.transform().place({0, 2, 0});
+		auto &physics = falling.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		engine.addEntity(&falling);
+		engine.addEntity(&ground);
+		int entered = 0, exited = 0;
+		auto entry = physics.grounded().OnGrounded().subscribe([&](const Collider *collider) {
+			EXPECT_EQ(collider, &support);
+			++entered;
+		});
+		auto exit = physics.grounded().OnUngrounded().subscribe([&](const Collider *) {
+			++exited;
+		});
+		step(engine);
+		EXPECT_TRUE(physics.isGrounded());
+		EXPECT_EQ(physics.grounded().support(), &support);
+		EXPECT_NEAR(falling.transform().position().y, 1, 1e-4);
+		EXPECT_NEAR(physics.velocity().y, 0, 1e-5);
+		step(engine);
+		EXPECT_EQ(entered, 1);
+		ground.transform().place({100, 0, 0});
+		step(engine);
+		EXPECT_FALSE(physics.isGrounded());
+		EXPECT_EQ(exited, 1);
+		EXPECT_LT(falling.transform().position().y, 1);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, VelocityAdditionAndTraversalConfiguration)
+	{
+		PhysicsComponent3D physics;
+		EXPECT_FALSE(physics.isGravityEnabled());
+		EXPECT_EQ(physics.stepHeight(), 0);
+		EXPECT_EQ(physics.maxSlopeAngle(), 50);
+		physics.setVelocity({1, 2, 3});
+		physics.addVelocity({1, 0, -1});
+		EXPECT_EQ(physics.velocity(), Vector3(2, 2, 2));
+		physics.addAngularVelocity({0, 1, 0});
+		EXPECT_EQ(physics.angularVelocity(), Vector3(0, 1, 0));
+		EXPECT_THROW(physics.setStepHeight(-1), std::invalid_argument);
+		EXPECT_THROW(physics.setMaxSlopeAngle(90), std::invalid_argument);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, FreeTranslationAndRotation)
 	{
 		EngineHeadless engine;
