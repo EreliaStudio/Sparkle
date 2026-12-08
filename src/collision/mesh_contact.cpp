@@ -387,62 +387,25 @@ namespace spk::MeshContact
 				raycast(tree, tree._data->nodes[node].first, matrix, ray, maximumDistance, best);
 				return;
 			}
+			const D origin(ray.origin());
+			const D direction = ray.direction();
 			visitLeaf(tree, node, matrix, [&](const Triangle &triangle) {
 				const D normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
-				const double magnitude = normal.length();
-				if (magnitude == 0)
+				const double denominator = normal.dot(direction);
+				// The transformed winding defines the front face. Back faces,
+				// parallel rays and degenerate triangles cannot be picked.
+				if (denominator >= 0)
 				{
 					return false;
 				}
-				const D origin(ray.origin());
-				const D direction = ray.direction();
-				const double denominator = normal.dot(direction);
-				const double offset = normal.dot(triangle[0] - origin);
-				double distance = 0;
-				if (denominator != 0)
+				const double distance = normal.dot(triangle[0] - origin) / denominator;
+				if (distance < 0 || distance > maximumDistance || (best && distance >= best->distance))
 				{
-					distance = offset / denominator;
-					if (!inside(origin + times(direction, distance), triangle, normal))
-					{
-						return false;
-					}
+					return false;
 				}
-				else
+				if (inside(origin + times(direction, distance), triangle, normal))
 				{
-					if (offset != 0)
-					{
-						return false;
-					}
-					double exit = best ? best->distance : maximumDistance;
-					for (std::size_t i = 0; i < 3; ++i)
-					{
-						const D edge = triangle[(i + 1) % 3] - triangle[i];
-						const double a = edge.cross(origin - triangle[i]).dot(normal);
-						const double b = edge.cross(direction).dot(normal);
-						if (b == 0)
-						{
-							if (a < 0)
-							{
-								return false;
-							}
-						}
-						else if (b > 0)
-						{
-							distance = (std::max)(distance, -a / b);
-						}
-						else
-						{
-							exit = (std::min)(exit, -a / b);
-						}
-					}
-					if (distance > exit)
-					{
-						return false;
-					}
-				}
-				if (distance >= 0 && distance <= maximumDistance && (!best || distance < best->distance))
-				{
-					best = RayHit{distance, Vector3(times(normal, (denominator > 0 ? -1.0 : 1.0) / magnitude))};
+					best = RayHit{distance, Vector3(times(normal, 1.0 / normal.length()))};
 				}
 				return false;
 			});

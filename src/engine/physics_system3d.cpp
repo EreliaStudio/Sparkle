@@ -139,6 +139,7 @@ namespace spk
 		_addition.resign();
 		_removal.resign();
 		_surfaceContacts.clear();
+		_groupWatches.clear();
 		_watchIds.clear();
 		_watches.clear();
 		System::attach(next);
@@ -162,7 +163,25 @@ namespace spk
 	void PhysicsSystem3D::_watch(Component3D *component)
 	{
 		auto *collider = dynamic_cast<Collider *>(component);
-		if (collider == nullptr || _watchIds.contains(component))
+		if (collider == nullptr || _groupWatches.contains(component))
+		{
+			return;
+		}
+		_groupWatches.emplace(component, collider->_onGroupEditionContractProvider.subscribe([this, collider](const Collider &) {
+			_syncWatch(*collider);
+		}));
+		_syncWatch(*collider);
+	}
+
+	void PhysicsSystem3D::_syncWatch(Collider &value)
+	{
+		auto *collider = &value;
+		if (!_includes(value))
+		{
+			_unwatchContacts(collider);
+			return;
+		}
+		if (_watchIds.contains(collider))
 		{
 			return;
 		}
@@ -174,7 +193,7 @@ namespace spk
 			_track(hit, Collision::Status::Exit);
 		});
 		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});
-		_watchIds.emplace(component, id);
+		_watchIds.emplace(collider, id);
 		// Contacts may predate the system or the addition subscription.
 		for (const auto &[key, contact] : collider->_contacts)
 		{
@@ -186,6 +205,12 @@ namespace spk
 	}
 
 	void PhysicsSystem3D::_unwatch(const Component3D *component)
+	{
+		_groupWatches.erase(component);
+		_unwatchContacts(component);
+	}
+
+	void PhysicsSystem3D::_unwatchContacts(const Component3D *component)
 	{
 		// Registry removal can occur in the Component3D base destructor.
 		// Never downcast or dereference the removed object here.
@@ -211,9 +236,15 @@ namespace spk
 		{
 			_surfaceContacts.erase(key);
 		}
-		else if (_watches.contains(first.colliderId) && _watches.contains(second.colliderId))
+		else
 		{
-			_surfaceContacts.insert(key);
+			const auto a = _watches.find(first.colliderId);
+			const auto b = _watches.find(second.colliderId);
+			if (a != _watches.end() && b != _watches.end() && !a->second.lifetime.expired() && !b->second.lifetime.expired() &&
+				_includes(*a->second.collider) && _includes(*b->second.collider))
+			{
+				_surfaceContacts.insert(key);
+			}
 		}
 	}
 
@@ -452,6 +483,7 @@ namespace spk
 	void PhysicsSystem3D::_updateState(UpdateContext &context)
 	{
 		_statistics = {};
+		_statistics.watchedColliders = _watches.size();
 		const double dt = std::chrono::duration<double>(context.deltaTime).count();
 		if (engine() == nullptr || dt <= 0)
 		{

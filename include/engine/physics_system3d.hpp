@@ -10,6 +10,7 @@
 
 #include "collision/channel.hpp"
 #include "container/named_mask.hpp"
+#include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/system.hpp"
 
@@ -24,6 +25,7 @@ namespace spk
 		struct Statistics
 		{
 			std::size_t activeBodies = 0;
+			std::size_t watchedColliders = 0;
 			std::size_t casts = 0;
 			std::size_t iterations = 0;
 			std::size_t initialPenetrationPairs = 0;
@@ -59,6 +61,7 @@ namespace spk
 		Statistics _statistics;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
+		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
 		std::set<PenetrationKey> _surfaceContacts;
 		ColliderRegistry::OnEditionContract _addition;
@@ -66,6 +69,8 @@ namespace spk
 
 		void _watch(Component3D *component);
 		void _unwatch(const Component3D *component);
+		void _syncWatch(Collider &collider);
+		void _unwatchContacts(const Component3D *component);
 		void _track(const CollisionHit &hit, Collision::Status status);
 		void _advanceMotion(double dt);
 		void _solvePenetrations();

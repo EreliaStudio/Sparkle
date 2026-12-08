@@ -482,5 +482,34 @@ namespace
 		EXPECT_EQ(physics.velocity(), Vector3{});
 		EXPECT_EQ(ignored.transform().position(), Vector3(-1, 0, 0));
 		EXPECT_EQ(obstacle.transform().position(), Vector3(3, 0, 0));
+		EXPECT_EQ(system.statistics().watchedColliders, 2u);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, GroupEditReseedsExistingContactsAndUnsubscribes)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D moving("moving"), obstacle("obstacle");
+		auto &a = sparkle_test::collision::addPhysicalMesh(moving, sparkle_test::collision::Box{});
+		auto &b = sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Box{});
+		moving.addComponent<PhysicsComponent3D>();
+		moving.transform().place({-0.75f, 0, 0});
+		engine.addEntity(&moving);
+		engine.addEntity(&obstacle);
+		ASSERT_EQ(a.contactCount(), 1u);
+		step(engine);
+		EXPECT_EQ(system.statistics().watchedColliders, 1u);
+		EXPECT_EQ(system.statistics().penetrationIterations, 0u);
+		EXPECT_EQ(moving.transform().position(), Vector3(-0.75f, 0, 0));
+		b.setGroupMask(PhysicsComponent3D::PhysicsMask);
+		step(engine);
+		EXPECT_EQ(system.statistics().watchedColliders, 2u);
+		EXPECT_NEAR(moving.transform().position().x, -1, 1e-5);
+		b.setGroupMask({});
+		moving.transform().place({-0.75f, 0, 0});
+		step(engine);
+		EXPECT_EQ(system.statistics().watchedColliders, 1u);
+		EXPECT_EQ(system.statistics().penetrationIterations, 0u);
+		EXPECT_EQ(moving.transform().position(), Vector3(-0.75f, 0, 0));
 	}
 }

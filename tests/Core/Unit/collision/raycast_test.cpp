@@ -120,7 +120,7 @@ TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 }
 
-TEST(RaycastTest, InsideFacetedSphereReturnsForwardSurface)
+TEST(RaycastTest, InsideFacetedSphereRejectsBackFaces)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D object("sphere");
@@ -128,10 +128,7 @@ TEST(RaycastTest, InsideFacetedSphereReturnsForwardSurface)
 	collider.bind(spk::Geometry::Primitives::sphere({}, 2, 4, 1));
 	engine.addEntity(&object);
 	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {1, 1, 1}, 3));
-	ASSERT_TRUE(hit.has_value());
-	// An octahedron face is x + y + z = 2, not the analytic sphere.
-	EXPECT_NEAR(hit->distance, 2 / std::sqrt(3.0), 1e-6);
-	const auto normal = spk::Vector3{-1, -1, -1}.normalized();
-	EXPECT_NEAR((hit->normal - normal).length(), 0, 1e-6);
+	EXPECT_FALSE(hit);
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 1, 1}, 3)));
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 1, 1}, 1)));
 }

@@ -10,7 +10,7 @@
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "../../../../src/collision/mesh_contact.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
@@ -348,7 +348,7 @@ namespace
 			Geometry::MeshBVH::Builder acceleration;
 			acceleration.setMesh(targetMesh);
 			acceleration.setTrianglePerLeaf(trianglesPerLeaf);
-			obstacle.bind(std::move(acceleration).build());
+			obstacle.bind(MeshContact::prepare(std::move(acceleration).build()));
 			engine.addEntity(&source);
 			engine.addEntity(&target);
 			const auto service = services(&engine)->shapeCast;

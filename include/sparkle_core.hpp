@@ -86,7 +86,6 @@
 #include "geometry/constants.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_3d.hpp"
-#include "geometry/mesh_bvh.hpp"
 #include "geometry/mesh_intersection.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "geometry/ray.hpp"

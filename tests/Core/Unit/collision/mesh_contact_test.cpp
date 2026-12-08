@@ -10,7 +10,6 @@
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "geometry/mesh_bvh.hpp"
 
 namespace
 {
@@ -243,17 +242,14 @@ TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
 	EXPECT_EQ(sphere.collisionContactCount(), 0u);
 }
 
-TEST(MeshContactTest, ExplicitAccelerationRemainsAvailableForExpertCallers)
+TEST(MeshContactTest, ColliderBuildsAccelerationFromMesh)
 {
-	spk::Geometry::MeshBVH::Builder builder;
-	builder.setMesh(triangles(64));
-	builder.setTrianglePerLeaf(4);
-	const auto index = std::move(builder).build();
+	const auto geometry = triangles(64);
 	spk::EngineHeadless engine;
 	spk::Entity3D left("mesh"), right("sphere");
 	auto &mesh = left.addComponent<spk::MeshCollider>();
 	auto &sphere = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
-	mesh.bind(index);
+	mesh.bind(geometry);
 	right.transform().place({0.25f, 0.25f, 2});
 	engine.addEntity(&left);
 	engine.addEntity(&right);

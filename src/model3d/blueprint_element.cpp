@@ -93,11 +93,6 @@ namespace spk::Model3D
 		_collisionGeometries.push_back(MeshContact::prepare(std::move(geometry)));
 	}
 
-	void Blueprint::Element::addCollisionGeometry(Geometry::MeshBVH mesh)
-	{
-		addCollisionGeometry(MeshContact::prepare(std::move(mesh)));
-	}
-
 	const std::vector<Geometry::Mesh> &Blueprint::Element::collisionGeometries() const noexcept
 	{
 		return _collisionGeometries;

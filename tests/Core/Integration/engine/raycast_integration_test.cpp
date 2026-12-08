@@ -116,7 +116,7 @@ TEST(RaycastIntegrationTest, SeededSphereSceneMatchesIndependentExhaustiveRefere
 				const auto ab = b - a;
 				const auto ac = c - a;
 				const double determinant = ab.x * ac.y - ab.y * ac.x;
-				if (std::abs(determinant) < 1e-15)
+				if (determinant <= 1e-15)
 				{
 					continue;
 				}

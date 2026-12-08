@@ -152,6 +152,7 @@ namespace spk
 
 		mutable std::optional<Geometry::AxisAlignedBox> _boundingBox;
 		OnEditionContractProvider _onEditionContractProvider;
+		OnEditionContractProvider _onGroupEditionContractProvider;
 		Transform3D::OnEditionContract _transformEditionContract;
 		Entity::OnCategoryEditionContract _categoryEditionContract;
 		LifeCycle::DestructionContract _ownerDestructionContract;

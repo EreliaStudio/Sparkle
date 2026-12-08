@@ -348,3 +348,14 @@ correction between two movable bodies and applies the full correction against
 a fixed collider. Surface queries and contact notifications retain their binary
 surface semantics. This correction policy does not infer a solid volume or a
 general minimum translation.
+
+## Front-face picking and physics subscriptions
+
+Raycasts use world-space triangle winding: only a negative normal/direction dot
+product is accepted. Parallel, coplanar and back-face rays are misses. A
+reflected transform reverses winding. Surface intersection and shape-cast
+semantics are unchanged. Physics subscribes to contact events only for group
+members; group editions update subscriptions and seed existing contacts.
+Collider and Blueprint APIs accept Geometry::Mesh; MeshBVH is not exposed by
+those interfaces or the umbrella header. Explicit internal acceleration tests
+retain access to the implementation.

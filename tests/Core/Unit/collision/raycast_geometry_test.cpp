@@ -38,7 +38,7 @@ namespace
 			const auto e2 = world(indices[i + 2]) - a;
 			const auto p = direction.cross(e2);
 			const double determinant = e1.dot(p);
-			if (std::abs(determinant) < Tolerance)
+			if (determinant <= Tolerance)
 			{
 				continue;
 			}
@@ -61,7 +61,7 @@ namespace
 				auto n = e1.cross(e2);
 				const double length = n.length();
 				n = n / Point{length, length, length};
-				normals.push_back(n.dot(direction) > 0 ? -n : n);
+				normals.push_back(n);
 			}
 		}
 		ASSERT_FALSE(normals.empty());
@@ -100,7 +100,7 @@ TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
 	spk::Entity3D body("ellipsoid");
 	auto &sphere = sparkle_test::collision::addMesh(body, sparkle_test::collision::Sphere{});
 	sphere.bind(sparkle_test::collision::Sphere{{}, 1});
-	body.transform().rescale({-2, 1, 0.5f});
+	body.transform().rescale({2, 1, 0.5f});
 	engine.addEntity(&body);
 	const spk::Geometry::Ray centralRay({-5, 0, 0}, {1, 0, 0}, 10);
 	const auto hit = spk::services(&engine)->raycast->cast(centralRay);
@@ -134,14 +134,12 @@ TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 	const auto inside = spk::services(&engine)->raycast->cast(insideRay);
 	ASSERT_TRUE(side);
 	ASSERT_TRUE(cap);
-	ASSERT_TRUE(inside);
+	EXPECT_FALSE(inside);
 	EXPECT_NEAR(side->distance, 3, 1e-6);
 	EXPECT_NEAR(cap->distance, 2, 1e-6);
-	EXPECT_NEAR(inside->distance, 3, 1e-6);
 	const auto matrix = body.transform().modelMatrix();
 	checkFacetedRay(capsule, matrix, sideRay, side->distance, side->normal);
 	checkFacetedRay(capsule, matrix, capRay, cap->distance, cap->normal);
-	checkFacetedRay(capsule, matrix, insideRay, inside->distance, inside->normal);
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({-4, 2.9f, 0.9f}, {1, 0, 0}, 10)));
 }
 
@@ -156,13 +154,12 @@ TEST(RaycastGeometryTest, RotatedBoxAndInteriorExit)
 	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-5, 0, 0}, {1, 0, 0}, 10));
 	const auto inside = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {0, 1, 0}, 10));
 	ASSERT_TRUE(hit);
-	ASSERT_TRUE(inside);
+	EXPECT_FALSE(inside);
 	EXPECT_NEAR(hit->distance, 4, 1e-5);
 	EXPECT_NEAR(hit->normal.x, -1, 1e-5);
-	EXPECT_NEAR(inside->distance, 2, 1e-5);
 }
 
-TEST(RaycastGeometryTest, MeshTwoSidedCoplanarAndDegenerate)
+TEST(RaycastGeometryTest, MeshFrontFaceOnlyRejectsCoplanarAndDegenerate)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D body("mesh");
@@ -178,17 +175,41 @@ TEST(RaycastGeometryTest, MeshTwoSidedCoplanarAndDegenerate)
 	builder.addTriangle(d, e, f);
 	collider.bind(std::move(builder).build());
 	engine.addEntity(&body);
-	for (const float sign : {-1.0f, 1.0f})
-	{
-		const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({0.25f, 0.25f, sign}, {0, 0, -sign}, 2));
-		ASSERT_TRUE(hit);
-		EXPECT_DOUBLE_EQ(hit->distance, 1);
-		EXPECT_EQ(hit->normal, spk::Vector3(0, 0, sign));
-	}
-	const auto coplanar = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({-1, 0.25f, 0}, {1, 0, 0}, 5));
-	ASSERT_TRUE(coplanar);
-	EXPECT_DOUBLE_EQ(coplanar->distance, 1);
+	const auto raycast = spk::services(&engine)->raycast;
+	const spk::Geometry::Ray front({0.25f, 0.25f, 1}, {0, 0, -1}, 2);
+	const spk::Geometry::Ray back({0.25f, 0.25f, -1}, {0, 0, 1}, 2);
+	const auto hit = raycast->cast(front);
+	ASSERT_TRUE(hit);
+	EXPECT_DOUBLE_EQ(hit->distance, 1);
+	EXPECT_EQ(hit->normal, spk::Vector3(0, 0, 1));
+	EXPECT_TRUE(raycast->any(front));
+	EXPECT_EQ(raycast->all(front).size(), 1u);
+	EXPECT_FALSE(raycast->cast(back));
+	EXPECT_FALSE(raycast->any(back));
+	EXPECT_TRUE(raycast->all(back).empty());
+	EXPECT_FALSE(raycast->any(spk::Geometry::Ray({-1, 0.25f, 0}, {1, 0, 0}, 5)));
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({5, 0, 1}, {0, 0, -1}, 2)));
+}
+
+TEST(RaycastGeometryTest, ReflectedTransformReversesWorldWinding)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D body("reflected triangle");
+	auto &collider = body.addComponent<spk::MeshCollider>();
+	spk::Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, 0, 0});
+	const auto b = builder.addVertex({2, 0, 0});
+	const auto c = builder.addVertex({0, 2, 0});
+	builder.addTriangle(a, b, c);
+	collider.bind(std::move(builder).build());
+	body.transform().rescale({-1, 1, 1});
+	engine.addEntity(&body);
+	const auto raycast = spk::services(&engine)->raycast;
+	EXPECT_FALSE(raycast->any(spk::Geometry::Ray({-0.25f, 0.25f, 1}, {0, 0, -1}, 2)));
+	const auto hit = raycast->cast(spk::Geometry::Ray({-0.25f, 0.25f, -1}, {0, 0, 1}, 2));
+	ASSERT_TRUE(hit);
+	EXPECT_DOUBLE_EQ(hit->distance, 1);
+	EXPECT_EQ(hit->normal, spk::Vector3(0, 0, -1));
 }
 
 TEST(RaycastGeometryTest, CameraOffCenterAndWorldRotation)

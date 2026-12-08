@@ -106,6 +106,7 @@ namespace spk
 	public:
 		RaycastService(const RaycastService &) = delete;
 		RaycastService &operator=(const RaycastService &) = delete;
+		// Only front-facing triangle surfaces are hit, using world-space winding.
 		[[nodiscard]] std::optional<RaycastHit> cast(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] bool any(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;
 		[[nodiscard]] std::vector<RaycastHit> all(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter = {}, const Entity *excludedOwner = nullptr) const;

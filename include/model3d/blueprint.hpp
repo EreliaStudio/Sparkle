@@ -116,7 +116,6 @@ namespace spk::Model3D
 		void setAnchor(const Vector3 &position, const Quaternion &orientation = {});
 
 		void addCollisionGeometry(Geometry::Mesh geometry);
-		void addCollisionGeometry(Geometry::MeshBVH mesh);
 		[[nodiscard]] const std::vector<Geometry::Mesh> &collisionGeometries() const noexcept;
 
 		AttachmentPoint &addAttachmentPoint(

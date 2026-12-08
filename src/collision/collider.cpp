@@ -109,6 +109,10 @@ namespace spk
 		_refreshContacts();
 		if (!lifetime.expired())
 		{
+			_onGroupEditionContractProvider.triggerAll(*this);
+		}
+		if (!lifetime.expired())
+		{
 			_onEditionContractProvider.triggerAll(*this);
 		}
 	}
