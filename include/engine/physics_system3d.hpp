@@ -11,8 +11,8 @@
 #include "collision/channel.hpp"
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
-#include "engine/component3d.hpp"
 #include "engine/collision_system3d.hpp"
+#include "engine/component3d.hpp"
 
 namespace spk
 {
