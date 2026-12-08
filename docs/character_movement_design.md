@@ -12,3 +12,5 @@ Source increments add opt-in gravity, velocity additions, grounding probes/event
 ## Interactive validation
 
 Build the Windows graphics-test configuration and target `SparkleCharacterMovementShowcase`. Run the executable; ZQSD moves in world axes, Space jumps when grounded, F switches between fixed-orientation first/third-person views. Ramps of 15/30/45/50/60 degrees, physical stairs, high and low obstacles, a low ceiling and a wall are provided. The demo owns its fixed 16 ms accumulator (caps per-frame catch-up at 250 ms), not the library. Erelia can implement the same input policy or a different one; library ticks still consume caller-supplied UpdateContext::deltaTime.
+
+An initial Linux Core Debug run of the expanded campaign passed 1945 of 1946 tests; the 45-degree ramp grounding assertion failed. The follow-up changes opt-in blocking casts to recover an initial-contact normal from a certified actual triangle plane and to continue past tangential contacts. The unchanged numerical ramp assertion must pass before delivery. No claim is made that the fix is validated yet.

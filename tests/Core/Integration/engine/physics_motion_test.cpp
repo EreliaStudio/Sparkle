@@ -303,7 +303,7 @@ namespace
 		engine.addEntity(&body);
 		engine.addEntity(&ramp);
 		step(engine);
-		ASSERT_TRUE(physics.isGrounded());
+		ASSERT_TRUE(physics.isGrounded()) << "position=" << body.transform().position() << " velocity=" << physics.velocity();
 		const auto before = body.transform().position();
 		physics.setVelocity({1, 0, 0});
 		step(engine);

@@ -643,7 +643,7 @@ namespace spk
 						continue;
 					}
 					++_statistics.casts;
-					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down);
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down, true);
 					if (hit.status == ShapeCasting::Status::Unsupported || hit.status == ShapeCasting::Status::NonConvergent)
 					{
 						unresolved = true;
@@ -704,9 +704,10 @@ namespace spk
 		{
 			return;
 		}
-		const bool sameSources = sources.size() == body._groundShapeEditions.size() && std::equal(sources.begin(), sources.end(), body._groundShapeEditions.begin(), [](const Collider *source, const PhysicsComponent3D::GroundSource &watch) {
+		const auto sameSource = [](const Collider *source, const PhysicsComponent3D::GroundSource &watch) {
 			return source == watch.collider && !watch.lifetime.expired();
-		});
+		};
+		const bool sameSources = sources.size() == body._groundShapeEditions.size() && std::equal(sources.begin(), sources.end(), body._groundShapeEditions.begin(), sameSource);
 		if (sameSources && body.isGrounded())
 		{
 			body._refreshRegistration();
@@ -1252,7 +1253,7 @@ namespace spk
 						return;
 					}
 					++_statistics.casts;
-					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement);
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement, true);
 					if (hit.status == ShapeCasting::Status::Miss)
 					{
 						return;
@@ -1403,7 +1404,8 @@ namespace spk
 				{
 					if (motion.rotation == Point{})
 					{
-						result = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, motion.translation);
+						const bool surfacePlanes = states[a].component->_traversalEnabled() || (b != Static && states[b].component->_traversalEnabled());
+						result = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, motion.translation, surfacePlanes);
 					}
 					else
 					{

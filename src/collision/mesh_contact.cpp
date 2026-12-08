@@ -753,7 +753,7 @@ namespace spk::ShapeCasting
 
 		// Continuous SAT: the overlap of all projected time intervals is
 		// the intersection interval for translating nondegenerate triangles.
-		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion, double earlierThan)
+		Result triangleCast(const std::array<Point, 3> &a, const std::array<Point, 3> &b, const Point &motion, double earlierThan, bool surfacePlanes = false)
 		{
 			using ConvexContact::times;
 			const std::array<Point, 3> ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
@@ -804,6 +804,26 @@ namespace spk::ShapeCasting
 			if (!std::isfinite(distance.upper) || distance.upper > ContactTolerance)
 			{
 				return Result{.status = Status::NonConvergent, .time = entry};
+			}
+			// An initially touching oblique plane has no strictly positive SAT
+			// entry time. Recover its normal only from the actual triangle
+			// plane and a certified one-sided source, not from its AABB.
+			if (surfacePlanes && entry == 0 && !normal)
+			{
+				const auto face = times(nb, 1 / nb.length());
+				const auto distances = std::minmax({(a[0] - b[0]).dot(face), (a[1] - b[0]).dot(face), (a[2] - b[0]).dot(face)});
+				if (distances.first >= -ContactTolerance && distances.second > ContactTolerance)
+				{
+					normal = face;
+				}
+				else if (distances.second <= ContactTolerance && distances.first < -ContactTolerance)
+				{
+					normal = -face;
+				}
+				else if (distances.first >= -ContactTolerance && distances.second <= ContactTolerance && na.dot(nb) < 0)
+				{
+					normal = face;
+				}
 			}
 			Result result;
 			result.status = entry == 0 ? Status::InitialContact : Status::Impact;
@@ -860,7 +880,7 @@ namespace spk::ShapeCasting
 			return entry;
 		}
 
-		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &aBounds, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bBounds, const Point &motion, bool blockingOnly)
+		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &aBounds, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bBounds, const Point &motion, bool blockingOnly, bool surfacePlanes = false)
 		{
 			if (a.empty() || b.empty())
 			{
@@ -876,17 +896,25 @@ namespace spk::ShapeCasting
 				{
 					return false;
 				}
-				const auto hit = triangleCast(ta, tb, motion, best.hit() ? best.time : std::numeric_limits<double>::infinity());
+				const double limit = best.hit() ? (surfacePlanes ? std::nextafter(best.time, std::numeric_limits<double>::infinity()) : best.time) : std::numeric_limits<double>::infinity();
+				const auto hit = triangleCast(ta, tb, motion, limit, surfacePlanes);
+				if (blockingOnly && surfacePlanes && hit.status == Status::InitialContact && hit.normal && motion.dot(*hit.normal) >= -Collision::Constants::ShapeCastImpactTolerance)
+				{
+					// A certified support plane is not an obstacle when the
+					// motion stays on or leaves it. Continue to other faces.
+					return false;
+				}
 				if (hit.status == Status::NonConvergent && (!unresolved || hit.time < unresolved->time))
 				{
 					unresolved = hit;
 				}
-				if (hit.hit() && (!best.hit() || hit.time < best.time))
+				const bool preferredNormal = surfacePlanes && hit.time == best.time && hit.normal && (!best.normal || motion.dot(*hit.normal) < motion.dot(*best.normal));
+				if (hit.hit() && (!best.hit() || hit.time < best.time || preferredNormal))
 				{
 					best = hit;
 					maximumTime = best.time;
 				}
-				return best.hit() && best.time <= certifiedEntry;
+				return best.hit() && best.time <= certifiedEntry && (!surfacePlanes || best.time > 0);
 			};
 			using Traversal = MeshContact::Traversal;
 			const auto &firstTree = Traversal::index(first);
@@ -1032,8 +1060,8 @@ namespace spk::MeshContact
 		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, false);
 	}
 
-	ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement)
+	ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement, bool surfacePlanes)
 	{
-		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, true);
+		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, true, surfacePlanes);
 	}
 }
