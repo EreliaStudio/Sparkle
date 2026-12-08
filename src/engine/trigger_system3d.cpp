@@ -375,33 +375,33 @@ namespace spk
 							const auto moving = translation(oldPart, *newPart);
 							for (const auto &oldBoundary : oldZone.shapes)
 							{
-									const auto newBoundary = matchingPart(newZone.shapes, oldBoundary);
-									if (newBoundary == newZone.shapes.end() || !oldBoundary.shape || oldBoundary.shape->empty())
-									{
-										continue;
-									}
-									const auto boundary = translation(oldBoundary, *newBoundary);
-									if (!moving || !boundary)
-									{
-										++_statistics.unresolvedSweeps;
-										continue;
-									}
-									const auto relative = *moving - *boundary;
-									if (relative == Point{} || !ShapeCasting::sweptBounds(oldPart.bounds, relative).overlaps(oldBoundary.bounds))
-									{
-										continue;
-									}
-									++_statistics.sweepCandidates;
-									const auto cast = ShapeCasting::cast(*oldPart.shape, oldPart.transform, *oldBoundary.shape, oldBoundary.transform, relative);
-									if (cast.hit())
-									{
-										hit = true;
-										break;
-									}
-									if (cast.status != ShapeCasting::Status::Miss)
-									{
-										++_statistics.unresolvedSweeps;
-									}
+								const auto newBoundary = matchingPart(newZone.shapes, oldBoundary);
+								if (newBoundary == newZone.shapes.end() || !oldBoundary.shape || oldBoundary.shape->empty())
+								{
+									continue;
+								}
+								const auto boundary = translation(oldBoundary, *newBoundary);
+								if (!moving || !boundary)
+								{
+									++_statistics.unresolvedSweeps;
+									continue;
+								}
+								const auto relative = *moving - *boundary;
+								if (relative == Point{} || !ShapeCasting::sweptBounds(oldPart.bounds, relative).overlaps(oldBoundary.bounds))
+								{
+									continue;
+								}
+								++_statistics.sweepCandidates;
+								const auto cast = ShapeCasting::cast(*oldPart.shape, oldPart.transform, *oldBoundary.shape, oldBoundary.transform, relative);
+								if (cast.hit())
+								{
+									hit = true;
+									break;
+								}
+								if (cast.status != ShapeCasting::Status::Miss)
+								{
+									++_statistics.unresolvedSweeps;
+								}
 							}
 							if (hit)
 							{
