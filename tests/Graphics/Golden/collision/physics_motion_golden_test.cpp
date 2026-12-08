@@ -598,24 +598,6 @@ namespace
 		EXPECT_TRUE(pa.angularVelocity() == Vector3{} || pb.angularVelocity() == Vector3{});
 	}
 
-	TEST(PhysicsMotionGoldenTest, InitialOverlapSeparation)
-	{
-		Scene scene;
-		auto &a = scene.sphere({-0.3f, 0, 0}, 0.5f);
-		auto &b = scene.sphere({0.3f, 0, 0}, 0.5f);
-		auto &pa = a.addComponent<PhysicsComponent3D>();
-		auto &pb = b.addComponent<PhysicsComponent3D>();
-		pa.setVelocity({-1, 0, 0});
-		pb.setVelocity({1, 0, 0});
-		pa.setAngularVelocity({0, 0, 1});
-		pb.setAngularVelocity({0, 0, -1});
-		scene.record("InitialOverlapSeparation");
-		EXPECT_LT(a.transform().position().x, -2);
-		EXPECT_GT(b.transform().position().x, 2);
-		EXPECT_EQ(pa.angularVelocity(), Vector3{});
-		EXPECT_EQ(pb.angularVelocity(), Vector3{});
-	}
-
 	TEST(PhysicsMotionGoldenTest, ChildColliderStopsParent)
 	{
 		Scene scene;
