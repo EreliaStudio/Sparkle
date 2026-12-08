@@ -54,8 +54,8 @@ namespace spk
 		{
 			Collider *collider;
 			std::weak_ptr<int> lifetime;
-			Collision::Channel::Contract entry;
-			Collision::Channel::Contract exit;
+			ContractProvider<const CollisionHit &>::Contract entry;
+			ContractProvider<const CollisionHit &>::Contract exit;
 		};
 
 		Statistics _statistics;

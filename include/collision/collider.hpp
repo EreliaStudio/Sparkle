@@ -37,8 +37,9 @@ namespace spk
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
 
-		using ContactContract = Collision::Channel::Contract;
-		using ContactCallback = Collision::Channel::Callback;
+		using ContactProvider = ContractProvider<const CollisionHit &>;
+		using ContactContract = ContactProvider::Contract;
+		using ContactCallback = ContactProvider::callback_type;
 
 		class ElementContacts
 		{
@@ -93,6 +94,8 @@ namespace spk
 
 		enum class ContactEvent
 		{
+			Entry,
+			Exit,
 			AABBEnter,
 			AABBExit,
 			ContactEnter,
@@ -126,6 +129,8 @@ namespace spk
 		Geometry::BVH::Filter _contactFilter;
 		GroupMask _groups;
 		Collision::Channel _aabbChannel, _contactChannel, _penetrationChannel;
+		ContactProvider _entry, _exit;
+		bool _isTrigger = false;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
 		std::vector<ActivableTrait::ActivationContract> _ancestorActivation;
@@ -190,6 +195,20 @@ namespace spk
 		[[nodiscard]] const Geometry::AxisAlignedBox &boundingBox() const override final;
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
+
+		void setIsTrigger(bool value);
+		[[nodiscard]] bool isTrigger() const noexcept
+		{
+			return _isTrigger;
+		}
+		[[nodiscard]] ContactProvider &OnEntry() noexcept
+		{
+			return _entry;
+		}
+		[[nodiscard]] ContactProvider &OnExit() noexcept
+		{
+			return _exit;
+		}
 
 		// Membership is independent of layer/tag membership and empty by default.
 		void setGroupMask(GroupMask groups);

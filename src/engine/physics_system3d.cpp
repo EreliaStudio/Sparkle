@@ -127,7 +127,7 @@ namespace spk
 
 	bool PhysicsSystem3D::_includes(const Collider &collider) const noexcept
 	{
-		return _matchesFilter(collider, {.groups = PhysicsComponent3D::PhysicsMask});
+		return !collider.isTrigger() && _matchesFilter(collider, {.groups = PhysicsComponent3D::PhysicsMask});
 	}
 
 	void PhysicsSystem3D::attach(EngineHeadless *next)
@@ -186,10 +186,10 @@ namespace spk
 			return;
 		}
 		const auto id = collider->_contactId;
-		auto entry = collider->OnContact().subscribe(Collision::Status::Entry, [this](const CollisionHit &hit) {
+		auto entry = collider->OnEntry().subscribe([this](const CollisionHit &hit) {
 			_track(hit, Collision::Status::Entry);
 		});
-		auto exit = collider->OnContact().subscribe(Collision::Status::Exit, [this](const CollisionHit &hit) {
+		auto exit = collider->OnExit().subscribe([this](const CollisionHit &hit) {
 			_track(hit, Collision::Status::Exit);
 		});
 		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});

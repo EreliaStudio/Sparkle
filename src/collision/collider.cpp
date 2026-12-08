@@ -99,6 +99,25 @@ namespace spk
 		return _groups;
 	}
 
+	void Collider::setIsTrigger(bool value)
+	{
+		if (_isTrigger == value)
+		{
+			return;
+		}
+		_isTrigger = value;
+		const std::weak_ptr<int> lifetime = _contactLifetime;
+		_refreshContacts();
+		if (!lifetime.expired())
+		{
+			_onGroupEditionContractProvider.triggerAll(*this);
+		}
+		if (!lifetime.expired())
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		}
+	}
+
 	void Collider::setGroupMask(GroupMask groups)
 	{
 		if (_groups == groups)
