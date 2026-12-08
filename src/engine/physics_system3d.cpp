@@ -146,7 +146,22 @@ namespace spk
 		Point initialPosition{};
 		bool walking = false;
 		bool piecewise = false;
+		bool trackPath = false;
+		bool rotated = false;
+		std::vector<Point> path{};
 		std::optional<Point> stepVelocity{};
+
+		void recordTranslation()
+		{
+			if (trackPath)
+			{
+				const auto offset = position - initialPosition;
+				if (path.empty() || path.back() != offset)
+				{
+					path.push_back(offset);
+				}
+			}
+		}
 
 		void translate(const Point &displacement)
 		{
@@ -156,6 +171,7 @@ namespace spk
 				shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::sweptBounds(shape.bounds, displacement);
 			}
 			position += displacement;
+			recordTranslation();
 		}
 
 		[[nodiscard]] ShapeCasting::Motion motion(double dt) const
@@ -179,8 +195,10 @@ namespace spk
 				}
 			}
 			position += step.translation;
+			recordTranslation();
 			if (step.rotation != Point{})
 			{
+				rotated = true;
 				orientation = (rotationDelta(step.rotation) * orientation).normalized();
 			}
 		}
@@ -561,6 +579,7 @@ namespace spk
 
 	void PhysicsSystem3D::_probeGround(PhysicsComponent3D &body)
 	{
+		++_statistics.groundProbes;
 		std::vector<Collider::ContactShape> shapes;
 		std::vector<const Collider *> sources;
 		const auto collect = [&](const auto &self, Entity &entity) -> void {
@@ -604,6 +623,7 @@ namespace spk
 			filter.groups = PhysicsComponent3D::PhysicsMask;
 			const auto swept = ShapeCasting::sweptBounds(source.bounds, down);
 			query->query(swept, filter, [&](const Collider &candidate) {
+				++_statistics.staticCandidates;
 				if (!_includes(candidate) || _physicalBody(const_cast<Collider &>(candidate)) == &body ||
 					!collider->_acceptsContact(candidate) || !candidate._acceptsContact(*collider))
 				{
@@ -684,6 +704,14 @@ namespace spk
 		{
 			return;
 		}
+		const bool sameSources = sources.size() == body._groundShapeEditions.size() && std::equal(sources.begin(), sources.end(), body._groundShapeEditions.begin(), [](const Collider *source, const PhysicsComponent3D::GroundSource &watch) {
+			return source == watch.collider && !watch.lifetime.expired();
+		});
+		if (sameSources && body.isGrounded())
+		{
+			body._refreshRegistration();
+			return;
+		}
 		body._groundShapeEditions.clear();
 		if (body.isGrounded())
 		{
@@ -691,9 +719,10 @@ namespace spk
 			{
 				if (_watchIds.contains(source))
 				{
-					body._groundShapeEditions.push_back({source, source->_contactLifetime, const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
+					auto edition = const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
 						body._groundDirty = true;
-					})});
+					});
+					body._groundShapeEditions.push_back({source, source->_contactLifetime, std::move(edition)});
 				}
 			}
 		}
@@ -732,9 +761,10 @@ namespace spk
 				continue;
 			}
 			const auto *support = body->_grounded.support();
-			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support) || std::any_of(body->_groundShapeEditions.begin(), body->_groundShapeEditions.end(), [&](const PhysicsComponent3D::GroundSource &source) {
+			const bool invalidSource = std::any_of(body->_groundShapeEditions.begin(), body->_groundShapeEditions.end(), [&](const PhysicsComponent3D::GroundSource &source) {
 				return source.lifetime.expired() || source.collider->context() != engine() || !source.collider->isEffectivelyActive() || !_includes(*source.collider);
 			});
+			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support) || invalidSource;
 			if (body->_groundDirty || invalid || (!beforeMotion && body->_groundProbeAfterMotion))
 			{
 				_probeGround(*body);
@@ -767,6 +797,7 @@ namespace spk
 	{
 		_statistics = {};
 		_piecewiseColliders.clear();
+		_piecewisePaths.clear();
 		_statistics.watchedColliders = _watches.size();
 		const double dt = std::chrono::duration<double>(context.deltaTime).count();
 		if (engine() == nullptr || dt <= 0)
@@ -866,6 +897,18 @@ namespace spk
 		advance();
 		const auto after = capture();
 		contracts.clear();
+		const auto sweptFrame = [&](const Snapshot &initial, const Snapshot &final) {
+			auto result = initial.bounds.merged(final.bounds);
+			const auto path = _piecewisePaths.find(initial.collider->_contactId);
+			if (path != _piecewisePaths.end())
+			{
+				for (const auto &offset : path->second)
+				{
+					result = result.merged(ShapeCasting::sweptBounds(initial.bounds, offset));
+				}
+			}
+			return result;
+		};
 
 		// The ordinary collider state machine already handles contacts at
 		// either endpoint. Only complete, otherwise unseen crossings require
@@ -885,7 +928,7 @@ namespace spk
 			for (const auto &[otherId, otherInitial] : before)
 			{
 				const auto otherFinalIt = after.find(otherId);
-				if (otherId == id || _piecewiseColliders.contains(id) || _piecewiseColliders.contains(otherId) || otherInitial.lifetime.expired() || otherFinalIt == after.end() ||
+				if (otherId == id || otherInitial.lifetime.expired() || otherFinalIt == after.end() ||
 					(otherInitial.trigger && otherId < id))
 				{
 					continue;
@@ -895,7 +938,7 @@ namespace spk
 					!matches(initial, otherInitial) || !matches(otherInitial, initial) ||
 					!matches(final, otherFinal) || !matches(otherFinal, final) ||
 					initial.contacts.contains(otherId) || final.contacts.contains(otherId) || observed.contains({id, otherId}) ||
-					!initial.bounds.merged(final.bounds).overlaps(otherInitial.bounds.merged(otherFinal.bounds)))
+					!sweptFrame(initial, final).overlaps(sweptFrame(otherInitial, otherFinal)))
 				{
 					continue;
 				}
@@ -925,9 +968,45 @@ namespace spk
 						{
 							continue;
 						}
-						const auto relative = *otherMovement - *movement;
-						if (relative == Point{} || !ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) ||
-							!ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit())
+						bool hitPath = false;
+						if (!_piecewiseColliders.contains(id) && !_piecewiseColliders.contains(otherId))
+						{
+							const auto relative = *otherMovement - *movement;
+							hitPath = relative != Point{} && ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) && ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit();
+						}
+						else
+						{
+							// A committed stair/snap path is tested segment by segment
+							// against an unchanged stationary counterpart, never by
+							// the chord between its endpoints.
+							const auto movingPath = _piecewisePaths.find(otherId);
+							const auto triggerPath = _piecewisePaths.find(id);
+							const bool moveOther = movingPath != _piecewisePaths.end() && !_piecewiseColliders.contains(id) && *movement == Point{};
+							const bool moveTrigger = triggerPath != _piecewisePaths.end() && !_piecewiseColliders.contains(otherId) && *otherMovement == Point{};
+							if (moveOther || moveTrigger)
+							{
+								const auto &path = moveOther ? movingPath->second : triggerPath->second;
+								const auto &moving = moveOther ? otherPart : part;
+								const auto &fixed = moveOther ? part : otherPart;
+								const auto actual = moveOther ? *otherMovement : *movement;
+								if ((path.back() - actual).length() <= Collision::Constants::ContactTolerance)
+								{
+									for (std::size_t segment = 1; segment < path.size(); ++segment)
+									{
+										const auto end = segment + 1 == path.size() ? actual : path[segment];
+										const auto displacement = end - path[segment - 1];
+										const auto matrix = ShapeCasting::transformAt(moving.transform, {path[segment - 1], {}, {}}, 1);
+										const auto bounds = ShapeCasting::bounds(*moving.shape, matrix);
+										if (displacement != Point{} && ShapeCasting::sweptBounds(bounds, displacement).overlaps(fixed.bounds) && ShapeCasting::cast(*moving.shape, matrix, *fixed.shape, fixed.transform, displacement).hit())
+										{
+											hitPath = true;
+											break;
+										}
+									}
+								}
+							}
+						}
+						if (!hitPath)
 						{
 							continue;
 						}
@@ -976,6 +1055,8 @@ namespace spk
 			states.push_back({&component, component._lifetime, entity, Point(transform.position(frame)), transform.rotation(frame), Point(component.velocity()), Point(component.angularVelocity()), {}, depth});
 			auto &state = states.back();
 			state.initialPosition = state.position;
+			state.trackPath = !_triggerColliders.empty() && component._traversalEnabled();
+			state.recordTranslation();
 			if (component._traversalEnabled() && component.isGrounded())
 			{
 				const Point normal(component.grounded().normal());
@@ -1095,9 +1176,58 @@ namespace spk
 		sweeps.reserve(states.size());
 		double remaining = dt;
 
+		// The predicted moving-body index is shared by all trials in the
+		// current phase. A prefix maximum makes interval queries conservative
+		// even when collider widths differ. No second persistent BVH is needed.
+		std::vector<Sweep> traversalSweeps;
+		std::vector<float> traversalPrefixMax;
+		bool traversalIndexValid = false;
+		double traversalHorizon = 0;
+		const auto prepareTraversalIndex = [&](double horizon) {
+			if (traversalIndexValid && horizon == traversalHorizon)
+			{
+				return;
+			}
+			traversalSweeps.clear();
+			traversalPrefixMax.clear();
+			for (std::size_t i = 0; i < states.size(); ++i)
+			{
+				const auto &state = states[i];
+				if (state.shapes.empty())
+				{
+					continue;
+				}
+				const auto motion = state.motion(horizon);
+				auto bounds = ShapeCasting::motionBounds(state.shapes.front().bounds, motion);
+				for (std::size_t shape = 1; shape < state.shapes.size(); ++shape)
+				{
+					bounds = bounds.merged(ShapeCasting::motionBounds(state.shapes[shape].bounds, motion));
+				}
+				if (horizon == 0 && state.walking && !state.stepVelocity)
+				{
+					const double crestHeight = (std::max)(0.0, state.position.y - state.initialPosition.y);
+					const double height = (std::max)(static_cast<double>(state.component->stepHeight()), crestHeight);
+					bounds = ShapeCasting::sweptBounds(bounds, {0, -height, 0});
+				}
+				traversalSweeps.push_back({i, bounds});
+			}
+			std::sort(traversalSweeps.begin(), traversalSweeps.end(), [](const Sweep &a, const Sweep &b) {
+				return a.bounds.minimum.x == b.bounds.minimum.x ? a.index < b.index : a.bounds.minimum.x < b.bounds.minimum.x;
+			});
+			float maximum = -std::numeric_limits<float>::infinity();
+			for (const auto &sweep : traversalSweeps)
+			{
+				maximum = (std::max)(maximum, sweep.bounds.maximum.x);
+				traversalPrefixMax.push_back(maximum);
+			}
+			traversalHorizon = horizon;
+			traversalIndexValid = true;
+		};
+
 		// Speculative traversal uses the same blocking mesh cast and bilateral
 		// filters as ordinary motion. No speculative pose is published.
 		const auto traversalCast = [&](std::size_t index, const std::vector<Collider::ContactShape> &shapes, const Point &displacement, double horizon) {
+			prepareTraversalIndex(horizon);
 			ShapeCasting::Result best;
 			double earliest = 1;
 			bool unresolved = false;
@@ -1161,13 +1291,19 @@ namespace spk
 					}
 					return true;
 				});
-				for (std::size_t other = 0; other < states.size(); ++other)
+				const auto first = std::lower_bound(traversalPrefixMax.begin(), traversalPrefixMax.end(), swept.minimum.x);
+				for (std::size_t candidateIndex = static_cast<std::size_t>(first - traversalPrefixMax.begin()); candidateIndex < traversalSweeps.size(); ++candidateIndex)
 				{
-					if (other == index)
+					const auto &candidate = traversalSweeps[candidateIndex];
+					if (candidate.bounds.minimum.x > swept.maximum.x)
+					{
+						break;
+					}
+					if (candidate.index == index || !swept.overlaps(candidate.bounds))
 					{
 						continue;
 					}
-					const auto &obstacle = states[other];
+					const auto &obstacle = states[candidate.index];
 					for (const auto &target : obstacle.shapes)
 					{
 						const auto *targetCollider = target.participant.collider;
@@ -1203,6 +1339,7 @@ namespace spk
 			{
 				return false;
 			}
+			++_statistics.stepAttempts;
 			// Work on a copy until all three segments are certified.
 			auto trial = state;
 			const Point up{0, height, 0};
@@ -1230,7 +1367,10 @@ namespace spk
 			trial.translate(descent);
 			state.position = trial.position;
 			state.shapes = std::move(trial.shapes);
+			state.path = std::move(trial.path);
 			state.piecewise = true;
+			traversalIndexValid = false;
+			++_statistics.acceptedSteps;
 			state.stepVelocity = Point{state.velocity.x, 0, state.velocity.z};
 			state.velocity = {};
 			return true;
@@ -1431,6 +1571,7 @@ namespace spk
 				state.advance(remaining * safeTime, traversing || (!contacts.empty() && earliest < 1));
 			}
 			remaining *= 1 - earliest;
+			traversalIndexValid = false;
 			if (contacts.empty())
 			{
 				_statistics.advanceResponseNs += elapsedNs(responseStart);
@@ -1520,6 +1661,7 @@ namespace spk
 			}
 		}
 
+		traversalIndexValid = false;
 		// Downward adherence is a certified position correction after ordinary
 		// motion, not an extra velocity or a jump cancellation.
 		for (std::size_t index = 0; index < states.size(); ++index)
@@ -1544,6 +1686,7 @@ namespace spk
 				{
 					state.translate(descent);
 					state.piecewise = true;
+					++_statistics.snapCorrections;
 				}
 				state.velocity = surfaceVelocity(state.velocity, *landing.normal, state.velocity.length());
 			}
@@ -1562,6 +1705,10 @@ namespace spk
 					for (const auto *collider : entity.getComponents<Collider>())
 					{
 						_piecewiseColliders.insert(collider->_contactId);
+						if (!state.rotated && state.path.size() >= 2)
+						{
+							_piecewisePaths.emplace(collider->_contactId, state.path);
+						}
 					}
 					for (auto *child : entity.children())
 					{

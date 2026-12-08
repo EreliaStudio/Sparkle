@@ -129,7 +129,7 @@ namespace
 		}
 		const auto delta = std::chrono::milliseconds(16);
 		std::vector<double> samples;
-		std::size_t casts = 0, candidates = 0, iterations = 0;
+		std::size_t casts = 0, candidates = 0, iterations = 0, groundProbes = 0, stepAttempts = 0, acceptedSteps = 0, snapCorrections = 0;
 		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
 		{
 			UpdateContext context{delta * (i + 1), delta};
@@ -142,6 +142,10 @@ namespace
 				casts += system.statistics().casts;
 				candidates += system.statistics().staticCandidates + system.statistics().movingPairCandidates;
 				iterations += system.statistics().iterations;
+				groundProbes += system.statistics().groundProbes;
+				stepAttempts += system.statistics().stepAttempts;
+				acceptedSteps += system.statistics().acceptedSteps;
+				snapCorrections += system.statistics().snapCorrections;
 			}
 		}
 		std::sort(samples.begin(), samples.end());
@@ -151,7 +155,8 @@ namespace
 				  << " mean_per_body_ms=" << total / samples.size() / count
 				  << " median_ms=" << (samples[(samples.size() - 1) / 2] + samples[samples.size() / 2]) / 2
 				  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back()
-				  << " casts=" << casts << " candidates=" << candidates << " iterations=" << iterations << '\n';
+				  << " casts=" << casts << " candidates=" << candidates << " iterations=" << iterations
+				  << " ground_probes=" << groundProbes << " step_attempts=" << stepAttempts << " accepted_steps=" << acceptedSteps << " snap_corrections=" << snapCorrections << '\n';
 		if (gravity && !walking)
 		{
 			EXPECT_EQ(casts, 0u);

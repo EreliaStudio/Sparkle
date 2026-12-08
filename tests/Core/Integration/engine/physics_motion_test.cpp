@@ -135,6 +135,43 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
+	TEST(PhysicsMotionIntegrationTest, StairCrossesTriggerAlongCommittedVerticalSegment)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), floor("floor"), obstacle("step"), zone("trigger");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{{}, {0.5f, 1, 0.5f}});
+		sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {10, 1, 10}});
+		sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Box{{}, {2, 0.25f, 2}});
+		obstacle.transform().place({1, 0.625f, 0});
+		auto &trigger = sparkle_test::collision::addMesh(zone, sparkle_test::collision::Box{{}, {0.15f, 0.1f, 0.2f}});
+		trigger.setIsTrigger(true);
+		zone.transform().place({-0.25f, 1.8f, 0});
+		body.transform().place({-1, 1, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.4f);
+		engine.addEntity(&floor);
+		engine.addEntity(&obstacle);
+		engine.addEntity(&zone);
+		engine.addEntity(&body);
+		int entered = 0, exited = 0;
+		auto entry = trigger.OnEntry().subscribe([&](const CollisionHit &) {
+			++entered;
+		});
+		auto exit = trigger.OnExit().subscribe([&](const CollisionHit &) {
+			++exited;
+		});
+		step(engine);
+		ASSERT_TRUE(physics.isGrounded());
+		physics.setVelocity({2, 0, 0});
+		step(engine);
+		EXPECT_NEAR(body.transform().position().x, 1, 1e-4);
+		EXPECT_EQ(entered, 1);
+		EXPECT_EQ(exited, 1);
+		EXPECT_EQ(trigger.contactCount(), 0u);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, GroundSupportSurvivesAdjacentColliderUntilRemoved)
 	{
 		EngineHeadless engine;

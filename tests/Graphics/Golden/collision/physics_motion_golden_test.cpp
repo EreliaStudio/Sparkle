@@ -737,13 +737,18 @@ namespace
 		auto &body = scene.capsule({0, -0.95f, 0}, 0.35f, 0.45f);
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		physics.setGravityEnabled(true);
-		scene.record("TraversalJump", true, [&](int frame) {
-			if (frame == 2)
-			{
-				EXPECT_TRUE(physics.isGrounded());
-				physics.addVelocity({0, 5, 0});
-			}
-		}, false, true);
+		scene.record(
+			"TraversalJump",
+			true,
+			[&](int frame) {
+				if (frame == 2)
+				{
+					EXPECT_TRUE(physics.isGrounded());
+					physics.addVelocity({0, 5, 0});
+				}
+			},
+			false,
+			true);
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
@@ -811,12 +816,17 @@ namespace
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		physics.setGravityEnabled(true);
 		physics.setStepHeight(0.35f);
-		scene.record("TraversalWalkableSlope", true, [&](int frame) {
-			if (frame == 15)
-			{
-				physics.setVelocity({2, 0, 0});
-			}
-		}, false, true);
+		scene.record(
+			"TraversalWalkableSlope",
+			true,
+			[&](int frame) {
+				if (frame == 15)
+				{
+					physics.setVelocity({2, 0, 0});
+				}
+			},
+			false,
+			true);
 		EXPECT_GT(body.transform().position().x, -1.6f);
 	}
 
