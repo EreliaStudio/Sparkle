@@ -6,8 +6,10 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <iomanip>
 #include <memory>
 #include <numbers>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -33,15 +35,37 @@
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
+#include "ui/widget/text_label.hpp"
 
 namespace
 {
 	using namespace spk;
 	constexpr Vector2UInt ImageSize{320, 240};
+	constexpr Vector2UInt PlayerImageSize{480, 270};
+	constexpr auto PlayerTick = std::chrono::milliseconds(20);
+	constexpr int PlayerTicksPerFrame = 2;
+	constexpr int PlayerFrameCount = 101;
+	constexpr int PlayerWarmupTicks = 10;
+	constexpr float PlayerRadius = 0.35f;
+	constexpr float PlayerHalfSegment = 0.45f;
+	constexpr float PlayerHalfHeight = PlayerRadius + PlayerHalfSegment;
+	constexpr float PlayerStepHeight = 0.35f;
 	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
 	constexpr RGB Blue{0.05f, 0.4f, 1};
 	constexpr RGB Green{0.12f, 0.84f, 0.24f};
 	constexpr RGB Red{0.95f, 0.15f, 0.12f};
+
+	struct PlayerTrace
+	{
+		Vector3 first{};
+		Vector3 last{};
+		float highest = 0;
+		float lowest = 0;
+		float farthestX = 0;
+		std::size_t groundedTicks = 0;
+		std::size_t airborneTicks = 0;
+		std::size_t penetrationSamples = 0;
+	};
 
 	class Scene
 	{
@@ -64,7 +88,7 @@ namespace
 			return *_bodies.back();
 		}
 
-		sparkle_test::FramebufferImage capture(bool maskDemo = false, bool traversal = false)
+		sparkle_test::FramebufferImage capture(bool maskDemo = false, bool traversal = false, Vector2UInt imageSize = ImageSize, const std::function<void(RenderContext &)> &overlay = {})
 		{
 			// Use committed collision state, never a visual-only oracle.
 			for (const auto &body : _bodies)
@@ -100,7 +124,7 @@ namespace
 				}
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
-			gl.reset(ImageSize);
+			gl.reset(imageSize);
 			_engine.refreshRenderSnapshot();
 			const auto snapshot = _engine.latestRenderSnapshot();
 			if (!snapshot)
@@ -108,10 +132,38 @@ namespace
 				throw std::runtime_error("Missing physics render snapshot");
 			}
 			snapshot->execute(gl.renderContext());
-			ViewportUniformRenderCommand({.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
-			DrawEngineViewCommand(_view->output(), {.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
+			ViewportUniformRenderCommand({.anchor = {0, 0}, .size = imageSize}).execute(gl.renderContext());
+			DrawEngineViewCommand(_view->output(), {.anchor = {0, 0}, .size = imageSize}).execute(gl.renderContext());
+			if (overlay)
+			{
+				overlay(gl.renderContext());
+			}
 			gl.requireNoErrors();
 			return gl.capture();
+		}
+
+		static void savePlayerGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
+		{
+			const auto category = std::filesystem::path("rendering/character-movement");
+			const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
+			const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
+			const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
+			sparkle_test::GifComparisonOptions options;
+			options.image.rgbTolerance = 24;
+			options.image.alphaTolerance = 8;
+			options.maximumDifferentPixelsPerFrame = 250;
+			options.frameDelayMs = static_cast<int>(PlayerTick.count()) * PlayerTicksPerFrame;
+			if (!std::filesystem::exists(expected))
+			{
+				sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
+				ADD_FAILURE() << "Missing approved character golden: " << expected << "; actual: " << actual;
+			}
+			else
+			{
+				const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
+				EXPECT_EQ(result.expectedFrames, result.actualFrames);
+				EXPECT_TRUE(result.matches) << actual;
+			}
 		}
 
 	public:
@@ -149,6 +201,11 @@ namespace
 			collider.bind(mesh);
 			collider.setGroupMask(groups);
 			return body;
+		}
+
+		Entity3D &visualBox(Vector3 position, Vector3 size)
+		{
+			return add(position, sparkle_test::collision::previewMesh(Geometry::Primitives::box({}, size)));
 		}
 
 		Entity3D &sphere(Vector3 position, float radius)
@@ -216,6 +273,119 @@ namespace
 			_engine.addEntity(body.get());
 			_bodies.push_back(std::move(body));
 			return *_bodies.back();
+		}
+
+		// Both camera captures use the same committed pose and the same physics tick.
+		// The first-person capture hides only the renderer, never the collider.
+		PlayerTrace recordPlayerViews(
+			const std::string &name,
+			Entity3D &player,
+			Vector3 facing,
+			const std::function<void(int)> &control)
+		{
+			facing.y = 0;
+			facing = facing.normalized();
+			const Vector3 right{-facing.z, 0, facing.x};
+			auto &physics = *player.getComponent<PhysicsComponent3D>();
+			auto &renderer = *player.getComponent<ColorMesh3DRenderer>();
+			_view->setResolution(PlayerImageSize);
+			_camera.getComponent<CameraComponent3D>()->setPerspective(1.05f, static_cast<float>(PlayerImageSize.x) / PlayerImageSize.y, 0.05f, 60);
+
+			TextLabel title("View");
+			TextLabel state("State");
+			TextLabel telemetry("Telemetry");
+			const auto configureLabel = [](TextLabel &label, int y) {
+				label.setGeometry({.anchor = {6, y}, .size = {468, 23}});
+				label.setAlignment({Alignment::Horizontal::Left, Alignment::Vertical::Center});
+				label.setTextSize({14, 1});
+				label.activate();
+			};
+			configureLabel(title, 4);
+			configureLabel(state, 26);
+			configureLabel(telemetry, 242);
+			const auto overlay = [&](RenderContext &context) {
+				RenderSnapshot::Builder builder;
+				title.buildRenderSnapshot(builder);
+				state.buildRenderSnapshot(builder);
+				telemetry.buildRenderSnapshot(builder);
+				builder.build().execute(context);
+			};
+			std::vector<sparkle_test::FramebufferImage> firstPerson;
+			std::vector<sparkle_test::FramebufferImage> thirdPerson;
+			firstPerson.reserve(PlayerFrameCount);
+			thirdPerson.reserve(PlayerFrameCount);
+			PlayerTrace trace;
+			trace.first = player.transform().position();
+			trace.highest = trace.lowest = trace.first.y;
+			trace.farthestX = trace.first.x;
+			int tick = 0;
+			for (int frame = 0; frame < PlayerFrameCount; ++frame)
+			{
+				if (frame != 0)
+				{
+					for (int substep = 0; substep < PlayerTicksPerFrame; ++substep)
+					{
+						control(tick);
+						++tick;
+						UpdateContext context{PlayerTick * tick, PlayerTick};
+						_engine.updateState(context);
+						const auto position = player.transform().position();
+						trace.highest = (std::max)(trace.highest, position.y);
+						trace.lowest = (std::min)(trace.lowest, position.y);
+						trace.farthestX = (std::max)(trace.farthestX, position.x);
+						if (physics.isGrounded())
+						{
+							++trace.groundedTicks;
+						}
+						else
+						{
+							++trace.airborneTicks;
+						}
+						for (const auto *collider : player.getComponents<Collider>())
+						{
+							trace.penetrationSamples += collider->penetrationCount() != 0 ? 1 : 0;
+						}
+					}
+				}
+				const auto position = player.transform().position();
+				const auto velocity = physics.velocity();
+				const auto normal = physics.grounded().normal();
+				const bool grounded = physics.isGrounded();
+				bool penetrating = false;
+				for (const auto *collider : player.getComponents<Collider>())
+				{
+					penetrating = penetrating || collider->penetrationCount() != 0;
+				}
+				state.setText(penetrating ? "PENETRATION" : (grounded ? "GROUNDED" : "AIRBORNE"));
+				state.setGlyphColor(penetrating ? Color{Red.r, Red.g, Red.b, 1} : (grounded ? Color{Green.r, Green.g, Green.b, 1} : Color{Blue.r, Blue.g, Blue.b, 1}));
+				std::ostringstream info;
+				info << std::fixed << std::setprecision(2) << "Y " << position.y << " | V " << velocity.x << ", " << velocity.y << ", " << velocity.z << " | N.y " << normal.y;
+				telemetry.setText(info.str());
+
+				const auto eye = position + Vector3{0, 0.60f, 0};
+				const auto firstTarget = eye + facing - Vector3{0, 0.16f, 0};
+				_camera.transform().place(eye);
+				_camera.transform().setRotation(Quaternion::lookAt(eye, firstTarget));
+				title.setText(name + " | FIRST PERSON");
+				renderer.deactivate();
+				firstPerson.push_back(capture(false, true, PlayerImageSize, overlay));
+				renderer.activate();
+
+				const auto thirdEye = position - facing * Vector3{3.4f, 3.4f, 3.4f} + right * Vector3{0.65f, 0.65f, 0.65f} + Vector3{0, 1.8f, 0};
+				const auto thirdTarget = position + facing * Vector3{1.15f, 1.15f, 1.15f} + Vector3{0, 0.2f, 0};
+				_camera.transform().place(thirdEye);
+				_camera.transform().setRotation(Quaternion::lookAt(thirdEye, thirdTarget));
+				title.setText(name + " | THIRD PERSON");
+				thirdPerson.push_back(capture(false, true, PlayerImageSize, overlay));
+			}
+			trace.last = player.transform().position();
+			EXPECT_EQ(trace.penetrationSamples, 0u) << name;
+			EXPECT_NE(firstPerson.front().pixels, firstPerson[PlayerFrameCount / 2].pixels);
+			EXPECT_NE(thirdPerson.front().pixels, thirdPerson[PlayerFrameCount / 2].pixels);
+			savePlayerGolden(name + "_FPS", firstPerson);
+			savePlayerGolden(name + "_TPS", thirdPerson);
+			sparkle_test::OpenGLTestContext::instance().reset();
+			return trace;
 		}
 
 		void record(const std::string &name, bool expectChange = true, const std::function<void(int)> &checkFrame = {}, bool maskDemo = false, bool traversal = false)
@@ -944,6 +1114,485 @@ namespace
 			physics.setGravityEnabled(true);
 		}
 		scene.record("TraversalMultipleBodies", true, {}, false, true);
+	}
+
+	// Deterministic game-side input. The tests never move the player transform
+	// after spawning: only PhysicsSystem3D resolves the requested velocities.
+	void drivePlayer(PhysicsComponent3D &physics, Vector3 direction, bool jump = false)
+	{
+		direction.y = physics.isGrounded() ? 0 : physics.velocity().y;
+		if (jump && physics.isGrounded())
+		{
+			direction.y = 5.0f;
+		}
+		physics.setVelocity(direction);
+	}
+
+	Entity3D &makePlayer(Scene &scene, Vector3 position)
+	{
+		auto &player = scene.capsule(position, PlayerRadius, PlayerHalfSegment);
+		auto &physics = player.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setMaxSlopeAngle(50);
+		physics.setStepHeight(PlayerStepHeight);
+		return player;
+	}
+
+	void playerFloor(Scene &scene)
+	{
+		scene.box({0, -0.25f, 0}, {24, 0.5f, 16});
+		// Non-colliding distance markers make camera motion legible on a flat mesh.
+		for (int i = -10; i <= 10; ++i)
+		{
+			const float x = static_cast<float>(i);
+			scene.visualBox({x, 0.015f, -2.4f}, {0.07f, 0.03f, 0.5f});
+			scene.visualBox({x, 0.015f, 2.4f}, {0.07f, 0.03f, 0.5f});
+			if (i % 3 == 0)
+			{
+				scene.visualBox({x, 0.25f, -3.2f}, {0.12f, 0.5f, 0.12f});
+			}
+		}
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsWalkStopAndStrafe)
+	{
+		Scene scene;
+		playerFloor(scene);
+		auto &player = makePlayer(scene, {-5, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("WalkStopAndStrafe", player, {1, 0, 0}, [&](int tick) {
+			Vector3 desired{};
+			if (tick >= PlayerWarmupTicks && tick < 90)
+			{
+				desired = {3, 0, 0};
+			}
+			else if (tick >= 110 && tick < 160)
+			{
+				desired = {0, 0, 2};
+			}
+			drivePlayer(physics, desired);
+		});
+		EXPECT_NEAR(trace.last.x, -0.2f, 1e-3);
+		EXPECT_NEAR(trace.last.z, 2, 1e-3);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 1e-3);
+		EXPECT_EQ(physics.velocity(), Vector3{});
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsDiagonalWalk)
+	{
+		Scene scene;
+		playerFloor(scene);
+		auto &player = makePlayer(scene, {-5, PlayerHalfHeight, -4});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("DiagonalWalk", player, {1, 0, 1}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 150 ? Vector3{2, 0, 2} : Vector3{});
+		});
+		EXPECT_NEAR(trace.last.x, 0.6f, 1e-3);
+		EXPECT_NEAR(trace.last.z, 1.6f, 1e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	void playerJumpGolden(const char *name, bool moving, bool ceiling)
+	{
+		Scene scene;
+		playerFloor(scene);
+		if (ceiling)
+		{
+			scene.box({-1, 2.15f, 0}, {5, 0.3f, 5});
+		}
+		auto &player = makePlayer(scene, {-1, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews(name, player, {1, 0, 0}, [&](int tick) {
+			drivePlayer(physics, moving && tick >= PlayerWarmupTicks && tick < 140 ? Vector3{2, 0, 0} : Vector3{}, tick == 30);
+		});
+		EXPECT_GT(trace.airborneTicks, 0u);
+		EXPECT_GT(trace.highest, PlayerHalfHeight + 0.15f);
+		if (ceiling)
+		{
+			EXPECT_LE(trace.highest, 2.0f - PlayerHalfHeight + 1e-3f);
+		}
+		else
+		{
+			EXPECT_GT(trace.highest, PlayerHalfHeight + 1);
+		}
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 1e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsStandingJump)
+	{
+		playerJumpGolden("StandingJump", false, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsMovingJump)
+	{
+		playerJumpGolden("MovingJump", true, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsJumpUnderCeiling)
+	{
+		playerJumpGolden("JumpUnderCeiling", false, true);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsFallFromLedge)
+	{
+		Scene scene;
+		scene.box({-5, -0.25f, 0}, {10, 0.5f, 8});
+		scene.box({5, -2.25f, 0}, {10, 0.5f, 8});
+		auto &player = makePlayer(scene, {-3, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("FallFromLedge", player, {1, 0, 0}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 170 ? Vector3{2.5f, 0, 0} : Vector3{});
+		});
+		EXPECT_GT(trace.last.x, 2);
+		EXPECT_GT(trace.airborneTicks, 0u);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight - 2, 1e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsFreeFall)
+	{
+		Scene scene;
+		playerFloor(scene);
+		auto &player = makePlayer(scene, {0, 5, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("FreeFall", player, {1, 0, 0}, [&](int) {
+			// No movement command during this gravity-only scenario.
+		});
+		EXPECT_GT(trace.airborneTicks, 0u);
+		EXPECT_GT(trace.groundedTicks, 0u);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 1e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	float playerRamp(Scene &scene, float angle, float run = 4, bool visualStairs = false)
+	{
+		constexpr float thickness = 0.2f;
+		const float radians = angle * std::numbers::pi_v<float> / 180;
+		const float height = run * std::tan(radians);
+		const float length = run / std::cos(radians);
+		auto &ramp = scene.box({run / 2 + thickness / 2 * std::sin(radians), height / 2 - thickness / 2 * std::cos(radians), 0}, {length, thickness, 6});
+		ramp.transform().rotate({0, 0, angle});
+		if (visualStairs)
+		{
+			ramp.getComponent<ColorMesh3DRenderer>()->deactivate();
+			constexpr int steps = 8;
+			for (int i = 0; i < steps; ++i)
+			{
+				const float top = height * (i + 1) / steps;
+				scene.visualBox({run * (i + 0.5f) / steps, top / 2, 0}, {run / steps, top, 6});
+			}
+		}
+		scene.box({run + 3, height / 2, 0}, {6, height, 6});
+		return height;
+	}
+
+	void playerRampGolden(const char *name, float angle, bool descending = false, bool diagonal = false, bool visualStairs = false)
+	{
+		Scene scene;
+		playerFloor(scene);
+		const float height = playerRamp(scene, angle, 4, visualStairs);
+		const Vector3 start = descending ? Vector3{5.5f, height + PlayerHalfHeight, 0} : Vector3{-1.5f, PlayerHalfHeight, diagonal ? -2.0f : 0.0f};
+		auto &player = makePlayer(scene, start);
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		if (angle > physics.maxSlopeAngle())
+		{
+			physics.setStepHeight(0);
+		}
+		const Vector3 direction{descending ? -2.8f : 2.8f, 0, diagonal ? 0.65f : 0.0f};
+		const auto trace = scene.recordPlayerViews(name, player, direction, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 180 ? direction : Vector3{});
+		});
+		if (angle > physics.maxSlopeAngle())
+		{
+			EXPECT_LT(trace.farthestX, 1.0f);
+			EXPECT_LT(trace.highest, PlayerHalfHeight + 0.6f);
+		}
+		else if (descending)
+		{
+			EXPECT_LT(trace.last.x, -0.5f);
+			EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+			EXPECT_TRUE(physics.isGrounded());
+		}
+		else
+		{
+			EXPECT_GT(trace.last.x, 4.5f);
+			EXPECT_NEAR(trace.last.y, height + PlayerHalfHeight, 2e-3);
+			EXPECT_TRUE(physics.isGrounded());
+		}
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp15)
+	{
+		playerRampGolden("Ramp15Up", 15);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp30)
+	{
+		playerRampGolden("Ramp30Up", 30);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp45)
+	{
+		playerRampGolden("Ramp45Up", 45);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp50)
+	{
+		playerRampGolden("Ramp50LimitUp", 50);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp60Rejected)
+	{
+		playerRampGolden("Ramp60Rejected", 60);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsRamp45Down)
+	{
+		playerRampGolden("Ramp45Down", 45, true);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsDiagonalRamp45)
+	{
+		playerRampGolden("Ramp45Diagonal", 45, false, true);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsLateralSlope)
+	{
+		Scene scene;
+		playerFloor(scene);
+		playerRamp(scene, 45);
+		auto &player = makePlayer(scene, {2, 3.2f, -1.8f});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("Ramp45Lateral", player, {0, 0, 1}, [&](int tick) {
+			drivePlayer(physics, tick >= 35 && tick < 160 ? Vector3{0, 0, 1.4f} : Vector3{});
+		});
+		EXPECT_NEAR(trace.last.x, 2, 1e-3);
+		EXPECT_GT(trace.last.z, 1);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsStairsWithRampColliderUp)
+	{
+		playerRampGolden("VisualStairsRampColliderUp", 30, false, false, true);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsStairsWithRampColliderDown)
+	{
+		playerRampGolden("VisualStairsRampColliderDown", 30, true, false, true);
+	}
+
+	void playerStairsGolden(const char *name, bool descending, bool diagonal)
+	{
+		Scene scene;
+		playerFloor(scene);
+		constexpr float rise = 0.25f;
+		constexpr float run = 0.8f;
+		constexpr int steps = 5;
+		for (int i = 0; i < steps; ++i)
+		{
+			const float top = rise * (i + 1);
+			scene.box({run * (i + 0.5f), top / 2, 0}, {run, top, 5});
+		}
+		scene.box({steps * run + 3, steps * rise / 2, 0}, {6, steps * rise, 5});
+		const Vector3 start = descending ? Vector3{5.5f, steps * rise + PlayerHalfHeight, 0} : Vector3{-1.5f, PlayerHalfHeight, diagonal ? -1.5f : 0.0f};
+		auto &player = makePlayer(scene, start);
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const Vector3 direction{descending ? -2.8f : 2.8f, 0, diagonal ? 0.65f : 0.0f};
+		const auto trace = scene.recordPlayerViews(name, player, direction, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 165 ? direction : Vector3{});
+		});
+		EXPECT_TRUE(physics.isGrounded());
+		if (descending)
+		{
+			EXPECT_LT(trace.last.x, -0.5f);
+			EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+		}
+		else
+		{
+			EXPECT_GT(trace.last.x, 4.5f);
+			EXPECT_NEAR(trace.last.y, steps * rise + PlayerHalfHeight, 2e-3);
+		}
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsPhysicalStairsUp)
+	{
+		playerStairsGolden("PhysicalStairsUp", false, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsPhysicalStairsDown)
+	{
+		playerStairsGolden("PhysicalStairsDown", true, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsPhysicalStairsDiagonal)
+	{
+		playerStairsGolden("PhysicalStairsDiagonal", false, true);
+	}
+
+	void playerStepGolden(const char *name, float height, bool ceiling)
+	{
+		Scene scene;
+		playerFloor(scene);
+		scene.box({1, height / 2, 0}, {2, height, 5});
+		if (ceiling)
+		{
+			scene.box({-0.8f, 1.9f, 0}, {3, 0.2f, 5});
+		}
+		auto &player = makePlayer(scene, {-2.5f, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews(name, player, {1, 0, 0}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 170 ? Vector3{2.5f, 0, 0} : Vector3{});
+		});
+		EXPECT_TRUE(physics.isGrounded());
+		if (height > PlayerStepHeight || ceiling)
+		{
+			EXPECT_LT(trace.last.x, 0.1f);
+			EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+		}
+		else
+		{
+			EXPECT_GT(trace.last.x, 2.5f);
+			EXPECT_GE(trace.highest, PlayerHalfHeight + height - 2e-3f);
+			EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+		}
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsLowStep)
+	{
+		playerStepGolden("LowStepUpAndDown", 0.25f, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsHighStep)
+	{
+		playerStepGolden("HighStepRejected", 0.8f, false);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsStepUnderCeiling)
+	{
+		playerStepGolden("StepUnderLowCeiling", 0.30f, true);
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsWallSlide)
+	{
+		Scene scene;
+		playerFloor(scene);
+		scene.box({0.25f, 1.5f, 0}, {0.5f, 3, 12});
+		auto &player = makePlayer(scene, {-2.5f, PlayerHalfHeight, -3});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("WallSlide", player, {1, 0, 0.5f}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 170 ? Vector3{2, 0, 1.7f} : Vector3{});
+		});
+		EXPECT_LT(trace.last.x, -0.3f);
+		EXPECT_GT(trace.last.z, 1);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsVoxelChunkSeam)
+	{
+		Scene scene;
+		scene.voxelTerrain<MeshCollider>(sparkle_test::capsule_terrain::Layout::Flat, true);
+		auto &player = makePlayer(scene, {-3, PlayerHalfHeight, -0.5f});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("VoxelChunkSeam", player, {1, 0, 0}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 175 ? Vector3{2, 0, 0} : Vector3{});
+		});
+		EXPECT_GT(trace.last.x, 2);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsSupportRemoved)
+	{
+		Scene scene;
+		auto &support = scene.box({0, -0.25f, 0}, {5, 0.5f, 5});
+		scene.box({0, -2.25f, 0}, {12, 0.5f, 12});
+		auto &player = makePlayer(scene, {0, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("SupportRemoved", player, {1, 0, 0}, [&](int tick) {
+			if (tick == 30)
+			{
+				EXPECT_TRUE(physics.isGrounded());
+				support.getComponent<MeshCollider>()->unbind();
+				support.getComponent<ColorMesh3DRenderer>()->deactivate();
+			}
+		});
+		EXPECT_GT(trace.airborneTicks, 0u);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight - 2, 1e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsClimbAndJumpAway)
+	{
+		Scene scene;
+		playerFloor(scene);
+		for (int i = 0; i < 9; ++i)
+		{
+			scene.visualBox({0.75f, 0.3f + i * 0.4f, 0}, {0.08f, 0.08f, 1.1f});
+		}
+		scene.visualBox({0.75f, 1.8f, -0.55f}, {0.1f, 3.6f, 0.1f});
+		scene.visualBox({0.75f, 1.8f, 0.55f}, {0.1f, 3.6f, 0.1f});
+		auto &sensor = scene.emptyBody({0, 1.8f, 0});
+		auto &zone = sensor.addComponent<MeshCollider>();
+		zone.bind(Geometry::Primitives::box({}, {1.0f, 3.6f, 1.4f}));
+		zone.setIsTrigger(true);
+		sensor.addComponent<ColliderRenderer>();
+		auto &player = makePlayer(scene, {-2, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		bool entered = false;
+		bool released = false;
+		auto entry = zone.OnEntry().subscribe([&](const CollisionHit &hit) {
+			if (!released && hit.other.collider != nullptr && hit.other.collider->owner() == &player)
+			{
+				entered = true;
+				physics.setGravityEnabled(false);
+			}
+		});
+		const auto trace = scene.recordPlayerViews("ClimbAndJumpAway", player, {1, 0, 0}, [&](int tick) {
+			if (!entered)
+			{
+				drivePlayer(physics, tick >= PlayerWarmupTicks ? Vector3{2, 0, 0} : Vector3{});
+			}
+			else if (!released && tick < 105)
+			{
+				physics.setVelocity({0, 1.8f, 0});
+			}
+			else if (!released && tick < 130)
+			{
+				physics.setVelocity({0, -1.4f, 0});
+			}
+			else if (!released)
+			{
+				released = true;
+				physics.setGravityEnabled(true);
+				physics.setVelocity({-2, 3, 0});
+			}
+		});
+		EXPECT_TRUE(entered);
+		EXPECT_TRUE(released);
+		EXPECT_GT(trace.highest, PlayerHalfHeight + 1);
+		EXPECT_TRUE(physics.isGravityEnabled());
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, PlayerViewsCombinedTraversal)
+	{
+		Scene scene;
+		playerFloor(scene);
+		scene.box({-2, 0.125f, 0}, {1, 0.25f, 4});
+		scene.box({-0.5f, 0.125f, 0}, {1, 0.25f, 4});
+		const float height = playerRamp(scene, 30, 2.0f);
+		scene.box({5, height + 1.0f, 0}, {0.3f, 2, 5});
+		auto &player = makePlayer(scene, {-4, PlayerHalfHeight, 0});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		const auto trace = scene.recordPlayerViews("CombinedTraversal", player, {1, 0, 0}, [&](int tick) {
+			drivePlayer(physics, tick >= PlayerWarmupTicks && tick < 185 ? Vector3{3, 0, 0} : Vector3{}, tick == 35);
+		});
+		EXPECT_GT(trace.highest, PlayerHalfHeight + 0.5f);
+		EXPECT_GT(trace.last.x, 2);
+		EXPECT_LT(trace.last.x, 4.7f);
+		EXPECT_TRUE(physics.isGrounded());
 	}
 
 	TEST(PhysicsMotionGoldenTest, TriggerPlayerRaisesWall)
