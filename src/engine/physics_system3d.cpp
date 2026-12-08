@@ -14,8 +14,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <functional>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <typeinfo>
 #include <unordered_set>
@@ -28,6 +30,43 @@ namespace spk
 	{
 		using Point = ShapeCasting::Point;
 		using Clock = std::chrono::steady_clock;
+
+		Point worldPoint(const Matrix4x4 &matrix, const Vector3 &point)
+		{
+			return {
+				matrix[0][0] * static_cast<double>(point.x) + matrix[1][0] * static_cast<double>(point.y) + matrix[2][0] * static_cast<double>(point.z) + matrix[3][0],
+				matrix[0][1] * static_cast<double>(point.x) + matrix[1][1] * static_cast<double>(point.y) + matrix[2][1] * static_cast<double>(point.z) + matrix[3][1],
+				matrix[0][2] * static_cast<double>(point.x) + matrix[1][2] * static_cast<double>(point.y) + matrix[2][2] * static_cast<double>(point.z) + matrix[3][2]};
+		}
+
+		template <typename Shape>
+		std::optional<Point> translation(const Shape &before, const Shape &after)
+		{
+			if (!before.shape || !after.shape || before.shape->vertices().data() != after.shape->vertices().data() ||
+				before.shape->indices().data() != after.shape->indices().data())
+			{
+				return std::nullopt;
+			}
+			for (std::size_t column = 0; column < 3; ++column)
+			{
+				for (std::size_t row = 0; row < 3; ++row)
+				{
+					if (before.transform[column][row] != after.transform[column][row])
+					{
+						return std::nullopt;
+					}
+				}
+			}
+			return worldPoint(after.transform, {}) - worldPoint(before.transform, {});
+		}
+
+		template <typename Shapes, typename Shape>
+		auto matchingPart(const Shapes &shapes, const Shape &part)
+		{
+			return std::ranges::find_if(shapes, [&](const auto &candidate) {
+				return candidate.participant.elementId == part.participant.elementId && candidate.participant.geometryIndex == part.participant.geometryIndex;
+			});
+		}
 
 		std::uint64_t elapsedNs(Clock::time_point start)
 		{
@@ -127,7 +166,7 @@ namespace spk
 
 	bool PhysicsSystem3D::_includes(const Collider &collider) const noexcept
 	{
-		return (PhysicsComponent3D::PhysicsMask & collider.groupMask()).any();
+		return !collider.isTrigger() && (PhysicsComponent3D::PhysicsMask & collider.groupMask()).any();
 	}
 
 	void PhysicsSystem3D::attach(EngineHeadless *next)
@@ -142,6 +181,7 @@ namespace spk
 		_groupWatches.clear();
 		_watchIds.clear();
 		_watches.clear();
+		_triggerColliders.clear();
 		System::attach(next);
 		if (next == nullptr)
 		{
@@ -176,6 +216,14 @@ namespace spk
 	void PhysicsSystem3D::_syncWatch(Collider &value)
 	{
 		auto *collider = &value;
+		if (value.isTrigger())
+		{
+			_triggerColliders.insert(collider);
+		}
+		else
+		{
+			_triggerColliders.erase(collider);
+		}
 		if (!_includes(value))
 		{
 			_unwatchContacts(collider);
@@ -186,26 +234,21 @@ namespace spk
 			return;
 		}
 		const auto id = collider->_contactId;
-		auto entry = collider->OnContact().subscribe(Collision::Status::Entry, [this](const CollisionHit &hit) {
-			_track(hit, Collision::Status::Entry);
-		});
-		auto exit = collider->OnContact().subscribe(Collision::Status::Exit, [this](const CollisionHit &hit) {
-			_track(hit, Collision::Status::Exit);
-		});
-		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});
+		_watches.emplace(id, Watch{collider, collider->_contactLifetime});
 		_watchIds.emplace(collider, id);
 		// Contacts may predate the system or the addition subscription.
 		for (const auto &[key, contact] : collider->_contacts)
 		{
-			if (contact.classification == Collider::Classification::Contact && !contact.otherLifetime.expired())
+			if (!contact.otherLifetime.expired())
 			{
-				_track(contact.hit, Collision::Status::Entry);
+				_track(contact.hit, true);
 			}
 		}
 	}
 
 	void PhysicsSystem3D::_unwatch(const Component3D *component)
 	{
+		_triggerColliders.erase(component);
 		_groupWatches.erase(component);
 		_unwatchContacts(component);
 	}
@@ -227,12 +270,12 @@ namespace spk
 		});
 	}
 
-	void PhysicsSystem3D::_track(const CollisionHit &hit, Collision::Status status)
+	void PhysicsSystem3D::_track(const CollisionHit &hit, bool entering)
 	{
 		const auto &first = hit.self.colliderId < hit.other.colliderId ? hit.self : hit.other;
 		const auto &second = hit.self.colliderId < hit.other.colliderId ? hit.other : hit.self;
 		const PenetrationKey key{first.colliderId, first.elementId, first.geometryIndex, second.colliderId, second.elementId, second.geometryIndex};
-		if (status == Collision::Status::Exit)
+		if (!entering)
 		{
 			_surfaceContacts.erase(key);
 		}
@@ -383,7 +426,7 @@ namespace spk
 				auto &a = *first->second.collider;
 				auto &b = *second->second.collider;
 				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
-				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Contact || current->second.otherLifetime.expired())
+				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.otherLifetime.expired())
 				{
 					cycleEligible = false;
 					_surfaceContacts.erase(key);
@@ -492,13 +535,178 @@ namespace spk
 		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
 		_statistics.penetrationNs = elapsedNs(penetrationStart);
-		_advanceMotion(dt);
+		_advanceWithTriggerEvents(dt);
 		if (_statistics.activeBodies != 0)
 		{
 			const auto residualStart = Clock::now();
 			_solvePenetrations();
 			_statistics.penetrationNs += elapsedNs(residualStart);
 		}
+	}
+
+	void PhysicsSystem3D::_advanceWithTriggerEvents(double dt)
+	{
+		// Publish contact callbacks only after all predicted poses are committed.
+		// In particular, a callback may change another body's velocity.
+		const auto advance = [&] {
+			Collider::_beginContactBatch();
+			try
+			{
+				_advanceMotion(dt);
+			} catch (...)
+			{
+				const auto failure = std::current_exception();
+				try
+				{
+					Collider::_endContactBatch();
+				} catch (...)
+				{
+				}
+				std::rethrow_exception(failure);
+			}
+			Collider::_endContactBatch();
+		};
+		if (_triggerColliders.empty())
+		{
+			advance();
+			return;
+		}
+
+		struct Snapshot
+		{
+			Collider *collider;
+			std::weak_ptr<int> lifetime;
+			bool trigger;
+			Collider::Filter filter;
+			CategoryMask layers, tags, groups;
+			Geometry::AxisAlignedBox bounds;
+			std::vector<Collider::ContactShape> shapes;
+			std::set<std::uint64_t> contacts;
+		};
+		using Frame = std::map<std::uint64_t, Snapshot>;
+		const auto capture = [&] {
+			Frame frame;
+			for (auto *component : ColliderRegistry::instance().elements(engine()))
+			{
+				auto *collider = dynamic_cast<Collider *>(component);
+				if (collider == nullptr || collider->owner() == nullptr || !collider->isEffectivelyActive() || !collider->hasGeometry())
+				{
+					continue;
+				}
+				Snapshot snapshot{collider, collider->_contactLifetime, collider->isTrigger(), collider->contactFilter(), collider->layerMask(), collider->tagMask(), collider->groupMask(), collider->boundingBox(), {}, {}};
+				collider->_collectContactShapes(snapshot.shapes);
+				for (const auto &[key, contact] : collider->_contacts)
+				{
+					snapshot.contacts.insert(std::get<0>(key));
+				}
+				frame.emplace(collider->_contactId, std::move(snapshot));
+			}
+			return frame;
+		};
+		const auto matches = [](const Snapshot &source, const Snapshot &target) {
+			return (!source.filter.layers || (*source.filter.layers & target.layers).any()) &&
+				   (!source.filter.tags || (*source.filter.tags & target.tags).any()) &&
+				   (!source.filter.groups || (*source.filter.groups & target.groups).any());
+		};
+		const auto before = capture();
+		std::set<std::pair<std::uint64_t, std::uint64_t>> observed;
+		std::vector<Collider::ContactContract> contracts;
+		for (const auto &[id, snapshot] : before)
+		{
+			if (snapshot.trigger)
+			{
+				contracts.push_back(snapshot.collider->OnEntry().subscribe([&, id](const CollisionHit &hit) {
+					observed.emplace(id, hit.other.colliderId);
+				}));
+			}
+		}
+		advance();
+		const auto after = capture();
+		contracts.clear();
+
+		// The ordinary collider state machine already handles contacts at
+		// either endpoint. Only complete, otherwise unseen crossings require
+		// a sweep. Use actual relative motion, not the requested velocity.
+		for (const auto &[id, initial] : before)
+		{
+			if (!initial.trigger || initial.lifetime.expired())
+			{
+				continue;
+			}
+			const auto finalIt = after.find(id);
+			if (finalIt == after.end() || !finalIt->second.trigger)
+			{
+				continue;
+			}
+			const auto &final = finalIt->second;
+			for (const auto &[otherId, otherInitial] : before)
+			{
+				const auto otherFinalIt = after.find(otherId);
+				if (otherId == id || otherInitial.lifetime.expired() || otherFinalIt == after.end() ||
+					(otherInitial.trigger && otherId < id))
+				{
+					continue;
+				}
+				const auto &otherFinal = otherFinalIt->second;
+				if (final.collider->owner() == otherFinal.collider->owner() ||
+					!matches(initial, otherInitial) || !matches(otherInitial, initial) ||
+					!matches(final, otherFinal) || !matches(otherFinal, final) ||
+					initial.contacts.contains(otherId) || final.contacts.contains(otherId) || observed.contains({id, otherId}) ||
+					!initial.bounds.merged(final.bounds).overlaps(otherInitial.bounds.merged(otherFinal.bounds)))
+				{
+					continue;
+				}
+				bool crossed = false;
+				for (const auto &part : initial.shapes)
+				{
+					const auto nextPart = matchingPart(final.shapes, part);
+					if (nextPart == final.shapes.end() || !part.shape || part.shape->empty())
+					{
+						continue;
+					}
+					const auto movement = translation(part, *nextPart);
+					if (!movement)
+					{
+						continue;
+					}
+					for (const auto &otherPart : otherInitial.shapes)
+					{
+						const auto nextOther = matchingPart(otherFinal.shapes, otherPart);
+						if (nextOther == otherFinal.shapes.end() || !otherPart.shape || otherPart.shape->empty())
+						{
+							continue;
+						}
+						CollisionHit hit{nextPart->participant, nextOther->participant};
+						const auto otherMovement = translation(otherPart, *nextOther);
+						if (!otherMovement)
+						{
+							continue;
+						}
+						const auto relative = *otherMovement - *movement;
+						if (relative == Point{} || !ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) ||
+							!ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit())
+						{
+							continue;
+						}
+						hit.surfaceOnly = true;
+						const Collider::Contact contact{hit, otherFinal.lifetime};
+						std::swap(hit.self, hit.other);
+						const Collider::Contact reciprocal{hit, final.lifetime};
+						final.collider->_queueContactEvent(Collider::ContactEvent::Entry, contact);
+						otherFinal.collider->_queueContactEvent(Collider::ContactEvent::Entry, reciprocal);
+						final.collider->_queueContactEvent(Collider::ContactEvent::Exit, contact);
+						otherFinal.collider->_queueContactEvent(Collider::ContactEvent::Exit, reciprocal);
+						crossed = true;
+						break;
+					}
+					if (crossed)
+					{
+						break;
+					}
+				}
+			}
+		}
+		Collider::_flushContactEvents();
 	}
 
 	void PhysicsSystem3D::_advanceMotion(double dt)

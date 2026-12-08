@@ -7,9 +7,11 @@
 #include "voxel/mesher.hpp"
 
 #include "collision/chunk_collider.hpp"
+#include "collision/constants.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "system/services.hpp"
 
 namespace
 {
@@ -39,18 +41,16 @@ namespace
 		right.transform().place({0.25f, 0.25f, 2});
 		engine.addEntity(&left);
 		engine.addEntity(&right);
-		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+		EXPECT_EQ(mesh.contactCount(), 0u);
 		right.transform().place({0.25f, 0.25f, 0.5f});
-		EXPECT_EQ(mesh.collisionContactCount(), 1u);
-		EXPECT_EQ(primitive.collisionContactCount(), 1u);
+		EXPECT_EQ(mesh.contactCount(), 1u);
+		EXPECT_EQ(primitive.contactCount(), 1u);
 		right.transform().place({1.9f, 1.9f, 0});
-		EXPECT_EQ(mesh.aabbContactCount(), 1u);
-		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+		EXPECT_EQ(mesh.contactCount(), 0u);
 		right.transform().place({0.25f, 0.25f, 0});
-		EXPECT_EQ(mesh.collisionContactCount(), 1u);
+		EXPECT_EQ(mesh.contactCount(), 1u);
 		mesh.unbind();
-		EXPECT_EQ(mesh.aabbContactCount(), 0u);
-		EXPECT_EQ(primitive.collisionContactCount(), 0u);
+		EXPECT_EQ(primitive.contactCount(), 0u);
 	}
 }
 
@@ -89,28 +89,27 @@ TEST(MeshContactTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 		engine.addEntity(&left);
 		engine.addEntity(&right);
 		int enters = 0, exits = 0;
-		auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+		auto enter = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 			EXPECT_EQ(hit.other.collider, &b);
 			++enters;
 		});
-		auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+		auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 			++exits;
 		});
 		right.transform().place({1, 1, 0});
-		EXPECT_EQ(a.collisionContactCount(), 1u);
-		EXPECT_EQ(b.collisionContactCount(), 1u);
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(b.contactCount(), 1u);
 		EXPECT_EQ(enters, 1);
 		right.transform().place({0, 0, 0});
 		EXPECT_EQ(enters, 1);
 		right.transform().place({0, 1.5f, 0});
-		EXPECT_EQ(a.collisionContactCount(), 1u);
+		EXPECT_EQ(a.contactCount(), 1u);
 		right.transform().place({1.5f, 1.5f, 0});
-		EXPECT_EQ(a.aabbContactCount(), 1u);
-		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(a.contactCount(), 0u);
 		EXPECT_EQ(exits, 1);
 		right.transform().place({0, 0, 0});
 		b.bind(triangles(0));
-		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(a.contactCount(), 0u);
 		EXPECT_EQ(exits, 2);
 	}
 }
@@ -130,28 +129,27 @@ TEST(ChunkColliderTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 		engine.addEntity(&left);
 		engine.addEntity(&right);
 		int enters = 0, exits = 0;
-		auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+		auto enter = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 			EXPECT_EQ(hit.other.collider, &b);
 			++enters;
 		});
-		auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+		auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 			++exits;
 		});
 		right.transform().place({1, 1, 0});
-		EXPECT_EQ(a.collisionContactCount(), 1u);
-		EXPECT_EQ(b.collisionContactCount(), 1u);
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(b.contactCount(), 1u);
 		EXPECT_EQ(enters, 1);
 		right.transform().place({0, 0, 0});
 		EXPECT_EQ(enters, 1);
 		right.transform().place({0, 1.5f, 0});
-		EXPECT_EQ(a.collisionContactCount(), 1u);
+		EXPECT_EQ(a.contactCount(), 1u);
 		right.transform().place({1.5f, 1.5f, 0});
-		EXPECT_EQ(a.aabbContactCount(), 1u);
-		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(a.contactCount(), 0u);
 		EXPECT_EQ(exits, 1);
 		right.transform().place({0, 0, 0});
 		b.bind(triangles(0));
-		EXPECT_EQ(a.collisionContactCount(), 0u);
+		EXPECT_EQ(a.contactCount(), 0u);
 		EXPECT_EQ(exits, 2);
 	}
 }
@@ -172,17 +170,17 @@ TEST(MeshContactTest, ModelElementAcceptsGeometryMeshDirectly)
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	int entered = 0;
-	auto enter = a.element("surface").OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+	auto enter = a.element("surface").OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.self.elementName, "surface");
 		EXPECT_EQ(hit.self.geometryIndex, 0u);
 		++entered;
 	});
 	right.transform().place({0.25f, 0.25f, 0});
 	EXPECT_EQ(entered, 1);
-	EXPECT_EQ(a.collisionContactCount(), 1u);
-	EXPECT_EQ(b.collisionContactCount(), 1u);
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
 	a.bind(nullptr);
-	EXPECT_EQ(b.collisionContactCount(), 0u);
+	EXPECT_EQ(b.contactCount(), 0u);
 }
 
 TEST(MeshContactTest, TransparentVoxelGeometryCanBePhysicallySolid)
@@ -215,11 +213,10 @@ TEST(MeshContactTest, TransparentVoxelGeometryCanBePhysicallySolid)
 	right.transform().place(center);
 	engine.addEntity(&left);
 	engine.addEntity(&right);
-	EXPECT_EQ(mesh.aabbContactCount(), 1u);
-	EXPECT_EQ(mesh.collisionContactCount(), 0u);
+	EXPECT_EQ(mesh.contactCount(), 0u);
 	right.transform().place({bounds.maximum.x, center.y, center.z});
-	EXPECT_EQ(mesh.collisionContactCount(), 1u);
-	EXPECT_EQ(sphere.collisionContactCount(), 1u);
+	EXPECT_EQ(mesh.contactCount(), 1u);
+	EXPECT_EQ(sphere.contactCount(), 1u);
 }
 
 TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
@@ -237,9 +234,8 @@ TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
 	right.transform().place({1, 0, 0});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
-	EXPECT_EQ(mesh.aabbContactCount(), 1u);
-	EXPECT_EQ(mesh.collisionContactCount(), 0u);
-	EXPECT_EQ(sphere.collisionContactCount(), 0u);
+	EXPECT_EQ(mesh.contactCount(), 0u);
+	EXPECT_EQ(sphere.contactCount(), 0u);
 }
 
 TEST(MeshContactTest, ColliderBuildsAccelerationFromMesh)
@@ -254,8 +250,8 @@ TEST(MeshContactTest, ColliderBuildsAccelerationFromMesh)
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	right.transform().place({0.25f, 0.25f, 0});
-	EXPECT_EQ(mesh.collisionContactCount(), 1u);
-	EXPECT_EQ(sphere.collisionContactCount(), 1u);
+	EXPECT_EQ(mesh.contactCount(), 1u);
+	EXPECT_EQ(sphere.contactCount(), 1u);
 }
 
 TEST(MeshContactTest, PersistentTriangleHintIsRevalidatedAcrossReciprocalMotionAndRebind)
@@ -272,10 +268,10 @@ TEST(MeshContactTest, PersistentTriangleHintIsRevalidatedAcrossReciprocalMotionA
 	ASSERT_EQ(a.contactCount(), 1u);
 	ASSERT_EQ(b.contactCount(), 1u);
 	int exits = 0, entries = 0;
-	auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+	auto enter = a.OnEntry().subscribe([&](const spk::CollisionHit &) {
 		++entries;
 	});
-	auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+	auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 		++exits;
 	});
 	left.transform().place({252, 0.25f, 0});
@@ -310,13 +306,12 @@ TEST(MeshContactTest, PersistentTriangleHintIsRevalidatedAcrossReciprocalMotionA
 	left.transform().place({248, 1.99f, 0});
 	EXPECT_EQ(a.contactCount(), 1u);
 	left.transform().place({249.99f, 1.99f, 0});
-	EXPECT_EQ(a.aabbContactCount(), 1u);
 	EXPECT_EQ(a.contactCount(), 0u);
 	EXPECT_EQ(b.contactCount(), 0u);
 	EXPECT_EQ(exits, 2);
 }
 
-TEST(MeshContactTest, EarlierAABBCallbackMaySubscribeToLaterContactEvent)
+TEST(MeshContactTest, ReciprocalEntryCallbackMaySubscribeBeforeDelivery)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D left("left"), right("right");
@@ -329,8 +324,8 @@ TEST(MeshContactTest, EarlierAABBCallbackMaySubscribeToLaterContactEvent)
 	engine.addEntity(&right);
 	spk::Collider::ContactContract late;
 	int entered = 0;
-	auto broad = b.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
-		late = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
+	auto first = b.OnEntry().subscribe([&](const spk::CollisionHit &) {
+		late = a.OnEntry().subscribe([&](const spk::CollisionHit &) {
 			++entered;
 		});
 	});
@@ -338,4 +333,49 @@ TEST(MeshContactTest, EarlierAABBCallbackMaySubscribeToLaterContactEvent)
 	EXPECT_EQ(entered, 1);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
+}
+
+TEST(MeshContactTest, RestingClearanceUsesTriangleDistanceAtEveryBVHLevel)
+{
+	for (const auto count : {1u, 64u})
+	{
+		SCOPED_TRACE(count);
+		spk::EngineHeadless engine;
+		spk::Entity3D left("left"), right("right");
+		auto &a = left.addComponent<spk::MeshCollider>();
+		auto &b = right.addComponent<spk::MeshCollider>();
+		const auto mesh = triangles(count);
+		a.bind(mesh);
+		b.bind(mesh);
+		constexpr float tolerance = spk::Collision::Constants::ContactTolerance;
+		right.transform().place({0, 0, 2 * tolerance});
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		int entries = 0, exits = 0;
+		auto entry = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
+			EXPECT_EQ(hit.other.collider, &b);
+			++entries;
+		});
+		auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
+			++exits;
+		});
+		EXPECT_EQ(a.contactCount(), 0u);
+		right.transform().place({0, 0, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(b.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_FALSE(spk::services(&engine)->intersection->intersects(a, b));
+		right.transform().place({0.25f, 0.25f, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 1u);
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 0);
+		// The expanded AABBs overlap, but the triangle interiors are far apart.
+		right.transform().place({1.5f, 1.5f, tolerance / 2});
+		EXPECT_EQ(a.contactCount(), 0u);
+		EXPECT_EQ(b.contactCount(), 0u);
+		EXPECT_EQ(exits, 1);
+		right.transform().place({0, 0, 2 * tolerance});
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 1);
+	}
 }

@@ -362,7 +362,7 @@ namespace
 			EXPECT_NEAR(hit.normal->x, -1, 1e-9);
 			EXPECT_NEAR(hit.witness->moving.x, 3, 1e-9);
 			source.transform().place({3, 0, 0});
-			EXPECT_EQ(moving.collisionContactCount(), 1u);
+			EXPECT_EQ(moving.contactCount(), 1u);
 			source.transform().place({0, 2, 0});
 			EXPECT_EQ(service->any(moving, {100, 0, 0}), ShapeCastAnyResult::Miss);
 		}

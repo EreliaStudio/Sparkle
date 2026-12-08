@@ -355,7 +355,7 @@ namespace
 		ASSERT_EQ(nearest.hits.size(), 1u);
 		EXPECT_EQ(nearest.hits.front().participant.collider, &earlyCollider);
 		EXPECT_EQ(service->shapeCast->anyMotion(moving, motion), ShapeCastAnyResult::Hit);
-		EXPECT_EQ(moving.collisionContactCount(), 0u);
+		EXPECT_EQ(moving.contactCount(), 0u);
 		EXPECT_EQ(source.transform().position(), Vector3(2, 0, 0));
 	}
 

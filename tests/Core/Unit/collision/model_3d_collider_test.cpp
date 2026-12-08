@@ -108,27 +108,8 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 	auto &b = right.addComponent<spk::Model3DCollider>();
 	a.bind(&first);
 	b.bind(&second);
-	int entered = 0;
-	int exited = 0;
-	int contactEntries = 0;
-	int contactExits = 0;
-	int reciprocalEntries = 0;
-	int reciprocalExits = 0;
-	int penetrations = 0;
-	int unrelated = 0;
-	using Status = spk::Collision::Status;
-	auto enter = a.element("hand").OnAABBIntersect().subscribe(Status::Entry, [&](const spk::AABBHit &hit) {
-		EXPECT_EQ(hit.self.elementName, "hand");
-		EXPECT_EQ(hit.other.elementName, "hand");
-		EXPECT_EQ(hit.other.collider, &b);
-		EXPECT_EQ(a.aabbContactCount(), 1u);
-		EXPECT_EQ(b.aabbContactCount(), 1u);
-		++entered;
-	});
-	auto exit = a.element("hand").OnAABBIntersect().subscribe(Status::Exit, [&](const spk::AABBHit &) {
-		++exited;
-	});
-	auto contact = a.element("hand").OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+	int contactEntries = 0, contactExits = 0, reciprocalEntries = 0, reciprocalExits = 0, unrelated = 0;
+	auto contact = a.element("hand").OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.self.elementName, "hand");
 		EXPECT_EQ(hit.other.elementName, "hand");
 		EXPECT_EQ(hit.other.collider, &b);
@@ -136,56 +117,43 @@ TEST(Model3DColliderTest, StationaryHandReceivesReciprocalContactEvents)
 		EXPECT_FALSE(hit.penetrationDepth);
 		++contactEntries;
 	});
-	auto contactExit = a.element("hand").OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+	auto contactExit = a.element("hand").OnExit().subscribe([&](const spk::CollisionHit &) {
 		++contactExits;
 	});
-	auto reciprocal = b.element("hand").OnContact().subscribe(Status::Entry, [&](const spk::CollisionHit &hit) {
+	auto reciprocal = b.element("hand").OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.other.collider, &a);
 		EXPECT_TRUE(hit.surfaceOnly);
 		EXPECT_FALSE(hit.penetrationDepth);
 		++reciprocalEntries;
 	});
-	auto reciprocalExit = b.element("hand").OnContact().subscribe(Status::Exit, [&](const spk::CollisionHit &) {
+	auto reciprocalExit = b.element("hand").OnExit().subscribe([&](const spk::CollisionHit &) {
 		++reciprocalExits;
 	});
-	auto penetrationA = a.element("hand").OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
-		++penetrations;
-	});
-	auto penetrationB = b.element("hand").OnPenetration().subscribe(Status::Entry, [&](const spk::CollisionHit &) {
-		++penetrations;
-	});
-	auto torso = a.element("torso").OnAABBIntersect().subscribe(Status::Entry, [&](const spk::AABBHit &) {
+	auto torso = a.element("torso").OnEntry().subscribe([&](const spk::CollisionHit &) {
 		++unrelated;
 	});
 	spk::EngineHeadless engine;
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	first.attachment("torso", "shoulder").setRotation(spk::Quaternion{0, 0, 1, 0});
-	EXPECT_EQ(entered, 0);
+	EXPECT_EQ(contactEntries, 0);
 	second.attachment("torso", "shoulder").setRotation(spk::Quaternion{0, 0, 1, 0});
-	EXPECT_EQ(entered, 1);
 	EXPECT_EQ(contactEntries, 1);
 	EXPECT_EQ(reciprocalEntries, 1);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
-	EXPECT_EQ(a.penetrationCount(), 0u);
-	EXPECT_EQ(b.penetrationCount(), 0u);
 	EXPECT_EQ(unrelated, 0);
 	b.deactivate();
-	EXPECT_EQ(exited, 1);
 	EXPECT_EQ(contactExits, 1);
 	EXPECT_EQ(reciprocalExits, 1);
 	b.activate();
-	EXPECT_EQ(entered, 2);
 	EXPECT_EQ(contactEntries, 2);
 	EXPECT_EQ(reciprocalEntries, 2);
 	second.attachment("torso", "shoulder").setRotation(spk::Quaternion::identity());
-	EXPECT_EQ(exited, 2);
 	EXPECT_EQ(contactExits, 2);
 	EXPECT_EQ(reciprocalExits, 2);
-	EXPECT_EQ(a.aabbContactCount(), 0u);
-	EXPECT_EQ(b.aabbContactCount(), 0u);
-	EXPECT_EQ(penetrations, 0);
+	EXPECT_EQ(a.contactCount(), 0u);
+	EXPECT_EQ(b.contactCount(), 0u);
 }
 
 TEST(Model3DColliderTest, MultipleGroupsAndAutomaticCompositeBinding)

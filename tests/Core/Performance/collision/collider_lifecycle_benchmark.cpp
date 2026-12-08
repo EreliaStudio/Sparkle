@@ -50,7 +50,7 @@ namespace
 			const double milliseconds = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 			std::cout << "[Collider lifecycle] " << name << " | dense=" << dense << " | ms=" << milliseconds << '\n';
 			// Preserve the original lifecycle budget for disjoint colliders.
-			// Dense contact tracking is diagnostic until SPK-51 is addressed.
+			// Dense BVH registration remains diagnostic.
 			if (!dense)
 			{
 				EXPECT_LT(milliseconds, 500.0) << name;
@@ -62,7 +62,7 @@ namespace
 		EXPECT_EQ(spk::services(&first)->colliders->count(), count);
 		for (const auto &entity : entities)
 		{
-			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
+			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->contactCount(), 0u);
 		}
 		measure("transfer", [&]() {
 			second.addEntity(&parent);
@@ -71,7 +71,7 @@ namespace
 		EXPECT_EQ(spk::services(&second)->colliders->count(), count);
 		for (const auto &entity : entities)
 		{
-			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), dense ? count - 1 : 0u);
+			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->contactCount(), 0u);
 		}
 		measure("removal", [&]() {
 			second.removeEntity(&parent);
@@ -79,7 +79,7 @@ namespace
 		EXPECT_EQ(spk::services(&second)->colliders->count(), 0u);
 		for (const auto &entity : entities)
 		{
-			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->aabbContactCount(), 0u);
+			EXPECT_EQ(entity->getComponent<BenchmarkCollider>()->contactCount(), 0u);
 		}
 	}
 }

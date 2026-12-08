@@ -82,7 +82,6 @@ namespace
 					const auto &player = players[i];
 					EXPECT_NEAR(player->transform().position().x, 5.65f, 1e-3f);
 					EXPECT_NEAR(player->transform().position().z, static_cast<float>(8 * i) + 3.5f + (oblique ? 0.16f : 0.0f), 1e-3f);
-					EXPECT_EQ(player->getComponent<spk::MeshCollider>()->penetrationCount(), 0u);
 				}
 			}
 			for (auto &phase : phaseTotals)

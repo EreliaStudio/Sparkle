@@ -3,16 +3,79 @@
 #include "collision/constants.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <exception>
+#include <numbers>
 #include <utility>
 
 #include "engine/engine_headless.hpp"
+#include "engine/physics_system3d.hpp"
 #include "exception.hpp"
 #include "mesh_contact.hpp"
 
 namespace spk
 {
+	namespace
+	{
+		using Point = ShapeCasting::Point;
+
+		Point worldPoint(const Matrix4x4 &matrix, const Vector3 &point)
+		{
+			return {
+				matrix[0][0] * static_cast<double>(point.x) + matrix[1][0] * static_cast<double>(point.y) + matrix[2][0] * static_cast<double>(point.z) + matrix[3][0],
+				matrix[0][1] * static_cast<double>(point.x) + matrix[1][1] * static_cast<double>(point.y) + matrix[2][1] * static_cast<double>(point.z) + matrix[3][1],
+				matrix[0][2] * static_cast<double>(point.x) + matrix[1][2] * static_cast<double>(point.y) + matrix[2][2] * static_cast<double>(point.z) + matrix[3][2]};
+		}
+
+		// Signed solid angle avoids double-counting a ray through a shared edge.
+		// A consistently oriented, closed surface winds by +/- 4 pi inside.
+		template <typename Shape>
+		bool containsPoint(const Shape &zone, const Point &point)
+		{
+			if (!zone.bounds.contains(Vector3(point)))
+			{
+				return false;
+			}
+			const auto vertices = zone.shape->vertices();
+			const auto indices = zone.shape->indices();
+			double sum = 0;
+			for (std::size_t i = 0; i < indices.size(); i += 3)
+			{
+				const Point a = worldPoint(zone.transform, vertices[indices[i]]) - point;
+				const Point b = worldPoint(zone.transform, vertices[indices[i + 1]]) - point;
+				const Point c = worldPoint(zone.transform, vertices[indices[i + 2]]) - point;
+				const double la = a.length(), lb = b.length(), lc = c.length();
+				if (la == 0 || lb == 0 || lc == 0)
+				{
+					return true;
+				}
+				sum += 2 * std::atan2(a.dot(b.cross(c)), la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb);
+			}
+			return std::abs(sum) > 2 * std::numbers::pi_v<double>;
+		}
+
+		template <typename Shape>
+		bool volumeOverlaps(const Shape &zone, const Shape &target)
+		{
+			if (!zone.shape || !target.shape || zone.shape->empty() || target.shape->empty() || !zone.bounds.overlaps(target.bounds))
+			{
+				return false;
+			}
+			// A target is a surface, not an implicit solid. Test referenced
+			// vertices, including disconnected pieces wholly inside the zone.
+			const auto vertices = target.shape->vertices();
+			for (const auto index : target.shape->indices())
+			{
+				if (containsPoint(zone, worldPoint(target.transform, vertices[index])))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+	}
 	bool Collider::_acceptsContact(const Collider &other) const
 	{
 		return (!_contactFilter.layers || (*_contactFilter.layers & other.layerMask()).any()) &&
@@ -24,6 +87,7 @@ namespace spk
 	{
 		std::deque<PendingEvent> pending;
 		bool running = false;
+		std::size_t batchDepth = 0;
 	};
 
 	Collider::Dispatch &Collider::_dispatch()
@@ -38,22 +102,28 @@ namespace spk
 		// If there is no earlier event to dispatch, nobody can subscribe in
 		// response to an earlier callback before this event would be delivered.
 		// Preserve the full queue during reentrancy or when an event is pending.
-		if (!state.running && state.pending.empty())
+		if (!state.running && state.pending.empty() && (event == ContactEvent::Entry ? _entry : _exit).empty())
 		{
-			const auto *channel = event == ContactEvent::AABBEnter || event == ContactEvent::AABBExit ? &_aabbChannel : (event == ContactEvent::ContactEnter || event == ContactEvent::ContactExit ? &_contactChannel : &_penetrationChannel);
-			const bool entering = event == ContactEvent::AABBEnter || event == ContactEvent::ContactEnter || event == ContactEvent::PenetrationEnter;
-			if ((entering ? channel->_entry : channel->_exit).empty())
-			{
-				return;
-			}
+			return;
 		}
 		state.pending.push_back({this, _contactLifetime, event, contact});
+	}
+
+	void Collider::_beginContactBatch()
+	{
+		++_dispatch().batchDepth;
+	}
+
+	void Collider::_endContactBatch()
+	{
+		--_dispatch().batchDepth;
+		_flushContactEvents();
 	}
 
 	void Collider::_flushContactEvents()
 	{
 		auto &state = _dispatch();
-		if (state.running)
+		if (state.running || state.batchDepth != 0)
 		{
 			return;
 		}
@@ -74,27 +144,7 @@ namespace spk
 			auto &recipient = *next.recipient;
 			try
 			{
-				switch (next.event)
-				{
-				case ContactEvent::AABBEnter:
-					recipient._aabbChannel.publish(Collision::Status::Entry, {next.contact.hit.self, next.contact.hit.other});
-					break;
-				case ContactEvent::AABBExit:
-					recipient._aabbChannel.publish(Collision::Status::Exit, {next.contact.hit.self, next.contact.hit.other});
-					break;
-				case ContactEvent::ContactEnter:
-					recipient._contactChannel.publish(Collision::Status::Entry, next.contact.hit);
-					break;
-				case ContactEvent::ContactExit:
-					recipient._contactChannel.publish(Collision::Status::Exit, next.contact.hit);
-					break;
-				case ContactEvent::PenetrationEnter:
-					recipient._penetrationChannel.publish(Collision::Status::Entry, next.contact.hit);
-					break;
-				case ContactEvent::PenetrationExit:
-					recipient._penetrationChannel.publish(Collision::Status::Exit, next.contact.hit);
-					break;
-				}
+				(next.event == ContactEvent::Entry ? recipient._entry : recipient._exit).triggerAll(next.contact.hit);
 			} catch (...)
 			{
 				if (!failure)
@@ -110,7 +160,7 @@ namespace spk
 		}
 	}
 
-	Collider::ContactKey Collider::_contactKey(const AABBHit &hit)
+	Collider::ContactKey Collider::_contactKey(const CollisionHit &hit)
 	{
 		return {hit.other.colliderId, hit.self.elementId, hit.self.geometryIndex, hit.other.elementId, hit.other.geometryIndex};
 	}
@@ -129,7 +179,7 @@ namespace spk
 			{
 				std::swap(hint->first, hint->second);
 			}
-			return Contact{std::move(hit), _contactLifetime, contact.classification, hint, contact.surfaceSeparationChecked};
+			return Contact{std::move(hit), _contactLifetime, hint, contact.surfaceSeparationChecked};
 		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
@@ -153,6 +203,25 @@ namespace spk
 			return a.first == b.first;
 		};
 		next.erase(std::unique(next.begin(), next.end(), equal), next.end());
+		// Public presence is per collider pair; physical constraints remain per mesh pair.
+		std::vector<std::uint64_t> previous;
+		previous.reserve(_contacts.size());
+		for (const auto &[key, contact] : _contacts)
+		{
+			const auto id = std::get<0>(key);
+			if (previous.empty() || previous.back() != id)
+			{
+				previous.push_back(id);
+			}
+		}
+		const auto hasNext = [&](std::uint64_t id) {
+			const auto match = std::lower_bound(next.begin(), next.end(), id, [](const auto &entry, std::uint64_t value) {
+				return std::get<0>(entry.first) < value;
+			});
+			return match != next.end() && std::get<0>(match->first) == id;
+		};
+		auto *physics = context() == nullptr ? nullptr : context()->getSystem<PhysicsSystem3D>();
+		std::optional<std::uint64_t> lastExit, lastEntry;
 		auto found = next.begin();
 		for (auto it = _contacts.begin(); it != _contacts.end();)
 		{
@@ -161,33 +230,27 @@ namespace spk
 			{
 				++found;
 			}
-			const bool retained = found != next.end() && found->first == key;
-			const auto classification = retained ? found->second.classification : Classification::None;
-			if (old.classification != classification)
-			{
-				if (old.classification == Classification::Contact)
-				{
-					transition(ContactEvent::ContactExit, old);
-				}
-				else if (old.classification == Classification::Penetration)
-				{
-					transition(ContactEvent::PenetrationExit, old);
-				}
-			}
-			if (!retained)
-			{
-				transition(ContactEvent::AABBExit, old);
-				if (!old.otherLifetime.expired())
-				{
-					auto &other = *const_cast<Collider *>(old.hit.other.collider);
-					other._contacts.erase(_contactKey({old.hit.other, old.hit.self}));
-				}
-				it = _contacts.erase(it);
-			}
-			else
+			if (found != next.end() && found->first == key)
 			{
 				++it;
+				continue;
 			}
+			if (physics != nullptr)
+			{
+				physics->_track(old.hit, false);
+			}
+			const auto id = std::get<0>(key);
+			if (lastExit != id && !hasNext(id))
+			{
+				transition(ContactEvent::Exit, old);
+				lastExit = id;
+			}
+			if (!old.otherLifetime.expired())
+			{
+				auto &other = *const_cast<Collider *>(old.hit.other.collider);
+				other._contacts.erase(_contactKey({old.hit.other, old.hit.self}));
+			}
+			it = _contacts.erase(it);
 		}
 		for (auto &[key, contact] : next)
 		{
@@ -197,17 +260,15 @@ namespace spk
 			other._contacts.insert_or_assign(_contactKey(reverse.hit), std::move(reverse));
 			if (old == _contacts.end())
 			{
-				transition(ContactEvent::AABBEnter, contact);
-			}
-			if (old == _contacts.end() || old->second.classification != contact.classification)
-			{
-				if (contact.classification == Classification::Contact)
+				if (physics != nullptr)
 				{
-					transition(ContactEvent::ContactEnter, contact);
+					physics->_track(contact.hit, true);
 				}
-				else if (contact.classification == Classification::Penetration)
+				const auto id = std::get<0>(key);
+				if (lastEntry != id && !std::binary_search(previous.begin(), previous.end(), id))
 				{
-					transition(ContactEvent::PenetrationEnter, contact);
+					transition(ContactEvent::Entry, contact);
+					lastEntry = id;
 				}
 			}
 			_contacts.insert_or_assign(key, std::move(contact));
@@ -274,8 +335,10 @@ namespace spk
 			auto &ownShapes = scratch.ownShapes;
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
-			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
-				if (&other == this || !other._acceptsContact(*this))
+			const auto queryBounds = _isTrigger ? boundingBox() : MeshContact::contactBounds(boundingBox());
+			engine->_colliderQueryService.query(queryBounds, _contactFilter, [&](const Collider &other) {
+				if (&other == this || !other._acceptsContact(*this) ||
+					((_isTrigger || other._isTrigger) && owner() == other.owner()))
 				{
 					return true;
 				}
@@ -286,34 +349,47 @@ namespace spk
 				}
 				otherShapes.clear();
 				other._collectContactShapes(otherShapes);
+				const bool triggerPair = _isTrigger || other._isTrigger;
 				for (const auto &a : ownShapes)
 				{
 					for (const auto &b : otherShapes)
 					{
-						if (!a.bounds.overlaps(b.bounds))
+						if (!(triggerPair ? a.bounds : MeshContact::contactBounds(a.bounds)).overlaps(b.bounds))
 						{
 							continue;
 						}
 						Contact contact{{a.participant, b.participant}, other._contactLifetime};
 						const auto key = _contactKey(contact.hit);
-						const bool meshPair = a.shape && b.shape;
-						if (meshPair)
+						if (!a.shape || !b.shape || a.shape->empty() || b.shape->empty())
 						{
-							const auto old = _contacts.find(key);
-							if (old != _contacts.end())
-							{
-								contact.meshHint = old->second.meshHint;
-							}
+							continue;
 						}
-						if (meshPair && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
+						const auto old = _contacts.find(key);
+						if (old != _contacts.end())
 						{
-							// Surface intersection has no general volumetric penetration depth.
-							contact.classification = Classification::Contact;
+							contact.meshHint = old->second.meshHint;
+						}
+						bool touching = false;
+						if (triggerPair)
+						{
+							touching = MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						}
+						else
+						{
+							touching = MeshContact::touches(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						}
+						if (touching)
+						{
 							contact.hit.surfaceOnly = true;
-							// A contact with no possible axis-aligned escape depth
-							// cannot need a penetration correction. Re-evaluate on
-							// every contact refresh, even without an Entry event.
 							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
+						}
+						else if ((_isTrigger && volumeOverlaps(a, b)) || (other._isTrigger && volumeOverlaps(b, a)))
+						{
+							contact.surfaceSeparationChecked = true;
+						}
+						else
+						{
+							continue;
 						}
 						next.emplace_back(key, std::move(contact));
 					}
@@ -354,36 +430,8 @@ namespace spk
 		_refreshContacts();
 	}
 
-	std::size_t Collider::aabbContactCount() const noexcept
-	{
-		return _contacts.size();
-	}
-
-	std::size_t Collider::collisionContactCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification != Classification::None;
-		}));
-	}
-
 	std::size_t Collider::contactCount() const noexcept
 	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Contact;
-		}));
-	}
-
-	std::size_t Collider::penetrationCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Penetration;
-		}));
-	}
-
-	std::size_t Collider::unclassifiedCollisionCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Unclassified;
-		}));
+		return _contacts.size();
 	}
 }

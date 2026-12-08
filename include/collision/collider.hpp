@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "collision/channel.hpp"
+#include "collision/hit.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/entity.hpp"
@@ -37,9 +37,11 @@ namespace spk
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
 
-		using ContactContract = Collision::Channel::Contract;
-		using ContactCallback = Collision::Channel::Callback;
+		using ContactProvider = ContractProvider<const CollisionHit &>;
+		using ContactContract = ContactProvider::Contract;
+		using ContactCallback = ContactProvider::callback_type;
 
+		// Filters the representative collider-pair hit; no separate provider or state.
 		class ElementContacts
 		{
 		private:
@@ -47,23 +49,43 @@ namespace spk
 			std::uint64_t _elementId;
 
 		public:
+			class Selection
+			{
+			private:
+				ContactProvider &_provider;
+				std::uint64_t _elementId;
+
+			public:
+				Selection(ContactProvider &provider, std::uint64_t elementId) :
+					_provider(provider),
+					_elementId(elementId)
+				{
+				}
+
+				[[nodiscard]] ContactContract subscribe(ContactCallback callback)
+				{
+					return _provider.subscribe([id = _elementId, callback = std::move(callback)](const CollisionHit &hit) {
+						if (hit.self.elementId == id)
+						{
+							callback(hit);
+						}
+					});
+				}
+			};
+
 			ElementContacts(Collider &collider, std::uint64_t elementId) :
 				_collider(collider),
 				_elementId(elementId)
 			{
 			}
 
-			[[nodiscard]] Collision::Channel::Selection OnAABBIntersect()
+			[[nodiscard]] Selection OnEntry()
 			{
-				return {_collider.OnAABBIntersect(), _elementId};
+				return {_collider.OnEntry(), _elementId};
 			}
-			[[nodiscard]] Collision::Channel::Selection OnContact()
+			[[nodiscard]] Selection OnExit()
 			{
-				return {_collider.OnContact(), _elementId};
-			}
-			[[nodiscard]] Collision::Channel::Selection OnPenetration()
-			{
-				return {_collider.OnPenetration(), _elementId};
+				return {_collider.OnExit(), _elementId};
 			}
 		};
 
@@ -87,28 +109,17 @@ namespace spk
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
+		friend class ColliderRenderer;
 
 		enum class ContactEvent
 		{
-			AABBEnter,
-			AABBExit,
-			ContactEnter,
-			ContactExit,
-			PenetrationEnter,
-			PenetrationExit
-		};
-		enum class Classification
-		{
-			None,
-			Contact,
-			Penetration,
-			Unclassified
+			Entry,
+			Exit
 		};
 		struct Contact
 		{
-			AABBHit hit;
+			CollisionHit hit;
 			std::weak_ptr<int> otherLifetime;
-			Classification classification = Classification::None;
 			std::optional<std::pair<std::size_t, std::size_t>> meshHint{};
 			bool surfaceSeparationChecked = false;
 		};
@@ -121,14 +132,15 @@ namespace spk
 		Contacts _contacts;
 		Geometry::BVH::Filter _contactFilter;
 		GroupMask _groups;
-		Collision::Channel _aabbChannel, _contactChannel, _penetrationChannel;
+		ContactProvider _entry, _exit;
+		bool _isTrigger = false;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
 		std::vector<ActivableTrait::ActivationContract> _ancestorActivation;
 		std::vector<ActivableTrait::DeactivationContract> _ancestorDeactivation;
 		std::vector<Entity::OnParentEditionContract> _ancestorParent;
 
-		static ContactKey _contactKey(const AABBHit &hit);
+		static ContactKey _contactKey(const CollisionHit &hit);
 		struct PendingEvent
 		{
 			Collider *recipient;
@@ -138,6 +150,8 @@ namespace spk
 		};
 		struct Dispatch;
 		static Dispatch &_dispatch();
+		static void _beginContactBatch();
+		static void _endContactBatch();
 		static void _flushContactEvents();
 		void _queueContactEvent(ContactEvent event, const Contact &contact);
 		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;
@@ -187,6 +201,20 @@ namespace spk
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
+		void setIsTrigger(bool value);
+		[[nodiscard]] bool isTrigger() const noexcept
+		{
+			return _isTrigger;
+		}
+		[[nodiscard]] ContactProvider &OnEntry() noexcept
+		{
+			return _entry;
+		}
+		[[nodiscard]] ContactProvider &OnExit() noexcept
+		{
+			return _exit;
+		}
+
 		// Membership is independent of layer/tag membership and empty by default.
 		void setGroupMask(GroupMask groups);
 		void setGroups(const std::vector<std::string> &groups);
@@ -201,25 +229,9 @@ namespace spk
 		{
 			return _contactFilter;
 		}
-		// Counts refer to geometry pairs, not distinct entities.
-		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
-		[[nodiscard]] std::size_t collisionContactCount() const noexcept;
+		// Number of mesh pairs in contact (blocking surfaces within ContactTolerance,
+		// or exact trigger surface/volume overlap). Entry and Exit are
+		// published once per collider pair, not once per mesh pair.
 		[[nodiscard]] std::size_t contactCount() const noexcept;
-		// Legacy volume classifications are not emitted by mesh surfaces.
-		[[nodiscard]] std::size_t penetrationCount() const noexcept;
-		[[nodiscard]] std::size_t unclassifiedCollisionCount() const noexcept;
-		[[nodiscard]] Collision::Channel &OnAABBIntersect() noexcept
-		{
-			return _aabbChannel;
-		}
-		[[nodiscard]] Collision::Channel &OnContact() noexcept
-		{
-			return _contactChannel;
-		}
-		// Retained for compatibility; mesh surface crossings use OnContact.
-		[[nodiscard]] Collision::Channel &OnPenetration() noexcept
-		{
-			return _penetrationChannel;
-		}
 	};
 }

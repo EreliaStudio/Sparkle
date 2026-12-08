@@ -60,6 +60,7 @@
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/bounding_box_renderer.hpp"
 #include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/color_mesh_model_3d.hpp"
 #include "rendering/engine/engine.hpp"

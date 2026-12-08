@@ -53,7 +53,7 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
     "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
     "ColliderTest.ReciprocalContactsFollowLifecycleAndFilters"
-    "ColliderTest.CollisionTransitionsAreDistinctFromAABBTransitions"
+    "ColliderTest.BoundsOverlapAloneDoesNotEmitCollisionEvents"
     "ColliderTest.CallbackMovementQueuesReciprocalExitWithoutRecursion"
     "ColliderTest.AncestorDeactivationAndDestructionRemoveContacts"
     "Model3DColliderTest.*"
@@ -66,6 +66,7 @@ string(JOIN ":" lifecycleCases
     "EngineServicesTest.*"
     "DiscreteContactRegressionTest.*"
     "PenetrationIntegrationTest.*"
+    "ColliderTriggerTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")
@@ -87,7 +88,7 @@ string(JOIN ":" voxelPerformance
     "VoxelChunkPerformanceTest.RandomizedHighExposureCubes16HardBudget"
     "VoxelChunkPerformanceTest.RandomizedMixedShapes16HardBudget"
 )
-set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:MeshBoundsBenchmark.*:RaycastBenchmark.*:ShapeCastBenchmark.*:AngularShapeCastBenchmark.*:PhysicsMotionBenchmark.*:MeshPairBenchmark.*:MeshOnlyCollisionBenchmark.*")
+set(benchmarkSuites "PerlinPerformanceTest.*:VoxelChunkPerformanceTest.*:VoxelGenerationBenchmark.*:BVHBenchmark.*:ColliderLifecycleBenchmark.*:MeshBoundsBenchmark.*:RaycastBenchmark.*:ShapeCastBenchmark.*:AngularShapeCastBenchmark.*:PhysicsMotionBenchmark.*:MeshPairBenchmark.*:MeshOnlyCollisionBenchmark.*:ColliderTriggerBenchmark.*")
 set(routineSuites "WorkerPoolRoutine.*:GenerationDependencyTest.*:ProfilerTest.TimeMeasurement*")
 set(routineStressSuites "WorkerPoolRoutineStressTest.*:GenerationDependencyStressTest.*")
 set(routineRaceCases "WorkerPoolRoutineStressTest.CompletionAcrossPoolsAndRepeatedSuspensions:WorkerPoolRoutineStressTest.ShutdownRacesWithExternalCompletion")

@@ -113,14 +113,30 @@ namespace spk::MeshContact
 			return result;
 		}
 
-		bool trianglesIntersect(const Triangle &a, const Triangle &b)
+		Bounds expandedBounds(const Bounds &box, double margin)
+		{
+			if (margin == 0)
+			{
+				return box;
+			}
+			constexpr double limit = (std::numeric_limits<float>::max)();
+			Bounds result = box;
+			for (std::size_t axis = 0; axis < 3; ++axis)
+			{
+				result.minimum.data[axis] = PrimitiveBounds::outward((std::max)(-limit, static_cast<double>(box.minimum.data[axis]) - margin), false);
+				result.maximum.data[axis] = PrimitiveBounds::outward((std::min)(limit, static_cast<double>(box.maximum.data[axis]) + margin), true);
+			}
+			return result;
+		}
+
+		bool trianglesIntersect(const Triangle &a, const Triangle &b, double margin = 0)
 		{
 			double scale = 0;
 			for (std::size_t i = 0; i < 3; ++i)
 			{
 				scale = (std::max)({scale, (a[i] - a[(i + 1) % 3]).length(), (b[i] - b[(i + 1) % 3]).length()});
 			}
-			const double tolerance = ::spk::Collision::Constants::TriangleIntersectionRelativeTolerance * scale;
+			const double tolerance = (std::max)(margin, ::spk::Collision::Constants::TriangleIntersectionRelativeTolerance * scale);
 			for (std::size_t i = 0; i < 3; ++i)
 			{
 				if (segmentTriangleSquared(a[i], a[(i + 1) % 3], b) <= tolerance * tolerance ||
@@ -530,23 +546,23 @@ namespace spk::MeshContact
 			return traversePair(a, ia, ma, sourceBounds(bounds(a, ia, ma)), b, ib, mb, bounds(b, ib, mb), sourceBounds, indexedVisitor);
 		}
 
-		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
+		static bool pair(const Tree &a, std::size_t ia, const Matrix4x4 &ma, const Tree &b, std::size_t ib, const Matrix4x4 &mb, std::optional<std::pair<std::size_t, std::size_t>> *hint, double margin = 0)
 		{
 			if (hint != nullptr && *hint)
 			{
 				const auto ta = worldTriangle(a, (*hint)->first, ma);
 				const auto tb = worldTriangle(b, (*hint)->second, mb);
-				if (ta && tb && triangleBounds(*ta).overlaps(triangleBounds(*tb)) && trianglesIntersect(*ta, *tb))
+				if (ta && tb && expandedBounds(triangleBounds(*ta), margin).overlaps(triangleBounds(*tb)) && trianglesIntersect(*ta, *tb, margin))
 				{
 					return true;
 				}
 				hint->reset();
 			}
-			const auto sourceBounds = [](const Bounds &box) {
-				return box;
+			const auto sourceBounds = [margin](const Bounds &box) {
+				return expandedBounds(box, margin);
 			};
 			const auto visitor = [&](const Triangle &ta, const Triangle &tb, std::size_t indexA, std::size_t indexB) {
-				if (!trianglesIntersect(ta, tb))
+				if (!trianglesIntersect(ta, tb, margin))
 				{
 					return false;
 				}
@@ -556,7 +572,7 @@ namespace spk::MeshContact
 				}
 				return true;
 			};
-			return traversePair(a, ia, ma, bounds(a, ia, ma), b, ib, mb, bounds(b, ib, mb), sourceBounds, visitor);
+			return traversePair(a, ia, ma, sourceBounds(bounds(a, ia, ma)), b, ib, mb, bounds(b, ib, mb), sourceBounds, visitor);
 		}
 	};
 
@@ -590,6 +606,22 @@ namespace spk::MeshContact
 		const auto first = Traversal::prepare(a);
 		const auto second = Traversal::prepare(b);
 		return Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, hint);
+	}
+
+	Bounds contactBounds(const Bounds &box)
+	{
+		return expandedBounds(box, Collision::Constants::ContactTolerance);
+	}
+
+	bool touches(const Geometry::Mesh &a, const Matrix4x4 &ma, const Bounds &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Bounds &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint)
+	{
+		if (a.indexCount() == 0 || b.indexCount() == 0 || !contactBounds(ba).overlaps(bb))
+		{
+			return false;
+		}
+		const auto first = Traversal::prepare(a);
+		const auto second = Traversal::prepare(b);
+		return Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, hint, Collision::Constants::ContactTolerance);
 	}
 
 	bool hasSeparationDepth(const Bounds &a, const Bounds &b)

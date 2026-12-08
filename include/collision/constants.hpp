@@ -6,7 +6,8 @@ namespace spk::Collision
 {
 	struct Constants
 	{
-		// Physical policy: positive depth up to this world-unit value is contact.
+		// Physical contact band in world units: includes resting clearance and small depth.
+		// Strict surface-intersection queries and trigger volumes do not use this band.
 		static constexpr float ContactTolerance = 1e-4f;
 
 		// Numerical tolerances: independent from the physical contact policy.

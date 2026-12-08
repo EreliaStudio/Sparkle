@@ -7,8 +7,9 @@
 #include <set>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
-#include "collision/channel.hpp"
+#include "collision/hit.hpp"
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
@@ -47,6 +48,7 @@ namespace spk
 		};
 
 	private:
+		friend class Collider;
 		using ColliderRegistry = Registry<Component3D, EngineHeadless *>;
 		using PenetrationKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::uint64_t, std::size_t>;
 
@@ -54,8 +56,6 @@ namespace spk
 		{
 			Collider *collider;
 			std::weak_ptr<int> lifetime;
-			Collision::Channel::Contract entry;
-			Collision::Channel::Contract exit;
 		};
 
 		Statistics _statistics;
@@ -64,6 +64,7 @@ namespace spk
 		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
 		std::set<PenetrationKey> _surfaceContacts;
+		std::unordered_set<const Component3D *> _triggerColliders;
 		ColliderRegistry::OnEditionContract _addition;
 		ColliderRegistry::OnEditionContract _removal;
 
@@ -71,8 +72,9 @@ namespace spk
 		void _unwatch(const Component3D *component);
 		void _syncWatch(Collider &collider);
 		void _unwatchContacts(const Component3D *component);
-		void _track(const CollisionHit &hit, Collision::Status status);
+		void _track(const CollisionHit &hit, bool entering);
 		void _advanceMotion(double dt);
+		void _advanceWithTriggerEvents(double dt);
 		void _solvePenetrations();
 		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);

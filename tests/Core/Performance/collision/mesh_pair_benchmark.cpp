@@ -88,10 +88,10 @@ namespace
 			const auto enterStart = Clock::now();
 			source.transform().place({4, lateral, 0});
 			const auto enterMs = std::chrono::duration<double, std::milli>(Clock::now() - enterStart).count();
-			EXPECT_EQ(moving.collisionContactCount(), hit ? 1u : 0u);
-			EXPECT_EQ(obstacle.collisionContactCount(), hit ? 1u : 0u);
+			EXPECT_EQ(moving.contactCount(), hit ? 1u : 0u);
+			EXPECT_EQ(obstacle.contactCount(), hit ? 1u : 0u);
 			source.transform().place({0, lateral, 0});
-			EXPECT_EQ(moving.collisionContactCount(), 0u);
+			EXPECT_EQ(moving.contactCount(), 0u);
 			if (sample >= 3)
 			{
 				castSamples.push_back(castMs);
@@ -169,7 +169,7 @@ TEST(MeshPairBenchmark, PhysicsUpdateWithIndependentMeshPairs)
 			{
 				EXPECT_NEAR(source->transform().position().x, 4, 1e-4);
 				EXPECT_NEAR(source->getComponent<PhysicsComponent3D>()->velocity().x, 0, 1e-4);
-				EXPECT_EQ(source->getComponent<MeshCollider>()->collisionContactCount(), 1u);
+				EXPECT_EQ(source->getComponent<MeshCollider>()->contactCount(), 1u);
 			}
 		}
 		std::sort(samples.begin(), samples.end());
@@ -198,10 +198,10 @@ TEST(MeshPairBenchmark, PersistentContactPublication)
 		engine.addEntity(&target);
 		ASSERT_EQ(moving.contactCount(), 1u);
 		int transitions = 0;
-		auto enter = moving.OnContact().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+		auto enter = moving.OnEntry().subscribe([&](const CollisionHit &) {
 			++transitions;
 		});
-		auto exit = moving.OnContact().subscribe(Collision::Status::Exit, [&](const CollisionHit &) {
+		auto exit = moving.OnExit().subscribe([&](const CollisionHit &) {
 			++transitions;
 		});
 		std::vector<double> samples;

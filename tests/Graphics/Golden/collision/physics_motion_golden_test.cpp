@@ -27,6 +27,7 @@
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
 #include "sparkle_test/gif_comparison.hpp"
@@ -40,8 +41,6 @@ namespace
 	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
 	constexpr RGB Blue{0.05f, 0.4f, 1};
 	constexpr RGB Green{0.12f, 0.84f, 0.24f};
-	constexpr RGB Orange{1, 0.5f, 0.05f};
-	constexpr RGB Red{1, 0.06f, 0.08f};
 
 	class Scene
 	{
@@ -66,7 +65,7 @@ namespace
 
 		sparkle_test::FramebufferImage capture(bool maskDemo = false)
 		{
-			// Use committed collision channel state, never a visual-only oracle.
+			// Use committed collision state, never a visual-only oracle.
 			for (const auto &body : _bodies)
 			{
 				auto *renderer = body->getComponent<ColorMesh3DRenderer>();
@@ -80,12 +79,10 @@ namespace
 					const auto *component = entity->getComponent<PhysicsComponent3D>();
 					physical = physical || (component != nullptr && component->isEffectivelyActive());
 				}
-				bool bounds = false, contact = false, penetration = false;
+				bool contact = false;
 				for (const auto *collider : body->getComponents<Collider>())
 				{
-					bounds = bounds || collider->aabbContactCount() != 0;
 					contact = contact || collider->contactCount() != 0;
-					penetration = penetration || collider->penetrationCount() != 0;
 				}
 				if (maskDemo)
 				{
@@ -96,7 +93,7 @@ namespace
 				}
 				else
 				{
-					renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue))));
+					renderer->setColor(!physical ? Gray : (contact ? Green : Blue));
 				}
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
@@ -269,7 +266,6 @@ namespace
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
 		scene.record(name);
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -283,7 +279,6 @@ namespace
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
 		EXPECT_NEAR(capsule.transform().position().z, 0.55f, 1e-3f);
 		EXPECT_NEAR(capsule.getComponent<PhysicsComponent3D>()->velocity().z, 1, 1e-4f);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -294,7 +289,6 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -305,7 +299,6 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWall)
@@ -374,7 +367,6 @@ namespace
 			EXPECT_NEAR(capsule.transform().position().data[axis], expected.data[axis], 1e-3f);
 			EXPECT_NEAR(physics.velocity().data[axis], test.expectedVelocity.data[axis], 1e-4f);
 		}
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelReverseWall)
@@ -657,5 +649,79 @@ namespace
 		EXPECT_NEAR(parent.transform().position().x, -1.75, 1e-3);
 		EXPECT_NEAR(child.transform().position(ReferenceFrame::World).x, -0.75, 1e-3);
 		EXPECT_EQ(physics.velocity(), Vector3{});
+	}
+
+	void triggerWallGolden(bool player, const char *name)
+	{
+		Scene scene;
+		scene.voxelCamera({-2, 3, 12});
+		auto &actor = scene.box({-4, 0, 0}, {0.65f, 0.65f, 0.65f});
+		auto &wall = scene.box({1.5f, 0, 0}, {0.5f, 2.4f, 1.5f});
+		auto &sensor = scene.emptyBody({-1.6f, 0, 0});
+		auto &collider = sensor.addComponent<MeshCollider>();
+		collider.bind(Geometry::Primitives::box({}, {2, 2, 2}));
+		collider.setIsTrigger(true);
+		auto &wire = sensor.addComponent<ColliderRenderer>();
+		auto &trigger = collider;
+		const auto playerTag = NamedMaskRegistry::tags().registerName("trigger-golden-player");
+		trigger.setContactFilter({.tags = playerTag, .groups = PhysicsComponent3D::PhysicsMask});
+		if (player)
+		{
+			actor.addTag("trigger-golden-player");
+		}
+		else
+		{
+			actor.addTag("trigger-golden-npc");
+		}
+		auto &motion = actor.addComponent<PhysicsComponent3D>();
+		motion.setVelocity({4, 0, 0});
+		auto &wallMotion = wall.addComponent<PhysicsComponent3D>();
+		int entries = 0, exits = 0;
+		auto entry = trigger.OnEntry().subscribe([&](const CollisionHit &hit) {
+			ASSERT_NE(hit.other.collider, nullptr);
+			EXPECT_EQ(hit.other.collider->owner(), &actor);
+			++entries;
+			wire.setColor(Green);
+			wallMotion.setVelocity({0, 6, 0});
+		});
+		auto exit = trigger.OnExit().subscribe([&](const CollisionHit &hit) {
+			ASSERT_NE(hit.other.collider, nullptr);
+			EXPECT_EQ(hit.other.collider->owner(), &actor);
+			++exits;
+			wire.setColor({0.1f, 0.8f, 1});
+		});
+		scene.record(name, true, [&](int frame) {
+			if (wall.transform().position().y >= 2.9f)
+			{
+				wallMotion.setVelocity({});
+			}
+			if (frame == 20)
+			{
+				EXPECT_EQ(entries, player ? 1 : 0);
+				EXPECT_GT(actor.transform().position().x, -1.5f);
+			}
+			if (frame == 40)
+			{
+				EXPECT_EQ(entries, player ? 1 : 0);
+				EXPECT_EQ(exits, player ? 1 : 0);
+				EXPECT_NEAR(actor.transform().position().x, player ? 4.0f : 0.925f, 1e-3);
+				EXPECT_EQ(motion.velocity(), player ? Vector3(4, 0, 0) : Vector3{});
+				EXPECT_GE(wall.transform().position().y, player ? 2.9f : 0.0f);
+				if (!player)
+				{
+					EXPECT_EQ(wall.transform().position().y, 0);
+				}
+			}
+		});
+	}
+
+	TEST(PhysicsMotionGoldenTest, TriggerPlayerRaisesWall)
+	{
+		triggerWallGolden(true, "TriggerPlayerRaisesWall");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TriggerRejectsNonPlayer)
+	{
+		triggerWallGolden(false, "TriggerRejectsNonPlayer");
 	}
 }
