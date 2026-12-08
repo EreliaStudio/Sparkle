@@ -79,6 +79,8 @@
 #include "engine/system_collection.hpp"
 #include "engine/transform2d.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/trigger_component3d.hpp"
+#include "engine/trigger_system3d.hpp"
 #include "exception.hpp"
 #include "file_utils.hpp"
 #include "geometry/axis_aligned_box.hpp"
