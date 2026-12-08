@@ -69,6 +69,10 @@ namespace spk::Geometry
 		_layerMask = layers;
 		_tagMask = tags;
 		_groupMask = groups;
+		if (_tree != nullptr)
+		{
+			++_tree->_revision;
+		}
 		for (Branch *parent = _parent; parent != nullptr; parent = parent->_parent)
 		{
 			const auto nextLayers = parent->_left->_layerMask | parent->_right->_layerMask;
@@ -285,6 +289,7 @@ namespace spk::Geometry
 		}
 		leaf._tree = nullptr;
 		--_size;
+		++_revision;
 	}
 
 	void BVH::_clearMembership(Object *object) noexcept
@@ -341,6 +346,7 @@ namespace spk::Geometry
 		leaf._tree = this;
 		_insertLeaf(leaf, branch);
 		++_size;
+		++_revision;
 	}
 
 	void BVH::remove(Leaf &leaf)
@@ -359,6 +365,7 @@ namespace spk::Geometry
 			return;
 		}
 
+		++_revision;
 		// A local edit that remains inside its parent's previous bounds
 		// cannot increase the cost of this subtree. Preserve its topology,
 		// refit exact bounds and stop as soon as the union is unchanged.

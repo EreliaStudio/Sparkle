@@ -5,12 +5,12 @@
 #include <map>
 #include <memory>
 
-#include "engine/system.hpp"
+#include "engine/collision_system3d.hpp"
 #include "engine/trigger_component3d.hpp"
 
 namespace spk
 {
-	class TriggerSystem3D final : public System
+	class TriggerSystem3D final : public CollisionSystem3D
 	{
 	public:
 		struct Statistics
@@ -30,9 +30,13 @@ namespace spk
 		Statistics _statistics;
 
 		[[nodiscard]] std::unique_ptr<Frame> _capture();
-		void _beginFrame();
 
 	protected:
+		void _beginFrame() override;
+		[[nodiscard]] bool _updatesAfterSystems() const noexcept override
+		{
+			return true;
+		}
 		void _updateState(UpdateContext &context) override;
 
 	public:

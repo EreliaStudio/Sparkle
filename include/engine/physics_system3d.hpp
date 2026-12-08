@@ -12,14 +12,14 @@
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
-#include "engine/system.hpp"
+#include "engine/collision_system3d.hpp"
 
 namespace spk
 {
 	class Collider;
 	class PhysicsComponent3D;
 
-	class PhysicsSystem3D final : public System
+	class PhysicsSystem3D final : public CollisionSystem3D
 	{
 	public:
 		struct Statistics

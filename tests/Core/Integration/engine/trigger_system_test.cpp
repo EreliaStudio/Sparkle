@@ -292,3 +292,33 @@ TEST(TriggerSystemTest, PlayerOpensWallButNonPlayerStops)
 		EXPECT_EQ(physics.velocity(), isPlayer ? Vector3(2, 0, 0) : Vector3{});
 	}
 }
+
+TEST(TriggerSystemTest, SharedFrameReusesGeometryAndInvalidatesAfterMovement)
+{
+	EngineHeadless engine;
+	auto &physics = engine.addSystem<PhysicsSystem3D>();
+	auto &triggers = engine.addSystem<TriggerSystem3D>();
+	Entity3D sensor("zone"), player("player");
+	auto &trigger = zone(sensor);
+	box(player, {1, 1, 1}, PhysicsComponent3D::PhysicsMask);
+	auto &body = player.addComponent<PhysicsComponent3D>();
+	engine.addEntity(&sensor);
+	engine.addEntity(&player);
+	int entries = 0, exits = 0;
+	auto entry = trigger.OnEntry().subscribe([&](const TriggerHit &) {
+		++entries;
+	});
+	auto exit = trigger.OnExit().subscribe([&](const TriggerHit &) {
+		++exits;
+	});
+	step(engine);
+	EXPECT_EQ(entries, 1);
+	const auto first = triggers.sharedStatistics();
+	EXPECT_GT(first.shapeCacheHits, 0u);
+	EXPECT_GT(first.bvhCacheHits, 0u);
+	body.setVelocity({8, 0, 0});
+	step(engine);
+	EXPECT_EQ(exits, 1);
+	EXPECT_GT(physics.sharedStatistics().crossSystemShapeHits, 0u);
+	EXPECT_GT(triggers.sharedStatistics().bvhTraversals, 0u);
+}

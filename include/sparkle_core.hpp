@@ -56,6 +56,7 @@
 #include "engine/behaviour_collection.hpp"
 #include "engine/component.hpp"
 #include "engine/component2d.hpp"
+#include "engine/collision_system3d.hpp"
 #include "engine/component3d.hpp"
 #include "engine/component_collection.hpp"
 #include "engine/constants.hpp"

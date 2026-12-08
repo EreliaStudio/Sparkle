@@ -121,13 +121,13 @@ namespace spk
 	};
 
 	PhysicsSystem3D::PhysicsSystem3D() :
-		System("Physics system 3D")
+		CollisionSystem3D("Physics system 3D")
 	{
 	}
 
 	bool PhysicsSystem3D::_includes(const Collider &collider) const noexcept
 	{
-		return (PhysicsComponent3D::PhysicsMask & collider.groupMask()).any();
+		return _matchesFilter(collider, {.groups = PhysicsComponent3D::PhysicsMask});
 	}
 
 	void PhysicsSystem3D::attach(EngineHeadless *next)
@@ -142,7 +142,7 @@ namespace spk
 		_groupWatches.clear();
 		_watchIds.clear();
 		_watches.clear();
-		System::attach(next);
+		CollisionSystem3D::attach(next);
 		if (next == nullptr)
 		{
 			return;
@@ -343,9 +343,9 @@ namespace spk
 	{
 		std::vector<PenetrationKey> pairs;
 		std::vector<Collider::ContactShape> sourceMeshes, targetMeshes;
-		const auto geometry = [](const Collider &collider, std::uint64_t element, std::size_t index, std::vector<Collider::ContactShape> &meshes) -> const Collider::ContactShape * {
+		const auto geometry = [this](const Collider &collider, std::uint64_t element, std::size_t index, std::vector<Collider::ContactShape> &meshes) -> const Collider::ContactShape * {
 			meshes.clear();
-			collider._collectContactShapes(meshes);
+			_collectShapes(collider, meshes);
 			const auto part = std::ranges::find_if(meshes, [&](const Collider::ContactShape &mesh) {
 				return mesh.participant.elementId == element && mesh.participant.geometryIndex == index;
 			});
@@ -551,7 +551,7 @@ namespace spk
 				{
 					if (collider->isEffectivelyActive() && collider->hasGeometry() && _includes(*collider))
 					{
-						collider->_collectContactShapes(shapes);
+						_collectShapes(*collider, shapes);
 					}
 				}
 				for (auto *child : entity.children())
@@ -603,7 +603,6 @@ namespace spk
 			});
 		}
 
-		const auto query = services(engine())->colliders;
 		struct Contact
 		{
 			std::size_t first;
@@ -717,14 +716,14 @@ namespace spk
 					// Contact group filters are evaluated bilaterally by consider().
 					// Always prune non-physical branches before collecting mesh surfaces.
 					filter.groups = PhysicsComponent3D::PhysicsMask;
-					query->query(swept, filter, [&](const Collider &candidate) {
+					_queryCandidates(swept, filter, [&](const Collider &candidate) {
 						++_statistics.staticCandidates;
 						if (moving.contains(candidate.owner()) || !_includes(candidate))
 						{
 							return true;
 						}
 						targets.clear();
-						candidate._collectContactShapes(targets);
+						_collectShapes(candidate, targets);
 						for (const auto &target : targets)
 						{
 							if (swept.overlaps(target.bounds))

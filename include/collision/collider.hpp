@@ -87,6 +87,7 @@ namespace spk
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
+		friend class CollisionSystem3D;
 		friend class TriggerSystem3D;
 		friend class TriggerZoneRenderer;
 
@@ -119,6 +120,7 @@ namespace spk
 
 		inline static std::atomic_uint64_t _nextContactId{1};
 		const std::uint64_t _contactId = _nextContactId.fetch_add(1, std::memory_order_relaxed);
+		std::uint64_t _shapeRevision = 0;
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
 		Geometry::BVH::Filter _contactFilter;

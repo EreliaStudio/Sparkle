@@ -147,7 +147,7 @@ namespace spk
 	};
 
 	TriggerSystem3D::TriggerSystem3D() :
-		System("Trigger system 3D")
+		CollisionSystem3D("Trigger system 3D")
 	{
 	}
 
@@ -159,7 +159,7 @@ namespace spk
 		{
 			_before.reset();
 			_inside.clear();
-			System::attach(next);
+			CollisionSystem3D::attach(next);
 		}
 	}
 
@@ -224,18 +224,17 @@ namespace spk
 				owner->_triggerLifetime = std::make_shared<int>(0);
 			}
 			Frame::Body body{TriggerHit(owner->_triggerIdentity, owner, owner->_triggerLifetime), groups, layers, tags, collider->boundingBox(), {}};
-			collider->_collectContactShapes(body.shapes);
+			_collectShapes(*collider, body.shapes);
 			frame->bodies.emplace(collider->_contactId, std::move(body));
 		}
 
 		// Query the engine's existing BVH; never dispatch events inside a visitor.
-		const auto query = services(engine())->colliders;
 		for (auto &[id, zone] : frame->zones)
 		{
 			for (const auto bodyId : zone.bodies)
 			{
 				const auto &body = frame->bodies.at(bodyId);
-				query->query(body.bounds, zone.filter, [&](const Collider &candidate) {
+				_queryCandidates(body.bounds, zone.filter, [&](const Collider &candidate) {
 					const auto found = frame->bodies.find(candidate._contactId);
 					if (found == frame->bodies.end())
 					{

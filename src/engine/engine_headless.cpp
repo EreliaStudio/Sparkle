@@ -2,7 +2,7 @@
 
 #include "core/context/update_context.hpp"
 #include "engine/entity3d.hpp"
-#include "engine/trigger_system3d.hpp"
+#include "engine/collision_system3d.hpp"
 #include "exception.hpp"
 #include "light/contributor.hpp"
 #include "system/services.hpp"
@@ -129,23 +129,58 @@ namespace spk
 
 	void EngineHeadless::updateState(UpdateContext &context)
 	{
-		if (auto *trigger = getSystem<TriggerSystem3D>())
+		const auto before = SystemCollection::snapshotElements();
+		std::size_t activeCollisionSystems = 0;
+		for (const auto &snapshot : before)
 		{
-			trigger->_beginFrame();
+			if (SystemCollection::containsSnapshotElement(snapshot) && snapshot.element->isActive() && dynamic_cast<CollisionSystem3D *>(snapshot.element) != nullptr)
+			{
+				++activeCollisionSystems;
+			}
+		}
+		_collisionFrame.begin(activeCollisionSystems > 1);
+		struct EndFrame
+		{
+			CollisionSystem3D::FrameCache &cache;
+			~EndFrame()
+			{
+				cache.end();
+			}
+		} endFrame{_collisionFrame};
+		for (const auto &snapshot : before)
+		{
+			if (SystemCollection::containsSnapshotElement(snapshot))
+			{
+				if (auto *collision = dynamic_cast<CollisionSystem3D *>(snapshot.element))
+				{
+					collision->_beginFrame();
+				}
+			}
 		}
 		_root.updateState(context);
 
 		const auto systemSnapshot = SystemCollection::snapshotElements();
 		for (const auto &snapshot : systemSnapshot)
 		{
-			if (SystemCollection::containsSnapshotElement(snapshot) && dynamic_cast<TriggerSystem3D *>(snapshot.element) == nullptr)
+			if (SystemCollection::containsSnapshotElement(snapshot))
 			{
-				snapshot.element->updateState(context);
+				const auto *collision = dynamic_cast<const CollisionSystem3D *>(snapshot.element);
+				if (collision == nullptr || !collision->_updatesAfterSystems())
+				{
+					snapshot.element->updateState(context);
+				}
 			}
 		}
-		if (auto *trigger = getSystem<TriggerSystem3D>())
+		for (const auto &snapshot : systemSnapshot)
 		{
-			trigger->updateState(context);
+			if (SystemCollection::containsSnapshotElement(snapshot))
+			{
+				const auto *collision = dynamic_cast<const CollisionSystem3D *>(snapshot.element);
+				if (collision != nullptr && collision->_updatesAfterSystems())
+				{
+					snapshot.element->updateState(context);
+				}
+			}
 		}
 	}
 }

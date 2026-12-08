@@ -45,3 +45,7 @@ The golden scenarios use real engine motion and callbacks: an eligible player
 opens a wall by lifting it, while an ineligible actor traverses the same wire
 zone but stops against the wall. New GIF references must be visually approved,
 not generated automatically as passing baselines.
+
+## Shared collision frame
+
+PhysicsSystem3D and TriggerSystem3D derive from CollisionSystem3D. A per-engine update cache is enabled when multiple collision systems are active. It shares world-space mesh snapshots keyed by collider identity and geometry revision, and exact BVH candidate queries keyed by bounds, filter and index revision. Activation is checked on each candidate use. The cache is discarded at the end of each update, including on exceptions. Blocking CCD and trigger occupancy remain separate query semantics; their narrow-phase results are not interchangeable. The sharedStatistics() API exposes collection, traversal and cross-system reuse counts. Trigger evaluation runs after normal systems, while pre-update snapshots capture the initial state.
