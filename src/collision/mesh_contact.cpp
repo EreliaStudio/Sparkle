@@ -965,7 +965,7 @@ namespace spk::ShapeCasting
 					const double length = cross.length();
 					if (length > 0)
 					{
-						const Point face = times(cross, 1 / length);
+						const Point face = ConvexContact::times(cross, 1 / length);
 						const bool fromAbove = hit.normal->y > 0 && face.y > 0 && face.dot(*hit.normal) > 0;
 						if (supportMode != MeshContact::SupportMode::None && motion.y < 0 && fromAbove)
 						{

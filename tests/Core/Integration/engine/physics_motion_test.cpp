@@ -2,11 +2,11 @@
 
 #include <algorithm>
 #include <chrono>
-#include <memory>
-#include <vector>
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <stdexcept>
+#include <vector>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
