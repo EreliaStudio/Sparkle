@@ -71,13 +71,10 @@ namespace
 		engine.addEntity(&near);
 		engine.addEntity(&far);
 		int notifications = 0;
-		auto aabb = moving.OnAABBIntersect().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+		auto entry = moving.OnEntry().subscribe([&](const CollisionHit &) {
 			++notifications;
 		});
-		auto contact = moving.OnContact().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
-			++notifications;
-		});
-		auto penetration = moving.OnPenetration().subscribe(Collision::Status::Entry, [&](const CollisionHit &) {
+		auto exit = moving.OnExit().subscribe([&](const CollisionHit &) {
 			++notifications;
 		});
 		const auto before = moving.boundingBox();
@@ -89,11 +86,13 @@ namespace
 		EXPECT_EQ(spk::services(&engine)->shapeCast->cast(moving, {10, 0, 0}).hits.size(), 1u);
 		EXPECT_EQ(spk::services(&engine)->shapeCast->any(moving, {10, 0, 0}), ShapeCastAnyResult::Hit);
 		EXPECT_EQ(moving.boundingBox(), before);
-		EXPECT_EQ(moving.collisionContactCount(), 0u);
+		EXPECT_EQ(moving.contactCount(), 0u);
 		EXPECT_EQ(notifications, 0);
 		EXPECT_EQ(spk::services(&engine)->colliders->count(), 3u);
 		nearCollider.deactivate();
 		EXPECT_EQ(spk::services(&engine)->shapeCast->all(moving, {10, 0, 0}).hits.size(), 1u);
+		EXPECT_EQ(moving.contactCount(), 0u);
+		EXPECT_EQ(notifications, 0);
 	}
 
 	// Analytic rounded-box cross-section, independent of the production
