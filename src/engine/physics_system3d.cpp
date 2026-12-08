@@ -593,8 +593,7 @@ namespace spk
 				{
 					continue;
 				}
-				Snapshot snapshot{collider, collider->_contactLifetime, collider->isTrigger(), collider->contactFilter(),
-					collider->layerMask(), collider->tagMask(), collider->groupMask(), collider->boundingBox(), {}, {}};
+				Snapshot snapshot{collider, collider->_contactLifetime, collider->isTrigger(), collider->contactFilter(), collider->layerMask(), collider->tagMask(), collider->groupMask(), collider->boundingBox(), {}, {}};
 				collider->_collectContactShapes(snapshot.shapes);
 				for (const auto &[key, contact] : collider->_contacts)
 				{
