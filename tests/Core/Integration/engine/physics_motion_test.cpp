@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
+#include <memory>
+#include <vector>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -133,6 +136,102 @@ namespace
 		EXPECT_NEAR(body.transform().position().x, 3, 1e-4);
 		EXPECT_NEAR(body.transform().position().y, 1, 1e-4);
 		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	void capsuleStairTicks(bool descending, bool diagonal, float rise)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("capsule"), floor("floor"), platform("platform");
+		constexpr float radius = 0.35f;
+		constexpr float halfSegment = 0.45f;
+		constexpr float halfHeight = radius + halfSegment;
+		constexpr float run = 0.8f;
+		constexpr int count = 5;
+		constexpr float stepLimit = 0.35f;
+		constexpr auto delta = std::chrono::milliseconds(20);
+		auto &collider = body.addComponent<MeshCollider>();
+		collider.bind(Geometry::Primitives::capsule({}, radius, halfSegment));
+		collider.setGroups({"Physics"});
+		sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {24, 0.5f, 16}});
+		floor.transform().place({0, -0.25f, 0});
+		engine.addEntity(&floor);
+		std::vector<std::unique_ptr<Entity3D>> stairs;
+		for (int i = 0; i < count; ++i)
+		{
+			const float height = rise * (i + 1);
+			auto stair = std::make_unique<Entity3D>("stair");
+			sparkle_test::collision::addPhysicalMesh(*stair, sparkle_test::collision::Box{{}, {run, height, 5}});
+			stair->transform().place({run * (i + 0.5f), height / 2, 0});
+			engine.addEntity(stair.get());
+			stairs.push_back(std::move(stair));
+		}
+		sparkle_test::collision::addPhysicalMesh(platform, sparkle_test::collision::Box{{}, {6, rise * count, 5}});
+		platform.transform().place({run * count + 3, rise * count / 2, 0});
+		engine.addEntity(&platform);
+		body.transform().place(descending ? Vector3{5.5f, rise * count + halfHeight, 0} : Vector3{-1.5f, halfHeight, diagonal ? -1.5f : 0.0f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(stepLimit);
+		engine.addEntity(&body);
+		std::size_t accepted = 0;
+		float highest = body.transform().position().y;
+		for (int tick = 0; tick < 200; ++tick)
+		{
+			const Vector3 direction = tick >= 10 && tick < 165 ? Vector3{descending ? -2.8f : 2.8f, 0, diagonal ? 0.65f : 0.0f} : Vector3{};
+			const auto previous = body.transform().position();
+			auto velocity = direction;
+			velocity.y = physics.isGrounded() ? 0 : physics.velocity().y;
+			physics.setVelocity(velocity);
+			UpdateContext context{delta * (tick + 1), delta};
+			engine.updateState(context);
+			const auto position = body.transform().position();
+			highest = (std::max)(highest, position.y);
+			accepted += system.statistics().acceptedSteps;
+			EXPECT_EQ(collider.penetrationCount(), 0u) << tick;
+			EXPECT_LE(position.y - previous.y, stepLimit + 1e-3f) << tick;
+			const Vector3 displacement{position.x - previous.x, 0, position.z - previous.z};
+			EXPECT_LE(displacement.length(), direction.length() * 0.02 + 1e-3) << tick;
+		}
+		const auto end = body.transform().position();
+		EXPECT_TRUE(physics.isGrounded());
+		if (descending)
+		{
+			EXPECT_LT(end.x, -0.5f);
+			EXPECT_NEAR(end.y, halfHeight, 2e-3);
+		}
+		else if (rise > stepLimit)
+		{
+			EXPECT_LT(end.x, 0.1f);
+			EXPECT_NEAR(highest, halfHeight, 2e-3);
+			EXPECT_EQ(accepted, 0u);
+		}
+		else
+		{
+			EXPECT_GT(end.x, 4.5f);
+			EXPECT_NEAR(end.y, count * rise + halfHeight, 2e-3);
+			EXPECT_GT(accepted, 0u);
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsStairsAtFiftyHertz)
+	{
+		capsuleStairTicks(false, false, 0.25f);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleDescendsStairsAtFiftyHertz)
+	{
+		capsuleStairTicks(true, false, 0.25f);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsDiagonalStairsAtFiftyHertz)
+	{
+		capsuleStairTicks(false, true, 0.25f);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleCannotRatchetUpOversizedStep)
+	{
+		capsuleStairTicks(false, false, 0.4f);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, StairCrossesTriggerAlongCommittedVerticalSegment)

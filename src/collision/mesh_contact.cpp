@@ -765,6 +765,9 @@ namespace spk::ShapeCasting
 			}
 			double entry = 0, exit = 1;
 			std::optional<Point> normal;
+			std::optional<Point> initialNormal;
+			double initialClosing = 0;
+			bool separatingInitialAxis = false;
 			const auto clip = [&](const Point &axis) {
 				// Interval clipping is invariant under positive scaling of the axis.
 				// Normalize only the final blocking normal, not every candidate.
@@ -775,6 +778,28 @@ namespace spk::ShapeCasting
 				const auto aminmax = std::minmax({a[0].dot(axis), a[1].dot(axis), a[2].dot(axis)});
 				const auto bminmax = std::minmax({b[0].dot(axis), b[1].dot(axis), b[2].dot(axis)});
 				const double velocity = motion.dot(axis);
+				if (surfacePlanes)
+				{
+					const double length = axis.length();
+					const double tolerance = Collision::Constants::ShapeCastImpactTolerance * length;
+					const auto touch = [&](double gap, double closing, double sign) {
+						if (gap < -tolerance || gap > tolerance)
+						{
+							return;
+						}
+						if (closing <= 0)
+						{
+							separatingInitialAxis = true;
+						}
+						else if (closing / length > initialClosing)
+						{
+							initialClosing = closing / length;
+							initialNormal = times(axis, sign / length);
+						}
+					};
+					touch(bminmax.first - aminmax.second, velocity, -1);
+					touch(aminmax.first - bminmax.second, -velocity, 1);
+				}
 				if (velocity == 0)
 				{
 					return aminmax.second >= bminmax.first && bminmax.second >= aminmax.first;
@@ -798,6 +823,17 @@ namespace spk::ShapeCasting
 			if (!MeshContact::clipTriangleAxes(ea, na, eb, nb, clip, na.cross(nb) == Point{}))
 			{
 				return {};
+			}
+			// A touching pair with an unchanged or opening separating axis
+			// cannot cross during this translation. In particular this releases
+			// rounded capsule contacts when the step trial raises the body.
+			if (surfacePlanes && entry == 0 && separatingInitialAxis)
+			{
+				return {};
+			}
+			if (surfacePlanes && entry == 0 && !normal && initialNormal)
+			{
+				normal = initialNormal;
 			}
 			const Point translation = times(motion, entry);
 			const auto distance = convexDistance(triangleSupport(a), triangleSupport(b), translation);
@@ -880,7 +916,7 @@ namespace spk::ShapeCasting
 			return entry;
 		}
 
-		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &aBounds, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bBounds, const Point &motion, bool blockingOnly, bool surfacePlanes = false)
+		Result meshMesh(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &aBounds, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bBounds, const Point &motion, bool blockingOnly, bool surfacePlanes = false, MeshContact::SupportMode supportMode = MeshContact::SupportMode::None)
 		{
 			if (a.empty() || b.empty())
 			{
@@ -897,7 +933,48 @@ namespace spk::ShapeCasting
 					return false;
 				}
 				const double limit = best.hit() ? (surfacePlanes ? std::nextafter(best.time, std::numeric_limits<double>::infinity()) : best.time) : std::numeric_limits<double>::infinity();
-				const auto hit = triangleCast(ta, tb, motion, limit, surfacePlanes);
+				auto hit = triangleCast(ta, tb, motion, limit, surfacePlanes);
+				if (surfacePlanes && hit.hit() && hit.normal)
+				{
+					const Point cross = (tb[1] - tb[0]).cross(tb[2] - tb[0]);
+					const double length = cross.length();
+					if (length > 0)
+					{
+						const Point face = times(cross, 1 / length);
+						const bool fromAbove = hit.normal->y > 0 && face.y > 0 && face.dot(*hit.normal) > 0;
+						if (supportMode != MeshContact::SupportMode::None && motion.y < 0 && fromAbove)
+						{
+							// At a rounded nosing the first blocking SAT axis can
+							// be steep although the contacted tread is horizontal.
+							// The actual upward triangle, not the SAT edge axis,
+							// decides whether this downward landing is walkable.
+							// A stair trial must not use a tread above its lifted
+							// feet: otherwise repeated ticks could climb tall walls.
+							const bool horizontal = face.y >= 1 - Collision::Constants::ShapeCastImpactTolerance;
+							if (supportMode == MeshContact::SupportMode::StepLanding && horizontal && tb[0].y > aBounds.minimum.y + Collision::Constants::ContactTolerance)
+							{
+								hit.normal.reset();
+							}
+							else
+							{
+								hit.normal = face;
+							}
+						}
+						else if (supportMode == MeshContact::SupportMode::None && fromAbove && motion.dot(face) < 0)
+						{
+							// Prefer the actual face for an oblique plane hit
+							// when the contacting source triangle is wholly on
+							// its exterior side. Keep the SAT axis at genuine edges.
+							const auto separation = [&](const Point &point) {
+								return (point + hit.translation - tb[0]).dot(face);
+							};
+							if ((std::min)({separation(ta[0]), separation(ta[1]), separation(ta[2])}) >= -Collision::Constants::ContactTolerance)
+							{
+								hit.normal = face;
+							}
+						}
+					}
+				}
 				if (blockingOnly && surfacePlanes && hit.status == Status::InitialContact && hit.normal && motion.dot(*hit.normal) >= -Collision::Constants::ShapeCastImpactTolerance)
 				{
 					// A certified support plane is not an obstacle when the
@@ -908,7 +985,7 @@ namespace spk::ShapeCasting
 				{
 					unresolved = hit;
 				}
-				const bool preferredNormal = surfacePlanes && hit.time == best.time && hit.normal && (!best.normal || motion.dot(*hit.normal) < motion.dot(*best.normal));
+				const bool preferredNormal = surfacePlanes && hit.time == best.time && hit.normal && (!best.normal || (supportMode != MeshContact::SupportMode::None ? hit.normal->y > best.normal->y : motion.dot(*hit.normal) < motion.dot(*best.normal)));
 				if (hit.hit() && (!best.hit() || hit.time < best.time || preferredNormal))
 				{
 					best = hit;
@@ -1060,8 +1137,8 @@ namespace spk::MeshContact
 		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, false);
 	}
 
-	ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement, bool surfacePlanes)
+	ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Bounds &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Bounds &obstacleBounds, const D &displacement, bool surfacePlanes, SupportMode supportMode)
 	{
-		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, true, surfacePlanes);
+		return ShapeCasting::meshMesh(moving, movingTransform, movingBounds, obstacle, obstacleTransform, obstacleBounds, displacement, true, surfacePlanes, supportMode);
 	}
 }

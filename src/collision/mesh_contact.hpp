@@ -29,7 +29,15 @@ namespace spk::MeshContact
 	[[nodiscard]] bool hasSeparationDepth(const Geometry::AxisAlignedBox &a, const Geometry::AxisAlignedBox &b);
 	[[nodiscard]] std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb);
 	[[nodiscard]] ShapeCasting::Result castSurface(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement);
-	[[nodiscard]] ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement, bool surfacePlanes = false);
+	// Downward traversal queries classify the actual supporting triangle
+	// separately from the edge/vertex SAT axis used to stop the sweep.
+	enum class SupportMode
+	{
+		None,
+		Ground,
+		StepLanding
+	};
+	[[nodiscard]] ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement, bool surfacePlanes = false, SupportMode supportMode = SupportMode::None);
 	using WorldTriangle = std::array<ShapeCasting::Point, 3>;
 	void visitMotionPairs(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const ShapeCasting::Motion &motion, const std::function<bool(const WorldTriangle &, const WorldTriangle &)> &visitor);
 }

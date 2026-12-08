@@ -76,7 +76,7 @@ namespace spk
 
 		bool walkable(const Point &normal, double degrees)
 		{
-			return normal.y >= std::cos(degrees * std::numbers::pi_v<double> / 180.0) - Physics::Constants::MotionContactTolerance;
+			return normal.y >= std::cos(degrees * std::numbers::pi_v<double> / 180.0) - Physics::Constants::WalkableNormalTolerance;
 		}
 
 		Point scaled(const Point &value, double factor)
@@ -643,7 +643,7 @@ namespace spk
 						continue;
 					}
 					++_statistics.casts;
-					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down, true);
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down, true, MeshContact::SupportMode::Ground);
 					if (hit.status == ShapeCasting::Status::Unsupported || hit.status == ShapeCasting::Status::NonConvergent)
 					{
 						unresolved = true;
@@ -1227,7 +1227,7 @@ namespace spk
 
 		// Speculative traversal uses the same blocking mesh cast and bilateral
 		// filters as ordinary motion. No speculative pose is published.
-		const auto traversalCast = [&](std::size_t index, const std::vector<Collider::ContactShape> &shapes, const Point &displacement, double horizon) {
+		const auto traversalCast = [&](std::size_t index, const std::vector<Collider::ContactShape> &shapes, const Point &displacement, double horizon, MeshContact::SupportMode supportMode = MeshContact::SupportMode::None) {
 			prepareTraversalIndex(horizon);
 			ShapeCasting::Result best;
 			double earliest = 1;
@@ -1253,7 +1253,7 @@ namespace spk
 						return;
 					}
 					++_statistics.casts;
-					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement, true);
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement, true, supportMode);
 					if (hit.status == ShapeCasting::Status::Miss)
 					{
 						return;
@@ -1267,7 +1267,7 @@ namespace spk
 					{
 						return;
 					}
-					if (!best.hit() || hit.time < earliest)
+					if (!best.hit() || hit.time < earliest || (hit.time == earliest && supportMode != MeshContact::SupportMode::None && hit.normal && (!best.normal || hit.normal->y > best.normal->y)))
 					{
 						best = hit;
 						earliest = hit.time;
@@ -1355,7 +1355,7 @@ namespace spk
 			}
 			trial.translate(forward);
 			const Point down{0, -height, 0};
-			const auto landing = traversalCast(index, trial.shapes, down, remaining);
+			const auto landing = traversalCast(index, trial.shapes, down, remaining, MeshContact::SupportMode::StepLanding);
 			if ((landing.status != ShapeCasting::Status::Impact && landing.status != ShapeCasting::Status::InitialContact) || !landing.normal || !walkable(*landing.normal, state.component->maxSlopeAngle()))
 			{
 				return false;
@@ -1599,6 +1599,14 @@ namespace spk
 				{
 					a.angular = {};
 				}
+				// A real edge hit may have no unique response normal. A fully
+				// certified stair trial is still allowed, but an unresolved
+				// collision never becomes permission to move.
+				if (!contact.angular && contact.result.hit() && (!contact.result.normal || !walkable(*contact.result.normal, a.component->maxSlopeAngle())) && tryStep(contact.first))
+				{
+					changed = true;
+					continue;
+				}
 				if (!contact.result.normal)
 				{
 					if (!contact.angular)
@@ -1613,11 +1621,6 @@ namespace spk
 				else
 				{
 					const auto n = *contact.result.normal;
-					if (!contact.angular && !walkable(n, a.component->maxSlopeAngle()) && tryStep(contact.first))
-					{
-						changed = true;
-						continue;
-					}
 					const auto relative = a.velocity - (b == nullptr ? Point{} : b->velocity);
 					if (relative.dot(n) < -Physics::Constants::MotionContactTolerance)
 					{
@@ -1680,7 +1683,7 @@ namespace spk
 				continue;
 			}
 			const Point down{0, -height, 0};
-			const auto landing = traversalCast(index, state.shapes, down, 0);
+			const auto landing = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::Ground);
 			if ((landing.status == ShapeCasting::Status::Impact || landing.status == ShapeCasting::Status::InitialContact) && landing.normal && walkable(*landing.normal, state.component->maxSlopeAngle()))
 			{
 				const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
