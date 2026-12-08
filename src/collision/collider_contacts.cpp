@@ -369,8 +369,15 @@ namespace spk
 						{
 							contact.meshHint = old->second.meshHint;
 						}
-						const bool touching = triggerPair ? MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint) :
-															 MeshContact::touches(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						bool touching = false;
+						if (triggerPair)
+						{
+							touching = MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						}
+						else
+						{
+							touching = MeshContact::touches(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint);
+						}
 						if (touching)
 						{
 							contact.hit.surfaceOnly = true;

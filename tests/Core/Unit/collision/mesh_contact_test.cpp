@@ -335,7 +335,6 @@ TEST(MeshContactTest, ReciprocalEntryCallbackMaySubscribeBeforeDelivery)
 	EXPECT_EQ(b.contactCount(), 1u);
 }
 
-
 TEST(MeshContactTest, RestingClearanceUsesTriangleDistanceAtEveryBVHLevel)
 {
 	for (const auto count : {1u, 64u})
