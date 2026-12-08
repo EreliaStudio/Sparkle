@@ -229,3 +229,24 @@ TEST(Model3DColliderTest, MultipleGroupsAndAutomaticCompositeBinding)
 	EXPECT_EQ(detail.meshCount(), 0u);
 	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
 }
+
+TEST(Model3DColliderTest, ModelDestructionRemovesGeometryAndAllowsRebinding)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D entity("character");
+	auto &collider = entity.addComponent<spk::Model3DCollider>();
+	engine.addEntity(&entity);
+	{
+		spk::Model3D::ObjectHeadless model(character());
+		collider.bind(&model);
+		ASSERT_EQ(spk::services(&engine)->colliders->count(), 1u);
+	}
+	EXPECT_EQ(collider.model(), nullptr);
+	EXPECT_FALSE(collider.hasGeometry());
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
+	spk::Model3D::ObjectHeadless replacement(character());
+	collider.bind(&replacement);
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 1u);
+	collider.unbind();
+	EXPECT_EQ(spk::services(&engine)->colliders->count(), 0u);
+}

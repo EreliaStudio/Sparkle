@@ -32,6 +32,7 @@ namespace spk
 	public:
 		using GroupMask = CategoryMask;
 		using Group = GroupMask;
+		using Filter = Geometry::BVH::Filter;
 		using OnEditionContractProvider = ContractProvider<const Collider &>;
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
@@ -186,12 +187,25 @@ namespace spk
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
-		// Optional bilateral category filter. Unset dimensions accept all.
+		// Membership is independent of layer/tag membership and empty by default.
 		void setGroupMask(GroupMask groups);
-		void setContactFilter(Geometry::BVH::Filter filter);
+		void setGroups(const std::vector<std::string> &groups);
+		void addGroup(const std::string &group);
+		void removeGroup(const std::string &group);
+		[[nodiscard]] bool hasGroup(const std::string &group) const;
+		// Bilateral contact/physics filter. Unset dimensions accept all;
+		// a present but empty mask accepts none. Explicit spatial queries
+		// use their own filters instead.
+		void setContactFilter(Filter filter);
+		[[nodiscard]] const Filter &contactFilter() const noexcept
+		{
+			return _contactFilter;
+		}
+		// Counts refer to geometry pairs, not distinct entities.
 		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
 		[[nodiscard]] std::size_t collisionContactCount() const noexcept;
 		[[nodiscard]] std::size_t contactCount() const noexcept;
+		// Legacy volume classifications are not emitted by mesh surfaces.
 		[[nodiscard]] std::size_t penetrationCount() const noexcept;
 		[[nodiscard]] std::size_t unclassifiedCollisionCount() const noexcept;
 		[[nodiscard]] Collision::Channel &OnAABBIntersect() noexcept
@@ -202,6 +216,7 @@ namespace spk
 		{
 			return _contactChannel;
 		}
+		// Retained for compatibility; mesh surface crossings use OnContact.
 		[[nodiscard]] Collision::Channel &OnPenetration() noexcept
 		{
 			return _penetrationChannel;

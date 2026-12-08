@@ -23,15 +23,25 @@ namespace spk
 			throw std::invalid_argument("Model3DCollider requires a root model");
 		}
 		Model3D::ObjectHeadless::OnEditionContract next;
+		Model3D::ObjectHeadless::OnDestructionContract destruction;
 		if (model != nullptr)
 		{
 			next = model->subscribeToEdition([this]() {
 				_synchronizeModel();
 			});
+			destruction = model->subscribeToDestruction([this]() {
+				unbind();
+			});
 		}
 		_modelEdition = std::move(next);
+		_modelDestruction = std::move(destruction);
 		_model = model;
 		_synchronizeModel();
+	}
+
+	void Model3DCollider::unbind()
+	{
+		bind(nullptr);
 	}
 
 	Collider::ElementContacts Model3DCollider::element(const std::string &name)

@@ -54,12 +54,14 @@ namespace spk::Model3D
 		using AttachmentNode = ::spk::Model3D::AttachmentNode;
 		using OnEditionContractProvider = ContractProvider<>;
 		using OnEditionContract = OnEditionContractProvider::Contract;
+		using OnDestructionContract = ContractProvider<>::Contract;
 
 	private:
 		friend class ::spk::Model3D::AttachmentNode;
 		struct Data;
 		std::unique_ptr<Data> _data;
 		mutable OnEditionContractProvider _onEdition;
+		mutable ContractProvider<> _onDestruction;
 
 		void _notifyEdition();
 
@@ -77,6 +79,7 @@ namespace spk::Model3D
 		ObjectHeadless &operator=(ObjectHeadless &&other);
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionContractProvider::callback_type callback) const;
+		[[nodiscard]] OnDestructionContract subscribeToDestruction(ContractProvider<>::callback_type callback) const;
 		[[nodiscard]] const Blueprint &blueprint() const;
 		[[nodiscard]] ElementNode &root();
 		[[nodiscard]] const ElementNode &root() const;

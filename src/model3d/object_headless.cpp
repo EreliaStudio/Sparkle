@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "exception.hpp"
+
 namespace spk::Model3D
 {
 	struct ObjectHeadless::Data
@@ -99,11 +101,25 @@ namespace spk::Model3D
 		_addChild(*_data->root);
 	}
 
-	ObjectHeadless::~ObjectHeadless() = default;
+	ObjectHeadless::~ObjectHeadless()
+	{
+		try
+		{
+			_onDestruction.triggerAll();
+		} catch (...)
+		{
+			logException(std::current_exception(), "Model destruction notification failed");
+		}
+	}
 
 	ObjectHeadless::OnEditionContract ObjectHeadless::subscribeToEdition(OnEditionContractProvider::callback_type callback) const
 	{
 		return _onEdition.subscribe(std::move(callback));
+	}
+
+	ObjectHeadless::OnDestructionContract ObjectHeadless::subscribeToDestruction(ContractProvider<>::callback_type callback) const
+	{
+		return _onDestruction.subscribe(std::move(callback));
 	}
 
 	void ObjectHeadless::_notifyEdition()

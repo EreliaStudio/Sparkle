@@ -117,6 +117,26 @@ namespace spk
 		}
 	}
 
+	void Collider::setGroups(const std::vector<std::string> &groups)
+	{
+		setGroupMask(NamedMaskRegistry::groups().registerNames(groups));
+	}
+
+	void Collider::addGroup(const std::string &group)
+	{
+		setGroupMask(groupMask() | NamedMaskRegistry::groups().registerName(group));
+	}
+
+	void Collider::removeGroup(const std::string &group)
+	{
+		setGroupMask(groupMask() & ~NamedMaskRegistry::groups().mask(group));
+	}
+
+	bool Collider::hasGroup(const std::string &group) const
+	{
+		return (groupMask() & NamedMaskRegistry::groups().mask(group)).any();
+	}
+
 	void Collider::attach(Entity *owner)
 	{
 		if (owner == Component::owner())

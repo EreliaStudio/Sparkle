@@ -10,6 +10,7 @@ namespace spk
 	private:
 		const Model3D::ObjectHeadless *_model = nullptr;
 		Model3D::ObjectHeadless::OnEditionContract _modelEdition;
+		Model3D::ObjectHeadless::OnDestructionContract _modelDestruction;
 
 		void _synchronizeModel();
 
@@ -23,8 +24,9 @@ namespace spk
 	public:
 		explicit Model3DCollider(const std::string &name = "Model 3D collider");
 
-		// Borrows a root model. Keep it alive and at a stable address until unbound.
+		// Borrows a root model at a stable address. Destruction unbinds automatically.
 		void bind(const Model3D::ObjectHeadless *model);
+		void unbind();
 		[[nodiscard]] const Model3D::ObjectHeadless *model() const noexcept;
 		[[nodiscard]] ElementContacts element(const std::string &name);
 		[[nodiscard]] ElementContacts element(const Model3D::ObjectHeadless::ElementNode &node);

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <random>
 
+#include "../../../../src/collision/mesh_contact.hpp"
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
 #include "collision/chunk_collider.hpp"
@@ -10,7 +11,6 @@
 #include "collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "../../../../src/collision/mesh_contact.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 

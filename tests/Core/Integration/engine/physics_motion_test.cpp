@@ -420,14 +420,6 @@ namespace
 		EXPECT_NEAR(physics.velocity().z, 1, 1e-5);
 	}
 
-	TEST(PhysicsMotionIntegrationTest, PhysicsIsTheDefaultCollisionMode)
-	{
-		PhysicsComponent3D physics;
-		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
-		physics.setCollisionMode(PhysicsComponent3D::CollisionMode::Physics);
-		EXPECT_EQ(physics.collisionMode(), PhysicsComponent3D::CollisionMode::Physics);
-	}
-
 	TEST(PhysicsMotionIntegrationTest, PickingMeshCanBeExcludedFromPhysicalMotion)
 	{
 		EngineHeadless engine;

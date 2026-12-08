@@ -87,3 +87,26 @@ TEST(ColliderGroupTest, CombinedDimensionsMustMatchOneLeafAndRayUsesGroup)
 	b.setGroupMask({});
 	EXPECT_FALSE(service->any(ray, {.groups = group}));
 }
+
+TEST(ColliderGroupTest, NamedMembershipAndFilterAreIndependent)
+{
+	spk::Entity3D entity("entity");
+	auto &collider = entity.addComponent<spk::MeshCollider>();
+	EXPECT_TRUE(collider.groupMask().none());
+	collider.setGroups({"named-group-a", "named-group-b"});
+	EXPECT_TRUE(collider.hasGroup("named-group-a"));
+	EXPECT_TRUE(collider.hasGroup("named-group-b"));
+	collider.addGroup("named-group-c");
+	collider.removeGroup("named-group-a");
+	collider.removeGroup("unknown-group");
+	EXPECT_FALSE(collider.hasGroup("named-group-a"));
+	EXPECT_TRUE(collider.hasGroup("named-group-b"));
+	EXPECT_TRUE(collider.hasGroup("named-group-c"));
+	const spk::Collider::Filter filter{.groups = spk::NamedMaskRegistry::groups().mask("named-group-b")};
+	collider.setContactFilter(filter);
+	EXPECT_EQ(collider.contactFilter().groups, filter.groups);
+	EXPECT_TRUE(collider.hasGroup("named-group-c"));
+	collider.setGroups({});
+	EXPECT_TRUE(collider.groupMask().none());
+	EXPECT_EQ(collider.contactFilter().groups, filter.groups);
+}

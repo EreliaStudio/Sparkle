@@ -5,7 +5,7 @@ Scope: V0.1.5 collision/spatial interaction, not unrelated networking, UI or wor
 ## Target contracts
 
 - Geometry::Mesh is the sole collision geometry. Box, sphere and capsule factories return ordinary meshes; curved primitives have explicit tessellation resolution. Test closed outward winding, valid indices, no degenerate triangles, bounds, determinism and measured approximation against the actual mesh.
-- Collider owns an independent GroupMask (CategoryMask, 128 bits); Entity exposes LayerMask and TagMask. Filter dimensions are independent; any bit within a dimension, all supplied dimensions across dimensions, absent vs empty distinct. No reserved group names or fixed collider count.
+- Collider owns an independent GroupMask (CategoryMask, 128 bits); Entity exposes LayerMask and TagMask. Filter dimensions are independent; any bit within a dimension, all supplied dimensions across dimensions, absent vs empty distinct. Physics is a predefined named group; collider count is not fixed.
 - CompositeCollider: one world BVH leaf, per-mesh transformed cached AABB, union of nonempty child AABBs, linear child rejection. MeshBVH immutable/shared and not rebuilt for rigid pose edits. Model3DCollider binds all configured model meshes and follows hierarchy and pose editions; preserve element identity. Empty composite is not indexed.
 - Intersection/raycast/shape casting use actual triangles; no analytic primitive oracle for faceted geometry. Test broad-phase false positives, coplanarity, tangency, open/closed semantics explicitly, affine transforms, nearest hit, no hit, zero motion, initial overlap, thin obstacles, rotation around source pivot, combined motion, and earliest impact across child pairs. Do not promise a penetration depth for arbitrary concave meshes without a defined contract.
 - Prefer engine-owned entities, services and real colliders for integration. Keep narrowly scoped numerical unit tests for geometry. Golden GIFs are supplemental, never the only assertion. Keep stress/lifecycle/ASan coverage and benchmark actual final mesh workloads; no mandatory comparison with removed analytic primitives.
@@ -217,7 +217,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `MeshContactTest.ModelElementAcceptsGeometryMeshDirectly` | KEEP — retain observable contract |
 | `MeshContactTest.TransparentVoxelGeometryCanBePhysicallySolid` | KEEP — retain observable contract |
 | `MeshContactTest.LocalDegenerateTriangleDoesNotCreateAnExactContact` | KEEP — retain observable contract |
-| `MeshContactTest.ExplicitAccelerationRemainsAvailableForExpertCallers` | REVIEW — preserve internal acceleration guarantee without exposing MeshBVH in ordinary API |
+| `MeshContactTest.ColliderBuildsAccelerationFromMesh` | REVIEW — preserve internal acceleration guarantee without exposing MeshBVH in ordinary API |
 | `MeshContactTest.PersistentTriangleHintIsRevalidatedAcrossReciprocalMotionAndRebind` | REVIEW — preserve applicable lifecycle/geometry guarantee; contact-event policy and numerical oracle require explicit contract |
 | `MeshContactTest.EarlierAABBCallbackMaySubscribeToLaterContactEvent` | REVIEW — preserve applicable lifecycle/geometry guarantee; contact-event policy and numerical oracle require explicit contract |
 
@@ -256,7 +256,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 1. Factories: rectangular box dimensions and center; sphere/capsule multiple resolutions; no degenerate poles; capsule zero segment, invalid radius/resolution, positive finite inputs; winding and manifold edge incidence; triangle count and actual radial error.
 2. Groups: 128-bit capacity, independent registries if named groups are used, multi-bit any-match, absent/empty, combined layer/tag/group, same-leaf semantics, edits propagated before queries without sampling geometry, multi-collider same entity, removal and randomized mutations.
 3. Composite: empty/add/remove/rebind, all-negative bounds, disjoint children and gaps, moving a child within/outside previous union, shrinking extreme child, parent transform, repeated shared mesh, stable element identification and no extra world leaves; verify mesh acceleration reuse.
-4. Model: bind/unbind/rebind, nested elements, missing/empty meshes, several meshes per node, independently animated instances, root and descendants, precise picking, two or more differently grouped colliders on same entity; no hard-coded Physics/Interaction names.
+4. Model: bind/unbind/rebind, nested elements, missing/empty meshes, several meshes per node, independently animated instances, root and descendants, precise picking, two or more differently grouped colliders on same entity; Physics is opt-in; interaction groups are application-defined.
 5. Queries: simple/composite in both orders, child broad-phase false positives, first chronological impact independent of storage order, nearest hit, equal-time hits with defined tie policy, rotations about composite pivot and conservative swept bounds, combined translation/rotation, nonuniform scale/reflection, contact/penetration semantics for open and closed meshes.
 6. Test organization: Mesh, BVH, Colliders, Intersection, Raycasting, ShapeCasting, Performance; preserve existing Core/Graphics and Fast/Integration/MemorySafety/Stress/Golden/Benchmark labels and CI partition behavior. Audit CMake explicit suite lists and instrumentation executable after renames.
 7. Run full Core and Graphics suites, memory safety, deterministic stress, benchmark and regenerate/review golden GIFs after migration. Do not mark the migration complete without successful compilation and results.
@@ -359,3 +359,14 @@ members; group editions update subscriptions and seed existing contacts.
 Collider and Blueprint APIs accept Geometry::Mesh; MeshBVH is not exposed by
 those interfaces or the umbrella header. Explicit internal acceleration tests
 retain access to the implementation.
+
+## API consistency
+
+Use `Collider::Filter` for queries and contact filters. Named membership can
+be edited with setGroups/addGroup/removeGroup/hasGroup or setGroupMask. An
+empty membership is distinct from an absent query filter. ChunkCollider binds
+only Geometry::Mesh, like MeshCollider. PhysicsComponent3D has no redundant
+single-value collision mode. A Model3DCollider automatically unbinds when the
+borrowed model is destroyed; explicit unbind is also available. Model moves
+still require a stable binding address. Surface crossings emit OnContact;
+legacy volume penetration notifications are not emitted by mesh-only geometry.
