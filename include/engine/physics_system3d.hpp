@@ -57,7 +57,6 @@ namespace spk
 		};
 
 		Statistics _statistics;
-		std::optional<CategoryMask> _colliderGroups;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
@@ -80,9 +79,6 @@ namespace spk
 	public:
 		PhysicsSystem3D();
 		void attach(EngineHeadless *engine) override;
-		// An unset mask includes all groups. An empty mask disables collider response.
-		void setColliderGroups(std::optional<CategoryMask> groups) noexcept;
-		[[nodiscard]] const std::optional<CategoryMask> &colliderGroups() const noexcept;
 		[[nodiscard]] const Statistics &statistics() const noexcept;
 	};
 }

@@ -14,6 +14,8 @@ TEST(PenetrationIntegrationTest, SeparatesCrossingSurfacesAndKeepsRestingContact
 	spk::Entity3D first("first"), second("second");
 	auto &a = first.addComponent<spk::MeshCollider>();
 	auto &b = second.addComponent<spk::MeshCollider>();
+	a.setGroupMask(spk::PhysicsComponent3D::PhysicsMask);
+	b.setGroupMask(spk::PhysicsComponent3D::PhysicsMask);
 	a.bind(spk::Geometry::Primitives::cube({}, 1));
 	b.bind(spk::Geometry::Primitives::cube({}, 1));
 	first.addComponent<spk::PhysicsComponent3D>();
@@ -49,6 +51,8 @@ TEST(PenetrationIntegrationTest, RestingContactCanBecomeCrossingWithoutNewEntry)
 	spk::Entity3D moving("moving"), fixed("fixed");
 	auto &a = moving.addComponent<spk::MeshCollider>();
 	auto &b = fixed.addComponent<spk::MeshCollider>();
+	a.setGroupMask(spk::PhysicsComponent3D::PhysicsMask);
+	b.setGroupMask(spk::PhysicsComponent3D::PhysicsMask);
 	const auto mesh = spk::Geometry::Primitives::cube({}, 1);
 	a.bind(mesh);
 	b.bind(mesh);

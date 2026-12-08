@@ -125,19 +125,9 @@ namespace spk
 	{
 	}
 
-	void PhysicsSystem3D::setColliderGroups(std::optional<CategoryMask> groups) noexcept
-	{
-		_colliderGroups = std::move(groups);
-	}
-
-	const std::optional<CategoryMask> &PhysicsSystem3D::colliderGroups() const noexcept
-	{
-		return _colliderGroups;
-	}
-
 	bool PhysicsSystem3D::_includes(const Collider &collider) const noexcept
 	{
-		return !_colliderGroups || (*_colliderGroups & collider.groupMask()).any();
+		return (PhysicsComponent3D::PhysicsMask & collider.groupMask()).any();
 	}
 
 	void PhysicsSystem3D::attach(EngineHeadless *next)
@@ -692,10 +682,9 @@ namespace spk
 					}
 					const auto *sourceCollider = source.participant.collider;
 					auto filter = sourceCollider == nullptr ? Geometry::BVH::Filter{} : sourceCollider->_contactFilter;
-					if (_colliderGroups && !filter.groups)
-					{
-						filter.groups = _colliderGroups;
-					}
+					// Contact group filters are evaluated bilaterally by consider().
+					// Always prune non-physical branches before collecting mesh surfaces.
+					filter.groups = PhysicsComponent3D::PhysicsMask;
 					query->query(swept, filter, [&](const Collider &candidate) {
 						++_statistics.staticCandidates;
 						if (moving.contains(candidate.owner()) || !_includes(candidate))

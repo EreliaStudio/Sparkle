@@ -46,7 +46,7 @@ namespace
 			}
 			auto entity = std::make_unique<Entity3D>("body", clusters.back().get());
 			entity->transform().place({static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0});
-			entity->addComponent<MeshCollider>().bind(sphere);
+			sparkle_test::collision::addPhysicalMesh(*entity, sphere);
 			auto &component = entity->addComponent<PhysicsComponent3D>();
 			if (i < active)
 			{
@@ -137,7 +137,7 @@ namespace
 			{
 				auto body = std::make_unique<Entity3D>("contact body");
 				body->transform().place({static_cast<float>(side), static_cast<float>(i * 4), 0});
-				sparkle_test::collision::addMesh(*body, sparkle_test::collision::Sphere{{}, 0.5f});
+				sparkle_test::collision::addPhysicalMesh(*body, sparkle_test::collision::Sphere{{}, 0.5f});
 				body->addComponent<PhysicsComponent3D>().setVelocity({-2.0f * side, 0, 0});
 				engine.addEntity(body.get());
 				bodies.push_back(std::move(body));
@@ -177,7 +177,7 @@ namespace
 		static const Geometry::Mesh mesh = sparkle_test::collision::Sphere{};
 		auto body = std::make_unique<Entity3D>("surface contact benchmark body", parent);
 		body->transform().place(position);
-		body->addComponent<MeshCollider>().bind(mesh);
+		sparkle_test::collision::addPhysicalMesh(*body, mesh);
 		if (movable)
 		{
 			body->addComponent<PhysicsComponent3D>();

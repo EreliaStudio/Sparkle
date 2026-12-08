@@ -22,7 +22,7 @@ namespace
 		Terrain terrain;
 		Entity3D player{"capsule"};
 		PhysicsSystem3D &system = engine.addSystem<PhysicsSystem3D>();
-		MeshCollider &collider = sparkle_test::collision::addMesh(player, sparkle_test::collision::Capsule{});
+		MeshCollider &collider = sparkle_test::collision::addPhysicalMesh(player, sparkle_test::collision::Capsule{});
 		PhysicsComponent3D &physics = player.addComponent<PhysicsComponent3D>();
 
 		CapsuleScene(Layout layout, Vector3 start, bool secondChunk = false, float radius = 0.35f, float halfSegmentLength = 0.6f)
@@ -32,7 +32,7 @@ namespace
 			{
 				terrain.add({1, 0, 0}, layout);
 			}
-			terrain.attach<TCollider>(engine);
+			terrain.attach<TCollider>(engine, PhysicsComponent3D::PhysicsMask);
 			collider.bind(sparkle_test::collision::Capsule{{}, radius, halfSegmentLength});
 			player.transform().place(start);
 			engine.addEntity(&player);

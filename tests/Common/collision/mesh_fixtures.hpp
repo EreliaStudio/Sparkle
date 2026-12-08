@@ -4,6 +4,7 @@
 
 #include "collision/mesh_collider.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/physics_component3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 
 namespace sparkle_test::collision
@@ -50,6 +51,14 @@ namespace sparkle_test::collision
 	{
 		auto &collider = entity.addComponent<spk::MeshCollider>(name);
 		collider.bind(static_cast<Mesh>(shape));
+		return collider;
+	}
+
+	template <typename TShape>
+	spk::MeshCollider &addPhysicalMesh(spk::Entity3D &entity, const TShape &shape)
+	{
+		auto &collider = addMesh(entity, shape);
+		collider.setGroupMask(spk::PhysicsComponent3D::PhysicsMask);
 		return collider;
 	}
 }

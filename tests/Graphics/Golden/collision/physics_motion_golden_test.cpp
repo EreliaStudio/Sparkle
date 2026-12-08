@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <stdexcept>
@@ -62,7 +64,7 @@ namespace
 			return *_bodies.back();
 		}
 
-		sparkle_test::FramebufferImage capture()
+		sparkle_test::FramebufferImage capture(bool maskDemo = false)
 		{
 			// Use committed collision channel state, never a visual-only oracle.
 			for (const auto &body : _bodies)
@@ -85,7 +87,17 @@ namespace
 					contact = contact || collider->contactCount() != 0;
 					penetration = penetration || collider->penetrationCount() != 0;
 				}
-				renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue))));
+				if (maskDemo)
+				{
+					const auto *motion = body->getComponent<PhysicsComponent3D>();
+					const auto *collider = body->getComponent<MeshCollider>();
+					const bool inGroup = collider != nullptr && (collider->groupMask() & PhysicsComponent3D::PhysicsMask).any();
+					renderer->setColor(motion != nullptr ? (motion->velocity() == Vector3{} ? Green : Blue) : (inGroup ? Gray : RGB{0.65f, 0.45f, 0.15f}));
+				}
+				else
+				{
+					renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue))));
+				}
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
 			gl.reset(ImageSize);
@@ -129,11 +141,13 @@ namespace
 			_engine.removeView("physics");
 		}
 
-		Entity3D &box(Vector3 position, Vector3 size)
+		Entity3D &box(Vector3 position, Vector3 size, Collider::GroupMask groups = PhysicsComponent3D::PhysicsMask)
 		{
 			const auto mesh = Geometry::Primitives::box({}, size);
 			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
-			body.addComponent<MeshCollider>().bind(mesh);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(mesh);
+			collider.setGroupMask(groups);
 			return body;
 		}
 
@@ -141,7 +155,9 @@ namespace
 		{
 			const auto mesh = Geometry::Primitives::sphere({}, radius);
 			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
-			body.addComponent<MeshCollider>().bind(mesh);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(mesh);
+			collider.setGroupMask(PhysicsComponent3D::PhysicsMask);
 			return body;
 		}
 
@@ -149,7 +165,9 @@ namespace
 		{
 			const auto mesh = Geometry::Primitives::capsule({}, radius, halfSegmentLength);
 			auto &body = add(position, sparkle_test::collision::previewMesh(mesh));
-			body.addComponent<MeshCollider>().bind(mesh);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(mesh);
+			collider.setGroupMask(PhysicsComponent3D::PhysicsMask);
 			return body;
 		}
 
@@ -172,7 +190,9 @@ namespace
 				}
 				visual.addIndices(geometry.opaqueMesh().indices());
 				auto &body = add({static_cast<float>(8 * i - (adjacentChunk ? 8 : 4)), -1, -4}, std::move(visual).build());
-				body.addComponent<TCollider>().bind(geometry.depthMesh());
+				auto &collider = body.addComponent<TCollider>();
+				collider.bind(geometry.depthMesh());
+				collider.setGroupMask(PhysicsComponent3D::PhysicsMask);
 			}
 			const Vector3 eye{-9, 8, 12};
 			_camera.transform().place(eye);
@@ -198,13 +218,17 @@ namespace
 			return *_bodies.back();
 		}
 
-		void record(const std::string &name, bool expectChange = true)
+		void record(const std::string &name, bool expectChange = true, const std::function<void(int)> &checkFrame = {}, bool maskDemo = false)
 		{
 			std::vector<sparkle_test::FramebufferImage> frames;
 			const auto delta = std::chrono::milliseconds(50);
 			for (int i = 0; i < 41; ++i)
 			{
-				frames.push_back(capture());
+				if (checkFrame)
+				{
+					checkFrame(i);
+				}
+				frames.push_back(capture(maskDemo));
 				UpdateContext context{delta * (i + 1), delta};
 				_engine.updateState(context);
 			}
@@ -491,6 +515,28 @@ namespace
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelFastWallImpact)
 	{
 		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[13], "ChunkColliderCapsuleVoxel");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversesUnmarkedCubeAndStopsAtPhysicalCube)
+	{
+		Scene scene;
+		auto &moving = scene.box({-4, 0, 0}, {1, 1, 1});
+		auto &ignored = scene.box({-1, 0, 0}, {1, 1, 1}, {});
+		auto &obstacle = scene.box({3, 0, 0}, {1, 1, 1});
+		ASSERT_TRUE(ignored.getComponent<MeshCollider>()->hasGeometry());
+		ASSERT_TRUE(ignored.getComponent<MeshCollider>()->groupMask().none());
+		auto &physics = moving.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({5, 0, 0});
+		scene.record(
+			"TraversesUnmarkedCubeAndStopsAtPhysicalCube",
+			true,
+			[&](int frame) {
+				EXPECT_NEAR(moving.transform().position().x, (std::min)(-4.0f + 0.25f * frame, 2.0f), 1e-3f);
+				EXPECT_NEAR(physics.velocity().x, frame < 24 ? 5.0f : 0.0f, 1e-4f);
+				EXPECT_EQ(ignored.transform().position(), Vector3(-1, 0, 0));
+				EXPECT_EQ(obstacle.transform().position(), Vector3(3, 0, 0));
+			},
+			true);
 	}
 
 	TEST(PhysicsMotionGoldenTest, FrontalStop)

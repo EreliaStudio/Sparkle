@@ -75,8 +75,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D body("body"), wall("obstacle");
-		sparkle_test::collision::addMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
-		sparkle_test::collision::addMesh(wall, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(wall, sparkle_test::collision::Sphere{{}, 0.5f});
 		wall.transform().place({5, 0, 0});
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		physics.setVelocity({100, 0, 0});
@@ -96,7 +96,7 @@ namespace
 		wall.transform().place({5, 0, 0});
 		for (auto *entity : {&lead, &trailing, &wall})
 		{
-			sparkle_test::collision::addMesh(*entity, sparkle_test::collision::Sphere{{}, 0.5f});
+			sparkle_test::collision::addPhysicalMesh(*entity, sparkle_test::collision::Sphere{{}, 0.5f});
 		}
 		auto &first = lead.addComponent<PhysicsComponent3D>();
 		auto &second = trailing.addComponent<PhysicsComponent3D>();
@@ -119,8 +119,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D bar("bar"), obstacle("sphere");
-		sparkle_test::collision::addMesh(bar, sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
-		sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Sphere{{}, 0.25f});
+		sparkle_test::collision::addPhysicalMesh(bar, sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
+		sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Sphere{{}, 0.25f});
 		obstacle.transform().place({0, 1.5f, 0});
 		auto &physics = bar.addComponent<PhysicsComponent3D>();
 		physics.setAngularVelocity({0, 0, std::numbers::pi_v<float>});
@@ -137,8 +137,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D a("a"), b("b");
-		sparkle_test::collision::addMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
-		sparkle_test::collision::addMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
 		a.transform().place({-2, 0, 0});
 		b.transform().place({2, 0, 0});
 		auto &pa = a.addComponent<PhysicsComponent3D>();
@@ -161,8 +161,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D a("first"), b("second");
-		sparkle_test::collision::addMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
-		sparkle_test::collision::addMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
 		a.transform().place({-0.65f, 0, 0});
 		b.transform().place({0.65f, 0, 0});
 		auto &pa = a.addComponent<PhysicsComponent3D>();
@@ -183,8 +183,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D bar("bar"), sphere("sphere");
-		sparkle_test::collision::addMesh(bar, sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
-		sparkle_test::collision::addMesh(sphere, sparkle_test::collision::Sphere{{}, 0.25f});
+		sparkle_test::collision::addPhysicalMesh(bar, sparkle_test::collision::Box{{}, {4, 0.2f, 0.2f}});
+		sparkle_test::collision::addPhysicalMesh(sphere, sparkle_test::collision::Sphere{{}, 0.25f});
 		sphere.transform().place({0, 1.5f, 0});
 		auto &pa = bar.addComponent<PhysicsComponent3D>();
 		auto &pb = sphere.addComponent<PhysicsComponent3D>();
@@ -204,8 +204,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D a("first bar"), b("second bar");
-		auto &ca = sparkle_test::collision::addMesh(a, sparkle_test::collision::Box{});
-		auto &cb = sparkle_test::collision::addMesh(b, sparkle_test::collision::Box{});
+		auto &ca = sparkle_test::collision::addPhysicalMesh(a, sparkle_test::collision::Box{});
+		auto &cb = sparkle_test::collision::addPhysicalMesh(b, sparkle_test::collision::Box{});
 		ca.bind(sparkle_test::collision::Box{{}, {0.2f, 2, 0.2f}});
 		cb.bind(sparkle_test::collision::Box{{}, {0.2f, 2, 0.2f}});
 		a.transform().place({-0.8f, 0, 0});
@@ -237,8 +237,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D body("overlapping body"), obstacle("obstacle");
-		sparkle_test::collision::addMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
-		sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Sphere{{}, 0.5f});
 		body.transform().place({-0.75f, 0, 0});
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		engine.addEntity(&body);
@@ -260,8 +260,8 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D a("a"), b("b"), independent("independent");
-		sparkle_test::collision::addMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
-		sparkle_test::collision::addMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(a, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(b, sparkle_test::collision::Sphere{{}, 0.5f});
 		a.transform().place({-0.3f, 0, 0});
 		b.transform().place({0.3f, 0, 0});
 		auto &pa = a.addComponent<PhysicsComponent3D>();
@@ -291,8 +291,8 @@ namespace
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D a("a"), b("b");
 		const auto mesh = Geometry::Primitives::sphere({}, 0.5f);
-		a.addComponent<MeshCollider>().bind(mesh);
-		b.addComponent<MeshCollider>().bind(mesh);
+		sparkle_test::collision::addPhysicalMesh(a, mesh);
+		sparkle_test::collision::addPhysicalMesh(b, mesh);
 		a.transform().place({-0.3f, 0, 0});
 		b.transform().place({0.3f, 0, 0});
 		auto &pa = a.addComponent<PhysicsComponent3D>();
@@ -358,9 +358,9 @@ namespace
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D parent("parent"), child("child", &parent), wall("wall");
 		child.transform().place({1, 0, 0});
-		sparkle_test::collision::addMesh(child, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(child, sparkle_test::collision::Sphere{{}, 0.5f});
 		wall.transform().place({4, 0, 0});
-		sparkle_test::collision::addMesh(wall, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(wall, sparkle_test::collision::Sphere{{}, 0.5f});
 		auto &physics = parent.addComponent<PhysicsComponent3D>();
 		physics.setVelocity({10, 0, 0});
 		engine.addEntity(&parent);
@@ -402,10 +402,10 @@ namespace
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D body("body"), wallX("x wall"), wallY("y wall");
-		sparkle_test::collision::addMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Sphere{{}, 0.5f});
 		body.transform().place({-2, -2, 0});
-		sparkle_test::collision::addMesh(wallX, sparkle_test::collision::Box{{}, {0.5f, 10, 10}});
-		sparkle_test::collision::addMesh(wallY, sparkle_test::collision::Box{{}, {10, 0.5f, 10}});
+		sparkle_test::collision::addPhysicalMesh(wallX, sparkle_test::collision::Box{{}, {0.5f, 10, 10}});
+		sparkle_test::collision::addPhysicalMesh(wallY, sparkle_test::collision::Box{{}, {10, 0.5f, 10}});
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		physics.setVelocity({3, 3, 1});
 		engine.addEntity(&body);
@@ -431,16 +431,15 @@ namespace
 	TEST(PhysicsMotionIntegrationTest, PickingMeshCanBeExcludedFromPhysicalMotion)
 	{
 		EngineHeadless engine;
-		auto &physics = engine.addSystem<PhysicsSystem3D>();
+		engine.addSystem<PhysicsSystem3D>();
 		Entity3D moving("moving"), obstacle("two meshes");
-		auto &solid = sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Box{});
+		auto &solid = sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Box{});
 		auto &picking = sparkle_test::collision::addMesh(obstacle, sparkle_test::collision::Box{{-2.25f, 0, 0}});
-		const auto physical = NamedMaskRegistry::groups().registerName("physics-motion-test");
+		const auto physical = PhysicsComponent3D::PhysicsMask;
 		const auto mouse = NamedMaskRegistry::groups().registerName("mouse-motion-test");
-		physics.setColliderGroups(physical);
 		solid.setGroupMask(physical);
 		picking.setGroupMask(mouse);
-		sparkle_test::collision::addMesh(moving, sparkle_test::collision::Box{}).setGroupMask(physical | mouse);
+		sparkle_test::collision::addPhysicalMesh(moving, sparkle_test::collision::Box{}).setGroupMask(physical | mouse);
 		moving.transform().place({-4, 0, 0});
 		moving.addComponent<PhysicsComponent3D>().setVelocity({6, 0, 0});
 		engine.addEntity(&moving);
@@ -454,5 +453,34 @@ namespace
 		EXPECT_NEAR(moving.transform().position().x, -1, 1e-5);
 		EXPECT_EQ(solid.contactCount(), 1u);
 		EXPECT_EQ(picking.contactCount(), 0u);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, TraversesUnmarkedCubeAndStopsAtPhysicalCube)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		Entity3D moving("moving"), ignored("non-physical"), obstacle("physical");
+		sparkle_test::collision::addPhysicalMesh(moving, sparkle_test::collision::Box{});
+		auto &nonPhysical = sparkle_test::collision::addMesh(ignored, sparkle_test::collision::Box{});
+		sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Box{});
+		ASSERT_TRUE(nonPhysical.hasGeometry());
+		ASSERT_TRUE(nonPhysical.groupMask().none());
+		moving.transform().place({-4, 0, 0});
+		ignored.transform().place({-1, 0, 0});
+		obstacle.transform().place({3, 0, 0});
+		auto &physics = moving.addComponent<PhysicsComponent3D>();
+		physics.setVelocity({5, 0, 0});
+		engine.addEntity(&moving);
+		engine.addEntity(&ignored);
+		engine.addEntity(&obstacle);
+		step(engine);
+		EXPECT_NEAR(moving.transform().position().x, 1, 1e-5);
+		EXPECT_EQ(physics.velocity(), Vector3(5, 0, 0));
+		EXPECT_EQ(system.statistics().penetrationCorrections, 0u);
+		step(engine);
+		EXPECT_NEAR(moving.transform().position().x, 2, 1e-5);
+		EXPECT_EQ(physics.velocity(), Vector3{});
+		EXPECT_EQ(ignored.transform().position(), Vector3(-1, 0, 0));
+		EXPECT_EQ(obstacle.transform().position(), Vector3(3, 0, 0));
 	}
 }

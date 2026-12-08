@@ -34,13 +34,13 @@ namespace
 			{
 				terrain.add({0, 0, i}, Layout::Wall);
 			}
-			terrain.attach<TCollider>(engine);
+			terrain.attach<TCollider>(engine, PhysicsComponent3D::PhysicsMask);
 			const auto setupMs = std::chrono::duration<double, std::milli>(Clock::now() - generationStart).count();
 			for (int i = 0; i < count; ++i)
 			{
 				auto player = std::make_unique<Entity3D>("capsule");
 				player->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
-				player->addComponent<MeshCollider>().bind(capsule);
+				sparkle_test::collision::addPhysicalMesh(*player, capsule);
 				player->addComponent<PhysicsComponent3D>();
 				engine.addEntity(player.get());
 				players.push_back(std::move(player));

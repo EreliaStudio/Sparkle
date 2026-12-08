@@ -327,10 +327,13 @@ CI and reviewed golden baselines are complete.
 
 ## Physical and interactive meshes
 
-Select physics colliders with `PhysicsSystem3D::setColliderGroups` and use the
-raycast filter's `groups` field for picking. Group masks use the independent
-128-bit collider group registry. An unset physics mask includes all colliders.
-An explicitly empty physics mask disables collider response.
+Opt colliders into physics with `collider.setGroupMask(PhysicsComponent3D::PhysicsMask)`.
+The named `Physics` group is mandatory for physical movement and correction;
+static obstacles need the group, but not a PhysicsComponent3D. A collider with
+an empty group mask does not participate in physical response. Other queries
+and contact notifications retain their independent filters. Use the raycast
+filter's `groups` field for picking. Group masks use the independent 128-bit
+collider group registry and may combine Physics with other groups.
 
 Put an animated character's approximate movement mesh on a separate
 `MeshCollider`. Bind the animated instance to a `Model3DCollider` for element

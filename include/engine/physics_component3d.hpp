@@ -1,5 +1,6 @@
 #pragma once
 
+#include "container/named_mask.hpp"
 #include "engine/component3d.hpp"
 #include "math/vector3.hpp"
 
@@ -18,6 +19,9 @@ namespace spk
 		friend class PhysicsSystem3D;
 
 	public:
+		// Collider membership is opt-in, including for static obstacles.
+		inline static const CategoryMask PhysicsMask = NamedMaskRegistry::groups().registerName("Physics");
+
 		enum class CollisionMode
 		{
 			Physics
