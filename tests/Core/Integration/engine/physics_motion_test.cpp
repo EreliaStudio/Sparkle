@@ -105,6 +105,36 @@ namespace
 		EXPECT_LT(falling.transform().position().y, 1);
 	}
 
+	TEST(PhysicsMotionIntegrationTest, StepsUpAndDownWithoutAddingVerticalVelocity)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), ground("ground"), stepMesh("step");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{{}, {0.5f, 1, 0.5f}});
+		sparkle_test::collision::addPhysicalMesh(ground, sparkle_test::collision::Box{{}, {20, 1, 20}});
+		sparkle_test::collision::addPhysicalMesh(stepMesh, sparkle_test::collision::Box{{}, {2, 0.25f, 2}});
+		stepMesh.transform().place({1, 0.625f, 0});
+		body.transform().place({-1, 1, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.35f);
+		engine.addEntity(&body);
+		engine.addEntity(&ground);
+		engine.addEntity(&stepMesh);
+		step(engine);
+		ASSERT_TRUE(physics.isGrounded());
+		physics.setVelocity({2, 0, 0});
+		step(engine);
+		EXPECT_NEAR(body.transform().position().x, 1, 1e-4);
+		EXPECT_NEAR(body.transform().position().y, 1.25, 1e-4);
+		EXPECT_EQ(physics.velocity(), Vector3(2, 0, 0));
+		EXPECT_TRUE(physics.isGrounded());
+		step(engine);
+		EXPECT_NEAR(body.transform().position().x, 3, 1e-4);
+		EXPECT_NEAR(body.transform().position().y, 1, 1e-4);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
 	TEST(PhysicsMotionIntegrationTest, VelocityAdditionAndTraversalConfiguration)
 	{
 		PhysicsComponent3D physics;

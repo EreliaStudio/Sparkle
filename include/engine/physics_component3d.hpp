@@ -39,11 +39,26 @@ namespace spk
 			ContractProvider<const Collider *> _onUngrounded;
 
 		public:
-			[[nodiscard]] bool active() const noexcept { return support() != nullptr; }
-			[[nodiscard]] const Collider *support() const noexcept { return _supportLifetime.expired() ? nullptr : _support; }
-			[[nodiscard]] Vector3 normal() const noexcept { return active() ? _normal : Vector3{}; }
-			[[nodiscard]] ContractProvider<const Collider *> &OnGrounded() noexcept { return _onGrounded; }
-			[[nodiscard]] ContractProvider<const Collider *> &OnUngrounded() noexcept { return _onUngrounded; }
+			[[nodiscard]] bool active() const noexcept
+			{
+				return support() != nullptr;
+			}
+			[[nodiscard]] const Collider *support() const noexcept
+			{
+				return _supportLifetime.expired() ? nullptr : _support;
+			}
+			[[nodiscard]] Vector3 normal() const noexcept
+			{
+				return active() ? _normal : Vector3{};
+			}
+			[[nodiscard]] ContractProvider<const Collider *> &OnGrounded() noexcept
+			{
+				return _onGrounded;
+			}
+			[[nodiscard]] ContractProvider<const Collider *> &OnUngrounded() noexcept
+			{
+				return _onUngrounded;
+			}
 		};
 
 	private:
@@ -84,9 +99,18 @@ namespace spk
 		[[nodiscard]] float maxSlopeAngle() const noexcept;
 		void setStepHeight(float height);
 		[[nodiscard]] float stepHeight() const noexcept;
-		[[nodiscard]] Grounded &grounded() noexcept { return _grounded; }
-		[[nodiscard]] const Grounded &grounded() const noexcept { return _grounded; }
-		[[nodiscard]] bool isGrounded() const noexcept { return _grounded.active(); }
+		[[nodiscard]] Grounded &grounded() noexcept
+		{
+			return _grounded;
+		}
+		[[nodiscard]] const Grounded &grounded() const noexcept
+		{
+			return _grounded;
+		}
+		[[nodiscard]] bool isGrounded() const noexcept
+		{
+			return _grounded.active();
+		}
 		[[nodiscard]] const Vector3 &velocity() const noexcept;
 		[[nodiscard]] const Vector3 &angularVelocity() const noexcept;
 		[[nodiscard]] bool hasMotion() const noexcept;

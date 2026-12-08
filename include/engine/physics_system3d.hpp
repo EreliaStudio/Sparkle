@@ -60,6 +60,7 @@ namespace spk
 
 		Statistics _statistics;
 		Vector3 _gravityForce{0, -9.81f, 0};
+		std::unordered_set<std::uint64_t> _piecewiseColliders;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
 		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;

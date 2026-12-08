@@ -28,8 +28,12 @@ namespace spk
 		Component3D(name)
 	{
 		_contextContract = subscribeToContextEdition([this](EngineHeadless *const &, EngineHeadless *const &) {
+			const std::weak_ptr<int> lifetime = _lifetime;
 			_clearGrounding();
-			_refreshRegistration();
+			if (!lifetime.expired())
+			{
+				_refreshRegistration();
+			}
 		});
 	}
 
@@ -49,8 +53,17 @@ namespace spk
 			}
 		}
 		_groundTransformEdition.resign();
+		const std::weak_ptr<int> lifetime = _lifetime;
 		_clearGrounding();
+		if (lifetime.expired())
+		{
+			return;
+		}
 		Component3D::attach(entity);
+		if (lifetime.expired())
+		{
+			return;
+		}
 		if (owner() != nullptr)
 		{
 			_groundTransformEdition = owner()->transform().subscribeToEdition([this](const Transform3D &) {
@@ -95,16 +108,16 @@ namespace spk
 	void PhysicsComponent3D::setVelocity(const Vector3 &value)
 	{
 		validateVelocity(value);
+		_groundDirty = _groundDirty || _velocity != value;
 		_velocity = value;
-		_groundDirty = true;
 		_refreshRegistration();
 	}
 
 	void PhysicsComponent3D::setAngularVelocity(const Vector3 &value)
 	{
 		validateVelocity(value);
+		_groundDirty = _groundDirty || _angularVelocity != value;
 		_angularVelocity = value;
-		_groundDirty = true;
 		_refreshRegistration();
 	}
 
