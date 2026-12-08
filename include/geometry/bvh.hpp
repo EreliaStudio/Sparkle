@@ -31,6 +31,7 @@ namespace spk::Geometry
 		{
 			std::optional<CategoryMask> layers;
 			std::optional<CategoryMask> tags;
+			std::optional<CategoryMask> groups;
 		};
 
 		class Object
@@ -44,6 +45,7 @@ namespace spk::Geometry
 			AxisAlignedBox _indexedBounds;
 			CategoryMask _layerMask;
 			CategoryMask _tagMask;
+			CategoryMask _groupMask;
 			std::size_t _height = 0;
 
 		protected:
@@ -61,6 +63,7 @@ namespace spk::Geometry
 			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
 			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
 			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
+			[[nodiscard]] const CategoryMask &groupMask() const noexcept;
 		};
 
 		class Leaf : public Object
@@ -75,6 +78,10 @@ namespace spk::Geometry
 
 			[[nodiscard]] virtual CategoryMask getLayerMask() const noexcept = 0;
 			[[nodiscard]] virtual CategoryMask getTagMask() const noexcept = 0;
+			[[nodiscard]] virtual CategoryMask getGroupMask() const noexcept
+			{
+				return {};
+			}
 
 			// Call after changing the source categories, even when detached.
 			void refreshCategoryMasks() noexcept;
@@ -173,7 +180,7 @@ namespace spk::Geometry
 		}
 
 		// Each configured filter requires at least one shared bit.
-		// Both configured dimensions must match the same leaf.
+		// All configured dimensions must match the same leaf.
 		template <typename TVisitor>
 		bool query(const AxisAlignedBox &bounds, const Filter &filter, TVisitor &&visitor) const
 		{
@@ -194,7 +201,8 @@ namespace spk::Geometry
 			while (true)
 			{
 				if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
-					(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
+					(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
+					(!filter.groups || (current->_groupMask & *filter.groups).any()) && current->_indexedBounds.overlaps(bounds))
 				{
 					if (current->_height != 0)
 					{
@@ -220,6 +228,12 @@ namespace spk::Geometry
 		template <typename TVisitor>
 		bool queryRay(const Ray &ray, const Filter &filter, TVisitor &&visitor) const
 		{
+			return queryRay(ray, filter, ray.length(), std::forward<TVisitor>(visitor));
+		}
+
+		template <typename TVisitor>
+		bool queryRay(const Ray &ray, const Filter &filter, const double &maximumDistance, TVisitor &&visitor) const
+		{
 			const Object *current = _root;
 			const Object *previous = nullptr;
 			while (current != nullptr)
@@ -228,7 +242,8 @@ namespace spk::Geometry
 				if (previous == current->_parent)
 				{
 					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
-						(!filter.tags || (current->_tagMask & *filter.tags).any()) && ray.intersect(current->_indexedBounds, ray.length()))
+						(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
+						(!filter.groups || (current->_groupMask & *filter.groups).any()) && ray.intersect(current->_indexedBounds, maximumDistance))
 					{
 						if (current->_height == 0)
 						{
@@ -265,7 +280,8 @@ namespace spk::Geometry
 				if (previous == current->_parent)
 				{
 					if ((!filter.layers || (current->_layerMask & *filter.layers).any()) &&
-						(!filter.tags || (current->_tagMask & *filter.tags).any()) && current->_indexedBounds.overlaps(bounds))
+						(!filter.tags || (current->_tagMask & *filter.tags).any()) &&
+						(!filter.groups || (current->_groupMask & *filter.groups).any()) && current->_indexedBounds.overlaps(bounds))
 					{
 						if (current->_height == 0)
 						{

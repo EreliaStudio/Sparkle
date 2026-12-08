@@ -3,7 +3,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "collision/box_collider.hpp"
+#include "../../../../Common/collision/mesh_fixtures.hpp"
 #include "engine/entity3d.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -19,8 +19,8 @@ TEST(RaycastGraphicsIntegrationTest, WidgetPickingRespectsLocalCoordinatesAndVie
 	spk::Entity3D cameraEntity("camera"), nearEntity("near"), farEntity("far");
 	auto &camera = cameraEntity.addComponent<spk::CameraComponent3D>();
 	camera.setOrthographic(-2, 2, -2, 2, 0.1f, 20);
-	auto &nearBox = nearEntity.addComponent<spk::BoxCollider>();
-	auto &farBox = farEntity.addComponent<spk::BoxCollider>();
+	auto &nearBox = sparkle_test::collision::addMesh(nearEntity, sparkle_test::collision::Box{});
+	auto &farBox = sparkle_test::collision::addMesh(farEntity, sparkle_test::collision::Box{});
 	nearEntity.transform().place({0, 0, -3});
 	farEntity.transform().place({0, 0, -6});
 	nearEntity.setLayers({"raycast-near"});

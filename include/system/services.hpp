@@ -15,6 +15,7 @@ namespace spk
 		struct Data
 		{
 			ColliderQueryService *colliders = nullptr;
+			IntersectionService *intersection = nullptr;
 			RaycastService *raycast = nullptr;
 			ShapeCastService *shapeCast = nullptr;
 

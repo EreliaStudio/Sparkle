@@ -3,40 +3,84 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <optional>
+#include <vector>
 
 #include "collision/shape_cast.hpp"
+#include "mesh_fixtures.hpp"
 
 namespace sparkle_test::collision
 {
 	using spk::ShapeCasting::Point;
 
-	struct RoundedCore
+	struct MeridianPoint
 	{
-		spk::CollisionGeometry::Shape shape;
-		Point half;
-		double radius;
+		double y;
+		double x;
 	};
 
-	inline const std::array<RoundedCore, 3> Cores{{
-		{spk::CollisionGeometry::Box{{}, {1, 1.5f, 2}}, {0.5, 0.75, 1}, 0},
-		{spk::CollisionGeometry::Sphere{{}, 0.5f}, {}, 0.5},
-		{spk::CollisionGeometry::Capsule{{}, 0.375f, 0.75f}, {0, 0.75, 0}, 0.375},
-	}};
-
-	// The Minkowski sum of axis-aligned box/segment/point cores is a box.
-	// Its signed distance minus the combined rounding radius is exact.
-	inline double signedDistance(const RoundedCore &a, const RoundedCore &b, const Point &offset)
+	// The round fixtures have their widest X extent in the Z=0 meridian.
+	// Its positive profile follows the connected cardinal mesh vertices.
+	inline std::vector<MeridianPoint> positiveMeridian(const spk::Geometry::Mesh &mesh, double offsetY = 0)
 	{
-		const auto half = a.half + b.half;
-		const Point q{std::abs(offset.x) - half.x, std::abs(offset.y) - half.y, std::abs(offset.z) - half.z};
-		const Point outside{(std::max)(0.0, q.x), (std::max)(0.0, q.y), (std::max)(0.0, q.z)};
-		return outside.length() + (std::min)(0.0, (std::max)({q.x, q.y, q.z})) - a.radius - b.radius;
+		std::vector<MeridianPoint> profile;
+		for (const auto &vertex : mesh.vertices())
+		{
+			if (vertex.z == 0 && vertex.x >= 0)
+			{
+				profile.push_back({vertex.y + offsetY, vertex.x});
+			}
+		}
+		std::ranges::sort(profile, {}, &MeridianPoint::y);
+		return profile;
+	}
+
+	inline std::optional<double> meridianExtent(const std::vector<MeridianPoint> &profile, double y)
+	{
+		const auto upper = std::ranges::lower_bound(profile, y, {}, &MeridianPoint::y);
+		if (upper == profile.end())
+		{
+			return std::nullopt;
+		}
+		if (upper->y == y)
+		{
+			return upper->x;
+		}
+		if (upper == profile.begin())
+		{
+			return std::nullopt;
+		}
+		const auto &lower = *std::prev(upper);
+		return std::lerp(lower.x, upper->x, (y - lower.y) / (upper->y - lower.y));
+	}
+
+	// Between profile vertices the horizontal reach is linear in Y, so
+	// its maximum occurs at a vertex of either overlapping profile.
+	inline std::optional<double> meridianSweep(const std::vector<MeridianPoint> &source, const std::vector<MeridianPoint> &target, double separation)
+	{
+		std::optional<double> distance;
+		const auto visit = [&](const auto &vertices, const auto &other) {
+			for (const auto &point : vertices)
+			{
+				if (const auto extent = meridianExtent(other, point.y))
+				{
+					const double candidate = separation - point.x - *extent;
+					if (!distance || candidate < *distance)
+					{
+						distance = candidate;
+					}
+				}
+			}
+		};
+		visit(source, target);
+		visit(target, source);
+		return distance;
 	}
 
 	// Independent projection oracle for two boxes rotated about Z. Their
 	// five separating axes are the four in-plane face normals and Z.
-	inline std::optional<double> planarBoxSweep(const spk::CollisionGeometry::Box &a, const spk::Matrix4x4 &ma, const spk::CollisionGeometry::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
+	inline std::optional<double> planarBoxSweep(const sparkle_test::collision::Box &a, const spk::Matrix4x4 &ma, const sparkle_test::collision::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
 	{
 		const auto column = [](const spk::Matrix4x4 &m, std::size_t i) {
 			return Point{m[i][0], m[i][1], m[i][2]};
@@ -79,14 +123,14 @@ namespace sparkle_test::collision
 
 	// General full-rank affine parallelepipeds: 3 face normals from each
 	// solid and 9 edge-cross-edge axes. Independent interval clipping.
-	inline std::optional<double> affineBoxSweep(const spk::CollisionGeometry::Box &a, const spk::Matrix4x4 &ma, const spk::CollisionGeometry::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
+	inline std::optional<double> affineBoxSweep(const sparkle_test::collision::Box &a, const spk::Matrix4x4 &ma, const sparkle_test::collision::Box &b, const spk::Matrix4x4 &mb, const Point &motion)
 	{
 		const auto column = [](const spk::Matrix4x4 &m, std::size_t i) {
 			return Point{m[i][0], m[i][1], m[i][2]};
 		};
 		const std::array<Point, 3> ea{column(ma, 0), column(ma, 1), column(ma, 2)};
 		const std::array<Point, 3> eb{column(mb, 0), column(mb, 1), column(mb, 2)};
-		const auto center = [&](const spk::CollisionGeometry::Box &box, const spk::Matrix4x4 &matrix) {
+		const auto center = [&](const sparkle_test::collision::Box &box, const spk::Matrix4x4 &matrix) {
 			Point result = column(matrix, 3);
 			for (std::size_t i = 0; i < 3; ++i)
 			{

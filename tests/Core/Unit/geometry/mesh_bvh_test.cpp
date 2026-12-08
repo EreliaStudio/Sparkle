@@ -8,11 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
-#include "collision/sphere_collider.hpp"
+#include "collision/mesh_collider.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
+#include "geometry/primitive_mesh.hpp"
 
 namespace
 {
@@ -240,7 +239,7 @@ TEST(MeshBVHTest, BoundsReuseAllGeometryVertices)
 	EXPECT_TRUE(collect(indexed, {{19, -4, 4}, {21, -2, 6}}).empty());
 }
 
-TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstPrimitiveBoundsOracle)
+TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstMeshBoundsOracle)
 {
 	std::mt19937 random(0xB0A3D5u);
 	const auto coordinate = [&] {
@@ -262,19 +261,13 @@ TEST(MeshBVHTest, ThreeDimensionalTrianglesAgainstPrimitiveBoundsOracle)
 	const auto source = std::move(builder).build();
 	const auto direct = buildIndex(source);
 	const auto hierarchy = buildIndex(source);
-	spk::BoxCollider box;
-	spk::SphereCollider sphere;
-	spk::CapsuleCollider capsule;
+	spk::MeshCollider box, sphere, capsule;
 	for (std::size_t i = 0; i < 128; ++i)
 	{
 		const spk::Vector3 center{coordinate(), coordinate(), coordinate()};
-		box.setCenter(center);
-		box.setSize({0.5f, 1.5f, 2.5f});
-		sphere.setCenter(center);
-		sphere.setRadius(0.75f);
-		capsule.setCenter(center);
-		capsule.setRadius(0.5f);
-		capsule.setHalfSegmentLength(1.25f);
+		box.bind(spk::Geometry::Primitives::box(center, {0.5f, 1.5f, 2.5f}));
+		sphere.bind(spk::Geometry::Primitives::sphere(center, 0.75f, 8, 2));
+		capsule.bind(spk::Geometry::Primitives::capsule(center, 0.5f, 1.25f, 8, 2));
 		const std::array<Box, 3> bounds{box.boundingBox(), sphere.boundingBox(), capsule.boundingBox()};
 		for (const auto &query : bounds)
 		{
@@ -307,8 +300,7 @@ TEST(MeshBVHTest, CandidateOverlapDoesNotClaimExactTriangleContact)
 	const auto c = builder.addVertex({0, 2, 0});
 	builder.addTriangle(a, b, c);
 	const auto index = buildIndex(std::move(builder).build());
-	spk::SphereCollider sphere;
-	sphere.setCenter({1.75f, 1.75f, 0});
-	sphere.setRadius(0.125f);
+	spk::MeshCollider sphere;
+	sphere.bind(spk::Geometry::Primitives::sphere({1.75f, 1.75f, 0}, 0.125f, 8, 2));
 	EXPECT_EQ(collect(index, sphere.boundingBox()), (std::set<std::size_t>{0}));
 }

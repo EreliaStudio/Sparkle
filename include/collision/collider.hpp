@@ -11,24 +11,28 @@
 #include <vector>
 
 #include "collision/channel.hpp"
-#include "collision/collision_geometry.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/entity.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/bvh.hpp"
+#include "geometry/geometric_mesh.hpp"
 
 namespace spk
 {
 	class Collider;
 	class EngineHeadless;
 	class RaycastService;
+	class IntersectionService;
 	class ShapeCastService;
 
 	class Collider : public Component3D,
 					 public Geometry::BVH::Leaf
 	{
 	public:
+		using GroupMask = CategoryMask;
+		using Group = GroupMask;
+		using Filter = Geometry::BVH::Filter;
 		using OnEditionContractProvider = ContractProvider<const Collider &>;
 		using OnEditionCallback = OnEditionContractProvider::callback_type;
 		using OnEditionContract = OnEditionContractProvider::Contract;
@@ -68,18 +72,18 @@ namespace spk
 		{
 			CollisionParticipant participant;
 			Geometry::AxisAlignedBox bounds;
-			std::optional<CollisionGeometry::Shape> shape;
+			std::optional<Geometry::Mesh> shape;
 			Matrix4x4 transform = Matrix4x4::identity();
 		};
 
-		// Custom colliders may expose bounds only. No exact event is emitted
-		// unless both participants provide a supported convex shape.
+		// Bounds-only leaves may omit the mesh. Exact queries use triangle surfaces.
 		virtual void _collectContactShapes(std::vector<ContactShape> &shapes) const;
 		[[nodiscard]] CollisionParticipant _participant(std::uint64_t elementId = 0, std::string elementName = {}, std::size_t geometryIndex = 0) const;
 
 	private:
 		friend class EngineHeadless;
 		friend class RaycastService;
+		friend class IntersectionService;
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
@@ -106,6 +110,7 @@ namespace spk
 			std::weak_ptr<int> otherLifetime;
 			Classification classification = Classification::None;
 			std::optional<std::pair<std::size_t, std::size_t>> meshHint{};
+			bool surfaceSeparationChecked = false;
 		};
 		using ContactKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::size_t>;
 		using Contacts = std::map<ContactKey, Contact>;
@@ -115,6 +120,7 @@ namespace spk
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
 		Geometry::BVH::Filter _contactFilter;
+		GroupMask _groups;
 		Collision::Channel _aabbChannel, _contactChannel, _penetrationChannel;
 		ActivableTrait::ActivationContract _activationContract;
 		ActivableTrait::DeactivationContract _deactivationContract;
@@ -137,6 +143,7 @@ namespace spk
 		using ContactCandidates = std::vector<std::pair<ContactKey, Contact>>;
 		void _replaceContacts(ContactCandidates &&next);
 		void _refreshContacts();
+		[[nodiscard]] bool _acceptsContact(const Collider &other) const;
 		void _watchActivation();
 		void _clearContacts();
 
@@ -146,6 +153,7 @@ namespace spk
 
 		mutable std::optional<Geometry::AxisAlignedBox> _boundingBox;
 		OnEditionContractProvider _onEditionContractProvider;
+		OnEditionContractProvider _onGroupEditionContractProvider;
 		Transform3D::OnEditionContract _transformEditionContract;
 		Entity::OnCategoryEditionContract _categoryEditionContract;
 		LifeCycle::DestructionContract _ownerDestructionContract;
@@ -159,6 +167,7 @@ namespace spk
 
 		[[nodiscard]] CategoryMask getLayerMask() const noexcept override final;
 		[[nodiscard]] CategoryMask getTagMask() const noexcept override final;
+		[[nodiscard]] CategoryMask getGroupMask() const noexcept override final;
 
 		// Concrete shapes supply world-space bounds; the base caches them.
 		[[nodiscard]] virtual Geometry::AxisAlignedBox _computeBoundingBox() const = 0;
@@ -178,11 +187,25 @@ namespace spk
 
 		[[nodiscard]] OnEditionContract subscribeToEdition(OnEditionCallback callback);
 
-		// Optional bilateral category filter. Unset dimensions accept all.
-		void setContactFilter(Geometry::BVH::Filter filter);
+		// Membership is independent of layer/tag membership and empty by default.
+		void setGroupMask(GroupMask groups);
+		void setGroups(const std::vector<std::string> &groups);
+		void addGroup(const std::string &group);
+		void removeGroup(const std::string &group);
+		[[nodiscard]] bool hasGroup(const std::string &group) const;
+		// Bilateral contact/physics filter. Unset dimensions accept all;
+		// a present but empty mask accepts none. Explicit spatial queries
+		// use their own filters instead.
+		void setContactFilter(Filter filter);
+		[[nodiscard]] const Filter &contactFilter() const noexcept
+		{
+			return _contactFilter;
+		}
+		// Counts refer to geometry pairs, not distinct entities.
 		[[nodiscard]] std::size_t aabbContactCount() const noexcept;
 		[[nodiscard]] std::size_t collisionContactCount() const noexcept;
 		[[nodiscard]] std::size_t contactCount() const noexcept;
+		// Legacy volume classifications are not emitted by mesh surfaces.
 		[[nodiscard]] std::size_t penetrationCount() const noexcept;
 		[[nodiscard]] std::size_t unclassifiedCollisionCount() const noexcept;
 		[[nodiscard]] Collision::Channel &OnAABBIntersect() noexcept
@@ -193,6 +216,7 @@ namespace spk
 		{
 			return _contactChannel;
 		}
+		// Retained for compatibility; mesh surface crossings use OnContact.
 		[[nodiscard]] Collision::Channel &OnPenetration() noexcept
 		{
 			return _penetrationChannel;

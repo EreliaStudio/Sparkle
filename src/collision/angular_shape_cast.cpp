@@ -1,14 +1,13 @@
 #include "collision/shape_cast.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <type_traits>
 
 #include "collision/constants.hpp"
 #include "convex_contact.hpp"
+#include "mesh_contact.hpp"
 #include "primitive_bounds.hpp"
 #include "shape_cast_algorithm.hpp"
 
@@ -64,45 +63,19 @@ namespace spk::ShapeCasting
 			return extent.length();
 		}
 
-		Point worldPoint(const Matrix4x4 &matrix, const Vector3 &p)
+		auto triangleSupport(const MeshContact::WorldTriangle &triangle)
 		{
-			Point result;
-			for (std::size_t i = 0; i < 3; ++i)
-			{
-				result.data[i] = static_cast<double>(matrix[0][i]) * p.x + static_cast<double>(matrix[1][i]) * p.y + static_cast<double>(matrix[2][i]) * p.z + matrix[3][i];
-			}
-			return result;
-		}
-
-		// A mesh is a union of triangle surfaces, not its convex hull.
-		template <typename Shape, typename Visitor>
-		void visitSupports(const Shape &shape, const Matrix4x4 &matrix, const Visitor &visitor)
-		{
-			if constexpr (std::is_same_v<Shape, Geometry::Mesh>)
-			{
-				const auto vertices = shape.vertices();
-				const auto indices = shape.indices();
-				for (std::size_t i = 0; i < indices.size(); i += 3)
-				{
-					const std::array<Point, 3> triangle{worldPoint(matrix, vertices[indices[i]]), worldPoint(matrix, vertices[indices[i + 1]]), worldPoint(matrix, vertices[indices[i + 2]])};
-					visitor([&](const Point &direction) {
-						return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
-							return a.dot(direction) < b.dot(direction);
-						});
-					});
-				}
-			}
-			else
-			{
-				visitor([&](const Point &direction) {
-					return ConvexContact::support(shape, matrix, direction);
+			return [&triangle](const Point &direction) {
+				return *std::max_element(triangle.begin(), triangle.end(), [&](const Point &a, const Point &b) {
+					return a.dot(direction) < b.dot(direction);
 				});
-			}
+			};
 		}
 
 		template <typename A, typename B>
-		Result advance(const A &a, const B &b, const Motion &motion, double speed, double maximumTime)
+		Result advance(const A &a, const B &b, const Motion &motion, double triangleRadius, double maximumTime)
 		{
+			const double speed = motion.translation.length() + motion.rotation.length() * triangleRadius;
 			double time = 0;
 			std::optional<Point> lastNormal;
 			for (int iteration = 0; iteration < ::spk::Collision::Constants::AngularShapeCastMaxIterations; ++iteration)
@@ -132,10 +105,20 @@ namespace spk::ShapeCasting
 				{
 					lastNormal = separation.separatingNormal;
 				}
-				// Every point moves at most speed * dt. A lower bound on
-				// separation certifies that no contact is skipped, including
-				// complete revolutions and impacts between endpoint poses.
-				const double next = time + (separation.lower - ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction) / speed;
+				// Bound the closing speed along the current fixed separating plane.
+				// The rotational contribution is bounded for the entire remaining orbit.
+				const auto normal = separation.separatingNormal;
+				double closing = speed;
+				if (normal.length() > 0)
+				{
+					const double projected = -normal.dot(motion.translation) + motion.rotation.cross(normal).length() * triangleRadius;
+					closing = (std::min)(speed, projected + 8 * std::numeric_limits<double>::epsilon() * speed);
+				}
+				if (closing <= 0)
+				{
+					return {};
+				}
+				const double next = time + (separation.lower - ContactTolerance * ::spk::Collision::Constants::ShapeCastSafetyFraction) / closing;
 				if (next > maximumTime)
 				{
 					return {};
@@ -181,20 +164,26 @@ namespace spk::ShapeCasting
 		{
 			return sweptBounds(initial, motion.translation);
 		}
-		const double r = radius(initial, motion.pivot) + ContactTolerance;
+		const double orbitRadius = radius(initial, motion.pivot);
+		// Arc length and the orbit diameter both bound displacement from
+		// the initial position. Intersect that bound with the full orbit.
+		const double travel = orbitRadius * (std::min)(motion.rotation.length(), 2.0) + ContactTolerance;
+		const double r = orbitRadius + ContactTolerance;
 		Geometry::AxisAlignedBox result;
 		for (std::size_t i = 0; i < 3; ++i)
 		{
-			result.minimum.data[i] = PrimitiveBounds::outward(motion.pivot.data[i] - r + (std::min)(0.0, motion.translation.data[i]), false);
-			result.maximum.data[i] = PrimitiveBounds::outward(motion.pivot.data[i] + r + (std::max)(0.0, motion.translation.data[i]), true);
+			const double minimum = (std::max)(motion.pivot.data[i] - r, initial.minimum.data[i] - travel);
+			const double maximum = (std::min)(motion.pivot.data[i] + r, initial.maximum.data[i] + travel);
+			result.minimum.data[i] = PrimitiveBounds::outward(minimum + (std::min)(0.0, motion.translation.data[i]), false);
+			result.maximum.data[i] = PrimitiveBounds::outward(maximum + (std::max)(0.0, motion.translation.data[i]), true);
 		}
 		return result;
 	}
 
-	Result castMotion(const CollisionGeometry::Shape &moving, const Matrix4x4 &movingTransform, const CollisionGeometry::Shape &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
+	Result castMotion(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Motion &motion)
 	{
 		validate(motion);
-		if (motion.rotation == Point{})
+		if (motion.rotation == Point{} || moving.empty() || obstacle.empty())
 		{
 			return cast(moving, movingTransform, obstacle, obstacleTransform, motion.translation);
 		}
@@ -204,34 +193,39 @@ namespace spk::ShapeCasting
 		{
 			return {};
 		}
-		const auto initial = cast(moving, movingTransform, obstacle, obstacleTransform, {});
+		const auto source = MeshContact::prepare(moving);
+		const auto target = MeshContact::prepare(obstacle);
+		const auto initial = cast(source, movingTransform, target, obstacleTransform, {});
 		if (initial.hit())
 		{
 			return initial;
 		}
-		const double speed = motion.translation.length() + motion.rotation.length() * radius(initialBounds, motion.pivot);
 		Result best;
 		std::optional<Result> unresolved;
-		const auto visitPair = [&](const auto &a, const auto &b) {
-			visitSupports(a, movingTransform, [&](const auto &first) {
-				visitSupports(b, obstacleTransform, [&](const auto &second) {
-					const auto result = advance(first, second, motion, speed, best.hit() ? best.time : 1.0);
-					if (result.hit() && (!best.hit() || result.time < best.time))
-					{
-						best = result;
-					}
-					else if (result.status == Status::NonConvergent && (!unresolved || result.time < unresolved->time))
-					{
-						unresolved = result;
-					}
-				});
-			});
+		const auto visitPair = [&](const MeshContact::WorldTriangle &first, const MeshContact::WorldTriangle &second) {
+			// A singular affine transform can collapse an indexed triangle.
+			if ((first[1] - first[0]).cross(first[2] - first[0]).length() == 0 || (second[1] - second[0]).cross(second[2] - second[0]).length() == 0)
+			{
+				return false;
+			}
+			const auto triangleRadius = (std::max)({(first[0] - motion.pivot).length(), (first[1] - motion.pivot).length(), (first[2] - motion.pivot).length()});
+			const auto result = advance(triangleSupport(first), triangleSupport(second), motion, triangleRadius, best.hit() ? best.time : 1.0);
+			if (result.hit() && (!best.hit() || result.time < best.time))
+			{
+				best = result;
+			}
+			else if (result.status == Status::NonConvergent && (!unresolved || result.time < unresolved->time))
+			{
+				unresolved = result;
+			}
+			return best.hit() && best.time == 0;
 		};
-		std::visit(visitPair, moving, obstacle);
+		MeshContact::visitMotionPairs(source, movingTransform, target, obstacleTransform, motion, visitPair);
 		if (unresolved && (!best.hit() || unresolved->time < best.time))
 		{
 			return *unresolved;
 		}
 		return best;
 	}
+
 }

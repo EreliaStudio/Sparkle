@@ -13,13 +13,11 @@
 
 namespace spk
 {
-	namespace
+	bool Collider::_acceptsContact(const Collider &other) const
 	{
-		bool matches(const Geometry::BVH::Filter &filter, const Collider &collider)
-		{
-			return (!filter.layers || (*filter.layers & collider.layerMask()).any()) &&
-				   (!filter.tags || (*filter.tags & collider.tagMask()).any());
-		}
+		return (!_contactFilter.layers || (*_contactFilter.layers & other.layerMask()).any()) &&
+			   (!_contactFilter.tags || (*_contactFilter.tags & other.tagMask()).any()) &&
+			   (!_contactFilter.groups || (*_contactFilter.groups & other.groupMask()).any());
 	}
 
 	struct Collider::Dispatch
@@ -131,7 +129,7 @@ namespace spk
 			{
 				std::swap(hint->first, hint->second);
 			}
-			return Contact{std::move(hit), _contactLifetime, contact.classification, hint};
+			return Contact{std::move(hit), _contactLifetime, contact.classification, hint, contact.surfaceSeparationChecked};
 		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
@@ -277,7 +275,7 @@ namespace spk
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
 			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
-				if (&other == this || !matches(other._contactFilter, *this))
+				if (&other == this || !other._acceptsContact(*this))
 				{
 					return true;
 				}
@@ -298,7 +296,7 @@ namespace spk
 						}
 						Contact contact{{a.participant, b.participant}, other._contactLifetime};
 						const auto key = _contactKey(contact.hit);
-						const bool meshPair = a.shape && b.shape && std::holds_alternative<Geometry::Mesh>(*a.shape) && std::holds_alternative<Geometry::Mesh>(*b.shape);
+						const bool meshPair = a.shape && b.shape;
 						if (meshPair)
 						{
 							const auto old = _contacts.find(key);
@@ -307,30 +305,15 @@ namespace spk
 								contact.meshHint = old->second.meshHint;
 							}
 						}
-						const auto analytic = a.shape && b.shape ? ShapeCasting::tryInitialSphereContact(*a.shape, a.transform, *b.shape, b.transform) : std::nullopt;
-						if (analytic || (a.shape && b.shape && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, meshPair ? &contact.meshHint : nullptr)))
+						if (meshPair && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
 						{
-							if (std::holds_alternative<Geometry::Mesh>(*a.shape) || std::holds_alternative<Geometry::Mesh>(*b.shape))
-							{
-								// Triangle surfaces do not expose a global solid depth.
-								contact.classification = Classification::Contact;
-								contact.hit.surfaceOnly = true;
-							}
-							else
-							{
-								const auto result = analytic ? *analytic : ShapeCasting::cast(*a.shape, a.transform, *b.shape, b.transform, {});
-								if (result.status == ShapeCasting::Status::InitialContact || result.status == ShapeCasting::Status::InitialOverlap)
-								{
-									contact.hit.normal = result.normal;
-									contact.hit.penetrationDepth = result.penetrationDepth;
-									contact.classification = result.status == ShapeCasting::Status::InitialOverlap && result.penetrationDepth && *result.penetrationDepth > Collision::Constants::ContactTolerance ? Classification::Penetration : Classification::Contact;
-								}
-								else
-								{
-									// No false contact event when classification fails.
-									contact.classification = Classification::Unclassified;
-								}
-							}
+							// Surface intersection has no general volumetric penetration depth.
+							contact.classification = Classification::Contact;
+							contact.hit.surfaceOnly = true;
+							// A contact with no possible axis-aligned escape depth
+							// cannot need a penetration correction. Re-evaluate on
+							// every contact refresh, even without an Entry event.
+							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
 						}
 						next.emplace_back(key, std::move(contact));
 					}
@@ -363,7 +346,7 @@ namespace spk
 
 	void Collider::setContactFilter(Geometry::BVH::Filter filter)
 	{
-		if (_contactFilter.layers == filter.layers && _contactFilter.tags == filter.tags)
+		if (_contactFilter.layers == filter.layers && _contactFilter.tags == filter.tags && _contactFilter.groups == filter.groups)
 		{
 			return;
 		}

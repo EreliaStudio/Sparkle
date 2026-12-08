@@ -3,11 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
 #include <tuple>
 #include <unordered_map>
 
 #include "collision/channel.hpp"
+#include "container/named_mask.hpp"
+#include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/system.hpp"
 
@@ -22,6 +25,7 @@ namespace spk
 		struct Statistics
 		{
 			std::size_t activeBodies = 0;
+			std::size_t watchedColliders = 0;
 			std::size_t casts = 0;
 			std::size_t iterations = 0;
 			std::size_t initialPenetrationPairs = 0;
@@ -57,17 +61,20 @@ namespace spk
 		Statistics _statistics;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
+		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
-		std::set<PenetrationKey> _penetrations;
+		std::set<PenetrationKey> _surfaceContacts;
 		ColliderRegistry::OnEditionContract _addition;
 		ColliderRegistry::OnEditionContract _removal;
 
 		void _watch(Component3D *component);
 		void _unwatch(const Component3D *component);
+		void _syncWatch(Collider &collider);
+		void _unwatchContacts(const Component3D *component);
 		void _track(const CollisionHit &hit, Collision::Status status);
 		void _advanceMotion(double dt);
 		void _solvePenetrations();
-		bool _accelerateSupportedPair(Collider &a, Collider &b, PhysicsComponent3D &bodyA, PhysicsComponent3D &bodyB, const CollisionHit &hit, ShapeCasting::Point &self, ShapeCasting::Point &other);
+		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
 		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
 

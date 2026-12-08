@@ -18,12 +18,6 @@ namespace spk
 		_notifyEdition();
 	}
 
-	void ChunkCollider::bind(Geometry::MeshBVH mesh)
-	{
-		_mesh = MeshContact::prepare(std::move(mesh));
-		_notifyEdition();
-	}
-
 	void ChunkCollider::unbind()
 	{
 		if (hasGeometry())
@@ -31,6 +25,11 @@ namespace spk
 			_mesh = {};
 			_notifyEdition();
 		}
+	}
+
+	const Geometry::Mesh &ChunkCollider::mesh() const noexcept
+	{
+		return _mesh;
 	}
 
 	bool ChunkCollider::hasGeometry() const noexcept

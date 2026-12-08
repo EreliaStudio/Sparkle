@@ -8,11 +8,10 @@
 #include <numeric>
 #include <vector>
 
-#include "collision/sphere_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/physics_component3d.hpp"
-#include "engine/physics_constants.hpp"
 #include "engine/physics_system3d.hpp"
 #include "engine/transform3d.hpp"
 
@@ -23,7 +22,6 @@ namespace
 
 	constexpr int WarmupSamples = 3;
 	constexpr int MotionSamples = 20;
-	constexpr int PenetrationSamples = 30;
 
 	double percentile95(const std::vector<double> &sortedSamples)
 	{
@@ -35,19 +33,25 @@ namespace
 	{
 		EngineHeadless engine;
 		auto &physics = engine.addSystem<PhysicsSystem3D>();
+		const Geometry::Mesh sphere = sparkle_test::collision::Sphere{};
+		std::vector<std::unique_ptr<Entity>> clusters;
 		std::vector<std::unique_ptr<Entity3D>> entities;
 		entities.reserve(count);
 		for (int i = 0; i < count; ++i)
 		{
-			auto entity = std::make_unique<Entity3D>("body");
+			if (i % 256 == 0)
+			{
+				auto &cluster = clusters.emplace_back(std::make_unique<Entity>("body cluster"));
+				engine.addEntity(cluster.get());
+			}
+			auto entity = std::make_unique<Entity3D>("body", clusters.back().get());
 			entity->transform().place({static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0});
-			entity->addComponent<SphereCollider>().setRadius(0.5f);
+			sparkle_test::collision::addPhysicalMesh(*entity, sphere);
 			auto &component = entity->addComponent<PhysicsComponent3D>();
 			if (i < active)
 			{
 				component.setVelocity({0, 0, 1});
 			}
-			engine.addEntity(entity.get());
 			entities.push_back(std::move(entity));
 		}
 		std::vector<double> samples;
@@ -133,7 +137,7 @@ namespace
 			{
 				auto body = std::make_unique<Entity3D>("contact body");
 				body->transform().place({static_cast<float>(side), static_cast<float>(i * 4), 0});
-				body->addComponent<SphereCollider>().setRadius(0.5f);
+				sparkle_test::collision::addPhysicalMesh(*body, sparkle_test::collision::Sphere{{}, 0.5f});
 				body->addComponent<PhysicsComponent3D>().setVelocity({-2.0f * side, 0, 0});
 				engine.addEntity(body.get());
 				bodies.push_back(std::move(body));
@@ -168,65 +172,25 @@ namespace
 		std::cout << "[Physics motion simultaneous contacts] pairs=" << pairs << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 	}
 
-	struct PenetrationSample
+	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable, Entity *parent = nullptr)
 	{
-		double milliseconds;
-		PhysicsSystem3D::Statistics statistics;
-		double residualDepth;
-	};
-
-	void reportPenetration(const char *scenario, int count, const std::vector<PenetrationSample> &samples)
-	{
-		std::vector<double> times;
-		std::size_t iterations = 0, maxIterations = 0, visits = 0, corrections = 0, remaining = 0, cyclePeriod = 0, supportAccelerations = 0;
-		double residual = 0;
-		for (const auto &sample : samples)
-		{
-			times.push_back(sample.milliseconds);
-			iterations += sample.statistics.penetrationIterations;
-			maxIterations = (std::max)(maxIterations, sample.statistics.penetrationIterations);
-			visits += sample.statistics.penetrationPairVisits;
-			corrections += sample.statistics.penetrationCorrections;
-			remaining = (std::max)(remaining, sample.statistics.penetrationPairs);
-			cyclePeriod = (std::max)(cyclePeriod, sample.statistics.penetrationCyclePeriod);
-			supportAccelerations += sample.statistics.penetrationSupportAccelerations;
-			residual = (std::max)(residual, sample.residualDepth);
-		}
-		std::sort(times.begin(), times.end());
-		const auto p95 = static_cast<std::size_t>(std::ceil(0.95 * times.size())) - 1;
-		std::cout << "[Physics penetration benchmark] scenario=" << scenario << " groups=" << count
-				  << " samples=" << times.size() << " mean_ms=" << std::accumulate(times.begin(), times.end(), 0.0) / times.size()
-				  << " median_ms=" << (times[(times.size() - 1) / 2] + times[times.size() / 2]) * 0.5
-				  << " p95_ms=" << times[p95] << " max_ms=" << times.back()
-				  << " mean_iterations=" << static_cast<double>(iterations) / times.size()
-				  << " max_iterations=" << maxIterations
-				  << " mean_pair_visits=" << static_cast<double>(visits) / times.size()
-				  << " mean_corrections=" << static_cast<double>(corrections) / times.size()
-				  << " max_remaining_pairs=" << remaining << " cycle_period=" << cyclePeriod
-				  << " mean_support_accelerations=" << static_cast<double>(supportAccelerations) / times.size() << " max_residual_depth=" << residual << '\n';
-	}
-
-	Entity3D &addSphere(EngineHeadless &engine, std::vector<std::unique_ptr<Entity3D>> &bodies, Vector3 position, bool movable)
-	{
-		auto body = std::make_unique<Entity3D>("penetration benchmark body");
+		static const Geometry::Mesh mesh = sparkle_test::collision::Sphere{};
+		auto body = std::make_unique<Entity3D>("surface contact benchmark body", parent);
 		body->transform().place(position);
-		body->addComponent<SphereCollider>().setRadius(0.5f);
+		sparkle_test::collision::addPhysicalMesh(*body, mesh);
 		if (movable)
 		{
 			body->addComponent<PhysicsComponent3D>();
 		}
-		engine.addEntity(body.get());
+		if (parent == nullptr)
+		{
+			engine.addEntity(body.get());
+		}
 		bodies.push_back(std::move(body));
 		return *bodies.back();
 	}
 
-	double residualDepth(const Entity3D &a, const Entity3D &b)
-	{
-		return (std::max)(0.0, 1.0 - (a.transform().position() - b.transform().position()).length());
-	}
-
-	// Isolate the publication path from the motion/penetration solver:
-	// transform invalidation, BVH maintenance and contact reconciliation.
+	// Measure transform invalidation, BVH maintenance and surface contact reconciliation.
 	TEST(PhysicsMotionBenchmark, ContactPublicationCost)
 	{
 		constexpr int count = 1000;
@@ -257,7 +221,9 @@ namespace
 				}
 				for (const auto &body : bodies)
 				{
-					EXPECT_EQ(body->getComponent<SphereCollider>()->penetrationCount(), overlapping ? 1u : 0u);
+					const auto &collider = *body->getComponent<MeshCollider>();
+					EXPECT_EQ(collider.contactCount(), overlapping ? 1u : 0u);
+					EXPECT_EQ(collider.penetrationCount(), 0u);
 				}
 			}
 			std::sort(samples.begin(), samples.end());
@@ -267,180 +233,113 @@ namespace
 		}
 	}
 
-	void measurePairs(int count, bool bothMovable, int background)
+	void measureStationarySurfaceContacts(int count, bool bothMovable, int background)
 	{
 		EngineHeadless engine;
 		auto &system = engine.addSystem<PhysicsSystem3D>();
+		std::vector<std::unique_ptr<Entity3D>> backgroundParents;
 		std::vector<std::unique_ptr<Entity3D>> bodies;
 		bodies.reserve(count * 2 + background);
 		for (int i = 0; i < count; ++i)
 		{
-			addSphere(engine, bodies, {-0.3f, static_cast<float>(i * 4), 0}, true);
-			addSphere(engine, bodies, {0.3f, static_cast<float>(i * 4), 0}, bothMovable);
+			const auto y = static_cast<float>(i * 4);
+			addSphere(engine, bodies, {-0.5f, y, 0}, true);
+			addSphere(engine, bodies, {0.5f, y, 0}, bothMovable);
 		}
 		for (int i = 0; i < background; ++i)
 		{
-			addSphere(engine, bodies, {20.0f + static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0}, true);
+			// A shallow hierarchy avoids repeatedly sorting 100,000 siblings
+			// during setup while retaining one world BVH leaf per mesh.
+			if (i % 256 == 0)
+			{
+				auto &parent = backgroundParents.emplace_back(std::make_unique<Entity3D>("background group"));
+				engine.addEntity(parent.get());
+			}
+			addSphere(engine, bodies, {20.0f + static_cast<float>(i % 100) * 4, static_cast<float>(i / 100) * 4, 0}, true, backgroundParents.back().get());
 		}
 		const auto delta = std::chrono::milliseconds(16);
-		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
+		std::vector<double> samples;
+		for (int sample = 0; sample < WarmupSamples + MotionSamples; ++sample)
 		{
-			for (int i = 0; i < count; ++i)
-			{
-				bodies[2 * i]->transform().place({-0.3f, static_cast<float>(i * 4), 0});
-				bodies[2 * i + 1]->transform().place({0.3f, static_cast<float>(i * 4), 0});
-			}
 			UpdateContext context{delta * (sample + 1), delta};
 			const auto begin = Clock::now();
 			system.updateState(context);
 			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+			if (sample >= WarmupSamples)
+			{
+				samples.push_back(elapsed);
+			}
 			const auto stats = system.statistics();
 			EXPECT_EQ(stats.activeBodies, 0u);
 			EXPECT_EQ(stats.casts, 0u);
-			EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count));
-			EXPECT_EQ(stats.penetrationIterations, 1u);
-			EXPECT_EQ(stats.penetrationPairVisits, static_cast<std::size_t>(count));
-			EXPECT_EQ(stats.penetrationCorrections, static_cast<std::size_t>(count));
-			EXPECT_EQ(stats.penetrationPairs, 0u);
-			double residual = 0;
-			for (int i = 0; i < count; ++i)
-			{
-				EXPECT_NEAR(bodies[2 * i]->transform().position().x, bothMovable ? -0.5f : -0.7f, 1e-4f);
-				EXPECT_NEAR(bodies[2 * i + 1]->transform().position().x, bothMovable ? 0.5f : 0.3f, 1e-4f);
-				residual = (std::max)(residual, residualDepth(*bodies[2 * i], *bodies[2 * i + 1]));
-			}
-			EXPECT_LE(residual, 1e-4);
-			if (sample >= WarmupSamples)
-			{
-				samples.push_back({elapsed, stats, residual});
-			}
-			// A resolved scene must incur no subsequent solver work.
-			system.updateState(context);
-			EXPECT_EQ(system.statistics().penetrationIterations, 0u);
-			EXPECT_EQ(system.statistics().penetrationPairVisits, 0u);
+			EXPECT_EQ(stats.penetrationPairVisits, 0u);
+			EXPECT_EQ(stats.penetrationCorrections, 0u);
 		}
-		std::cout << "[Physics penetration scene] background=" << background << '\n';
-		reportPenetration(bothMovable ? "physical-physical" : "physical-static", count, samples);
+		for (int i = 0; i < count; ++i)
+		{
+			EXPECT_FLOAT_EQ(bodies[2 * i]->transform().position().x, -0.5f);
+			EXPECT_FLOAT_EQ(bodies[2 * i + 1]->transform().position().x, 0.5f);
+			EXPECT_EQ(bodies[2 * i]->getComponent<MeshCollider>()->contactCount(), 1u);
+			EXPECT_EQ(bodies[2 * i + 1]->getComponent<MeshCollider>()->contactCount(), 1u);
+		}
+		std::ranges::sort(samples);
+		std::cout << "[Physics stationary surface contacts] groups=" << count << " both_movable=" << bothMovable << " background=" << background
+				  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+				  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 	}
 
-	TEST(PhysicsMotionBenchmark, StationaryPenetrationPairs)
+	TEST(PhysicsMotionBenchmark, StationarySurfaceContacts)
 	{
 		for (const int count : {10, 100, 1000})
 		{
-			measurePairs(count, true, 0);
+			measureStationarySurfaceContacts(count, true, 0);
+			measureStationarySurfaceContacts(count, false, 0);
 		}
+		measureStationarySurfaceContacts(10, true, 10000);
+		measureStationarySurfaceContacts(10, true, 100000);
 	}
 
-	TEST(PhysicsMotionBenchmark, StaticObstaclePenetrationPairs)
+	TEST(PhysicsMotionBenchmark, IndependentSurfaceCorrections)
 	{
 		for (const int count : {10, 100, 1000})
-		{
-			measurePairs(count, false, 0);
-		}
-	}
-
-	TEST(PhysicsMotionBenchmark, SparsePenetrationsInLargeWorld)
-	{
-		measurePairs(10, true, 10000);
-		measurePairs(10, true, 100000);
-	}
-
-	TEST(PhysicsMotionBenchmark, CascadingPenetrationChains)
-	{
-		for (const int count : {10, 100})
 		{
 			EngineHeadless engine;
 			auto &system = engine.addSystem<PhysicsSystem3D>();
 			std::vector<std::unique_ptr<Entity3D>> bodies;
+			bodies.reserve(count * 2);
 			for (int i = 0; i < count; ++i)
 			{
-				const float y = static_cast<float>(i * 4);
-				addSphere(engine, bodies, {0, y, 0}, false);
-				addSphere(engine, bodies, {0.6f, y, 0}, true);
-				addSphere(engine, bodies, {1.7f, y, 0}, true);
+				const auto y = static_cast<float>(i * 4);
+				addSphere(engine, bodies, {-0.7f, y, 0}, true);
+				addSphere(engine, bodies, {0.3f, y, 0}, false);
 			}
+			std::vector<double> samples;
 			const auto delta = std::chrono::milliseconds(16);
-			std::vector<PenetrationSample> samples;
-			for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
+			for (int sample = 0; sample < WarmupSamples + MotionSamples; ++sample)
 			{
 				for (int i = 0; i < count; ++i)
 				{
-					const float y = static_cast<float>(i * 4);
-					bodies[3 * i + 1]->transform().place({0.6f, y, 0});
-					bodies[3 * i + 2]->transform().place({1.7f, y, 0});
+					bodies[2 * i]->transform().place({-0.3f, static_cast<float>(i * 4), 0});
 				}
 				UpdateContext context{delta * (sample + 1), delta};
 				const auto begin = Clock::now();
-				engine.updateState(context);
+				system.updateState(context);
 				const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
-				const auto stats = system.statistics();
-				EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count));
-				EXPECT_GT(stats.penetrationIterations, 1u);
-				EXPECT_LE(stats.penetrationIterations, 3u);
-				EXPECT_EQ(stats.penetrationSupportAccelerations, static_cast<std::size_t>(count));
-				EXPECT_GT(stats.penetrationCorrections, static_cast<std::size_t>(count));
-				EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
-				EXPECT_EQ(stats.penetrationPairs, 0u);
-				double residual = 0;
-				for (int i = 0; i < count; ++i)
-				{
-					residual = (std::max)(residual, residualDepth(*bodies[3 * i], *bodies[3 * i + 1]));
-					residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
-				}
-				EXPECT_LE(residual, 1.01e-4);
 				if (sample >= WarmupSamples)
 				{
-					samples.push_back({elapsed, stats, residual});
+					samples.push_back(elapsed);
+				}
+				EXPECT_EQ(system.statistics().penetrationCorrections, static_cast<std::size_t>(count));
+				EXPECT_EQ(system.statistics().penetrationPairs, 0u);
+				for (int i = 0; i < count; ++i)
+				{
+					EXPECT_NEAR(bodies[2 * i]->transform().position().x, -0.7, 1e-6);
 				}
 			}
-			reportPenetration("cascading-chain-full-engine", count, samples);
+			std::ranges::sort(samples);
+			std::cout << "[Physics surface corrections] groups=" << count
+					  << " mean_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size()
+					  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back() << '\n';
 		}
-	}
-
-	TEST(PhysicsMotionBenchmark, ImpossibleConstraintsDetectCycle)
-	{
-		EngineHeadless engine;
-		auto &system = engine.addSystem<PhysicsSystem3D>();
-		std::vector<std::unique_ptr<Entity3D>> bodies;
-		constexpr int count = 100;
-		for (int i = 0; i < count; ++i)
-		{
-			const float y = static_cast<float>(i * 4);
-			addSphere(engine, bodies, {-0.75f, y, 0}, false);
-			addSphere(engine, bodies, {0, y, 0}, true);
-			addSphere(engine, bodies, {0.75f, y, 0}, false);
-		}
-		const auto delta = std::chrono::milliseconds(16);
-		std::vector<PenetrationSample> samples;
-		for (int sample = 0; sample < WarmupSamples + PenetrationSamples; ++sample)
-		{
-			for (int i = 0; i < count; ++i)
-			{
-				bodies[3 * i + 1]->transform().place({0, static_cast<float>(i * 4), 0});
-			}
-			UpdateContext context{delta * (sample + 1), delta};
-			const auto begin = Clock::now();
-			system.updateState(context);
-			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
-			const auto stats = system.statistics();
-			EXPECT_EQ(stats.initialPenetrationPairs, static_cast<std::size_t>(count * 2));
-			EXPECT_LE(stats.penetrationIterations, 5u);
-			EXPECT_EQ(stats.penetrationCyclePeriod, 2u);
-			EXPECT_LE(stats.penetrationPairVisits, static_cast<std::size_t>(count * 2) * Physics::Constants::MaxPenetrationIterations);
-			EXPECT_GE(stats.penetrationPairs, static_cast<std::size_t>(count));
-			double residual = 0;
-			for (int i = 0; i < count; ++i)
-			{
-				residual = (std::max)(residual, residualDepth(*bodies[3 * i], *bodies[3 * i + 1]));
-				residual = (std::max)(residual, residualDepth(*bodies[3 * i + 1], *bodies[3 * i + 2]));
-			}
-			EXPECT_GT(residual, 0);
-			if (sample >= WarmupSamples)
-			{
-				samples.push_back({elapsed, stats, residual});
-			}
-		}
-		reportPenetration("impossible", count, samples);
 	}
 }

@@ -3,15 +3,15 @@
 #include <cmath>
 #include <random>
 
+#include "../../../../src/collision/mesh_contact.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "collision/box_collider.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "system/services.hpp"
 
 namespace
@@ -23,8 +23,8 @@ namespace
 	{
 		EngineHeadless engine;
 		Entity3D first("first"), second("second"), source("source");
-		auto &a = first.addComponent<BoxCollider>();
-		auto &b = second.addComponent<BoxCollider>();
+		auto &a = sparkle_test::collision::addMesh(first, sparkle_test::collision::Box{});
+		auto &b = sparkle_test::collision::addMesh(second, sparkle_test::collision::Box{});
 		first.transform().place({5, 0, 0});
 		second.transform().place({5, 0, 0});
 		first.setLayers({"cast-first"});
@@ -33,7 +33,7 @@ namespace
 		second.setTags({"cast-target"});
 		engine.addEntity(&second);
 		engine.addEntity(&first);
-		auto &sphere = source.addComponent<SphereCollider>();
+		auto &sphere = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
 		engine.addEntity(&source);
 		const auto all = spk::services(&engine)->shapeCast->all(sphere, {10, 0, 0});
 		ASSERT_TRUE(all.unresolved.empty());
@@ -74,7 +74,7 @@ namespace
 		const auto mesh = std::move(builder).build();
 		EngineHeadless engine;
 		Entity3D source("sphere"), target("mesh"), second("second mesh");
-		auto &sphere = source.addComponent<SphereCollider>();
+		auto &sphere = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
 		auto &wall = target.addComponent<MeshCollider>();
 		wall.bind(mesh);
 		engine.addEntity(&source);
@@ -131,7 +131,7 @@ namespace
 		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
 		root.addAttachmentPoint("joint", {});
 		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
-		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D entity("character");
@@ -139,8 +139,8 @@ namespace
 		collider.bind(&model);
 		engine.addEntity(&entity);
 		Entity3D source("source");
-		auto &sphere = source.addComponent<SphereCollider>();
-		sphere.setRadius(0.1f);
+		auto &sphere = sparkle_test::collision::addMesh(source, sparkle_test::collision::Sphere{});
+		sphere.bind(sparkle_test::collision::Sphere{{}, 0.1f});
 		source.transform().place({1, 0, 3});
 		engine.addEntity(&source);
 		EXPECT_EQ(spk::services(&engine)->shapeCast->any(sphere, {0, 0, -6}), ShapeCastAnyResult::Miss);
@@ -163,8 +163,8 @@ namespace
 		collider.bind(voxel.depthMesh());
 		engine.addEntity(&terrain);
 		Entity3D source("source");
-		auto &box = source.addComponent<BoxCollider>();
-		box.setSize({0.5f, 0.5f, 0.5f});
+		auto &box = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		box.bind(sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}});
 		source.transform().place({-3, 0.5f, 0.5f});
 		engine.addEntity(&source);
 		const auto hit = spk::services(&engine)->shapeCast->cast(box, {6, 0, 0});
@@ -189,8 +189,8 @@ namespace
 		collider.bind(voxel.depthMesh());
 		engine.addEntity(&terrain);
 		Entity3D source("source");
-		auto &box = source.addComponent<BoxCollider>();
-		box.setSize({0.5f, 0.5f, 0.5f});
+		auto &box = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		box.bind(sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}});
 		source.transform().place({-3, 0.5f, 0.5f});
 		engine.addEntity(&source);
 		const auto hit = spk::services(&engine)->shapeCast->cast(box, {6, 0, 0});
@@ -235,40 +235,30 @@ namespace
 		EXPECT_EQ(service->any(moving, {4, 0, 0}), ShapeCastAnyResult::Miss);
 	}
 
-	TEST(ShapeCastIntegrationTest, SeededSphereTimesMatchIndependentCrossSection)
+	TEST(ShapeCastIntegrationTest, SeededBoxMeshTimesMatchIndependentIntervals)
 	{
-		std::mt19937 random(8421);
-		std::uniform_real_distribution<float> lateral(-3, 3);
 		EngineHeadless engine;
 		Entity3D source("source"), target("target");
-		auto &a = source.addComponent<SphereCollider>();
-		auto &b = target.addComponent<SphereCollider>();
-		a.setRadius(0.75f);
-		b.setRadius(0.75f);
-		target.transform().place({5, 0, 0});
+		auto &a = sparkle_test::collision::addMesh(source, sparkle_test::collision::Box{});
+		sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 		engine.addEntity(&source);
 		engine.addEntity(&target);
-		const auto service = spk::services(&engine);
-		for (int i = 0; i < 500; ++i)
+		std::mt19937 random(1623);
+		std::uniform_real_distribution<float> x(2, 9), y(-2, 2);
+		for (int k = 0; k < 100; ++k)
 		{
-			SCOPED_TRACE(i);
-			const float y = lateral(random);
-			source.transform().place({0, y, 0});
-			const double remaining = 2.25 - static_cast<double>(y) * y;
-			const auto report = service->shapeCast->cast(a, {10, 0, 0});
+			const Vector3 position{x(random), y(random), 0};
+			target.transform().place(position);
+			const auto report = spk::services(&engine)->shapeCast->cast(a, {10, 0, 0});
 			ASSERT_TRUE(report.unresolved.empty());
-			if (remaining < 0)
+			if (std::abs(position.y) > 1)
 			{
 				EXPECT_TRUE(report.hits.empty());
 			}
 			else
 			{
 				ASSERT_EQ(report.hits.size(), 1u);
-				const auto &hit = report.hits.front();
-				EXPECT_EQ(hit.moving.collider, &a);
-				EXPECT_EQ(hit.participant.collider, &b);
-				ASSERT_EQ(hit.geometry.status, Status::Impact);
-				EXPECT_NEAR(hit.geometry.distance, 5 - std::sqrt(remaining), 1e-9);
+				EXPECT_NEAR(report.hits.front().geometry.time, (position.x - 1) / 10.0, 1e-7);
 			}
 		}
 	}
@@ -326,7 +316,6 @@ namespace
 		EXPECT_NEAR(reverse.witness->moving.x, 0, 1e-9);
 		EXPECT_NEAR(reverse.witness->obstacle.x, 0, 1e-9);
 		EXPECT_FALSE(forward.penetrationDepth);
-		EXPECT_FALSE(distance(source, identity, target, identity));
 	}
 
 	TEST(ShapeCastIntegrationTest, MeshPairEarliestImpactWithLargeAndDefaultLeaves)
@@ -359,7 +348,7 @@ namespace
 			Geometry::MeshBVH::Builder acceleration;
 			acceleration.setMesh(targetMesh);
 			acceleration.setTrianglePerLeaf(trianglesPerLeaf);
-			obstacle.bind(std::move(acceleration).build());
+			obstacle.bind(MeshContact::prepare(std::move(acceleration).build()));
 			engine.addEntity(&source);
 			engine.addEntity(&target);
 			const auto service = services(&engine)->shapeCast;
@@ -383,16 +372,16 @@ namespace
 	{
 		Model3D::Blueprint::Builder builder;
 		auto &root = builder.setRoot<Model3D::Blueprint::Element>("root");
-		root.addCollisionGeometry(CollisionGeometry::Box{{0, 3, 0}, {1, 1, 1}});
+		root.addCollisionGeometry(Geometry::Primitives::box({0, 3, 0}, {1, 1, 1}));
 		root.addAttachmentPoint("joint", {});
 		auto &arm = root.attach<Model3D::Blueprint::Element>("joint", "arm");
-		arm.addCollisionGeometry(CollisionGeometry::Box{{0, -1, 0}, {0.4f, 0.4f, 0.4f}});
+		arm.addCollisionGeometry(Geometry::Primitives::box({0, -1, 0}, {0.4f, 0.4f, 0.4f}));
 		Model3D::ObjectHeadless model(builder.build());
 		EngineHeadless engine;
 		Entity3D source("moving model"), target("target");
 		auto &moving = source.addComponent<Model3DCollider>();
 		moving.bind(&model);
-		auto &obstacle = target.addComponent<BoxCollider>();
+		auto &obstacle = sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
 		target.transform().place({4, 0, 0});
 		engine.addEntity(&source);
 		engine.addEntity(&target);

@@ -1,5 +1,7 @@
 #include "engine/engine_headless.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include <algorithm>
 #include <tuple>
 
@@ -45,7 +47,8 @@ namespace spk
 		std::vector<Collider::ContactShape> obstacles;
 		for (const auto &source : moving)
 		{
-			const auto swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{maximumTime, maximumTime, maximumTime});
+			double sweptTime = maximumTime;
+			auto swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{sweptTime, sweptTime, sweptTime});
 			const auto visitCandidate = [&](const Collider &candidate) {
 				if (&candidate == excludedCollider || (excludedOwner != nullptr && candidate.owner() == excludedOwner))
 				{
@@ -55,11 +58,16 @@ namespace spk
 				candidate._collectContactShapes(obstacles);
 				for (const auto &target : obstacles)
 				{
-					if (!ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{maximumTime, maximumTime, maximumTime}).overlaps(target.bounds))
+					if (maximumTime != sweptTime)
+					{
+						sweptTime = maximumTime;
+						swept = ShapeCasting::sweptBounds(source.bounds, displacement * ShapeCasting::Point{sweptTime, sweptTime, sweptTime});
+					}
+					if (!swept.overlaps(target.bounds))
 					{
 						continue;
 					}
-					const auto result = source.shape && target.shape ? ShapeCasting::cast(*source.shape, source.transform, *target.shape, target.transform, displacement) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
+					const auto result = source.shape && target.shape ? MeshContact::castSurface(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement) : ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported};
 					if (result.status != ShapeCasting::Status::Miss && !visitor({source.participant, target.participant, result}))
 					{
 						return false;
@@ -75,7 +83,7 @@ namespace spk
 		return true;
 	}
 
-	ShapeCastReport ShapeCastService::all(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::all(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {
@@ -103,7 +111,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastReport ShapeCastService::cast(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastReport ShapeCastService::cast(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		ShapeCastReport report;
 		double maximumTime = 1;
@@ -149,7 +157,7 @@ namespace spk
 		return report;
 	}
 
-	ShapeCastAnyResult ShapeCastService::any(const CollisionGeometry::Shape &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
+	ShapeCastAnyResult ShapeCastService::any(const Geometry::Mesh &shape, const Matrix4x4 &transform, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner) const
 	{
 		auto result = ShapeCastAnyResult::Miss;
 		_visitShapeCasts({{{}, ShapeCasting::bounds(shape, transform), shape, transform}}, displacement, filter, excludedOwner, nullptr, 1.0, [&](const ShapeCastHit &hit) {

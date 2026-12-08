@@ -1,29 +1,35 @@
 #pragma once
 
-#include "collision/collider.hpp"
+#include "collision/composite_collider.hpp"
 #include "model3d/object_headless.hpp"
 
 namespace spk
 {
-	class Model3DCollider final : public Collider
+	class Model3DCollider final : public CompositeCollider
 	{
 	private:
 		const Model3D::ObjectHeadless *_model = nullptr;
 		Model3D::ObjectHeadless::OnEditionContract _modelEdition;
+		Model3D::ObjectHeadless::OnDestructionContract _modelDestruction;
 
-	protected:
-		[[nodiscard]] Geometry::AxisAlignedBox _computeBoundingBox() const override;
-		void _collectContactShapes(std::vector<ContactShape> &shapes) const override;
+		void _synchronizeModel();
+
+		// Model parts are maintained by the bound model, not manually edited.
+		using CompositeCollider::addMesh;
+		using CompositeCollider::clear;
+		using CompositeCollider::removeMesh;
+		using CompositeCollider::setMesh;
+		using CompositeCollider::setTransform;
 
 	public:
 		explicit Model3DCollider(const std::string &name = "Model 3D collider");
 
-		// Borrows a root model. Keep it alive and at a stable address until unbound.
+		// Borrows a root model at a stable address. Destruction unbinds automatically.
 		void bind(const Model3D::ObjectHeadless *model);
+		void unbind();
 		[[nodiscard]] const Model3D::ObjectHeadless *model() const noexcept;
 		[[nodiscard]] ElementContacts element(const std::string &name);
 		[[nodiscard]] ElementContacts element(const Model3D::ObjectHeadless::ElementNode &node);
-		[[nodiscard]] bool hasGeometry() const noexcept override;
-		[[nodiscard]] Geometry::AxisAlignedBox geometryBoundingBox(const Model3D::ObjectHeadless::ElementNode &element, const CollisionGeometry::Shape &geometry) const;
+		[[nodiscard]] Geometry::AxisAlignedBox geometryBoundingBox(const Model3D::ObjectHeadless::ElementNode &element, const Geometry::Mesh &geometry) const;
 	};
 }

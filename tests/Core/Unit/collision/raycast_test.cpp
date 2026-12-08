@@ -1,22 +1,25 @@
 #include <gtest/gtest.h>
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
+#include <cmath>
+
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "math/camera_3d.hpp"
 #include "system/services.hpp"
 
-TEST(RaycastTest, FindsExactPrimitiveHitsInDistanceOrder)
+TEST(RaycastTest, FindsMeshHitsInDistanceOrder)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D farEntity("far"), nearEntity("near"), capsule("capsule");
-	auto &a = farEntity.addComponent<spk::BoxCollider>();
-	auto &b = nearEntity.addComponent<spk::SphereCollider>();
-	auto &c = capsule.addComponent<spk::CapsuleCollider>();
+	auto &a = farEntity.addComponent<spk::MeshCollider>();
+	auto &b = nearEntity.addComponent<spk::MeshCollider>();
+	auto &c = capsule.addComponent<spk::MeshCollider>();
+	a.bind(spk::Geometry::Primitives::sphere({}, 0.5f));
+	b.bind(spk::Geometry::Primitives::cube({}, 1));
+	c.bind(spk::Geometry::Primitives::capsule({}, 0.5f, 0.5f));
 	farEntity.transform().place({0, 0, -5});
 	nearEntity.transform().place({0, 0, -2});
 	capsule.transform().place({0, 0, -8});
@@ -68,7 +71,8 @@ TEST(RaycastTest, CameraPixelPicksNearestObject)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D object("sphere");
-	auto &collider = object.addComponent<spk::SphereCollider>();
+	auto &collider = object.addComponent<spk::MeshCollider>();
+	collider.bind(spk::Geometry::Primitives::cube({}, 1));
 	object.transform().place({0, 0, -5});
 	engine.addEntity(&object);
 	spk::Camera3D camera;
@@ -90,8 +94,8 @@ TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
 {
 	spk::Model3D::Blueprint::Builder builder;
 	auto &element = builder.setRoot<spk::Model3D::Blueprint::Element>("surface");
-	element.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 1, 1}});
-	element.addCollisionGeometry(spk::CollisionGeometry::Sphere{{0, 0, -2}, 0.5f});
+	element.addCollisionGeometry(spk::Geometry::Primitives::cube({}, 1));
+	element.addCollisionGeometry(spk::Geometry::Primitives::cube({0, 0, -2}, 1));
 	spk::Model3D::ObjectHeadless model(builder.build());
 	spk::EngineHeadless engine;
 	spk::Entity3D object("model");
@@ -116,16 +120,15 @@ TEST(RaycastTest, ReportsModelElementIdentityAndIgnoresInactiveCollider)
 	EXPECT_FALSE(spk::services(&engine)->raycast->any(ray));
 }
 
-TEST(RaycastTest, InsideSphereReturnsForwardSurface)
+TEST(RaycastTest, InsideFacetedSphereRejectsBackFaces)
 {
 	spk::EngineHeadless engine;
 	spk::Entity3D object("sphere");
-	auto &collider = object.addComponent<spk::SphereCollider>();
-	collider.setRadius(2);
+	auto &collider = object.addComponent<spk::MeshCollider>();
+	collider.bind(spk::Geometry::Primitives::sphere({}, 2, 4, 1));
 	engine.addEntity(&object);
-	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {1, 0, 0}, 3));
-	ASSERT_TRUE(hit.has_value());
-	EXPECT_DOUBLE_EQ(hit->distance, 2);
-	EXPECT_EQ(hit->normal, spk::Vector3(1, 0, 0));
-	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 0, 0}, 1)));
+	const auto hit = spk::services(&engine)->raycast->cast(spk::Geometry::Ray({}, {1, 1, 1}, 3));
+	EXPECT_FALSE(hit);
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 1, 1}, 3)));
+	EXPECT_FALSE(spk::services(&engine)->raycast->any(spk::Geometry::Ray({}, {1, 1, 1}, 1)));
 }

@@ -20,6 +20,12 @@ namespace spk
 			_mesh(std::move(mesh)),
 			_color(color)
 		{
+			if (!_mesh.empty())
+			{
+				addCollisionGeometry(Geometry::Mesh::optimizedFrom(_mesh, [](const Mesh3DVertex &vertex) {
+					return vertex.position;
+				}));
+			}
 		}
 
 		[[nodiscard]] const Mesh3D &mesh() const noexcept

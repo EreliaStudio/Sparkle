@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
-#include "collision/capsule_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
@@ -22,6 +22,7 @@ namespace
 		using namespace spk;
 		using namespace sparkle_test::capsule_terrain;
 		using Clock = std::chrono::steady_clock;
+		const Geometry::Mesh capsule = sparkle_test::collision::Capsule{{}, 0.35f, 0.6f};
 		for (const int count : {1, 16, 64, 100, 500, 1000, 2000})
 		{
 			EngineHeadless engine;
@@ -33,14 +34,13 @@ namespace
 			{
 				terrain.add({0, 0, i}, Layout::Wall);
 			}
-			terrain.attach<TCollider>(engine);
+			terrain.attach<TCollider>(engine, PhysicsComponent3D::PhysicsMask);
 			const auto setupMs = std::chrono::duration<double, std::milli>(Clock::now() - generationStart).count();
 			for (int i = 0; i < count; ++i)
 			{
 				auto player = std::make_unique<Entity3D>("capsule");
-				auto &collider = player->addComponent<CapsuleCollider>();
-				collider.setRadius(0.35f);
-				collider.setHalfSegmentLength(0.6f);
+				player->transform().place({5.5f, 2.1f, static_cast<float>(8 * i) + 3.5f});
+				sparkle_test::collision::addPhysicalMesh(*player, capsule);
 				player->addComponent<PhysicsComponent3D>();
 				engine.addEntity(player.get());
 				players.push_back(std::move(player));
@@ -82,7 +82,7 @@ namespace
 					const auto &player = players[i];
 					EXPECT_NEAR(player->transform().position().x, 5.65f, 1e-3f);
 					EXPECT_NEAR(player->transform().position().z, static_cast<float>(8 * i) + 3.5f + (oblique ? 0.16f : 0.0f), 1e-3f);
-					EXPECT_EQ(player->getComponent<CapsuleCollider>()->penetrationCount(), 0u);
+					EXPECT_EQ(player->getComponent<spk::MeshCollider>()->penetrationCount(), 0u);
 				}
 			}
 			for (auto &phase : phaseTotals)

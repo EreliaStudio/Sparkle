@@ -141,11 +141,13 @@ namespace sparkle_test::capsule_terrain
 		}
 
 		template <typename TCollider = spk::MeshCollider>
-		void attach(spk::EngineHeadless &engine)
+		void attach(spk::EngineHeadless &engine, spk::Collider::GroupMask groups = {})
 		{
 			for (auto &[coordinate, entry] : chunks)
 			{
-				entry.entity().addComponent<TCollider>().bind(bake(coordinate).depthMesh());
+				auto &collider = entry.entity().addComponent<TCollider>();
+				collider.bind(bake(coordinate).depthMesh());
+				collider.setGroupMask(groups);
 			}
 			chunks.attach(engine);
 		}

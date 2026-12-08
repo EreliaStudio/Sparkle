@@ -5,7 +5,7 @@
 #include <cstddef>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
-#include "collision/capsule_collider.hpp"
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/physics_component3d.hpp"
 #include "engine/physics_system3d.hpp"
@@ -22,7 +22,7 @@ namespace
 		Terrain terrain;
 		Entity3D player{"capsule"};
 		PhysicsSystem3D &system = engine.addSystem<PhysicsSystem3D>();
-		CapsuleCollider &collider = player.addComponent<CapsuleCollider>();
+		MeshCollider &collider = sparkle_test::collision::addPhysicalMesh(player, sparkle_test::collision::Capsule{});
 		PhysicsComponent3D &physics = player.addComponent<PhysicsComponent3D>();
 
 		CapsuleScene(Layout layout, Vector3 start, bool secondChunk = false, float radius = 0.35f, float halfSegmentLength = 0.6f)
@@ -32,9 +32,8 @@ namespace
 			{
 				terrain.add({1, 0, 0}, layout);
 			}
-			terrain.attach<TCollider>(engine);
-			collider.setRadius(radius);
-			collider.setHalfSegmentLength(halfSegmentLength);
+			terrain.attach<TCollider>(engine, PhysicsComponent3D::PhysicsMask);
+			collider.bind(sparkle_test::collision::Capsule{{}, radius, halfSegmentLength});
 			player.transform().place(start);
 			engine.addEntity(&player);
 		}

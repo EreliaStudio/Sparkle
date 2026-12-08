@@ -12,6 +12,7 @@ namespace spk
 {
 	EngineHeadless::EngineHeadless() :
 		_colliderQueryService(_collisionBVH),
+		_intersectionService(_colliderQueryService),
 		_raycastService(*this),
 		_shapeCastService(*this),
 		_services(Services::Data{}),
@@ -27,6 +28,7 @@ namespace spk
 			});
 		_root.changeContext(this);
 		_services._data->colliders = &_colliderQueryService;
+		_services._data->intersection = &_intersectionService;
 		_services._data->raycast = &_raycastService;
 		_services._data->shapeCast = &_shapeCastService;
 	}
@@ -34,6 +36,7 @@ namespace spk
 	EngineHeadless::~EngineHeadless()
 	{
 		_services._data->colliders = nullptr;
+		_services._data->intersection = nullptr;
 		_services._data->raycast = nullptr;
 		_services._data->shapeCast = nullptr;
 		while (!_root.children().empty())

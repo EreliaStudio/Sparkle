@@ -15,8 +15,9 @@ namespace spk
 	class Collider;
 
 	// IDs and names are snapshots, valid even after an element is detached.
-	// Collider pointers are borrowed for the duration of a callback only;
-	// a destroyed participant has a null collider pointer.
+	// Collider pointers are borrowed: callback recipients must not retain them.
+	// Query results remain usable only while the referenced colliders live.
+	// A destroyed callback participant has a null collider pointer.
 	struct CollisionParticipant
 	{
 		const Collider *collider = nullptr;

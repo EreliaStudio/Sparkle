@@ -1,62 +1,14 @@
 #include "collision/model_3d_collider.hpp"
 
-#include "mesh_contact.hpp"
-#include "primitive_bounds.hpp"
-
-#include <algorithm>
-
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 
-namespace
-{
-	using namespace spk;
-
-	bool hasGeometry(const Model3D::Attachable &node) noexcept
-	{
-		if (const auto *element = dynamic_cast<const Model3D::ObjectHeadless::ElementNode *>(&node))
-		{
-			if (std::ranges::any_of(element->definition().collisionGeometries(), MeshContact::hasGeometry))
-			{
-				return true;
-			}
-		}
-		for (const auto *child : node.children())
-		{
-			if (hasGeometry(*child))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	void collectBounds(const Model3DCollider &collider, const Model3D::Attachable &node, std::optional<Geometry::AxisAlignedBox> &result)
-	{
-		if (const auto *element = dynamic_cast<const Model3D::ObjectHeadless::ElementNode *>(&node))
-		{
-			for (const auto &geometry : element->definition().collisionGeometries())
-			{
-				if (!MeshContact::hasGeometry(geometry))
-				{
-					continue;
-				}
-				const auto bounds = collider.geometryBoundingBox(*element, geometry);
-				result = result ? result->merged(bounds) : bounds;
-			}
-		}
-		for (const auto *child : node.children())
-		{
-			collectBounds(collider, *child, result);
-		}
-	}
-}
+#include "mesh_contact.hpp"
 
 namespace spk
 {
 	Model3DCollider::Model3DCollider(const std::string &name) :
-		Collider(name)
+		CompositeCollider(name)
 	{
 	}
 
@@ -71,15 +23,25 @@ namespace spk
 			throw std::invalid_argument("Model3DCollider requires a root model");
 		}
 		Model3D::ObjectHeadless::OnEditionContract next;
+		Model3D::ObjectHeadless::OnDestructionContract destruction;
 		if (model != nullptr)
 		{
 			next = model->subscribeToEdition([this]() {
-				_notifyEdition();
+				_synchronizeModel();
+			});
+			destruction = model->subscribeToDestruction([this]() {
+				unbind();
 			});
 		}
 		_modelEdition = std::move(next);
+		_modelDestruction = std::move(destruction);
 		_model = model;
-		_notifyEdition();
+		_synchronizeModel();
+	}
+
+	void Model3DCollider::unbind()
+	{
+		bind(nullptr);
 	}
 
 	Collider::ElementContacts Model3DCollider::element(const std::string &name)
@@ -114,20 +76,16 @@ namespace spk
 		return ElementContacts(*this, node.collisionIdentity());
 	}
 
-	void Model3DCollider::_collectContactShapes(std::vector<ContactShape> &shapes) const
+	void Model3DCollider::_synchronizeModel()
 	{
-		const auto world = owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix();
+		std::vector<ModelPart> parts;
 		const auto collect = [&](const auto &self, const Model3D::Attachable &current) -> void {
 			if (const auto *node = dynamic_cast<const Model3D::ObjectHeadless::ElementNode *>(&current))
 			{
-				const auto &geometries = node->definition().collisionGeometries();
-				for (std::size_t i = 0; i < geometries.size(); ++i)
+				const auto &meshes = node->definition().collisionGeometries();
+				for (std::size_t i = 0; i < meshes.size(); ++i)
 				{
-					if (!MeshContact::hasGeometry(geometries[i]))
-					{
-						continue;
-					}
-					shapes.push_back({_participant(node->collisionIdentity(), node->definition().name(), i), geometryBoundingBox(*node, geometries[i]), geometries[i], world * node->globalTransform()});
+					parts.push_back({meshes[i], node->globalTransform(), node->collisionIdentity(), node->definition().name(), i});
 				}
 			}
 			for (const auto *child : current.children())
@@ -139,6 +97,7 @@ namespace spk
 		{
 			collect(collect, *_model);
 		}
+		_replaceModelParts(std::move(parts));
 	}
 
 	const Model3D::ObjectHeadless *Model3DCollider::model() const noexcept
@@ -146,51 +105,13 @@ namespace spk
 		return _model;
 	}
 
-	bool Model3DCollider::hasGeometry() const noexcept
+	Geometry::AxisAlignedBox Model3DCollider::geometryBoundingBox(const Model3D::ObjectHeadless::ElementNode &element, const Geometry::Mesh &geometry) const
 	{
-		return _model != nullptr && ::hasGeometry(*_model);
-	}
-
-	Geometry::AxisAlignedBox Model3DCollider::geometryBoundingBox(const Model3D::ObjectHeadless::ElementNode &element, const CollisionGeometry::Shape &geometry) const
-	{
+		if (geometry.indexCount() == 0)
+		{
+			throw std::logic_error("An empty mesh has no collision bounds");
+		}
 		const auto world = (owner() == nullptr ? Matrix4x4::identity() : owner()->transform().modelMatrix()) * element.globalTransform();
-		const auto compute = [&](const auto &shape) {
-			using TShape = std::decay_t<decltype(shape)>;
-			if constexpr (std::is_same_v<TShape, CollisionGeometry::Box>)
-			{
-				return PrimitiveBounds::box(world, shape.center, shape.size);
-			}
-			else if constexpr (std::is_same_v<TShape, CollisionGeometry::Sphere>)
-			{
-				return PrimitiveBounds::sphere(world, shape.center, shape.radius);
-			}
-			else if constexpr (std::is_same_v<TShape, CollisionGeometry::Capsule>)
-			{
-				return PrimitiveBounds::capsule(world, shape.center, shape.radius, shape.halfSegmentLength);
-			}
-			else
-			{
-				if (shape.indexCount() == 0)
-				{
-					throw std::logic_error("An empty mesh has no collision bounds");
-				}
-				return MeshContact::worldBounds(shape.bounds(), world);
-			}
-		};
-		return std::visit(compute, geometry);
-	}
-
-	Geometry::AxisAlignedBox Model3DCollider::_computeBoundingBox() const
-	{
-		std::optional<Geometry::AxisAlignedBox> result;
-		if (_model != nullptr)
-		{
-			collectBounds(*this, *_model, result);
-		}
-		if (!result)
-		{
-			throw std::logic_error("An empty Model3DCollider has no bounding box");
-		}
-		return *result;
+		return MeshContact::worldBounds(geometry.bounds(), world);
 	}
 }

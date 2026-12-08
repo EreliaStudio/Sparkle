@@ -61,22 +61,26 @@ namespace spk::Geometry
 	{
 		const auto layers = getLayerMask();
 		const auto tags = getTagMask();
-		if (_layerMask == layers && _tagMask == tags)
+		const auto groups = getGroupMask();
+		if (_layerMask == layers && _tagMask == tags && _groupMask == groups)
 		{
 			return;
 		}
 		_layerMask = layers;
 		_tagMask = tags;
+		_groupMask = groups;
 		for (Branch *parent = _parent; parent != nullptr; parent = parent->_parent)
 		{
 			const auto nextLayers = parent->_left->_layerMask | parent->_right->_layerMask;
 			const auto nextTags = parent->_left->_tagMask | parent->_right->_tagMask;
-			if (parent->_layerMask == nextLayers && parent->_tagMask == nextTags)
+			const auto nextGroups = parent->_left->_groupMask | parent->_right->_groupMask;
+			if (parent->_layerMask == nextLayers && parent->_tagMask == nextTags && parent->_groupMask == nextGroups)
 			{
 				break;
 			}
 			parent->_layerMask = nextLayers;
 			parent->_tagMask = nextTags;
+			parent->_groupMask = nextGroups;
 		}
 	}
 
@@ -90,6 +94,11 @@ namespace spk::Geometry
 		return _tagMask;
 	}
 
+	const CategoryMask &BVH::Object::groupMask() const noexcept
+	{
+		return _groupMask;
+	}
+
 	const AxisAlignedBox &BVH::Branch::boundingBox() const
 	{
 		return _indexedBounds;
@@ -100,6 +109,7 @@ namespace spk::Geometry
 		_indexedBounds = _left->_indexedBounds.merged(_right->_indexedBounds);
 		_layerMask = _left->_layerMask | _right->_layerMask;
 		_tagMask = _left->_tagMask | _right->_tagMask;
+		_groupMask = _left->_groupMask | _right->_groupMask;
 		_height = 1 + (std::max)(_left->_height, _right->_height);
 	}
 
@@ -138,6 +148,7 @@ namespace spk::Geometry
 		branch._indexedBounds = {};
 		branch._layerMask.reset();
 		branch._tagMask.reset();
+		branch._groupMask.reset();
 
 		auto *pack = branch._pack;
 		if (pack->full())

@@ -3,16 +3,13 @@
 #include <filesystem>
 #include <utility>
 
+#include "../../../Common/collision/mesh_fixtures.hpp"
 #include "voxel/mesher.hpp"
 
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
 #include "collision/chunk_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "geometry/mesh_bvh.hpp"
 
 namespace
 {
@@ -30,13 +27,14 @@ namespace
 		return std::move(builder).build();
 	}
 
-	template <typename T, typename TMeshCollider = spk::MeshCollider>
-	void exercisePrimitive(std::size_t count)
+	template <typename TMeshCollider = spk::MeshCollider>
+	void exerciseMesh(std::size_t count, const spk::Geometry::Mesh &geometry)
 	{
 		spk::EngineHeadless engine;
 		spk::Entity3D left("mesh"), right("primitive");
 		auto &mesh = left.addComponent<TMeshCollider>();
-		auto &primitive = right.addComponent<T>();
+		auto &primitive = right.addComponent<spk::MeshCollider>();
+		primitive.bind(geometry);
 		mesh.bind(triangles(count));
 		right.transform().place({0.25f, 0.25f, 2});
 		engine.addEntity(&left);
@@ -56,23 +54,23 @@ namespace
 	}
 }
 
-TEST(MeshContactTest, PrimitivePairsDirectAndHierarchical)
+TEST(MeshContactTest, MeshPairsDirectAndHierarchical)
 {
 	for (const auto count : {1u, 64u})
 	{
-		exercisePrimitive<spk::BoxCollider>(count);
-		exercisePrimitive<spk::SphereCollider>(count);
-		exercisePrimitive<spk::CapsuleCollider>(count);
+		exerciseMesh(count, sparkle_test::collision::Box{});
+		exerciseMesh(count, sparkle_test::collision::Sphere{});
+		exerciseMesh(count, sparkle_test::collision::Capsule{});
 	}
 }
 
-TEST(ChunkColliderTest, PrimitivePairsDirectAndHierarchical)
+TEST(ChunkColliderTest, MeshPairsDirectAndHierarchical)
 {
 	for (const auto count : {1u, 64u})
 	{
-		exercisePrimitive<spk::BoxCollider, spk::ChunkCollider>(count);
-		exercisePrimitive<spk::SphereCollider, spk::ChunkCollider>(count);
-		exercisePrimitive<spk::CapsuleCollider, spk::ChunkCollider>(count);
+		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Box{});
+		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Sphere{});
+		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Capsule{});
 	}
 }
 
@@ -168,7 +166,7 @@ TEST(MeshContactTest, ModelElementAcceptsGeometryMeshDirectly)
 	spk::EngineHeadless engine;
 	spk::Entity3D left("model"), right("sphere");
 	auto &a = left.addComponent<spk::Model3DCollider>();
-	auto &b = right.addComponent<spk::SphereCollider>();
+	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
 	a.bind(&model);
 	right.transform().place({0.25f, 0.25f, 2});
 	engine.addEntity(&left);
@@ -209,9 +207,9 @@ TEST(MeshContactTest, TransparentVoxelGeometryCanBePhysicallySolid)
 	spk::EngineHeadless engine;
 	spk::Entity3D left("voxel"), right("sphere");
 	auto &mesh = left.addComponent<spk::MeshCollider>();
-	auto &sphere = right.addComponent<spk::SphereCollider>();
+	auto &sphere = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
 	mesh.bind(surface);
-	sphere.setRadius(0.125f);
+	sphere.bind(sparkle_test::collision::Sphere{{}, 0.125f});
 	const auto bounds = surface.bounds();
 	const auto center = bounds.center();
 	right.transform().place(center);
@@ -234,7 +232,7 @@ TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
 	spk::EngineHeadless engine;
 	spk::Entity3D left("degenerate"), right("sphere");
 	auto &mesh = left.addComponent<spk::MeshCollider>();
-	auto &sphere = right.addComponent<spk::SphereCollider>();
+	auto &sphere = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
 	mesh.bind(std::move(builder).build());
 	right.transform().place({1, 0, 0});
 	engine.addEntity(&left);
@@ -244,17 +242,14 @@ TEST(MeshContactTest, LocalDegenerateTriangleDoesNotCreateAnExactContact)
 	EXPECT_EQ(sphere.collisionContactCount(), 0u);
 }
 
-TEST(MeshContactTest, ExplicitAccelerationRemainsAvailableForExpertCallers)
+TEST(MeshContactTest, ColliderBuildsAccelerationFromMesh)
 {
-	spk::Geometry::MeshBVH::Builder builder;
-	builder.setMesh(triangles(64));
-	builder.setTrianglePerLeaf(4);
-	const auto index = std::move(builder).build();
+	const auto geometry = triangles(64);
 	spk::EngineHeadless engine;
 	spk::Entity3D left("mesh"), right("sphere");
 	auto &mesh = left.addComponent<spk::MeshCollider>();
-	auto &sphere = right.addComponent<spk::SphereCollider>();
-	mesh.bind(index);
+	auto &sphere = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
+	mesh.bind(geometry);
 	right.transform().place({0.25f, 0.25f, 2});
 	engine.addEntity(&left);
 	engine.addEntity(&right);

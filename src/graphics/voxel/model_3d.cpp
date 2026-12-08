@@ -12,6 +12,15 @@ namespace spk::Voxel
 		_geometry(std::move(geometry)),
 		_palette(std::move(palette))
 	{
+		for (const auto *surface : {&_geometry.opaqueMesh(), &_geometry.transparentMesh()})
+		{
+			if (!surface->empty())
+			{
+				addCollisionGeometry(spk::Geometry::Mesh::optimizedFrom(*surface, [](const Geometry::Vertex &vertex) {
+					return vertex.position;
+				}));
+			}
+		}
 	}
 
 	Model3DElement::Model3DElement(std::string name, const Volume &volume, spk::Palette palette, const Definition::Registry &definitions) :

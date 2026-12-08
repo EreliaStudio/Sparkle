@@ -13,15 +13,14 @@
 #include <vector>
 
 #include "../../../Common/collision/shape_cast_oracles.hpp"
-#include "collision/box_collider.hpp"
-#include "collision/capsule_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "collision/model_3d_collider.hpp"
-#include "collision/sphere_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/geometric_mesh.hpp"
+#include "geometry/primitive_mesh.hpp"
 #include "light/directional.hpp"
+#include "mesh_preview.hpp"
 #include "model3d/animator.hpp"
 #include "primitive3d/mesh.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
@@ -168,39 +167,33 @@ namespace
 		{
 		case Shape::Box:
 		{
-			auto &box = entity->addComponent<spk::BoxCollider>();
-			box.setCenter(spec.center);
-			box.setSize({1.2f, 1.2f, 1.2f});
+			auto &box = entity->addComponent<spk::MeshCollider>();
+			box.bind(spk::Geometry::Primitives::box(spec.center, {1.2f, 1.2f, 1.2f}));
 			collider = &box;
-			mesh = spk::Primitive3D::boxMesh(box.center(), box.size());
+			mesh = sparkle_test::collision::previewMesh(box.mesh());
 			break;
 		}
 		case Shape::Sphere:
 		{
-			auto &sphere = entity->addComponent<spk::SphereCollider>();
-			sphere.setCenter(spec.center);
-			sphere.setRadius(0.6f);
+			auto &sphere = entity->addComponent<spk::MeshCollider>();
+			sphere.bind(spk::Geometry::Primitives::sphere(spec.center, 0.6f));
 			collider = &sphere;
-			mesh = spk::Primitive3D::sphereMesh(sphere.center(), sphere.radius());
+			mesh = sparkle_test::collision::previewMesh(sphere.mesh());
 			break;
 		}
 		case Shape::Capsule:
 		{
-			auto &capsule = entity->addComponent<spk::CapsuleCollider>();
-			capsule.setCenter(spec.center);
-			capsule.setRadius(0.45f);
-			capsule.setHalfSegmentLength(0.65f);
+			auto &capsule = entity->addComponent<spk::MeshCollider>();
+			capsule.bind(spk::Geometry::Primitives::capsule(spec.center, 0.45f, 0.65f));
 			collider = &capsule;
-			mesh = spk::Primitive3D::capsuleMesh(capsule.center(), capsule.radius(), capsule.halfSegmentLength());
+			mesh = sparkle_test::collision::previewMesh(capsule.mesh());
 			break;
 		}
 		}
 		auto &renderer = entity->addComponent<spk::ColorMesh3DRenderer>();
 		renderer.bind(mesh);
 		auto &shadow = entity->addComponent<spk::ShadowMap::Contributor>();
-		shadow.bind(spk::Geometry::Mesh::from(mesh, [](const spk::Mesh3DVertex &vertex) {
-			return vertex.position;
-		}));
+		shadow.bind(static_cast<const spk::MeshCollider &>(*collider).mesh());
 		shadow.setShadowMode(spec.moving ? spk::ShadowMap::Mode::Dynamic : spk::ShadowMap::Mode::Static);
 		return {spec, std::move(entity), collider, &renderer};
 	}
@@ -428,13 +421,10 @@ namespace
 	{
 		Blueprint::Builder builder;
 		auto &torso = builder.setRoot<spk::ColorMeshModelElement>("torso", spk::Primitive3D::boxMesh({}, {1, 2, 1}));
-		torso.addCollisionGeometry(spk::CollisionGeometry::Box{{}, {1, 2, 1}});
 		torso.addAttachmentPoint("shoulder", {0.5f, 0.75f, 0});
 		auto &arm = torso.attach<spk::ColorMeshModelElement>("shoulder", "arm", spk::Primitive3D::boxMesh({0, -0.5f, 0}, {0.2f, 1, 0.2f}));
-		arm.addCollisionGeometry(spk::CollisionGeometry::Box{{0, -0.5f, 0}, {0.2f, 1, 0.2f}});
 		arm.addAttachmentPoint("wrist", {0, -1, 0});
-		auto &hand = arm.attach<spk::ColorMeshModelElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
-		hand.addCollisionGeometry(spk::CollisionGeometry::Sphere{{0, -0.15f, 0}, 0.15f});
+		arm.attach<spk::ColorMeshModelElement>("wrist", "hand", spk::Primitive3D::sphereMesh({0, -0.15f, 0}, 0.15f));
 		return builder.build();
 	}
 

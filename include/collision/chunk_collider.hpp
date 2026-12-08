@@ -17,8 +17,8 @@ namespace spk
 		explicit ChunkCollider(const std::string &name = "Chunk collider");
 
 		void bind(Geometry::Mesh mesh);
-		void bind(Geometry::MeshBVH mesh);
 		void unbind();
+		[[nodiscard]] const Geometry::Mesh &mesh() const noexcept;
 		[[nodiscard]] bool hasGeometry() const noexcept override;
 	};
 }
