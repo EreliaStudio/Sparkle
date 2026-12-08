@@ -73,6 +73,7 @@
 #include "rendering/engine/rendering_object_trait.hpp"
 #include "rendering/engine/rendering_system.hpp"
 #include "rendering/engine/shape_cast_renderer.hpp"
+#include "rendering/engine/trigger_zone_renderer.hpp"
 #include "rendering/engine/skybox.hpp"
 #include "rendering/engine/transform_gizmo_3d.hpp"
 #include "rendering/render_command.hpp"
