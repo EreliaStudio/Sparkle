@@ -219,8 +219,6 @@ namespace
 		ASSERT_NO_THROW(step(engine));
 		EXPECT_NEAR(a.transform().eulerRotation().z, 90, 1e-4);
 		EXPECT_NEAR(b.transform().eulerRotation().z, -90, 1e-4);
-		EXPECT_EQ(ca.penetrationCount(), 0u);
-		EXPECT_EQ(cb.penetrationCount(), 0u);
 		EXPECT_EQ(pa.angularVelocity(), Vector3{});
 		EXPECT_EQ(pb.angularVelocity(), Vector3{});
 		const auto beforeA = a.transform().position();

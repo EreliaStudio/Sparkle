@@ -53,22 +53,18 @@ namespace
 	};
 
 	constexpr spk::RGB Blue{0.10f, 0.42f, 0.96f};
-	constexpr spk::RGB Orange{1.0f, 0.50f, 0.06f};
-	constexpr spk::RGB Red{0.94f, 0.08f, 0.12f};
 	constexpr spk::RGB Green{0.12f, 0.84f, 0.24f};
 
 	class ContactColor
 	{
 	private:
-		std::size_t _aabb = 0;
-		std::size_t _exact = 0;
-		std::size_t _penetrations = 0;
+		std::size_t _contacts = 0;
 		std::vector<spk::Collider::ContactContract> _contracts;
 		std::function<void(spk::RGB)> _setColor;
 
 		void _refresh()
 		{
-			_setColor(_penetrations != 0 ? Red : (_exact != 0 ? Green : (_aabb != 0 ? Orange : Blue)));
+			_setColor(_contacts != 0 ? Green : Blue);
 		}
 
 	public:
@@ -78,53 +74,24 @@ namespace
 				graphics.setColor(color);
 			})
 		{
-			_contracts.push_back(source.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [this](const spk::AABBHit &) {
-				++_aabb;
+			_contracts.push_back(source.OnEntry().subscribe([this](const spk::CollisionHit &) {
+				++_contacts;
 				_refresh();
 			}));
-			_contracts.push_back(source.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [this](const spk::AABBHit &) {
-				EXPECT_GT(_aabb, 0u);
-				if (_aabb != 0)
+			_contracts.push_back(source.OnExit().subscribe([this](const spk::CollisionHit &) {
+				EXPECT_GT(_contacts, 0u);
+				if (_contacts != 0)
 				{
-					--_aabb;
-				}
-				_refresh();
-			}));
-			_contracts.push_back(source.OnContact().subscribe(spk::Collision::Status::Entry, [this](const spk::CollisionHit &) {
-				++_exact;
-				_refresh();
-			}));
-			_contracts.push_back(source.OnContact().subscribe(spk::Collision::Status::Exit, [this](const spk::CollisionHit &) {
-				EXPECT_GT(_exact, 0u);
-				if (_exact != 0)
-				{
-					--_exact;
-				}
-				_refresh();
-			}));
-			_contracts.push_back(source.OnPenetration().subscribe(spk::Collision::Status::Entry, [this](const spk::CollisionHit &) {
-				++_penetrations;
-				_refresh();
-			}));
-			_contracts.push_back(source.OnPenetration().subscribe(spk::Collision::Status::Exit, [this](const spk::CollisionHit &) {
-				EXPECT_GT(_penetrations, 0u);
-				if (_penetrations != 0)
-				{
-					--_penetrations;
+					--_contacts;
 				}
 				_refresh();
 			}));
 			_refresh();
 		}
 
-		[[nodiscard]] bool overlapping() const noexcept
-		{
-			return _aabb != 0;
-		}
-
 		[[nodiscard]] bool colliding() const noexcept
 		{
-			return _exact != 0 || _penetrations != 0;
+			return _contacts != 0;
 		}
 	};
 
@@ -143,7 +110,6 @@ namespace
 	{
 		std::string name;
 		std::vector<BodySpec> bodies;
-		bool expectBroadPhase = true;
 		bool expectExact = true;
 	};
 
@@ -287,8 +253,8 @@ namespace
 		}
 		result.push_back({"RotatedBoxPair", {{Shape::Box, {}, {}, false, {0, 0, -37}}, {Shape::Box, {-4, 0, 0}, {4, 0, 0}, true, {0, 0, 23}}}});
 		result.push_back({"CapsuleEndCapVsSphere", {{Shape::Capsule}, {Shape::Sphere, {-4, 0.9f, 0}, {4, 0.9f, 0}, true}}});
-		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}, true, false});
-		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false, false});
+		result.push_back({"SphereDiagonalAABBOnly", {{Shape::Sphere}, {Shape::Sphere, {-4, 0.9f, 0.9f}, {4, 0.9f, 0.9f}, true}}, false});
+		result.push_back({"SeparatedParallelPath", {{Shape::Box}, {Shape::Sphere, {-4, 0, 2.5f}, {4, 0, 2.5f}, true}}, false});
 		result.push_back({"BoxFaceTangency", {{Shape::Box}, {Shape::Box, {-4, 0, 1.2f}, {4, 0, 1.2f}, true}}});
 		result.push_back({"VerticalSpherePass", {{Shape::Sphere}, {Shape::Sphere, {0.5f, -1.3f, 0}, {0.5f, 3.2f, 0}, true}}});
 		result.push_back({"RotatedBoxVsSphere", {{Shape::Box, {}, {}, false, {0, 35, 25}}, {Shape::Sphere, {-4, 0, 0.65f}, {4, 0, 0.65f}, true}}});
@@ -299,7 +265,7 @@ namespace
 		result.push_back({"TwoMovingOppositeDirections", {{Shape::Sphere, {-4, 0, 0.25f}, {4, 0, 0.25f}, true}, {Shape::Capsule, {4, 0, -0.25f}, {-4, 0, -0.25f}, true}}});
 		result.push_back({"CrossingMovingPaths", {{Shape::Box, {-4, 0, 0}, {4, 0, 0}, true}, {Shape::Sphere, {0, 0, -3}, {0, 0, 3}, true}}});
 		result.push_back({"MultipleMovingAndFixed", {{Shape::Capsule}, {Shape::Box, {-4, 0, 0.4f}, {4, 0, 0.4f}, true}, {Shape::Sphere, {0, 0, -3.5f}, {0, 0, 3.5f}, true}, {Shape::Box, {2.5f, 0, 2.0f}}}});
-		result.push_back({"TwoMovingNeverTouch", {{Shape::Box, {-4, 0, -2}, {4, 0, -2}, true}, {Shape::Sphere, {4, 0, 2}, {-4, 0, 2}, true}}, false, false});
+		result.push_back({"TwoMovingNeverTouch", {{Shape::Box, {-4, 0, -2}, {4, 0, -2}, true}, {Shape::Sphere, {4, 0, 2}, {-4, 0, 2}, true}}, false});
 		return result;
 	}
 }
@@ -308,7 +274,7 @@ class ColliderGoldenTest : public ::testing::TestWithParam<Scenario>
 {
 };
 
-TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
+TEST_P(ColliderGoldenTest, CollisionAnimation)
 {
 	const auto &scenario = GetParam();
 	spk::Engine engine;
@@ -326,7 +292,6 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 	ColliderPreviewRenderer renderer(engine);
 	std::vector<sparkle_test::FramebufferImage> frames;
 	bool sawBlue = false;
-	bool sawOverlap = false;
 	bool sawExact = false;
 	for (int frame = 0; frame < 2 * HalfCycle; ++frame)
 	{
@@ -342,15 +307,12 @@ TEST_P(ColliderGoldenTest, BroadPhaseAnimation)
 		}
 		for (const auto &color : colors)
 		{
-			sawBlue |= !color->overlapping();
-			sawOverlap |= color->overlapping();
+			sawBlue |= !color->colliding();
 			sawExact |= color->colliding();
-			EXPECT_TRUE(!color->colliding() || color->overlapping());
 		}
 		frames.push_back(renderer.capture());
 	}
 	EXPECT_TRUE(sawBlue);
-	EXPECT_EQ(sawOverlap, scenario.expectBroadPhase);
 	EXPECT_EQ(sawExact, scenario.expectExact);
 	ASSERT_EQ(frames.size(), static_cast<std::size_t>(2 * HalfCycle));
 	EXPECT_NE(frames.front().pixels, frames[HalfCycle].pixels);
@@ -509,11 +471,10 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 		const float angle = 90.0f * static_cast<float>((std::min)(frame, 16)) / 16.0f;
 		bodies[0].entity->transform().setEulerRotation({0, 0, angle});
 		SCOPED_TRACE(frame);
-		EXPECT_EQ(rotatingColor.overlapping(), stationaryColor.overlapping());
 		EXPECT_EQ(rotatingColor.colliding(), stationaryColor.colliding());
 		if (frame == 0 || frame == 16 || frame == 31)
 		{
-			EXPECT_EQ(rotatingColor.overlapping(), frame == 0);
+			EXPECT_EQ(rotatingColor.colliding(), frame == 0);
 		}
 		frames.push_back(renderer.capture());
 	}
@@ -550,15 +511,11 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 			animator.update(1.0f / 16.0f);
 		}
 		SCOPED_TRACE(frame);
-		EXPECT_FALSE(colors[0]->overlapping());
-		EXPECT_FALSE(colors[1]->overlapping());
 		EXPECT_FALSE(colors[0]->colliding());
 		EXPECT_FALSE(colors[1]->colliding());
-		EXPECT_EQ(colors[2]->overlapping(), wallColor.overlapping());
 		EXPECT_EQ(colors[2]->colliding(), wallColor.colliding());
 		if (frame == 0 || frame == 16 || frame == 32)
 		{
-			EXPECT_EQ(colors[2]->overlapping(), frame == 16);
 			EXPECT_EQ(colors[2]->colliding(), frame == 16);
 		}
 		frames.push_back(renderer.capture());
@@ -615,15 +572,13 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		SCOPED_TRACE(frame);
 		for (std::size_t i = 0; i < PartNames.size(); ++i)
 		{
-			EXPECT_EQ(firstColors[i]->overlapping(), secondColors[i]->overlapping());
 			EXPECT_EQ(firstColors[i]->colliding(), secondColors[i]->colliding());
 			if (i != 2)
 			{
-				EXPECT_FALSE(firstColors[i]->overlapping());
 				EXPECT_FALSE(firstColors[i]->colliding());
 			}
 		}
-		const bool handContact = firstColors[2]->overlapping();
+		const bool handContact = firstColors[2]->colliding();
 		sawPartContact |= handContact;
 		if (frame == 0 || frame == 16 || frame == 36 || frame == 52)
 		{
@@ -669,10 +624,9 @@ TEST(ColliderMeshGoldenTest, ConcaveOpeningAndTriangleSeam)
 		const float height = -2.5f + 0.3125f * step;
 		probe.entity->transform().place({0, height, 0});
 		const bool exact = std::abs(height) >= 0.7f;
-		EXPECT_TRUE(probeColor.overlapping());
 		EXPECT_EQ(probeColor.colliding(), exact);
 		EXPECT_EQ(wallColor.colliding(), exact);
-		EXPECT_EQ(mesh.collisionContactCount(), exact ? 1u : 0u);
+		EXPECT_EQ(mesh.contactCount(), exact ? 1u : 0u);
 		frames.push_back(preview.capture());
 	}
 	saveColliderGolden("ConcaveMeshOpeningAndSeam", frames);

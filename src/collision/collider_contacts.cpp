@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "engine/engine_headless.hpp"
+#include "engine/physics_system3d.hpp"
 #include "exception.hpp"
 #include "mesh_contact.hpp"
 
@@ -101,14 +102,9 @@ namespace spk
 		// If there is no earlier event to dispatch, nobody can subscribe in
 		// response to an earlier callback before this event would be delivered.
 		// Preserve the full queue during reentrancy or when an event is pending.
-		if (!state.running && state.pending.empty() && event != ContactEvent::Entry && event != ContactEvent::Exit)
+		if (!state.running && state.pending.empty() && (event == ContactEvent::Entry ? _entry : _exit).empty())
 		{
-			const auto *channel = event == ContactEvent::AABBEnter || event == ContactEvent::AABBExit ? &_aabbChannel : (event == ContactEvent::ContactEnter || event == ContactEvent::ContactExit ? &_contactChannel : &_penetrationChannel);
-			const bool entering = event == ContactEvent::AABBEnter || event == ContactEvent::ContactEnter || event == ContactEvent::PenetrationEnter;
-			if ((entering ? channel->_entry : channel->_exit).empty())
-			{
-				return;
-			}
+			return;
 		}
 		state.pending.push_back({this, _contactLifetime, event, contact});
 	}
@@ -148,33 +144,7 @@ namespace spk
 			auto &recipient = *next.recipient;
 			try
 			{
-				switch (next.event)
-				{
-				case ContactEvent::Entry:
-					recipient._entry.triggerAll(next.contact.hit);
-					break;
-				case ContactEvent::Exit:
-					recipient._exit.triggerAll(next.contact.hit);
-					break;
-				case ContactEvent::AABBEnter:
-					recipient._aabbChannel.publish(Collision::Status::Entry, {next.contact.hit.self, next.contact.hit.other});
-					break;
-				case ContactEvent::AABBExit:
-					recipient._aabbChannel.publish(Collision::Status::Exit, {next.contact.hit.self, next.contact.hit.other});
-					break;
-				case ContactEvent::ContactEnter:
-					recipient._contactChannel.publish(Collision::Status::Entry, next.contact.hit);
-					break;
-				case ContactEvent::ContactExit:
-					recipient._contactChannel.publish(Collision::Status::Exit, next.contact.hit);
-					break;
-				case ContactEvent::PenetrationEnter:
-					recipient._penetrationChannel.publish(Collision::Status::Entry, next.contact.hit);
-					break;
-				case ContactEvent::PenetrationExit:
-					recipient._penetrationChannel.publish(Collision::Status::Exit, next.contact.hit);
-					break;
-				}
+				(next.event == ContactEvent::Entry ? recipient._entry : recipient._exit).triggerAll(next.contact.hit);
 			} catch (...)
 			{
 				if (!failure)
@@ -190,7 +160,7 @@ namespace spk
 		}
 	}
 
-	Collider::ContactKey Collider::_contactKey(const AABBHit &hit)
+	Collider::ContactKey Collider::_contactKey(const CollisionHit &hit)
 	{
 		return {hit.other.colliderId, hit.self.elementId, hit.self.geometryIndex, hit.other.elementId, hit.other.geometryIndex};
 	}
@@ -209,7 +179,7 @@ namespace spk
 			{
 				std::swap(hint->first, hint->second);
 			}
-			return Contact{std::move(hit), _contactLifetime, contact.classification, hint, contact.surfaceSeparationChecked};
+			return Contact{std::move(hit), _contactLifetime, hint, contact.surfaceSeparationChecked};
 		};
 		const auto transition = [&](ContactEvent event, const Contact &contact) {
 			auto *other = const_cast<Collider *>(contact.hit.other.collider);
@@ -233,6 +203,25 @@ namespace spk
 			return a.first == b.first;
 		};
 		next.erase(std::unique(next.begin(), next.end(), equal), next.end());
+		// Public presence is per collider pair; physical constraints remain per mesh pair.
+		std::vector<std::uint64_t> previous;
+		previous.reserve(_contacts.size());
+		for (const auto &[key, contact] : _contacts)
+		{
+			const auto id = std::get<0>(key);
+			if (previous.empty() || previous.back() != id)
+			{
+				previous.push_back(id);
+			}
+		}
+		const auto hasNext = [&](std::uint64_t id) {
+			const auto match = std::lower_bound(next.begin(), next.end(), id, [](const auto &entry, std::uint64_t value) {
+				return std::get<0>(entry.first) < value;
+			});
+			return match != next.end() && std::get<0>(match->first) == id;
+		};
+		auto *physics = context() == nullptr ? nullptr : context()->getSystem<PhysicsSystem3D>();
+		std::optional<std::uint64_t> lastExit, lastEntry;
 		auto found = next.begin();
 		for (auto it = _contacts.begin(); it != _contacts.end();)
 		{
@@ -241,37 +230,27 @@ namespace spk
 			{
 				++found;
 			}
-			const bool retained = found != next.end() && found->first == key;
-			const auto classification = retained ? found->second.classification : Classification::None;
-			if (old.classification != Classification::None && classification == Classification::None)
-			{
-				transition(ContactEvent::Exit, old);
-			}
-			if (old.classification != classification)
-			{
-				if (old.classification == Classification::Contact)
-				{
-					transition(ContactEvent::ContactExit, old);
-				}
-				else if (old.classification == Classification::Penetration)
-				{
-					transition(ContactEvent::PenetrationExit, old);
-				}
-			}
-			if (!retained)
-			{
-				transition(ContactEvent::AABBExit, old);
-				if (!old.otherLifetime.expired())
-				{
-					auto &other = *const_cast<Collider *>(old.hit.other.collider);
-					other._contacts.erase(_contactKey({old.hit.other, old.hit.self}));
-				}
-				it = _contacts.erase(it);
-			}
-			else
+			if (found != next.end() && found->first == key)
 			{
 				++it;
+				continue;
 			}
+			if (physics != nullptr)
+			{
+				physics->_track(old.hit, false);
+			}
+			const auto id = std::get<0>(key);
+			if (lastExit != id && !hasNext(id))
+			{
+				transition(ContactEvent::Exit, old);
+				lastExit = id;
+			}
+			if (!old.otherLifetime.expired())
+			{
+				auto &other = *const_cast<Collider *>(old.hit.other.collider);
+				other._contacts.erase(_contactKey({old.hit.other, old.hit.self}));
+			}
+			it = _contacts.erase(it);
 		}
 		for (auto &[key, contact] : next)
 		{
@@ -281,21 +260,15 @@ namespace spk
 			other._contacts.insert_or_assign(_contactKey(reverse.hit), std::move(reverse));
 			if (old == _contacts.end())
 			{
-				transition(ContactEvent::AABBEnter, contact);
-			}
-			if (contact.classification != Classification::None && (old == _contacts.end() || old->second.classification == Classification::None))
-			{
-				transition(ContactEvent::Entry, contact);
-			}
-			if (old == _contacts.end() || old->second.classification != contact.classification)
-			{
-				if (contact.classification == Classification::Contact)
+				if (physics != nullptr)
 				{
-					transition(ContactEvent::ContactEnter, contact);
+					physics->_track(contact.hit, true);
 				}
-				else if (contact.classification == Classification::Penetration)
+				const auto id = std::get<0>(key);
+				if (lastEntry != id && !std::binary_search(previous.begin(), previous.end(), id))
 				{
-					transition(ContactEvent::PenetrationEnter, contact);
+					transition(ContactEvent::Entry, contact);
+					lastEntry = id;
 				}
 			}
 			_contacts.insert_or_assign(key, std::move(contact));
@@ -363,7 +336,8 @@ namespace spk
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
 			engine->_colliderQueryService.query(boundingBox(), _contactFilter, [&](const Collider &other) {
-				if (&other == this || !other._acceptsContact(*this))
+				if (&other == this || !other._acceptsContact(*this) ||
+					((_isTrigger || other._isTrigger) && owner() == other.owner()))
 				{
 					return true;
 				}
@@ -384,30 +358,27 @@ namespace spk
 						}
 						Contact contact{{a.participant, b.participant}, other._contactLifetime};
 						const auto key = _contactKey(contact.hit);
-						const bool meshPair = a.shape && b.shape;
-						if (meshPair)
+						if (!a.shape || !b.shape || a.shape->empty() || b.shape->empty())
 						{
-							const auto old = _contacts.find(key);
-							if (old != _contacts.end())
-							{
-								contact.meshHint = old->second.meshHint;
-							}
+							continue;
 						}
-						if (meshPair && MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
+						const auto old = _contacts.find(key);
+						if (old != _contacts.end())
 						{
-							// Surface intersection has no general volumetric penetration depth.
-							contact.classification = Classification::Contact;
+							contact.meshHint = old->second.meshHint;
+						}
+						if (MeshContact::intersects(*a.shape, a.transform, a.bounds, *b.shape, b.transform, b.bounds, &contact.meshHint))
+						{
 							contact.hit.surfaceOnly = true;
-							// A contact with no possible axis-aligned escape depth
-							// cannot need a penetration correction. Re-evaluate on
-							// every contact refresh, even without an Entry event.
 							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
 						}
-						if (meshPair && contact.classification == Classification::None &&
-							((_isTrigger && volumeOverlaps(a, b)) || (other._isTrigger && volumeOverlaps(b, a))))
+						else if ((_isTrigger && volumeOverlaps(a, b)) || (other._isTrigger && volumeOverlaps(b, a)))
 						{
-							contact.classification = Classification::Contact;
 							contact.surfaceSeparationChecked = true;
+						}
+						else
+						{
+							continue;
 						}
 						next.emplace_back(key, std::move(contact));
 					}
@@ -448,36 +419,8 @@ namespace spk
 		_refreshContacts();
 	}
 
-	std::size_t Collider::aabbContactCount() const noexcept
-	{
-		return _contacts.size();
-	}
-
-	std::size_t Collider::collisionContactCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification != Classification::None;
-		}));
-	}
-
 	std::size_t Collider::contactCount() const noexcept
 	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Contact;
-		}));
-	}
-
-	std::size_t Collider::penetrationCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Penetration;
-		}));
-	}
-
-	std::size_t Collider::unclassifiedCollisionCount() const noexcept
-	{
-		return static_cast<std::size_t>(std::ranges::count_if(_contacts, [](const auto &entry) {
-			return entry.second.classification == Classification::Unclassified;
-		}));
+		return _contacts.size();
 	}
 }

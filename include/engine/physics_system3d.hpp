@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "collision/channel.hpp"
+#include "collision/hit.hpp"
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
@@ -48,6 +48,7 @@ namespace spk
 		};
 
 	private:
+		friend class Collider;
 		using ColliderRegistry = Registry<Component3D, EngineHeadless *>;
 		using PenetrationKey = std::tuple<std::uint64_t, std::uint64_t, std::size_t, std::uint64_t, std::uint64_t, std::size_t>;
 
@@ -55,8 +56,6 @@ namespace spk
 		{
 			Collider *collider;
 			std::weak_ptr<int> lifetime;
-			ContractProvider<const CollisionHit &>::Contract entry;
-			ContractProvider<const CollisionHit &>::Contract exit;
 		};
 
 		Statistics _statistics;
@@ -73,7 +72,7 @@ namespace spk
 		void _unwatch(const Component3D *component);
 		void _syncWatch(Collider &collider);
 		void _unwatchContacts(const Component3D *component);
-		void _track(const CollisionHit &hit, Collision::Status status);
+		void _track(const CollisionHit &hit, bool entering);
 		void _advanceMotion(double dt);
 		void _advanceWithTriggerEvents(double dt);
 		void _solvePenetrations();

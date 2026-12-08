@@ -235,20 +235,14 @@ namespace spk
 			return;
 		}
 		const auto id = collider->_contactId;
-		auto entry = collider->OnEntry().subscribe([this](const CollisionHit &hit) {
-			_track(hit, Collision::Status::Entry);
-		});
-		auto exit = collider->OnExit().subscribe([this](const CollisionHit &hit) {
-			_track(hit, Collision::Status::Exit);
-		});
-		_watches.emplace(id, Watch{collider, collider->_contactLifetime, std::move(entry), std::move(exit)});
+		_watches.emplace(id, Watch{collider, collider->_contactLifetime});
 		_watchIds.emplace(collider, id);
 		// Contacts may predate the system or the addition subscription.
 		for (const auto &[key, contact] : collider->_contacts)
 		{
-			if (contact.classification == Collider::Classification::Contact && !contact.otherLifetime.expired())
+			if (!contact.otherLifetime.expired())
 			{
-				_track(contact.hit, Collision::Status::Entry);
+				_track(contact.hit, true);
 			}
 		}
 	}
@@ -277,12 +271,12 @@ namespace spk
 		});
 	}
 
-	void PhysicsSystem3D::_track(const CollisionHit &hit, Collision::Status status)
+	void PhysicsSystem3D::_track(const CollisionHit &hit, bool entering)
 	{
 		const auto &first = hit.self.colliderId < hit.other.colliderId ? hit.self : hit.other;
 		const auto &second = hit.self.colliderId < hit.other.colliderId ? hit.other : hit.self;
 		const PenetrationKey key{first.colliderId, first.elementId, first.geometryIndex, second.colliderId, second.elementId, second.geometryIndex};
-		if (status == Collision::Status::Exit)
+		if (!entering)
 		{
 			_surfaceContacts.erase(key);
 		}
@@ -433,7 +427,7 @@ namespace spk
 				auto &a = *first->second.collider;
 				auto &b = *second->second.collider;
 				const auto current = a._contacts.find({secondId, firstElement, firstGeometry, secondElement, secondGeometry});
-				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.classification != Collider::Classification::Contact || current->second.otherLifetime.expired())
+				if (a.context() != engine() || b.context() != engine() || !a.isEffectivelyActive() || !b.isEffectivelyActive() || current == a._contacts.end() || current->second.otherLifetime.expired())
 				{
 					cycleEligible = false;
 					_surfaceContacts.erase(key);
@@ -590,7 +584,7 @@ namespace spk
 			CategoryMask layers, tags, groups;
 			Geometry::AxisAlignedBox bounds;
 			std::vector<Collider::ContactShape> shapes;
-			std::set<Collider::ContactKey> contacts;
+			std::set<std::uint64_t> contacts;
 		};
 		using Frame = std::map<std::uint64_t, Snapshot>;
 		const auto capture = [&] {
@@ -607,10 +601,7 @@ namespace spk
 				collider->_collectContactShapes(snapshot.shapes);
 				for (const auto &[key, contact] : collider->_contacts)
 				{
-					if (contact.classification != Collider::Classification::None)
-					{
-						snapshot.contacts.insert(key);
-					}
+					snapshot.contacts.insert(std::get<0>(key));
 				}
 				frame.emplace(collider->_contactId, std::move(snapshot));
 			}
@@ -622,14 +613,14 @@ namespace spk
 				   (!source.filter.groups || (*source.filter.groups & target.groups).any());
 		};
 		const auto before = capture();
-		std::set<std::pair<std::uint64_t, Collider::ContactKey>> observed;
+		std::set<std::pair<std::uint64_t, std::uint64_t>> observed;
 		std::vector<Collider::ContactContract> contracts;
 		for (const auto &[id, snapshot] : before)
 		{
 			if (snapshot.trigger)
 			{
 				contracts.push_back(snapshot.collider->OnEntry().subscribe([&, id](const CollisionHit &hit) {
-					observed.emplace(id, Collider::_contactKey(hit));
+					observed.emplace(id, hit.other.colliderId);
 				}));
 			}
 		}
@@ -664,10 +655,12 @@ namespace spk
 				if (final.collider->owner() == otherFinal.collider->owner() ||
 					!matches(initial, otherInitial) || !matches(otherInitial, initial) ||
 					!matches(final, otherFinal) || !matches(otherFinal, final) ||
+					initial.contacts.contains(otherId) || final.contacts.contains(otherId) || observed.contains({id, otherId}) ||
 					!initial.bounds.merged(final.bounds).overlaps(otherInitial.bounds.merged(otherFinal.bounds)))
 				{
 					continue;
 				}
+				bool crossed = false;
 				for (const auto &part : initial.shapes)
 				{
 					const auto nextPart = matchingPart(final.shapes, part);
@@ -688,30 +681,31 @@ namespace spk
 							continue;
 						}
 						CollisionHit hit{nextPart->participant, nextOther->participant};
-						const auto key = Collider::_contactKey(hit);
-						if (initial.contacts.contains(key) || final.contacts.contains(key) || observed.contains({id, key}))
-						{
-							continue;
-						}
 						const auto otherMovement = translation(otherPart, *nextOther);
 						if (!otherMovement)
 						{
 							continue;
 						}
-						const auto relative = *movement - *otherMovement;
-						if (relative == Point{} || !ShapeCasting::sweptBounds(part.bounds, relative).overlaps(otherPart.bounds) ||
-							!ShapeCasting::cast(*part.shape, part.transform, *otherPart.shape, otherPart.transform, relative).hit())
+						const auto relative = *otherMovement - *movement;
+						if (relative == Point{} || !ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) ||
+							!ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit())
 						{
 							continue;
 						}
 						hit.surfaceOnly = true;
-						const Collider::Contact contact{hit, otherFinal.lifetime, Collider::Classification::Contact};
+						const Collider::Contact contact{hit, otherFinal.lifetime};
 						std::swap(hit.self, hit.other);
-						const Collider::Contact reciprocal{hit, final.lifetime, Collider::Classification::Contact};
+						const Collider::Contact reciprocal{hit, final.lifetime};
 						final.collider->_queueContactEvent(Collider::ContactEvent::Entry, contact);
 						otherFinal.collider->_queueContactEvent(Collider::ContactEvent::Entry, reciprocal);
 						final.collider->_queueContactEvent(Collider::ContactEvent::Exit, contact);
 						otherFinal.collider->_queueContactEvent(Collider::ContactEvent::Exit, reciprocal);
+						crossed = true;
+						break;
+					}
+					if (crossed)
+					{
+						break;
 					}
 				}
 			}

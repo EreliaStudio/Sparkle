@@ -53,7 +53,7 @@ string(JOIN ":" lifecycleCases
     "ColliderTest.EngineDestroyedBeforeEntityAndOwnedCollider"
     "ColliderTest.DestroyingParentDetachesSurvivingChildHierarchy"
     "ColliderTest.ReciprocalContactsFollowLifecycleAndFilters"
-    "ColliderTest.CollisionTransitionsAreDistinctFromAABBTransitions"
+    "ColliderTest.BoundsOverlapAloneDoesNotEmitCollisionEvents"
     "ColliderTest.CallbackMovementQueuesReciprocalExitWithoutRecursion"
     "ColliderTest.AncestorDeactivationAndDestructionRemoveContacts"
     "Model3DColliderTest.*"

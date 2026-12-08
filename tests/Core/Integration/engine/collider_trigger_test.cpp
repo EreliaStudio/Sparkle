@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "collision/composite_collider.hpp"
 #include "collision/mesh_collider.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
@@ -265,4 +266,34 @@ TEST(ColliderTriggerTest, ToggleBlockingWithoutChangingContactAPI)
 		EXPECT_EQ(entries, 1);
 		EXPECT_EQ(exits, traversable ? 1 : 0);
 	}
+}
+
+TEST(ColliderTriggerTest, CompositeRemainsPresentUntilItsLastPartLeaves)
+{
+	EngineHeadless engine;
+	engine.addSystem<PhysicsSystem3D>();
+	Entity3D sensor("zone"), player("player");
+	auto &trigger = zone(sensor);
+	auto &target = player.addComponent<CompositeCollider>();
+	const auto cube = Geometry::Primitives::cube({}, 1);
+	const auto first = target.addMesh(cube, Matrix4x4::translation(-1, 0, 0));
+	const auto second = target.addMesh(cube, Matrix4x4::translation(1, 0, 0));
+	int entries = 0, exits = 0;
+	auto entry = trigger.OnEntry().subscribe([&](const CollisionHit &hit) {
+		EXPECT_EQ(hit.other.collider, &target);
+		++entries;
+	});
+	auto exit = trigger.OnExit().subscribe([&](const CollisionHit &) {
+		++exits;
+	});
+	engine.addEntity(&sensor);
+	engine.addEntity(&player);
+	EXPECT_EQ(entries, 1);
+	EXPECT_EQ(trigger.contactCount(), 2u);
+	target.removeMesh(first);
+	EXPECT_EQ(exits, 0);
+	EXPECT_EQ(trigger.contactCount(), 1u);
+	target.removeMesh(second);
+	EXPECT_EQ(exits, 1);
+	EXPECT_EQ(trigger.contactCount(), 0u);
 }

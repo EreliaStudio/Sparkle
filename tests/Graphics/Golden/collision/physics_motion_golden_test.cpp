@@ -41,8 +41,6 @@ namespace
 	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
 	constexpr RGB Blue{0.05f, 0.4f, 1};
 	constexpr RGB Green{0.12f, 0.84f, 0.24f};
-	constexpr RGB Orange{1, 0.5f, 0.05f};
-	constexpr RGB Red{1, 0.06f, 0.08f};
 
 	class Scene
 	{
@@ -67,7 +65,7 @@ namespace
 
 		sparkle_test::FramebufferImage capture(bool maskDemo = false)
 		{
-			// Use committed collision channel state, never a visual-only oracle.
+			// Use committed collision state, never a visual-only oracle.
 			for (const auto &body : _bodies)
 			{
 				auto *renderer = body->getComponent<ColorMesh3DRenderer>();
@@ -81,12 +79,10 @@ namespace
 					const auto *component = entity->getComponent<PhysicsComponent3D>();
 					physical = physical || (component != nullptr && component->isEffectivelyActive());
 				}
-				bool bounds = false, contact = false, penetration = false;
+				bool contact = false;
 				for (const auto *collider : body->getComponents<Collider>())
 				{
-					bounds = bounds || collider->aabbContactCount() != 0;
 					contact = contact || collider->contactCount() != 0;
-					penetration = penetration || collider->penetrationCount() != 0;
 				}
 				if (maskDemo)
 				{
@@ -97,7 +93,7 @@ namespace
 				}
 				else
 				{
-					renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : (bounds ? Orange : Blue))));
+					renderer->setColor(!physical ? Gray : (contact ? Green : Blue));
 				}
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
@@ -271,7 +267,6 @@ namespace
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({4, 0, 0});
 		scene.record(name);
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -285,7 +280,6 @@ namespace
 		EXPECT_NEAR(capsule.transform().position().x, 1.65f, 1e-3f);
 		EXPECT_NEAR(capsule.transform().position().z, 0.55f, 1e-3f);
 		EXPECT_NEAR(capsule.getComponent<PhysicsComponent3D>()->velocity().z, 1, 1e-4f);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -296,7 +290,6 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	template <typename TCollider>
@@ -307,7 +300,6 @@ namespace
 		auto &capsule = scene.capsule({0.5f, 2.5f, -0.5f}, 0.35f, 0.6f);
 		capsule.addComponent<PhysicsComponent3D>().setVelocity({0, -1, 0});
 		scene.record(name);
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWall)
@@ -376,7 +368,6 @@ namespace
 			EXPECT_NEAR(capsule.transform().position().data[axis], expected.data[axis], 1e-3f);
 			EXPECT_NEAR(physics.velocity().data[axis], test.expectedVelocity.data[axis], 1e-4f);
 		}
-		EXPECT_EQ(capsule.getComponent<MeshCollider>()->penetrationCount(), 0u);
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelReverseWall)

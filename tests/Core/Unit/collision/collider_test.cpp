@@ -949,28 +949,25 @@ TEST(ColliderTest, InvalidBoundsLeaveIndexAndValidEditionRestoresMembership)
 TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)
 {
 	spk::EngineHeadless engine;
-	spk::Entity3D left("left");
-	spk::Entity3D right("right");
+	spk::Entity3D left("left"), right("right");
 	right.addLayer("contact-target");
 	right.transform().place({5, 0, 0});
-	auto &a = left.addComponent<WorldCollider>();
-	auto &b = right.addComponent<WorldCollider>();
-	int enters = 0;
-	int exits = 0;
-	auto enter = a.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &hit) {
+	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Box{});
+	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Box{});
+	int enters = 0, exits = 0;
+	auto enter = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 		EXPECT_EQ(hit.other.collider, &b);
 		++enters;
 	});
-	auto exit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
+	auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 		++exits;
 	});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	right.transform().place({0.5f, 0, 0});
 	EXPECT_EQ(enters, 1);
-	EXPECT_EQ(a.aabbContactCount(), 1u);
-	EXPECT_EQ(b.aabbContactCount(), 1u);
-	EXPECT_EQ(a.collisionContactCount(), 0u);
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
 	right.transform().place({0.6f, 0, 0});
 	EXPECT_EQ(enters, 1);
 	right.deactivate();
@@ -984,103 +981,83 @@ TEST(ColliderTest, ReciprocalContactsFollowLifecycleAndFilters)
 	EXPECT_EQ(enters, 3);
 	engine.removeEntity(&right);
 	EXPECT_EQ(exits, 3);
-	EXPECT_EQ(a.aabbContactCount(), 0u);
+	EXPECT_EQ(a.contactCount(), 0u);
 }
 
-TEST(ColliderTest, CollisionTransitionsAreDistinctFromAABBTransitions)
+TEST(ColliderTest, BoundsOverlapAloneDoesNotEmitCollisionEvents)
 {
 	spk::EngineHeadless engine;
-	spk::Entity3D left("left");
-	spk::Entity3D right("right");
+	spk::Entity3D left("left"), right("right");
 	right.transform().place({3, 0, 0});
 	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Sphere{});
 	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Sphere{});
-
-	struct Events
-	{
-		int broadEnter = 0;
-		int broadExit = 0;
-		int exactEnter = 0;
-		int exactExit = 0;
-	};
-	Events leftEvents;
-	Events rightEvents;
-	std::vector<spk::Collider::ContactContract> contracts;
-	const auto subscribe = [&](spk::Collider &self, spk::Collider &other, Events &events) {
-		const auto callback = [self = &self, other = &other](int &counter) {
-			return [self, other, &counter](const spk::AABBHit &hit) {
-				EXPECT_EQ(hit.self.collider, self);
-				EXPECT_EQ(hit.other.collider, other);
-				++counter;
-			};
-		};
-		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, callback(events.broadEnter)));
-		contracts.push_back(self.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, callback(events.broadExit)));
-		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Entry, callback(events.exactEnter)));
-		contracts.push_back(self.OnContact().subscribe(spk::Collision::Status::Exit, callback(events.exactExit)));
-	};
-	subscribe(a, b, leftEvents);
-	subscribe(b, a, rightEvents);
-
-	const auto expectEvents = [&](int broadEnter, int broadExit, int exactEnter, int exactExit) {
-		for (const auto *events : {&leftEvents, &rightEvents})
-		{
-			EXPECT_EQ(events->broadEnter, broadEnter);
-			EXPECT_EQ(events->broadExit, broadExit);
-			EXPECT_EQ(events->exactEnter, exactEnter);
-			EXPECT_EQ(events->exactExit, exactExit);
-		}
-	};
-
+	int entries = 0, exits = 0, reciprocalEntries = 0, reciprocalExits = 0;
+	auto entry = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
+		EXPECT_EQ(hit.other.collider, &b);
+		++entries;
+	});
+	auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
+		++exits;
+	});
+	auto reciprocalEntry = b.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
+		EXPECT_EQ(hit.other.collider, &a);
+		++reciprocalEntries;
+	});
+	auto reciprocalExit = b.OnExit().subscribe([&](const spk::CollisionHit &) {
+		++reciprocalExits;
+	});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
-	expectEvents(0, 0, 0, 0);
-
 	right.transform().place({0.9f, 0.9f, 0});
-	expectEvents(1, 0, 0, 0);
+	EXPECT_EQ(entries, 0);
+	EXPECT_EQ(reciprocalEntries, 0);
+	EXPECT_EQ(a.contactCount(), 0u);
 	right.transform().place({0.5f, 0.5f, 0});
-	expectEvents(1, 0, 1, 0);
-	EXPECT_EQ(a.collisionContactCount(), 1u);
-	EXPECT_EQ(b.collisionContactCount(), 1u);
+	EXPECT_EQ(entries, 1);
+	EXPECT_EQ(reciprocalEntries, 1);
+	EXPECT_EQ(a.contactCount(), 1u);
+	EXPECT_EQ(b.contactCount(), 1u);
 	right.transform().place({0.4f, 0.4f, 0});
-	expectEvents(1, 0, 1, 0);
+	EXPECT_EQ(entries, 1);
+	EXPECT_EQ(reciprocalEntries, 1);
 	right.transform().place({0.9f, 0.9f, 0});
-	expectEvents(1, 0, 1, 1);
+	EXPECT_EQ(exits, 1);
+	EXPECT_EQ(reciprocalExits, 1);
 	right.transform().place({3, 0, 0});
-	expectEvents(1, 1, 1, 1);
-	EXPECT_EQ(a.aabbContactCount(), 0u);
-	EXPECT_EQ(b.aabbContactCount(), 0u);
+	EXPECT_EQ(exits, 1);
+	EXPECT_EQ(reciprocalExits, 1);
+	EXPECT_EQ(a.contactCount(), 0u);
+	EXPECT_EQ(b.contactCount(), 0u);
 }
 
 TEST(ColliderTest, CallbackMovementQueuesReciprocalExitWithoutRecursion)
 {
 	spk::EngineHeadless engine;
-	spk::Entity3D left("left");
-	spk::Entity3D right("right");
+	spk::Entity3D left("left"), right("right");
 	right.transform().place({3, 0, 0});
-	auto &a = left.addComponent<WorldCollider>();
-	auto &b = right.addComponent<WorldCollider>();
+	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Box{});
+	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Box{});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
 	std::vector<int> events;
-	auto moving = b.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &) {
-		EXPECT_EQ(a.aabbContactCount(), 1u);
+	auto moving = b.OnEntry().subscribe([&](const spk::CollisionHit &) {
+		EXPECT_EQ(a.contactCount(), 1u);
 		events.push_back(1);
 		right.transform().place({3, 0, 0});
 	});
-	auto stationary = a.OnAABBIntersect().subscribe(spk::Collision::Status::Entry, [&](const spk::AABBHit &) {
+	auto stationary = a.OnEntry().subscribe([&](const spk::CollisionHit &) {
 		events.push_back(2);
 	});
-	auto movingExit = b.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
+	auto movingExit = b.OnExit().subscribe([&](const spk::CollisionHit &) {
 		events.push_back(3);
 	});
-	auto stationaryExit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
+	auto stationaryExit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 		events.push_back(4);
 	});
 	right.transform().place({0.5f, 0, 0});
 	EXPECT_EQ(events, (std::vector<int>{1, 2, 3, 4}));
-	EXPECT_EQ(a.aabbContactCount(), 0u);
-	EXPECT_EQ(b.aabbContactCount(), 0u);
+	EXPECT_EQ(a.contactCount(), 0u);
+	EXPECT_EQ(b.contactCount(), 0u);
 }
 
 TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
@@ -1090,23 +1067,23 @@ TEST(ColliderTest, AncestorDeactivationAndDestructionRemoveContacts)
 	spk::Entity3D left("left");
 	auto right = std::make_unique<spk::Entity3D>("right");
 	right->setParent(parent);
-	auto &a = left.addComponent<WorldCollider>();
-	right->addComponent<WorldCollider>();
+	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Box{});
+	sparkle_test::collision::addMesh(*right, sparkle_test::collision::Box{});
 	engine.addEntity(&left);
 	engine.addEntity(&parent);
-	EXPECT_EQ(a.aabbContactCount(), 1u);
+	EXPECT_EQ(a.contactCount(), 1u);
 	int exits = 0;
-	auto exit = a.OnAABBIntersect().subscribe(spk::Collision::Status::Exit, [&](const spk::AABBHit &) {
+	auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 		++exits;
 	});
 	parent.deactivate();
 	EXPECT_EQ(exits, 1);
-	EXPECT_EQ(a.aabbContactCount(), 0u);
+	EXPECT_EQ(a.contactCount(), 0u);
 	parent.activate();
-	EXPECT_EQ(a.aabbContactCount(), 1u);
+	EXPECT_EQ(a.contactCount(), 1u);
 	right.reset();
 	EXPECT_EQ(exits, 2);
-	EXPECT_EQ(a.aabbContactCount(), 0u);
+	EXPECT_EQ(a.contactCount(), 0u);
 }
 
 TEST(ColliderTest, SurfaceIntersectionDoesNotInventPenetration)
@@ -1116,18 +1093,15 @@ TEST(ColliderTest, SurfaceIntersectionDoesNotInventPenetration)
 	auto &a = sparkle_test::collision::addMesh(left, sparkle_test::collision::Box{});
 	auto &b = sparkle_test::collision::addMesh(right, sparkle_test::collision::Box{});
 	right.transform().place({3, 0, 0});
-	int entries = 0, exits = 0, penetrations = 0;
-	auto enter = a.OnContact().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &hit) {
+	int entries = 0, exits = 0;
+	auto enter = a.OnEntry().subscribe([&](const spk::CollisionHit &hit) {
 		EXPECT_TRUE(hit.surfaceOnly);
 		EXPECT_FALSE(hit.penetrationDepth);
 		EXPECT_EQ(hit.other.collider, &b);
 		++entries;
 	});
-	auto exit = a.OnContact().subscribe(spk::Collision::Status::Exit, [&](const spk::CollisionHit &) {
+	auto exit = a.OnExit().subscribe([&](const spk::CollisionHit &) {
 		++exits;
-	});
-	auto penetration = a.OnPenetration().subscribe(spk::Collision::Status::Entry, [&](const spk::CollisionHit &) {
-		++penetrations;
 	});
 	engine.addEntity(&left);
 	engine.addEntity(&right);
@@ -1136,7 +1110,6 @@ TEST(ColliderTest, SurfaceIntersectionDoesNotInventPenetration)
 	EXPECT_EQ(entries, 1);
 	EXPECT_EQ(a.contactCount(), 1u);
 	EXPECT_EQ(b.contactCount(), 1u);
-	EXPECT_EQ(penetrations, 0);
 	right.transform().place({3, 0, 0});
 	EXPECT_EQ(exits, 1);
 }

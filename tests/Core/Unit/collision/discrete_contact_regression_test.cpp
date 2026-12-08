@@ -33,8 +33,8 @@ namespace
 			second.transform().setEulerRotation({0, 0, static_cast<float>(random() % 360)});
 			second.transform().place({x, y, 0});
 			const bool expected = planarBoxSweep(sa, first.transform().modelMatrix(), sb, second.transform().modelMatrix(), {}).has_value();
-			EXPECT_EQ(a.collisionContactCount(), static_cast<std::size_t>(expected));
-			EXPECT_EQ(b.collisionContactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(a.contactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(b.contactCount(), static_cast<std::size_t>(expected));
 		}
 	}
 
@@ -54,9 +54,8 @@ namespace
 			{
 				probe.transform().place({0, y, 0});
 				const bool expected = std::abs(y) >= 1;
-				EXPECT_EQ(mesh.aabbContactCount(), 1u);
-				EXPECT_EQ(mesh.collisionContactCount(), static_cast<std::size_t>(expected));
-				EXPECT_EQ(sphere.collisionContactCount(), static_cast<std::size_t>(expected));
+				EXPECT_EQ(mesh.contactCount(), static_cast<std::size_t>(expected));
+				EXPECT_EQ(sphere.contactCount(), static_cast<std::size_t>(expected));
 			}
 		}
 	}
@@ -72,23 +71,23 @@ namespace
 		engine.addEntity(&wall);
 		engine.addEntity(&probe);
 		int enters = 0, exits = 0;
-		auto enter = sphere.OnContact().subscribe(spk::Collision::Status::Entry, [&](const CollisionHit &) {
+		auto enter = sphere.OnEntry().subscribe([&](const CollisionHit &) {
 			++enters;
 		});
-		auto exit = sphere.OnContact().subscribe(spk::Collision::Status::Exit, [&](const CollisionHit &) {
+		auto exit = sphere.OnExit().subscribe([&](const CollisionHit &) {
 			++exits;
 		});
 		for (const float y : {-2.5f, -2.0f, -1.5f})
 		{
 			probe.transform().place({0, y, 0});
-			EXPECT_EQ(mesh.collisionContactCount(), 1u);
-			EXPECT_EQ(sphere.collisionContactCount(), 1u);
+			EXPECT_EQ(mesh.contactCount(), 1u);
+			EXPECT_EQ(sphere.contactCount(), 1u);
 			EXPECT_EQ(enters, 1);
 			EXPECT_EQ(exits, 0);
 		}
 		probe.transform().place({0, 0, 0});
 		EXPECT_EQ(exits, 1);
-		EXPECT_EQ(mesh.collisionContactCount(), 0u);
+		EXPECT_EQ(mesh.contactCount(), 0u);
 	}
 
 	TEST(DiscreteContactRegressionTest, SignedScaleMeshStillUsesSurfaceGeometry)
@@ -103,11 +102,10 @@ namespace
 		engine.addEntity(&wall);
 		engine.addEntity(&probe);
 		probe.transform().place({0, 1, 0});
-		EXPECT_EQ(mesh.aabbContactCount(), 1u);
-		EXPECT_EQ(sphere.collisionContactCount(), 0u);
+		EXPECT_EQ(sphere.contactCount(), 0u);
 		probe.transform().place({0, 4, 0});
-		EXPECT_EQ(mesh.collisionContactCount(), 1u);
-		EXPECT_EQ(sphere.collisionContactCount(), 1u);
+		EXPECT_EQ(mesh.contactCount(), 1u);
+		EXPECT_EQ(sphere.contactCount(), 1u);
 	}
 
 	TEST(DiscreteContactRegressionTest, GeneralThreeDimensionalBoxesMatchSAT)
@@ -137,8 +135,8 @@ namespace
 			second.transform().setEulerRotation({angle(), angle(), angle()});
 			second.transform().place({coordinate(), coordinate(), coordinate()});
 			const bool expected = affineBoxSweep(sa, first.transform().modelMatrix(), sb, second.transform().modelMatrix(), {}).has_value();
-			EXPECT_EQ(a.collisionContactCount(), static_cast<std::size_t>(expected));
-			EXPECT_EQ(b.collisionContactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(a.contactCount(), static_cast<std::size_t>(expected));
+			EXPECT_EQ(b.contactCount(), static_cast<std::size_t>(expected));
 		}
 	}
 }

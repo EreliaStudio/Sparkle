@@ -38,7 +38,6 @@ namespace spk
 
 	void Collider::_onContextEdition(EngineHeadless *oldContext, EngineHeadless *newContext)
 	{
-		++_shapeRevision;
 		// The context is committed. Never dereference the old engine:
 		// intrusive membership is the source of truth.
 		if (oldContext != nullptr || newContext != nullptr)
@@ -61,7 +60,6 @@ namespace spk
 		_transformEditionContract.resign();
 		_categoryEditionContract.resign();
 		_ownerDestructionContract.resign();
-		++_shapeRevision;
 		_boundingBox.reset();
 		_ancestorActivation.clear();
 		_ancestorDeactivation.clear();
@@ -207,7 +205,6 @@ namespace spk
 
 		EngineHeadless *previousContext = context();
 		const std::weak_ptr<int> lifetime = _contactLifetime;
-		++_shapeRevision;
 		_boundingBox.reset();
 		std::exception_ptr failure;
 		try
@@ -269,7 +266,6 @@ namespace spk
 
 	void Collider::_notifyEdition()
 	{
-		++_shapeRevision;
 		_boundingBox.reset();
 		try
 		{
