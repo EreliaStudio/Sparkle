@@ -22,7 +22,7 @@ namespace spk
 		// Collider membership is opt-in, including for static obstacles.
 		inline static const CategoryMask PhysicsMask = NamedMaskRegistry::groups().registerName("Physics");
 
-		private:
+	private:
 		using ActiveSet = std::unordered_set<PhysicsComponent3D *>;
 		static std::unordered_map<EngineHeadless *, ActiveSet> &_active();
 		Vector3 _velocity{};

@@ -129,13 +129,17 @@ TEST(MeshPairBenchmark, PhysicsUpdateWithIndependentMeshPairs)
 		{
 			const float z = 16.f * i;
 			auto source = std::make_unique<Entity3D>("moving mesh");
-			source->addComponent<MeshCollider>().bind(sourceMesh);
+			auto &moving = source->addComponent<MeshCollider>();
+			moving.bind(sourceMesh);
+			moving.setGroupMask(PhysicsComponent3D::PhysicsMask);
 			source->addComponent<PhysicsComponent3D>();
 			source->transform().place({0, 0, z});
 			engine.addEntity(source.get());
 			sources.push_back(std::move(source));
 			auto target = std::make_unique<Entity3D>("static mesh");
-			target->addComponent<MeshCollider>().bind(targetMesh);
+			auto &obstacle = target->addComponent<MeshCollider>();
+			obstacle.bind(targetMesh);
+			obstacle.setGroupMask(PhysicsComponent3D::PhysicsMask);
 			target->transform().place({4, 0, z});
 			engine.addEntity(target.get());
 			targets.push_back(std::move(target));

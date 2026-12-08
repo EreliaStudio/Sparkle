@@ -119,6 +119,36 @@ TEST(RaycastGeometryTest, SphereTangencyAndAffineNormal)
 	checkFacetedRay(sphere, body.transform().modelMatrix(), obliqueRay, oblique->distance, oblique->normal);
 }
 
+TEST(RaycastGeometryTest, AffineSharedEdgeDoesNotDisappear)
+{
+	spk::EngineHeadless engine;
+	spk::Entity3D body("shared edge");
+	auto &collider = body.addComponent<spk::MeshCollider>();
+	spk::Geometry::Mesh::Builder builder;
+	const auto a = builder.addVertex({0, -1, 0});
+	const auto b = builder.addVertex({0, 1, 0});
+	const auto c = builder.addVertex({0.7f, 0, 1});
+	const auto d = builder.addVertex({0.3f, 0, -1});
+	builder.addTriangle(a, c, b);
+	builder.addTriangle(a, b, d);
+	collider.bind(std::move(builder).build());
+	body.transform().rescale({2, 1, 0.5f});
+	engine.addEntity(&body);
+	const auto raycast = spk::services(&engine)->raycast;
+	for (const float y : {-0.9f, -0.3f, 0.0f, 0.6f, 0.9f})
+	{
+		SCOPED_TRACE(y);
+		const spk::Geometry::Ray ray({-5, y, 0}, {1, 0, 0}, 10);
+		const auto hit = raycast->cast(ray);
+		ASSERT_TRUE(hit);
+		EXPECT_NEAR(hit->distance, 5, 1e-9);
+		EXPECT_LT(hit->normal.x, 0);
+		EXPECT_TRUE(raycast->any(ray));
+		EXPECT_EQ(raycast->all(ray).size(), 1u);
+		EXPECT_FALSE(raycast->any(spk::Geometry::Ray({5, y, 0}, {-1, 0, 0}, 10)));
+	}
+}
+
 TEST(RaycastGeometryTest, CapsuleSideCapAndInterior)
 {
 	spk::EngineHeadless engine;

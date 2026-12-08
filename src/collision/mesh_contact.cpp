@@ -389,6 +389,31 @@ namespace spk::MeshContact
 			}
 			const D origin(ray.origin());
 			const D direction = ray.direction();
+			// Project onto the plane perpendicular to the ray, using its
+			// dominant coordinate to avoid division by a small component.
+			// Shared edges then use the same projected endpoints in reverse
+			// order, independent of each triangle's plane/normal.
+			std::size_t kz = 0;
+			for (std::size_t axis = 1; axis < 3; ++axis)
+			{
+				if (std::abs(direction.data[axis]) > std::abs(direction.data[kz]))
+				{
+					kz = axis;
+				}
+			}
+			const std::size_t kx = (kz + 1) % 3, ky = (kz + 2) % 3;
+			const double sx = direction.data[kx] / direction.data[kz];
+			const double sy = direction.data[ky] / direction.data[kz];
+			const auto project = [&](const D &point) {
+				const D p = point - origin;
+				return std::array<double, 2>{p.data[kx] - sx * p.data[kz], p.data[ky] - sy * p.data[kz]};
+			};
+			const auto edge = [](const std::array<double, 2> &a, const std::array<double, 2> &b) {
+				const double first = a[0] * b[1], second = a[1] * b[0];
+				const double value = first - second;
+				const double roundoff = std::numeric_limits<double>::epsilon() * (std::abs(first) + std::abs(second));
+				return std::abs(value) <= roundoff ? 0.0 : value;
+			};
 			visitLeaf(tree, node, matrix, [&](const Triangle &triangle) {
 				const D normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
 				const double denominator = normal.dot(direction);
@@ -403,7 +428,11 @@ namespace spk::MeshContact
 				{
 					return false;
 				}
-				if (inside(origin + times(direction, distance), triangle, normal))
+				const auto a = project(triangle[0]), b = project(triangle[1]), c = project(triangle[2]);
+				const double ab = edge(a, b), bc = edge(b, c), ca = edge(c, a);
+				const bool negative = ab < 0 || bc < 0 || ca < 0;
+				const bool positive = ab > 0 || bc > 0 || ca > 0;
+				if (!(negative && positive))
 				{
 					best = RayHit{distance, Vector3(times(normal, 1.0 / normal.length()))};
 				}
