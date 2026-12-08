@@ -41,6 +41,7 @@ namespace
 	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
 	constexpr RGB Blue{0.05f, 0.4f, 1};
 	constexpr RGB Green{0.12f, 0.84f, 0.24f};
+	constexpr RGB Red{0.95f, 0.15f, 0.12f};
 
 	class Scene
 	{
@@ -63,7 +64,7 @@ namespace
 			return *_bodies.back();
 		}
 
-		sparkle_test::FramebufferImage capture(bool maskDemo = false)
+		sparkle_test::FramebufferImage capture(bool maskDemo = false, bool traversal = false)
 		{
 			// Use committed collision state, never a visual-only oracle.
 			for (const auto &body : _bodies)
@@ -80,9 +81,11 @@ namespace
 					physical = physical || (component != nullptr && component->isEffectivelyActive());
 				}
 				bool contact = false;
+				bool penetration = false;
 				for (const auto *collider : body->getComponents<Collider>())
 				{
 					contact = contact || collider->contactCount() != 0;
+					penetration = penetration || (traversal && collider->penetrationCount() != 0);
 				}
 				if (maskDemo)
 				{
@@ -93,7 +96,7 @@ namespace
 				}
 				else
 				{
-					renderer->setColor(!physical ? Gray : (contact ? Green : Blue));
+					renderer->setColor(!physical ? Gray : (penetration ? Red : (contact ? Green : Blue)));
 				}
 			}
 			auto &gl = sparkle_test::OpenGLTestContext::instance();
@@ -215,7 +218,7 @@ namespace
 			return *_bodies.back();
 		}
 
-		void record(const std::string &name, bool expectChange = true, const std::function<void(int)> &checkFrame = {}, bool maskDemo = false)
+		void record(const std::string &name, bool expectChange = true, const std::function<void(int)> &checkFrame = {}, bool maskDemo = false, bool traversal = false)
 		{
 			std::vector<sparkle_test::FramebufferImage> frames;
 			const auto delta = std::chrono::milliseconds(50);
@@ -225,7 +228,7 @@ namespace
 				{
 					checkFrame(i);
 				}
-				frames.push_back(capture(maskDemo));
+				frames.push_back(capture(maskDemo, traversal));
 				UpdateContext context{delta * (i + 1), delta};
 				_engine.updateState(context);
 			}
@@ -713,6 +716,108 @@ namespace
 				}
 			}
 		});
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalFallAndLand)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {10, 0.5f, 3});
+		auto &body = scene.capsule({0, 2, 0}, 0.35f, 0.45f);
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		scene.record("TraversalFallAndLand", true, {}, false, true);
+		EXPECT_TRUE(physics.isGrounded());
+		EXPECT_NEAR(body.transform().position().y, -0.95f, 1e-3f);
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalJump)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {10, 0.5f, 3});
+		auto &body = scene.capsule({0, -0.95f, 0}, 0.35f, 0.45f);
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		scene.record("TraversalJump", true, [&](int frame) {
+			if (frame == 2)
+			{
+				EXPECT_TRUE(physics.isGrounded());
+				physics.addVelocity({0, 5, 0});
+			}
+		}, false, true);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalLedge)
+	{
+		Scene scene;
+		scene.box({-2.5f, -2, 0}, {5, 0.5f, 3});
+		scene.box({2.5f, -4, 0}, {5, 0.5f, 3});
+		auto &body = scene.capsule({-3, -0.95f, 0}, 0.35f, 0.45f);
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.35f);
+		physics.setVelocity({2.5f, 0, 0});
+		scene.record("TraversalLedge", true, {}, false, true);
+		EXPECT_LT(body.transform().position().y, -1.5f);
+	}
+
+	void traversalStairGolden(float height, bool ceiling, const char *name)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {12, 0.5f, 3});
+		scene.box({0, -1.75f + height / 2, 0}, {2, height, 2});
+		if (ceiling)
+		{
+			scene.box({0, 0.05f, 0}, {5, 0.15f, 2});
+		}
+		auto &body = scene.box({-3, -1.25f, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.4f);
+		physics.setVelocity({3, 0, 0});
+		scene.record(name, true, {}, false, true);
+		EXPECT_TRUE(physics.isGrounded());
+		if (height > physics.stepHeight() || ceiling)
+		{
+			EXPECT_LT(body.transform().position().x, -1);
+		}
+		else
+		{
+			EXPECT_GT(body.transform().position().x, 1);
+		}
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalStepUpDown)
+	{
+		traversalStairGolden(0.3f, false, "TraversalStepUpDown");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalHighStep)
+	{
+		traversalStairGolden(0.65f, false, "TraversalHighStep");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalLowCeiling)
+	{
+		traversalStairGolden(0.3f, true, "TraversalLowCeiling");
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalWalkableSlope)
+	{
+		Scene scene;
+		auto &ramp = scene.box({0, -1, 0}, {6, 0.25f, 3});
+		ramp.transform().rotate({0, 0, 45});
+		auto &body = scene.box({-1.6f, -0.5f, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.35f);
+		scene.record("TraversalWalkableSlope", true, [&](int frame) {
+			if (frame == 15)
+			{
+				physics.setVelocity({2, 0, 0});
+			}
+		}, false, true);
+		EXPECT_GT(body.transform().position().x, -1.6f);
 	}
 
 	TEST(PhysicsMotionGoldenTest, TriggerPlayerRaisesWall)

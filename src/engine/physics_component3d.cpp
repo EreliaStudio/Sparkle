@@ -1,5 +1,6 @@
 #include "engine/physics_component3d.hpp"
 
+#include "collision/collider.hpp"
 #include "engine/transform3d.hpp"
 
 #include <cmath>
@@ -39,6 +40,10 @@ namespace spk
 
 	PhysicsComponent3D::~PhysicsComponent3D()
 	{
+		if (const auto *support = _grounded.support())
+		{
+			const_cast<Collider *>(support)->_supportedObjects.erase(this);
+		}
 		_unregister();
 	}
 
@@ -183,6 +188,10 @@ namespace spk
 	{
 		const bool hadSupport = _grounded._support != nullptr;
 		const auto *previous = _grounded.support();
+		if (previous != nullptr)
+		{
+			const_cast<Collider *>(previous)->_supportedObjects.erase(this);
+		}
 		_grounded._support = nullptr;
 		_grounded._supportLifetime.reset();
 		_grounded._normal = {};

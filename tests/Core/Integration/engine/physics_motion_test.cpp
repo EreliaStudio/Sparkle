@@ -135,6 +135,148 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
+	TEST(PhysicsMotionIntegrationTest, GroundSupportSurvivesAdjacentColliderUntilRemoved)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), left("left"), right("right");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{});
+		auto &a = sparkle_test::collision::addPhysicalMesh(left, sparkle_test::collision::Box{{}, {4, 1, 4}});
+		auto &b = sparkle_test::collision::addPhysicalMesh(right, sparkle_test::collision::Box{{}, {4, 1, 4}});
+		left.transform().place({-2, 0, 0});
+		right.transform().place({2, 0, 0});
+		body.transform().place({0, 1, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		engine.addEntity(&left);
+		engine.addEntity(&right);
+		engine.addEntity(&body);
+		step(engine);
+		ASSERT_TRUE(physics.isGrounded());
+		const auto *first = physics.grounded().support();
+		ASSERT_TRUE(first == &a || first == &b);
+		EXPECT_TRUE(first->supportedObjects().contains(&physics));
+		int exited = 0, entered = 0;
+		auto exit = physics.grounded().OnUngrounded().subscribe([&](const Collider *) {
+			++exited;
+		});
+		auto entry = physics.grounded().OnGrounded().subscribe([&](const Collider *) {
+			++entered;
+		});
+		step(engine);
+		EXPECT_EQ(physics.grounded().support(), first);
+		if (first == &a)
+		{
+			a.unbind();
+		}
+		else
+		{
+			b.unbind();
+		}
+		step(engine);
+		EXPECT_TRUE(physics.isGrounded());
+		EXPECT_EQ(physics.grounded().support(), first == &a ? &b : &a);
+		EXPECT_EQ(entered, 1);
+		EXPECT_EQ(exited, 1);
+		EXPECT_TRUE(first->supportedObjects().empty());
+		EXPECT_NEAR(body.transform().position().y, 1, 1e-4);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, JumpLeavesGroundAndLands)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		system.setGravityForce({0, -10, 0});
+		Entity3D body("body"), floor("floor");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{});
+		sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {10, 1, 10}});
+		body.transform().place({0, 1, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.35f);
+		engine.addEntity(&body);
+		engine.addEntity(&floor);
+		const auto delta = std::chrono::milliseconds(20);
+		const auto tick = [&](int index) {
+			UpdateContext context{delta * index, delta};
+			engine.updateState(context);
+		};
+		tick(1);
+		ASSERT_TRUE(physics.isGrounded());
+		physics.addVelocity({0, 4, 0});
+		tick(2);
+		EXPECT_FALSE(physics.isGrounded());
+		EXPECT_GT(body.transform().position().y, 1);
+		for (int i = 3; i <= 80; ++i)
+		{
+			tick(i);
+		}
+		EXPECT_TRUE(physics.isGrounded());
+		EXPECT_NEAR(body.transform().position().y, 1, 1e-4);
+		EXPECT_NEAR(physics.velocity().y, 0, 1e-4);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, TallStepAndLowCeilingRejectSpeculativeMotion)
+	{
+		for (const bool lowCeiling : {false, true})
+		{
+			EngineHeadless engine;
+			engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("body"), floor("floor"), obstacle("step"), ceiling("ceiling");
+			sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{});
+			sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {10, 1, 10}});
+			const float height = lowCeiling ? 0.25f : 0.7f;
+			sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Box{{}, {2, height, 2}});
+			obstacle.transform().place({1, 0.5f + height / 2, 0});
+			if (lowCeiling)
+			{
+				sparkle_test::collision::addPhysicalMesh(ceiling, sparkle_test::collision::Box{{}, {10, 0.2f, 4}});
+				ceiling.transform().place({0, 1.7f, 0});
+				engine.addEntity(&ceiling);
+			}
+			body.transform().place({-2, 1, 0});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+			physics.setStepHeight(0.4f);
+			engine.addEntity(&body);
+			engine.addEntity(&floor);
+			engine.addEntity(&obstacle);
+			step(engine);
+			ASSERT_TRUE(physics.isGrounded());
+			physics.setVelocity({3, 0, 0});
+			step(engine);
+			EXPECT_NEAR(body.transform().position().x, -0.5f, 1e-4);
+			EXPECT_NEAR(body.transform().position().y, 1, 1e-4);
+			EXPECT_TRUE(physics.isGrounded());
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, WalkableRampPreservesSurfaceSpeed)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), ramp("ramp");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{{}, {0.5f, 1, 0.5f}});
+		sparkle_test::collision::addPhysicalMesh(ramp, sparkle_test::collision::Box{{}, {8, 0.2f, 4}});
+		ramp.transform().rotate({0, 0, 45});
+		body.transform().place({-1, 2, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setStepHeight(0.3f);
+		engine.addEntity(&body);
+		engine.addEntity(&ramp);
+		step(engine);
+		ASSERT_TRUE(physics.isGrounded());
+		const auto before = body.transform().position();
+		physics.setVelocity({1, 0, 0});
+		step(engine);
+		const auto moved = body.transform().position() - before;
+		EXPECT_NEAR(moved.x, std::sqrt(0.5), 1e-3);
+		EXPECT_NEAR(moved.y, std::sqrt(0.5), 1e-3);
+		EXPECT_NEAR(physics.velocity().length(), 1, 1e-4);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
 	TEST(PhysicsMotionIntegrationTest, VelocityAdditionAndTraversalConfiguration)
 	{
 		PhysicsComponent3D physics;

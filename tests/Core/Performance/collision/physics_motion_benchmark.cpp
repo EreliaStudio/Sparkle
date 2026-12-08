@@ -99,6 +99,79 @@ namespace
 				  << " full_engine_p95_ms=" << percentile95(engineSamples) << " full_engine_max_ms=" << engineSamples.back() << '\n';
 	}
 
+	void measureTraversal(int count, bool walking, bool gravity)
+	{
+		EngineHeadless engine;
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		std::vector<std::unique_ptr<Entity3D>> bodies;
+		std::vector<std::unique_ptr<Entity3D>> floors;
+		for (int i = 0; i < count; ++i)
+		{
+			const float x = static_cast<float>(i % 40) * 4;
+			const float z = static_cast<float>(i / 40) * 10;
+			auto floor = std::make_unique<Entity3D>("floor");
+			floor->transform().place({x, 0, z});
+			sparkle_test::collision::addPhysicalMesh(*floor, sparkle_test::collision::Box{{}, {3, 1, 8}});
+			engine.addEntity(floor.get());
+			floors.push_back(std::move(floor));
+			auto body = std::make_unique<Entity3D>("body");
+			body->transform().place({x, 1, z});
+			sparkle_test::collision::addPhysicalMesh(*body, sparkle_test::collision::Box{});
+			auto &physics = body->addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(gravity);
+			physics.setStepHeight(gravity ? 0.3f : 0.0f);
+			if (walking)
+			{
+				physics.setVelocity({0, 0, 1});
+			}
+			engine.addEntity(body.get());
+			bodies.push_back(std::move(body));
+		}
+		const auto delta = std::chrono::milliseconds(16);
+		std::vector<double> samples;
+		std::size_t casts = 0, candidates = 0, iterations = 0;
+		for (int i = 0; i < WarmupSamples + MotionSamples; ++i)
+		{
+			UpdateContext context{delta * (i + 1), delta};
+			const auto start = Clock::now();
+			engine.updateState(context);
+			const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			if (i >= WarmupSamples)
+			{
+				samples.push_back(elapsed);
+				casts += system.statistics().casts;
+				candidates += system.statistics().staticCandidates + system.statistics().movingPairCandidates;
+				iterations += system.statistics().iterations;
+			}
+		}
+		std::sort(samples.begin(), samples.end());
+		const auto total = std::accumulate(samples.begin(), samples.end(), 0.0);
+		std::cout << "[Physics traversal benchmark] bodies=" << count << " walking=" << walking << " gravity=" << gravity
+				  << " total_ms=" << total << " mean_ms=" << total / samples.size()
+				  << " mean_per_body_ms=" << total / samples.size() / count
+				  << " median_ms=" << (samples[(samples.size() - 1) / 2] + samples[samples.size() / 2]) / 2
+				  << " p95_ms=" << percentile95(samples) << " max_ms=" << samples.back()
+				  << " casts=" << casts << " candidates=" << candidates << " iterations=" << iterations << '\n';
+		if (gravity && !walking)
+		{
+			EXPECT_EQ(casts, 0u);
+			for (const auto &body : bodies)
+			{
+				EXPECT_TRUE(body->getComponent<PhysicsComponent3D>()->isGrounded());
+			}
+		}
+	}
+
+	TEST(PhysicsMotionBenchmark, EnvironmentalTraversal)
+	{
+		for (const int count : {1, 16, 64, 100, 500, 1000})
+		{
+			measureTraversal(count, false, true);
+			measureTraversal(count, true, true);
+			measureTraversal(count, true, false);
+		}
+	}
+
 	TEST(PhysicsMotionBenchmark, InactiveBodies)
 	{
 		for (const int count : {100, 1000, 10000, 100000})

@@ -74,7 +74,13 @@ namespace spk
 		bool _groundProbeAfterMotion = false;
 		ContractProvider<const Collider &>::Contract _supportEdition;
 		ContractProvider<const Transform3D &>::Contract _groundTransformEdition;
-		std::vector<ContractProvider<const Collider &>::Contract> _groundShapeEditions;
+		struct GroundSource
+		{
+			const Collider *collider;
+			std::weak_ptr<int> lifetime;
+			ContractProvider<const Collider &>::Contract edition;
+		};
+		std::vector<GroundSource> _groundShapeEditions;
 		EngineHeadless *_registered = nullptr;
 		OnContextEditionContract _contextContract;
 		std::shared_ptr<int> _lifetime = std::make_shared<int>(0);

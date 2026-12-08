@@ -146,7 +146,7 @@ namespace spk
 		Point initialPosition{};
 		bool walking = false;
 		bool piecewise = false;
-		std::optional<Point> stepVelocity;
+		std::optional<Point> stepVelocity{};
 
 		void translate(const Point &displacement)
 		{
@@ -664,6 +664,7 @@ namespace spk
 				const auto watched = _watchIds.find(support);
 				if (watched != _watchIds.end())
 				{
+					const_cast<Collider *>(support)->_supportedObjects.insert(&body);
 					body._grounded._support = support;
 					body._grounded._supportLifetime = support->_contactLifetime;
 					body._grounded._normal = Vector3(normal);
@@ -690,9 +691,9 @@ namespace spk
 			{
 				if (_watchIds.contains(source))
 				{
-					body._groundShapeEditions.push_back(const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
+					body._groundShapeEditions.push_back({source, source->_contactLifetime, const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
 						body._groundDirty = true;
-					}));
+					})});
 				}
 			}
 		}
@@ -731,7 +732,9 @@ namespace spk
 				continue;
 			}
 			const auto *support = body->_grounded.support();
-			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support);
+			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support) || std::any_of(body->_groundShapeEditions.begin(), body->_groundShapeEditions.end(), [&](const PhysicsComponent3D::GroundSource &source) {
+				return source.lifetime.expired() || source.collider->context() != engine() || !source.collider->isEffectivelyActive() || !_includes(*source.collider);
+			});
 			if (body->_groundDirty || invalid || (!beforeMotion && body->_groundProbeAfterMotion))
 			{
 				_probeGround(*body);
@@ -1522,8 +1525,12 @@ namespace spk
 		for (std::size_t index = 0; index < states.size(); ++index)
 		{
 			auto &state = states[index];
-			const double height = state.component->stepHeight();
 			const Point moved = state.position - state.initialPosition;
+			// Uphill tangent motion may pass a convex crest during this tick.
+			// Recover only the elevation created by that tangent, not an
+			// arbitrary additional fall distance or intentional jump.
+			const double crestHeight = state.walking ? (std::max)(0.0, moved.y) : 0.0;
+			const double height = (std::max)(static_cast<double>(state.component->stepHeight()), crestHeight);
 			if (!state.walking || state.stepVelocity || height <= 0 || state.shapes.empty() || (moved.x == 0 && moved.z == 0))
 			{
 				continue;
