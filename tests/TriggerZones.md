@@ -21,3 +21,8 @@ ColliderRenderer is an optional wireframe view of actual triangle edges.
 The golden scenarios use a player who lifts a wall and a filtered-out
 non-player who passes the zone but stops at the wall. New references require
 visual approval. The benchmark measures 16, 64 and 256 moving bodies.
+
+Public events are per collider pair, even when a CompositeCollider contains
+multiple meshes. Distinct collider components on an entity are separate pairs.
+Model element selections filter the representative hit; they are not separate
+contact channels.

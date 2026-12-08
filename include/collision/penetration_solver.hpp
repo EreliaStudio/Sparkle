@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "collision/channel.hpp"
+#include "collision/hit.hpp"
 
 namespace spk::Collision
 {

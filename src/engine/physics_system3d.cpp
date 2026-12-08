@@ -14,10 +14,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <functional>
 #include <exception>
-#include <map>
+#include <functional>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <typeinfo>
 #include <unordered_set>
@@ -38,7 +38,6 @@ namespace spk
 				matrix[0][1] * static_cast<double>(point.x) + matrix[1][1] * static_cast<double>(point.y) + matrix[2][1] * static_cast<double>(point.z) + matrix[3][1],
 				matrix[0][2] * static_cast<double>(point.x) + matrix[1][2] * static_cast<double>(point.y) + matrix[2][2] * static_cast<double>(point.z) + matrix[3][2]};
 		}
-
 
 		template <typename Shape>
 		std::optional<Point> translation(const Shape &before, const Shape &after)
@@ -554,15 +553,13 @@ namespace spk
 			try
 			{
 				_advanceMotion(dt);
-			}
-			catch (...)
+			} catch (...)
 			{
 				const auto failure = std::current_exception();
 				try
 				{
 					Collider::_endContactBatch();
-				}
-				catch (...)
+				} catch (...)
 				{
 				}
 				std::rethrow_exception(failure);

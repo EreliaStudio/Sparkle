@@ -27,9 +27,9 @@
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
 #include "rendering/engine/camera_component3d.hpp"
+#include "rendering/engine/collider_renderer.hpp"
 #include "rendering/engine/color_mesh_3d_renderer.hpp"
 #include "rendering/engine/engine.hpp"
-#include "rendering/engine/collider_renderer.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -205,7 +205,6 @@ namespace
 			_camera.transform().place(eye);
 			_camera.transform().setRotation(Quaternion::lookAt(eye, {0, 1, 0}));
 		}
-
 
 		Entity3D &emptyBody(Vector3 position)
 		{
