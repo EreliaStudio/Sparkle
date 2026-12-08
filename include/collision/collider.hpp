@@ -87,6 +87,8 @@ namespace spk
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
+		friend class TriggerSystem3D;
+		friend class TriggerZoneRenderer;
 
 		enum class ContactEvent
 		{

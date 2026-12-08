@@ -66,6 +66,7 @@ string(JOIN ":" lifecycleCases
     "EngineServicesTest.*"
     "DiscreteContactRegressionTest.*"
     "PenetrationIntegrationTest.*"
+    "TriggerSystemTest.*"
 )
 set(repeatConcurrency "NetworkStressTest.ManyClientsConnectAndExchangeConcurrently")
 set(repeatRandomized "NetworkStressTest.SeededRandomPayloadsPreserveEveryByte")

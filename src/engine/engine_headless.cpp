@@ -2,6 +2,7 @@
 
 #include "core/context/update_context.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/trigger_system3d.hpp"
 #include "exception.hpp"
 #include "light/contributor.hpp"
 #include "system/services.hpp"
@@ -128,15 +129,23 @@ namespace spk
 
 	void EngineHeadless::updateState(UpdateContext &context)
 	{
+		if (auto *trigger = getSystem<TriggerSystem3D>())
+		{
+			trigger->_beginFrame();
+		}
 		_root.updateState(context);
 
 		const auto systemSnapshot = SystemCollection::snapshotElements();
 		for (const auto &snapshot : systemSnapshot)
 		{
-			if (SystemCollection::containsSnapshotElement(snapshot))
+			if (SystemCollection::containsSnapshotElement(snapshot) && dynamic_cast<TriggerSystem3D *>(snapshot.element) == nullptr)
 			{
 				snapshot.element->updateState(context);
 			}
+		}
+		if (auto *trigger = getSystem<TriggerSystem3D>())
+		{
+			trigger->updateState(context);
 		}
 	}
 }
