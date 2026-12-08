@@ -797,8 +797,33 @@ namespace spk::ShapeCasting
 							initialNormal = times(axis, sign / length);
 						}
 					};
-					touch(bminmax.first - aminmax.second, velocity, -1);
-					touch(aminmax.first - bminmax.second, -velocity, 1);
+					const bool bothFlat = aminmax.second - aminmax.first <= tolerance && bminmax.second - bminmax.first <= tolerance;
+					if (bothFlat && std::abs(aminmax.first - bminmax.first) <= tolerance)
+					{
+						// Two coplanar, opposing oriented faces have zero-width
+						// intervals in both directions. Use the obstacle's
+						// outward orientation, not the spurious opening sign,
+						// when the source moves directly into its front face.
+						const Point face = times(nb, 1 / nb.length());
+						const double closing = -motion.dot(face);
+						if (na.dot(nb) < 0 && std::abs(face.dot(axis)) >= length * (1 - Collision::Constants::ShapeCastImpactTolerance))
+						{
+							if (closing <= 0)
+							{
+								separatingInitialAxis = true;
+							}
+							else if (closing > initialClosing)
+							{
+								initialClosing = closing;
+								initialNormal = face;
+							}
+						}
+					}
+					else
+					{
+						touch(bminmax.first - aminmax.second, velocity, -1);
+						touch(aminmax.first - bminmax.second, -velocity, 1);
+					}
 				}
 				if (velocity == 0)
 				{
