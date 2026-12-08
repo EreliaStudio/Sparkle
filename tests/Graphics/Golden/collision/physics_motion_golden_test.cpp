@@ -830,6 +830,122 @@ namespace
 		EXPECT_GT(body.transform().position().x, -1.6f);
 	}
 
+	TEST(PhysicsMotionGoldenTest, TraversalJumpBelowCeiling)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {8, 0.5f, 3});
+		scene.box({0, 0.65f, 0}, {4, 0.2f, 3});
+		auto &body = scene.box({0, -1.25f, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		scene.record(
+			"TraversalJumpBelowCeiling",
+			true,
+			[&](int frame) {
+				if (frame == 2)
+				{
+					physics.addVelocity({0, 7, 0});
+				}
+				EXPECT_LE(body.transform().position().y, 0.051f);
+			},
+			false,
+			true);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalSteepSlope)
+	{
+		Scene scene;
+		auto &ramp = scene.box({0, -0.5f, 0}, {6, 0.25f, 3});
+		ramp.transform().rotate({0, 0, 60});
+		auto &body = scene.box({0, 2, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		scene.record("TraversalSteepSlope", true, {}, false, true);
+		EXPECT_FALSE(physics.isGrounded());
+		EXPECT_LT(body.transform().position().x, 0);
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalSupportDestroyed)
+	{
+		Scene scene;
+		auto &support = scene.box({0, -1, 0}, {5, 0.4f, 3});
+		scene.box({0, -3.4f, 0}, {10, 0.5f, 3});
+		auto &body = scene.box({0, -0.3f, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		scene.record(
+			"TraversalSupportDestroyed",
+			true,
+			[&](int frame) {
+				if (frame == 5)
+				{
+					EXPECT_TRUE(physics.isGrounded());
+					support.getComponent<MeshCollider>()->unbind();
+					support.getComponent<ColorMesh3DRenderer>()->deactivate();
+				}
+			},
+			false,
+			true);
+		EXPECT_TRUE(physics.isGrounded());
+		EXPECT_NEAR(body.transform().position().y, -2.65f, 1e-3);
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalClimbUsingExistingTrigger)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {10, 0.5f, 3});
+		for (int i = 0; i < 7; ++i)
+		{
+			scene.box({0, -1.3f + 0.5f * i, -0.75f}, {1, 0.08f, 0.08f}, {});
+		}
+		auto &sensor = scene.emptyBody({0, 0, 0});
+		auto &zone = sensor.addComponent<MeshCollider>();
+		zone.bind(Geometry::Primitives::box({}, {1.4f, 3.5f, 1.2f}));
+		zone.setIsTrigger(true);
+		sensor.addComponent<ColliderRenderer>();
+		auto &body = scene.box({-1.6f, -1.25f, 0}, {0.5f, 1, 0.5f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setVelocity({2, 0, 0});
+		bool climbing = false;
+		auto entered = zone.OnEntry().subscribe([&](const CollisionHit &hit) {
+			if (hit.other.collider != nullptr && hit.other.collider->owner() == &body)
+			{
+				climbing = true;
+				physics.setGravityEnabled(false);
+				physics.setVelocity({0, 2, 0});
+			}
+		});
+		scene.record(
+			"TraversalClimbUsingExistingTrigger",
+			true,
+			[&](int frame) {
+				if (frame == 27 && climbing)
+				{
+					physics.setGravityEnabled(true);
+					physics.setVelocity({-3, 2, 0});
+				}
+			},
+			false,
+			true);
+		EXPECT_TRUE(climbing);
+		EXPECT_TRUE(physics.isGravityEnabled());
+	}
+
+	TEST(PhysicsMotionGoldenTest, TraversalMultipleBodies)
+	{
+		Scene scene;
+		scene.box({0, -2, 0}, {12, 0.5f, 5});
+		for (int i = 0; i < 4; ++i)
+		{
+			auto &body = scene.box({-4.0f + i * 2.0f, 1.0f + 0.3f * i, 0}, {0.5f, 1, 0.5f});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+		}
+		scene.record("TraversalMultipleBodies", true, {}, false, true);
+	}
+
 	TEST(PhysicsMotionGoldenTest, TriggerPlayerRaisesWall)
 	{
 		triggerWallGolden(true, "TriggerPlayerRaisesWall");

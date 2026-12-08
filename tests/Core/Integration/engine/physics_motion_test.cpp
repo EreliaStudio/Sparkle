@@ -314,6 +314,25 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
+	TEST(PhysicsMotionIntegrationTest, CustomGravityAndNoImplicitSystem)
+	{
+		EngineHeadless engine;
+		Entity3D body("body");
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		engine.addEntity(&body);
+		step(engine);
+		EXPECT_EQ(body.transform().position(), Vector3{});
+		auto &system = engine.addSystem<PhysicsSystem3D>();
+		system.setGravityForce({2, -3, 4});
+		step(engine);
+		EXPECT_EQ(physics.velocity(), Vector3(2, -3, 4));
+		EXPECT_EQ(body.transform().position(), Vector3(2, -3, 4));
+		physics.setGravityEnabled(false);
+		step(engine);
+		EXPECT_EQ(physics.velocity(), Vector3(2, -3, 4));
+	}
+
 	TEST(PhysicsMotionIntegrationTest, VelocityAdditionAndTraversalConfiguration)
 	{
 		PhysicsComponent3D physics;
