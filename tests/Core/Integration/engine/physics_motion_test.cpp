@@ -139,8 +139,29 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
-	void capsuleStairTicks(bool descending, bool diagonal, float rise)
+	// Rotate the full fixture around world up, including the faceted capsule.
+	// The inverse analytic rotation keeps the existing local-space oracles
+	// independent of the physics solver and its world-space contact normals.
+	Vector3 yawVector(const Vector3 &value, float degrees)
 	{
+		const float radians = degrees * std::numbers::pi_v<float> / 180;
+		const float cosine = std::cos(radians);
+		const float sine = std::sin(radians);
+		return {cosine * value.x + sine * value.z, value.y, -sine * value.x + cosine * value.z};
+	}
+
+	void yawFixture(Entity3D &entity, float degrees)
+	{
+		if (degrees != 0)
+		{
+			auto &transform = entity.transform();
+			transform.setPose(yawVector(transform.position(), degrees), Quaternion::fromEuler({0, degrees, 0}) * transform.rotation());
+		}
+	}
+
+	void capsuleStairTicks(bool descending, bool diagonal, float rise, float yaw = 0)
+	{
+		SCOPED_TRACE(yaw);
 		EngineHeadless engine;
 		auto &system = engine.addSystem<PhysicsSystem3D>();
 		Entity3D body("capsule"), floor("floor"), platform("platform");
@@ -156,6 +177,7 @@ namespace
 		collider.setGroups({"Physics"});
 		sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {24, 0.5f, 16}});
 		floor.transform().place({0, -0.25f, 0});
+		yawFixture(floor, yaw);
 		engine.addEntity(&floor);
 		std::vector<std::unique_ptr<Entity3D>> stairs;
 		for (int i = 0; i < count; ++i)
@@ -164,16 +186,19 @@ namespace
 			auto stair = std::make_unique<Entity3D>("stair");
 			sparkle_test::collision::addPhysicalMesh(*stair, sparkle_test::collision::Box{{}, {run, height, 5}});
 			stair->transform().place({run * (i + 0.5f), height / 2, 0});
+			yawFixture(*stair, yaw);
 			engine.addEntity(stair.get());
 			stairs.push_back(std::move(stair));
 		}
 		sparkle_test::collision::addPhysicalMesh(platform, sparkle_test::collision::Box{{}, {6, rise * count, 5}});
 		platform.transform().place({run * count + 3, rise * count / 2, 0});
+		yawFixture(platform, yaw);
 		engine.addEntity(&platform);
 		body.transform().place(descending ? Vector3{5.5f, rise * count + halfHeight, 0} : Vector3{-1.5f, halfHeight, diagonal ? -1.5f : 0.0f});
 		auto &physics = body.addComponent<PhysicsComponent3D>();
 		physics.setGravityEnabled(true);
 		physics.setStepHeight(stepLimit);
+		yawFixture(body, yaw);
 		engine.addEntity(&body);
 		std::size_t accepted = 0;
 		float highest = body.transform().position().y;
@@ -183,7 +208,7 @@ namespace
 			const auto previous = body.transform().position();
 			auto velocity = direction;
 			velocity.y = physics.isGrounded() ? 0 : physics.velocity().y;
-			physics.setVelocity(velocity);
+			physics.setVelocity(yawVector(velocity, yaw));
 			UpdateContext context{delta * (tick + 1), delta};
 			engine.updateState(context);
 			const auto position = body.transform().position();
@@ -199,7 +224,7 @@ namespace
 			const Vector3 displacement{position.x - previous.x, 0, position.z - previous.z};
 			EXPECT_LE(displacement.length(), direction.length() * 0.02 + 1e-3) << tick;
 		}
-		const auto end = body.transform().position();
+		const auto end = yawVector(body.transform().position(), -yaw);
 		EXPECT_TRUE(physics.isGrounded());
 		if (descending)
 		{
@@ -432,8 +457,9 @@ namespace
 		return distance;
 	}
 
-	void capsuleRampTicks(float angle, bool descending = false, bool diagonal = false)
+	void capsuleRampTicks(float angle, bool descending = false, bool diagonal = false, float yaw = 0)
 	{
+		SCOPED_TRACE(yaw);
 		EngineHeadless engine;
 		engine.addSystem<PhysicsSystem3D>();
 		Entity3D body("capsule"), floor("floor"), ramp("ramp"), platform("platform");
@@ -460,6 +486,10 @@ namespace
 		physics.setGravityEnabled(true);
 		physics.setMaxSlopeAngle(50);
 		physics.setStepHeight(0.35f);
+		yawFixture(floor, yaw);
+		yawFixture(ramp, yaw);
+		yawFixture(platform, yaw);
+		yawFixture(body, yaw);
 		engine.addEntity(&floor);
 		engine.addEntity(&ramp);
 		engine.addEntity(&platform);
@@ -469,13 +499,13 @@ namespace
 		std::size_t interiorSamples = 0;
 		for (int tick = 0; tick < 200; ++tick)
 		{
-			const auto previous = body.transform().position();
+			const auto previous = yawVector(body.transform().position(), -yaw);
 			Vector3 direction = tick >= 10 && tick < 180 ? Vector3{descending ? -2.8f : 2.8f, 0, diagonal ? 0.65f : 0.0f} : Vector3{};
 			direction.y = physics.isGrounded() ? 0 : physics.velocity().y;
-			physics.setVelocity(direction);
+			physics.setVelocity(yawVector(direction, yaw));
 			UpdateContext context{delta * (tick + 1), delta};
 			engine.updateState(context);
-			const auto position = body.transform().position();
+			const auto position = yawVector(body.transform().position(), -yaw);
 			EXPECT_EQ(collider.penetrationCount(), 0u) << tick << " angle=" << angle << " position=" << position;
 			// Exclude the two finite ramp edges from the infinite-plane oracle.
 			if (position.x > 0.7f && position.x < run - 0.7f && std::abs(position.z) < 2.5f)
@@ -483,7 +513,7 @@ namespace
 				++interiorSamples;
 				EXPECT_TRUE(physics.isGrounded()) << tick << " angle=" << angle;
 				EXPECT_NEAR(minimumPlaneDistance(collider.mesh(), position, nx, ny), 0, 2e-3) << tick << " angle=" << angle;
-				const auto normal = physics.grounded().normal();
+				const auto normal = yawVector(physics.grounded().normal(), -yaw);
 				EXPECT_NEAR(normal.x, nx, 2e-3) << tick;
 				EXPECT_NEAR(normal.y, ny, 2e-3) << tick;
 				EXPECT_NEAR(normal.z, 0, 2e-3) << tick;
@@ -499,7 +529,7 @@ namespace
 			}
 		}
 		EXPECT_GT(interiorSamples, 10u);
-		const auto end = body.transform().position();
+		const auto end = yawVector(body.transform().position(), -yaw);
 		EXPECT_TRUE(physics.isGrounded()) << end;
 		if (descending)
 		{
@@ -561,6 +591,34 @@ namespace
 	TEST(PhysicsMotionIntegrationTest, CapsuleDescendsDiagonalRamp)
 	{
 		capsuleRampTicks(45, true, true);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleTraversesRotatedStairs)
+	{
+		for (const float yaw : {-45.0f, 30.0f, 45.0f, 90.0f})
+		{
+			capsuleStairTicks(false, false, 0.25f, yaw);
+			capsuleStairTicks(true, false, 0.25f, yaw);
+			capsuleStairTicks(false, true, 0.25f, yaw);
+			capsuleStairTicks(false, false, 0.35f, yaw);
+			capsuleStairTicks(true, false, 0.35f, yaw);
+			capsuleStairTicks(false, false, 0.351f, yaw);
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleTraversesRotatedRamps)
+	{
+		for (const float yaw : {-45.0f, 30.0f, 45.0f, 90.0f})
+		{
+			for (const float angle : {15.0f, 45.0f, 50.0f})
+			{
+				SCOPED_TRACE(angle);
+				capsuleRampTicks(angle, false, false, yaw);
+				capsuleRampTicks(angle, true, false, yaw);
+				capsuleRampTicks(angle, false, true, yaw);
+				capsuleRampTicks(angle, true, true, yaw);
+			}
+		}
 	}
 
 	TEST(PhysicsMotionIntegrationTest, GravityMatchesDiscreteTrajectoryAtMultipleTickRates)
