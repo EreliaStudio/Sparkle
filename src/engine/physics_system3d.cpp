@@ -1367,7 +1367,11 @@ namespace spk
 			++_statistics.stepAttempts;
 			// Work on a copy until all three segments are certified.
 			auto trial = state;
-			double lift = height;
+			// Include the existing contact band in the trial, not in the
+			// configured step height. Exact-limit treads can round slightly
+			// above the lifted feet when world transforms are stored as floats.
+			const double clearance = Collision::Constants::ContactTolerance;
+			double lift = height + clearance;
 			const auto overhead = traversalCast(index, trial.shapes, {0, lift, 0}, remaining);
 			if (overhead.status != ShapeCasting::Status::Miss)
 			{
@@ -1377,7 +1381,7 @@ namespace spk
 				{
 					return false;
 				}
-				lift = height * std::clamp(overhead.time, 0.0, 1.0) - Collision::Constants::ContactTolerance;
+				lift = lift * std::clamp(overhead.time, 0.0, 1.0) - clearance;
 				if (lift <= Collision::Constants::ContactTolerance || traversalCast(index, trial.shapes, {0, lift, 0}, remaining).status != ShapeCasting::Status::Miss)
 				{
 					return false;
@@ -1396,7 +1400,8 @@ namespace spk
 				return false;
 			}
 			const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
-			if (lift + descent.y <= Collision::Constants::ContactTolerance)
+			const double rise = lift + descent.y;
+			if (rise <= clearance || rise > height + clearance)
 			{
 				return false;
 			}
@@ -1718,7 +1723,11 @@ namespace spk
 			{
 				continue;
 			}
-			const Point down{0, -height, 0};
+			// A plane exactly stepHeight below the feet must still be found
+			// after rounding the committed world transform. The same contact
+			// band applies to the eligibility query and the certified descent.
+			const double snapRange = height + Collision::Constants::ContactTolerance;
+			const Point down{0, -snapRange, 0};
 			const auto landing = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::Ground);
 			if ((landing.status == ShapeCasting::Status::Impact || landing.status == ShapeCasting::Status::InitialContact) && landing.normal && walkable(*landing.normal, state.component->maxSlopeAngle()))
 			{

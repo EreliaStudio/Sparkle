@@ -193,7 +193,7 @@ namespace
 			EXPECT_LE(position.y - previous.y, stepLimit + 1e-3f) << tick;
 			if (tick >= 10)
 			{
-				EXPECT_TRUE(physics.isGrounded()) << tick;
+				EXPECT_TRUE(physics.isGrounded()) << tick << " position=" << position << " previous=" << previous << " velocity=" << physics.velocity() << " acceptedSteps=" << system.statistics().acceptedSteps;
 				EXPECT_GE(position.y - previous.y, -stepLimit - 1e-3f) << tick;
 			}
 			const Vector3 displacement{position.x - previous.x, 0, position.z - previous.z};
@@ -690,7 +690,7 @@ namespace
 
 	TEST(PhysicsMotionIntegrationTest, CapsuleSnapDownIsBoundedAndLargeDropsFall)
 	{
-		for (const float drop : {0.25f, 0.35f, 0.55f})
+		for (const float drop : {0.25f, 0.349f, 0.35f, 0.351f, 0.55f})
 		{
 			SCOPED_TRACE(drop);
 			EngineHeadless engine;
@@ -753,8 +753,19 @@ namespace
 		capsuleStairTicks(false, false, 0.35f);
 	}
 
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsStepJustBelowConfiguredLimit)
+	{
+		capsuleStairTicks(false, false, 0.349f);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleDescendsStepAtConfiguredLimit)
+	{
+		capsuleStairTicks(true, false, 0.35f);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, CapsuleRejectsStepJustAboveConfiguredLimit)
 	{
+		capsuleStairTicks(false, false, 0.351f);
 		capsuleStairTicks(false, false, 0.36f);
 	}
 
