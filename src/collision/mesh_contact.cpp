@@ -182,6 +182,48 @@ namespace spk::MeshContact
 			return true;
 		}
 
+		// A crossing interval containing the current time must overlap strictly on
+		// every SAT axis, except for the common plane of same-facing coplanar
+		// triangles. This is a direction-independent necessary condition, not
+		// a penetration depth estimate.
+		bool canSeedCrossing(const Triangle &a, const Triangle &b)
+		{
+			const Triangle ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
+			const Triangle eb{b[1] - b[0], b[2] - b[1], b[0] - b[2]};
+			const auto na = ea[0].cross(ea[1]);
+			const auto nb = eb[0].cross(eb[1]);
+			const double normalScale = na.length() * nb.length();
+			if (normalScale == 0)
+			{
+				return false;
+			}
+			constexpr double angularTolerance = 8 * std::numeric_limits<float>::epsilon();
+			const bool parallel = na.cross(nb).length() <= normalScale * angularTolerance;
+			if (parallel && na.dot(nb) <= 0)
+			{
+				return false;
+			}
+			const auto clip = [&](const D &axis) {
+				const double length = axis.length();
+				if (length == 0)
+				{
+					return true;
+				}
+				const auto origin = b[0];
+				const auto source = std::minmax({(a[0] - origin).dot(axis), (a[1] - origin).dot(axis), (a[2] - origin).dot(axis)});
+				const auto target = std::minmax({0.0, (b[1] - origin).dot(axis), (b[2] - origin).dot(axis)});
+				const double negative = source.second - target.first;
+				const double positive = target.second - source.first;
+				if (parallel && axis.cross(na).length() <= length * na.length() * angularTolerance)
+				{
+					const double tolerance = ShapeCasting::ContactTolerance * length;
+					return negative >= -tolerance && positive >= -tolerance;
+				}
+				return negative > 0 && positive > 0;
+			};
+			return clipTriangleAxes(ea, na, eb, nb, clip);
+		}
+
 		std::optional<std::pair<double, double>> crossingInterval(const Triangle &a, const Triangle &b, const D &direction, double limit)
 		{
 			const Triangle ea{a[1] - a[0], a[2] - a[1], a[0] - a[2]};
@@ -642,48 +684,15 @@ namespace spk::MeshContact
 			}
 			return vertices;
 		};
-		// The BVHs only enumerate intersecting triangles. Their world AABBs
-		// never provide a separation direction or penetration depth.
-		std::vector<D> axes;
-		constexpr double angularTolerance = 8 * std::numeric_limits<float>::epsilon();
-		const auto addAxis = [&](const D &axis) {
-			const auto length = axis.length();
-			if (length == 0)
-			{
-				return;
-			}
-			const auto unit = times(axis, 1 / length);
-			const auto sameAxis = [&](const D &other) {
-				return std::abs(unit.dot(other)) >= 1 - angularTolerance;
-			};
-			if (std::none_of(axes.begin(), axes.end(), sameAxis))
-			{
-				axes.push_back(unit);
-			}
-		};
+		// Resting contacts (including voxel surfaces) do not need a sweep for
+		// each possible escape axis or projections of every mesh vertex.
 		const auto identityBounds = [](const Bounds &box) {
 			return box;
 		};
-		const auto visit = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
-			if (!trianglesIntersect(ta, tb))
-			{
-				return false;
-			}
-			const Triangle ea{ta[1] - ta[0], ta[2] - ta[1], ta[0] - ta[2]};
-			const Triangle eb{tb[1] - tb[0], tb[2] - tb[1], tb[0] - tb[2]};
-			addAxis(ea[0].cross(ea[1]));
-			addAxis(eb[0].cross(eb[1]));
-			for (const auto &x : ea)
-			{
-				for (const auto &y : eb)
-				{
-					addAxis(x.cross(y));
-				}
-			}
-			return false;
+		const auto seed = [](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
+			return canSeedCrossing(ta, tb);
 		};
-		Traversal::traversePair(firstTree, 0, ma, Traversal::bounds(firstTree, 0, ma), secondTree, 0, mb, Traversal::bounds(secondTree, 0, mb), identityBounds, visit);
-		if (axes.empty())
+		if (!Traversal::traversePair(firstTree, 0, ma, Traversal::bounds(firstTree, 0, ma), secondTree, 0, mb, Traversal::bounds(secondTree, 0, mb), identityBounds, seed))
 		{
 			return std::nullopt;
 		}
@@ -696,9 +705,6 @@ namespace spk::MeshContact
 			}
 			return times(sum, 1.0 / static_cast<double>(vertices.size()));
 		};
-		// Include a geometric center-to-center axis for symmetric faceted
-		// shapes; it is a candidate, not an unconditional correction.
-		addAxis(centroid(av) - centroid(bv));
 		const auto projection = [](const auto &vertices, const D &axis) {
 			std::pair<double, double> range{vertices.front().dot(axis), vertices.front().dot(axis)};
 			for (const auto &vertex : vertices)
@@ -709,29 +715,6 @@ namespace spk::MeshContact
 			}
 			return range;
 		};
-		struct Candidate
-		{
-			D direction;
-			double limit;
-		};
-		std::vector<Candidate> candidates;
-		candidates.reserve(axes.size() * 2);
-		for (const auto &axis : axes)
-		{
-			const auto ar = projection(av, axis), br = projection(bv, axis);
-			const double negative = ar.second - br.first;
-			const double positive = br.second - ar.first;
-			if ((std::min)(negative, positive) <= ShapeCasting::ContactTolerance)
-			{
-				// A genuine whole-mesh support plane proves resting contact.
-				return std::nullopt;
-			}
-			candidates.push_back({-axis, negative});
-			candidates.push_back({axis, positive});
-		}
-		std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &x, const Candidate &y) {
-			return x.limit < y.limit;
-		});
 		const auto distanceAlong = [&](const D &direction, double shortest) -> std::optional<double> {
 			double exit = 0;
 			std::vector<std::pair<double, double>> later;
@@ -768,6 +751,108 @@ namespace spk::MeshContact
 			}
 			return exit;
 		};
+		// Prefer a stable vertex-to-vertex escape when the two actual support
+		// vertices lie on the centroid line. Otherwise the triangulation of
+		// a symmetric faceted surface can introduce an arbitrary side motion.
+		// The candidate must reach a geometric support plane; a local gap
+		// in a nonconvex surface is not sufficient to take this fast path.
+		const auto centerA = centroid(av);
+		const auto centerB = centroid(bv);
+		const auto centerDelta = centerA - centerB;
+		const double centerDistance = centerDelta.length();
+		if (centerDistance > 0)
+		{
+			const auto direction = times(centerDelta, 1 / centerDistance);
+			const auto ar = projection(av, direction), br = projection(bv, direction);
+			const double limit = br.second - ar.first;
+			if ((std::min)(limit, ar.second - br.first) <= ShapeCasting::ContactTolerance)
+			{
+				return std::nullopt;
+			}
+			const auto compare = [&](const D &x, const D &y) {
+				return x.dot(direction) < y.dot(direction);
+			};
+			const auto &supportA = *std::min_element(av.begin(), av.end(), compare);
+			const auto &supportB = *std::max_element(bv.begin(), bv.end(), compare);
+			const auto onCenterLine = [&](const D &point, const D &center) {
+				const auto delta = point - center;
+				return (delta - times(direction, delta.dot(direction))).length() <= ShapeCasting::ContactTolerance;
+			};
+			if (limit <= centerDistance && onCenterLine(supportA, centerA) && onCenterLine(supportB, centerB))
+			{
+				const auto distance = distanceAlong(direction, limit + ShapeCasting::ContactTolerance);
+				if (distance && std::abs(*distance - limit) <= ShapeCasting::ContactTolerance)
+				{
+					return times(direction, limit);
+				}
+			}
+		}
+		// The BVHs only enumerate intersecting triangles. Their world AABBs
+		// never provide a separation direction or penetration depth.
+		std::vector<D> axes;
+		constexpr double angularTolerance = 8 * std::numeric_limits<float>::epsilon();
+		const auto addAxis = [&](const D &axis) {
+			const auto length = axis.length();
+			if (length == 0)
+			{
+				return;
+			}
+			const auto unit = times(axis, 1 / length);
+			const auto sameAxis = [&](const D &other) {
+				return std::abs(unit.dot(other)) >= 1 - angularTolerance;
+			};
+			if (std::none_of(axes.begin(), axes.end(), sameAxis))
+			{
+				axes.push_back(unit);
+			}
+		};
+		const auto visit = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
+			if (!trianglesIntersect(ta, tb))
+			{
+				return false;
+			}
+			const Triangle ea{ta[1] - ta[0], ta[2] - ta[1], ta[0] - ta[2]};
+			const Triangle eb{tb[1] - tb[0], tb[2] - tb[1], tb[0] - tb[2]};
+			addAxis(ea[0].cross(ea[1]));
+			addAxis(eb[0].cross(eb[1]));
+			for (const auto &x : ea)
+			{
+				for (const auto &y : eb)
+				{
+					addAxis(x.cross(y));
+				}
+			}
+			return false;
+		};
+		Traversal::traversePair(firstTree, 0, ma, Traversal::bounds(firstTree, 0, ma), secondTree, 0, mb, Traversal::bounds(secondTree, 0, mb), identityBounds, visit);
+		if (axes.empty())
+		{
+			return std::nullopt;
+		}
+		addAxis(centerDelta);
+		struct Candidate
+		{
+			D direction;
+			double limit;
+		};
+		std::vector<Candidate> candidates;
+		candidates.reserve(axes.size() * 2);
+		for (const auto &axis : axes)
+		{
+			const auto ar = projection(av, axis), br = projection(bv, axis);
+			const double negative = ar.second - br.first;
+			const double positive = br.second - ar.first;
+			if ((std::min)(negative, positive) <= ShapeCasting::ContactTolerance)
+			{
+				// A genuine whole-mesh support plane proves resting contact.
+				return std::nullopt;
+			}
+			candidates.push_back({-axis, negative});
+			candidates.push_back({axis, positive});
+		}
+		std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &x, const Candidate &y) {
+			return x.limit < y.limit;
+		});
 		std::optional<D> result;
 		double shortest = std::numeric_limits<double>::infinity();
 		for (const auto &candidate : candidates)
