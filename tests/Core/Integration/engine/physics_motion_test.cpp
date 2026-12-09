@@ -1638,6 +1638,34 @@ namespace
 		EXPECT_NEAR(b.transform().position().x, beforeB.x + 1, 1e-4);
 	}
 
+	TEST(PhysicsMotionIntegrationTest, RotatedMeshPenetrationUsesGeometricNormal)
+	{
+		for (const float yaw : {0.0f, -45.0f, 30.0f, 90.0f})
+		{
+			SCOPED_TRACE(yaw);
+			EngineHeadless engine;
+			auto &system = engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("overlapping box"), obstacle("rotated box");
+			sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{{}, {1, 4, 4}});
+			sparkle_test::collision::addPhysicalMesh(obstacle, sparkle_test::collision::Box{{}, {1, 4, 4}});
+			body.addComponent<PhysicsComponent3D>();
+			body.transform().place({-0.75f, 0, 0});
+			yawFixture(body, yaw);
+			yawFixture(obstacle, yaw);
+			engine.addEntity(&body);
+			engine.addEntity(&obstacle);
+			step(engine);
+			const auto position = yawVector(body.transform().position(), -yaw);
+			EXPECT_NEAR(position.x, -1, 1e-4);
+			EXPECT_NEAR(position.y, 0, 1e-4);
+			EXPECT_NEAR(position.z, 0, 1e-4);
+			const auto resting = body.transform().position();
+			step(engine);
+			EXPECT_EQ(body.transform().position(), resting);
+			EXPECT_EQ(system.statistics().penetrationCorrections, 0u);
+		}
+	}
+
 	TEST(PhysicsMotionIntegrationTest, InitialOverlapAllowsSeparationAndTangent)
 	{
 		EngineHeadless engine;

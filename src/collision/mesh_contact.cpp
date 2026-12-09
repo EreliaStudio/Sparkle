@@ -624,48 +624,113 @@ namespace spk::MeshContact
 		return Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, hint, Collision::Constants::ContactTolerance);
 	}
 
-	bool hasSeparationDepth(const Bounds &a, const Bounds &b)
+	std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Bounds &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Bounds &bb)
 	{
-		for (std::size_t axis = 0; axis < 3; ++axis)
+		if (a.empty() || b.empty() || !ba.overlaps(bb))
 		{
-			const double negative = static_cast<double>(a.maximum.data[axis]) - b.minimum.data[axis];
-			const double positive = static_cast<double>(b.maximum.data[axis]) - a.minimum.data[axis];
-			if ((std::min)(negative, positive) <= ShapeCasting::ContactTolerance)
+			return std::nullopt;
+		}
+		const auto first = prepare(a), second = prepare(b);
+		const auto &firstTree = Traversal::index(first);
+		const auto &secondTree = Traversal::index(second);
+		const auto worldVertices = [](const Geometry::Mesh &mesh, const Matrix4x4 &matrix) {
+			std::vector<D> vertices;
+			vertices.reserve(mesh.vertices().size());
+			for (const auto &vertex : mesh.vertices())
+			{
+				vertices.push_back(transform(matrix, D(vertex)));
+			}
+			return vertices;
+		};
+		// The BVHs only enumerate intersecting triangles. Their world AABBs
+		// never provide a separation direction or penetration depth.
+		std::vector<D> axes;
+		constexpr double angularTolerance = 8 * std::numeric_limits<float>::epsilon();
+		const auto addAxis = [&](const D &axis) {
+			const auto length = axis.length();
+			if (length == 0)
+			{
+				return;
+			}
+			const auto unit = times(axis, 1 / length);
+			if (std::none_of(axes.begin(), axes.end(), [&](const D &other) {
+				return std::abs(unit.dot(other)) >= 1 - angularTolerance;
+			}))
+			{
+				axes.push_back(unit);
+			}
+		};
+		const auto identityBounds = [](const Bounds &box) {
+			return box;
+		};
+		const auto visit = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
+			if (!trianglesIntersect(ta, tb))
 			{
 				return false;
 			}
-		}
-		return true;
-	}
-
-	std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Bounds &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Bounds &bb, const ShapeCasting::Point &preferredDirection)
-	{
-		if (a.empty() || b.empty() || !hasSeparationDepth(ba, bb))
-		{
-			return std::nullopt;
-		}
-		const auto first = prepare(a);
-		const auto second = prepare(b);
-		if (!Traversal::pair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, nullptr))
-		{
-			return std::nullopt;
-		}
-		// Choose the shortest axis-aligned escape direction for the pair
-		// once. Triangle intervals determine how far to move along it.
-		D direction{};
-		double shortest = std::numeric_limits<double>::infinity();
-		for (std::size_t axis = 0; axis < 3; ++axis)
-		{
-			const double negative = static_cast<double>(ba.maximum.data[axis]) - bb.minimum.data[axis];
-			const double positive = static_cast<double>(bb.maximum.data[axis]) - ba.minimum.data[axis];
-			const double distance = (std::min)(negative, positive);
-			if (distance < shortest)
+			const Triangle ea{ta[1] - ta[0], ta[2] - ta[1], ta[0] - ta[2]};
+			const Triangle eb{tb[1] - tb[0], tb[2] - tb[1], tb[0] - tb[2]};
+			addAxis(ea[0].cross(ea[1]));
+			addAxis(eb[0].cross(eb[1]));
+			for (const auto &x : ea)
 			{
-				shortest = distance;
-				direction = {};
-				direction.data[axis] = negative <= positive ? -1 : 1;
+				for (const auto &y : eb)
+				{
+					addAxis(x.cross(y));
+				}
 			}
+			return false;
+		};
+		Traversal::traversePair(firstTree, 0, ma, Traversal::bounds(firstTree, 0, ma), secondTree, 0, mb, Traversal::bounds(secondTree, 0, mb), identityBounds, visit);
+		if (axes.empty())
+		{
+			return std::nullopt;
 		}
+		const auto av = worldVertices(a, ma), bv = worldVertices(b, mb);
+		const auto centroid = [](const auto &vertices) {
+			D sum{};
+			for (const auto &vertex : vertices)
+			{
+				sum += vertex;
+			}
+			return times(sum, 1.0 / static_cast<double>(vertices.size()));
+		};
+		// Include a geometric center-to-center axis for symmetric faceted
+		// shapes; it is a candidate, not an unconditional correction.
+		addAxis(centroid(av) - centroid(bv));
+		const auto projection = [](const auto &vertices, const D &axis) {
+			std::pair<double, double> range{vertices.front().dot(axis), vertices.front().dot(axis)};
+			for (const auto &vertex : vertices)
+			{
+				const double value = vertex.dot(axis);
+				range.first = (std::min)(range.first, value);
+				range.second = (std::max)(range.second, value);
+			}
+			return range;
+		};
+		struct Candidate
+		{
+			D direction;
+			double limit;
+		};
+		std::vector<Candidate> candidates;
+		candidates.reserve(axes.size() * 2);
+		for (const auto &axis : axes)
+		{
+			const auto ar = projection(av, axis), br = projection(bv, axis);
+			const double negative = ar.second - br.first;
+			const double positive = br.second - ar.first;
+			if ((std::min)(negative, positive) <= ShapeCasting::ContactTolerance)
+			{
+				// A genuine whole-mesh support plane proves resting contact.
+				return std::nullopt;
+			}
+			candidates.push_back({-axis, negative});
+			candidates.push_back({axis, positive});
+		}
+		std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &x, const Candidate &y) {
+			return x.limit < y.limit;
+		});
 		const auto distanceAlong = [&](const D &direction, double shortest) -> std::optional<double> {
 			double exit = 0;
 			std::vector<std::pair<double, double>> later;
@@ -702,22 +767,22 @@ namespace spk::MeshContact
 			}
 			return exit;
 		};
-		// AABB-selected axes can point through a rotated thin ramp even
-		// when its actual crossing is only a rounding-sized residual.
-		// First test a bounded, support-preserving direction when requested.
-		// The same triangle crossing intervals certify the complete escape;
-		// never replace a genuine deep penetration with a shallow guess.
-		if (preferredDirection != D{})
+		std::optional<D> result;
+		double shortest = std::numeric_limits<double>::infinity();
+		for (const auto &candidate : candidates)
 		{
-			const auto preferred = times(preferredDirection, 1 / preferredDirection.length());
-			const auto distance = distanceAlong(preferred, Collision::Constants::ContactTolerance);
-			if (distance && *distance <= Collision::Constants::ContactTolerance)
+			// A shorter known solution bounds the necessary BVH sweep.
+			// Triangle crossing intervals, not projected bounds, determine
+			// the actual exit and account for neighboring triangles.
+			const double limit = (std::min)(candidate.limit + ShapeCasting::ContactTolerance, shortest);
+			const auto distance = distanceAlong(candidate.direction, limit);
+			if (distance && *distance <= limit && *distance < shortest)
 			{
-				return times(preferred, *distance);
+				shortest = *distance;
+				result = times(candidate.direction, *distance);
 			}
 		}
-		const auto distance = distanceAlong(direction, shortest);
-		return distance ? std::optional<D>{times(direction, *distance)} : std::nullopt;
+		return result;
 	}
 
 	void visitMotionPairs(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const ShapeCasting::Motion &motion, const std::function<bool(const WorldTriangle &, const WorldTriangle &)> &visitor)

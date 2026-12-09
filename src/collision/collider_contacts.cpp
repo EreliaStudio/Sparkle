@@ -381,7 +381,7 @@ namespace spk
 						if (touching)
 						{
 							contact.hit.surfaceOnly = true;
-							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
+							contact.surfaceSeparationChecked = triggerPair;
 						}
 						else if ((_isTrigger && volumeOverlaps(a, b)) || (other._isTrigger && volumeOverlaps(b, a)))
 						{
