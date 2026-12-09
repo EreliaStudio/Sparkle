@@ -653,9 +653,10 @@ namespace spk::MeshContact
 				return;
 			}
 			const auto unit = times(axis, 1 / length);
-			if (std::none_of(axes.begin(), axes.end(), [&](const D &other) {
+			const auto sameAxis = [&](const D &other) {
 				return std::abs(unit.dot(other)) >= 1 - angularTolerance;
-			}))
+			};
+			if (std::none_of(axes.begin(), axes.end(), sameAxis))
 			{
 				axes.push_back(unit);
 			}
