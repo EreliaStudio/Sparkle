@@ -7,6 +7,7 @@
 #include <numbers>
 #include <random>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
@@ -593,33 +594,53 @@ namespace
 		capsuleRampTicks(45, true, true);
 	}
 
-	TEST(PhysicsMotionIntegrationTest, CapsuleTraversesRotatedStairs)
+	// Register each orientation and traversal separately so that a slow or
+	// failing case cannot hide the remaining configurations behind one timeout.
+	struct StairTraversalCase
 	{
-		for (const float yaw : {-45.0f, 30.0f, 45.0f, 90.0f})
-		{
-			capsuleStairTicks(false, false, 0.25f, yaw);
-			capsuleStairTicks(true, false, 0.25f, yaw);
-			capsuleStairTicks(false, true, 0.25f, yaw);
-			capsuleStairTicks(false, false, 0.35f, yaw);
-			capsuleStairTicks(true, false, 0.35f, yaw);
-			capsuleStairTicks(false, false, 0.351f, yaw);
-		}
+		bool descending;
+		bool diagonal;
+		float rise;
+	};
+
+	class RotatedStairTraversalTest : public testing::TestWithParam<std::tuple<float, StairTraversalCase>>
+	{
+	};
+
+	TEST_P(RotatedStairTraversalTest, Traverses)
+	{
+		const auto &[yaw, traversal] = GetParam();
+		capsuleStairTicks(traversal.descending, traversal.diagonal, traversal.rise, yaw);
 	}
 
-	TEST(PhysicsMotionIntegrationTest, CapsuleTraversesRotatedRamps)
+	INSTANTIATE_TEST_SUITE_P(
+		Orientations,
+		RotatedStairTraversalTest,
+		testing::Combine(
+			testing::Values(-45.0f, 30.0f, 45.0f, 90.0f),
+			testing::Values(
+				StairTraversalCase{false, false, 0.25f},
+				StairTraversalCase{true, false, 0.25f},
+				StairTraversalCase{false, true, 0.25f},
+				StairTraversalCase{false, false, 0.35f},
+				StairTraversalCase{true, false, 0.35f},
+				StairTraversalCase{false, false, 0.351f})));
+
+	class RotatedRampTraversalTest : public testing::TestWithParam<std::tuple<float, float, bool, bool>>
 	{
-		for (const float yaw : {-45.0f, 30.0f, 45.0f, 90.0f})
-		{
-			for (const float angle : {15.0f, 45.0f, 50.0f})
-			{
-				SCOPED_TRACE(angle);
-				capsuleRampTicks(angle, false, false, yaw);
-				capsuleRampTicks(angle, true, false, yaw);
-				capsuleRampTicks(angle, false, true, yaw);
-				capsuleRampTicks(angle, true, true, yaw);
-			}
-		}
+	};
+
+	TEST_P(RotatedRampTraversalTest, Traverses)
+	{
+		const auto &[yaw, angle, descending, diagonal] = GetParam();
+		SCOPED_TRACE(angle);
+		capsuleRampTicks(angle, descending, diagonal, yaw);
 	}
+
+	INSTANTIATE_TEST_SUITE_P(
+		Orientations,
+		RotatedRampTraversalTest,
+		testing::Combine(testing::Values(-45.0f, 30.0f, 45.0f, 90.0f), testing::Values(15.0f, 45.0f, 50.0f), testing::Bool(), testing::Bool()));
 
 	TEST(PhysicsMotionIntegrationTest, GravityMatchesDiscreteTrajectoryAtMultipleTickRates)
 	{
