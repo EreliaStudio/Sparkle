@@ -1,0 +1,63 @@
+name: Import approved SPK-47 Golden GIFs (one shot)
+
+on:
+  push:
+    branches: [chore/import-approved-spk47-goldens-3a67737]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/v0.1.5-character-movement
+      - name: Check approved source revision
+        run: test "$(git rev-parse HEAD)" = "3a67737b542704bda77babb8e9f89e1955f85e7e"
+      - uses: actions/download-artifact@v4
+        with:
+          name: graphics-unit-tests-Golden-Release
+          repository: EreliaStudio/Sparkle
+          run-id: 48265354390
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/spk47-approved
+      - name: Verify and import the 27 explicitly approved GIFs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "spk47-approved"
+          origin = json.loads((root / "build-origin.json").read_text())
+          assert origin["commit"] == "dbd44e73a6cadb84833cc4fc241872f3da6e2eb2"
+          assert origin["configuration"] == "Release"
+          source = root / "tests/Graphics/results/rendering"
+          names = ["CombinedTraversal_FPS","CombinedTraversal_TPS","FallFromLedge_FPS","FallFromLedge_TPS","JumpAndWallSlide_FPS","JumpAndWallSlide_TPS","PhysicalStairsDiagonal_FPS","PhysicalStairsDiagonal_TPS","PhysicalStairsUp_FPS","Ramp15Up_FPS","Ramp15Up_TPS","Ramp30Up_FPS","Ramp30Up_TPS","Ramp45Diagonal_FPS","Ramp45Diagonal_TPS","Ramp45Down_FPS","Ramp45Down_TPS","Ramp45Up_FPS","Ramp45Up_TPS","Ramp50LimitUp_FPS","Ramp50LimitUp_TPS","TraversalLedge","TraversalLowCeiling","VisualStairsRampColliderDown_FPS","VisualStairsRampColliderDown_TPS","VisualStairsRampColliderUp_FPS","VisualStairsRampColliderUp_TPS"]
+          files = [source / ("physics-motion" if name.startswith("Traversal") else "character-movement") / (name + "_actual.gif") for name in names]
+          assert len(files) == 27 and all(p.is_file() for p in files)
+          assert len({p.name for p in files}) == 27
+          assert all(p.name != "TraversalWalkableSlope_actual.gif" for p in files)
+          manifest = hashlib.sha256()
+          for p in sorted(files, key=lambda p: p.name):
+              manifest.update((p.name + " " + hashlib.sha256(p.read_bytes()).hexdigest() + "\n").encode())
+          assert manifest.hexdigest() == "8baff0fe074504053ae66a41edaef0d970d2f053aece3d8a9253585a749ce24d", "Not the approved review archive"
+          destination = pathlib.Path("tests/Graphics/resources/expectedImages/rendering")
+          for p in files:
+              target = destination / p.parent.name / p.name.replace("_actual.gif", "_expected.gif")
+              assert target.name != "TraversalWalkableSlope_expected.gif"
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(p, target)
+          print("Verified and copied 27 approved references, byte for byte.")
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/character-movement tests/Graphics/resources/expectedImages/rendering/physics-motion
+          test "$(git diff --cached --name-only | wc -l)" -eq 27
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "SPK-47: import 27 user-approved traversal Golden GIFs"
+          git push origin HEAD:refs/heads/feat/v0.1.5-character-movement
