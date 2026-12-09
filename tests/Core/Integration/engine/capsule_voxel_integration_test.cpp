@@ -181,6 +181,35 @@ namespace
 	}
 
 	template <typename TCollider>
+	void RoundedWallContactAndRealPenetrationRemainDistinct()
+	{
+		constexpr float radius = 0.35f;
+		constexpr float boundary = 6.0f - radius;
+		CapsuleScene<TCollider> scene(Layout::Wall, {boundary, 2.1f, 3.5f});
+		const auto resting = scene.player.transform().position();
+		for (int tick = 0; tick < 3; ++tick)
+		{
+			scene.tick();
+			EXPECT_EQ(scene.player.transform().position(), resting);
+			EXPECT_EQ(scene.system.statistics().penetrationCorrections, 0u);
+		}
+		scene.player.transform().place({boundary + 0.02f, 2.1f, 3.5f});
+		scene.tick();
+		EXPECT_GT(scene.system.statistics().penetrationCorrections, 0u);
+		EXPECT_NEAR(scene.player.transform().position().x, boundary, 1e-3f);
+	}
+
+	TEST(CapsuleVoxelIntegrationTest, RoundedWallContactAndRealPenetrationRemainDistinct)
+	{
+		RoundedWallContactAndRealPenetrationRemainDistinct<MeshCollider>();
+	}
+
+	TEST(ChunkColliderPhysicsIntegrationTest, RoundedWallContactAndRealPenetrationRemainDistinct)
+	{
+		RoundedWallContactAndRealPenetrationRemainDistinct<ChunkCollider>();
+	}
+
+	template <typename TCollider>
 	void variedCapsuleDimensionsAndSpeed()
 	{
 		for (const float radius : {0.15f, 0.35f, 0.6f})
