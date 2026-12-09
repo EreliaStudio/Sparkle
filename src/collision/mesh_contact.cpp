@@ -1104,8 +1104,46 @@ namespace spk::ShapeCasting
 			{
 				return *unresolved;
 			}
-			// Keep the contact normal certified by the transformed triangles.
-			// World AABBs bound the search, not the physical contact surface.
+			// A confirmed narrow-phase hit can also have a whole-mesh
+			// separating support plane. Use it for ordinary blocking motion
+			// to avoid artificial deflection at tied triangle edges and tips.
+			// Traversal must instead retain the actual surface normal, since
+			// a world-axis plane cannot describe an oblique walkable ramp.
+			if (blockingOnly && !surfacePlanes && best.status == Status::Impact)
+			{
+				double closingSpeed = 0;
+				for (std::size_t axis = 0; axis < 3; ++axis)
+				{
+					const double velocity = motion.data[axis];
+					const float source = velocity > 0 ? aBounds.maximum.data[axis] : aBounds.minimum.data[axis];
+					const float target = velocity > 0 ? bBounds.minimum.data[axis] : bBounds.maximum.data[axis];
+					const double gap = velocity > 0 ? static_cast<double>(target) - source : static_cast<double>(source) - target;
+					if (std::abs(velocity) > closingSpeed && std::abs(gap - std::abs(best.translation.data[axis])) <= supportTolerance(source, target))
+					{
+						closingSpeed = std::abs(velocity);
+						best.normal = Point{};
+						best.normal->data[axis] = velocity > 0 ? -1 : 1;
+					}
+				}
+			}
+			else if (blockingOnly && !surfacePlanes && best.status == Status::InitialContact)
+			{
+				double separatingSpeed = -std::numeric_limits<double>::infinity();
+				for (std::size_t axis = 0; axis < 3; ++axis)
+				{
+					const auto consider = [&](float source, float target, double sign) {
+						const double speed = sign * motion.data[axis];
+						if (std::abs(static_cast<double>(target) - source) <= supportTolerance(source, target) && speed > separatingSpeed)
+						{
+							separatingSpeed = speed;
+							best.normal = Point{};
+							best.normal->data[axis] = sign;
+						}
+					};
+					consider(aBounds.maximum.data[axis], bBounds.minimum.data[axis], -1);
+					consider(aBounds.minimum.data[axis], bBounds.maximum.data[axis], 1);
+				}
+			}
 			return best;
 		}
 
