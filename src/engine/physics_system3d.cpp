@@ -501,7 +501,19 @@ namespace spk
 					cycleEligible = false;
 					continue;
 				}
-				const auto separation = MeshContact::separation(*source->shape, source->transform, source->bounds, *target->shape, target->transform, target->bounds);
+				// A grounded traversing body must resolve tiny residual crossings
+				// toward the walkable side, not through an oblique slab. The
+				// preference is bounded by the existing physical contact band.
+				Point preferredDirection{};
+				if (bodyA != nullptr && bodyB == nullptr && bodyA->_traversalEnabled() && bodyA->isGrounded())
+				{
+					preferredDirection = {0, 1, 0};
+				}
+				else if (bodyB != nullptr && bodyA == nullptr && bodyB->_traversalEnabled() && bodyB->isGrounded())
+				{
+					preferredDirection = {0, -1, 0};
+				}
+				const auto separation = MeshContact::separation(*source->shape, source->transform, source->bounds, *target->shape, target->transform, target->bounds, preferredDirection);
 				if (!separation)
 				{
 					// Either collider's next contact refresh replaces this entry.

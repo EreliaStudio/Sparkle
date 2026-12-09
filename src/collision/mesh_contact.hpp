@@ -27,7 +27,7 @@ namespace spk::MeshContact
 	[[nodiscard]] Geometry::AxisAlignedBox contactBounds(const Geometry::AxisAlignedBox &box);
 	[[nodiscard]] bool touches(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb, std::optional<std::pair<std::size_t, std::size_t>> *hint = nullptr);
 	[[nodiscard]] bool hasSeparationDepth(const Geometry::AxisAlignedBox &a, const Geometry::AxisAlignedBox &b);
-	[[nodiscard]] std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb);
+	[[nodiscard]] std::optional<ShapeCasting::Point> separation(const Geometry::Mesh &a, const Matrix4x4 &ma, const Geometry::AxisAlignedBox &ba, const Geometry::Mesh &b, const Matrix4x4 &mb, const Geometry::AxisAlignedBox &bb, const ShapeCasting::Point &preferredDirection = {});
 	[[nodiscard]] ShapeCasting::Result castSurface(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement);
 	// Downward traversal queries classify the actual supporting triangle
 	// separately from the edge/vertex SAT axis used to stop the sweep.
