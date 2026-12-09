@@ -181,3 +181,14 @@ target_include_directories(SparkleBiomeShowcase PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
 )
 target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::sparkle Sparkle::TestLibrary)
+
+# Interactive validation scene; not discovered by CTest or included in coverage.
+add_executable(SparkleCharacterMovementShowcase
+    Showcase/collision/character_movement_showcase.cpp
+)
+target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
+set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
+target_include_directories(SparkleCharacterMovementShowcase PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision
+)
+target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::sparkle)

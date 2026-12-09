@@ -8,6 +8,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "collision/hit.hpp"
 #include "container/named_mask.hpp"
@@ -45,6 +46,10 @@ namespace spk
 			std::uint64_t penetrationNs = 0;
 			std::size_t staticCandidates = 0;
 			std::size_t movingPairCandidates = 0;
+			std::size_t groundProbes = 0;
+			std::size_t stepAttempts = 0;
+			std::size_t acceptedSteps = 0;
+			std::size_t snapCorrections = 0;
 		};
 
 	private:
@@ -59,6 +64,9 @@ namespace spk
 		};
 
 		Statistics _statistics;
+		Vector3 _gravityForce{0, -9.81f, 0};
+		std::unordered_set<std::uint64_t> _piecewiseColliders;
+		std::unordered_map<std::uint64_t, std::vector<ShapeCasting::Point>> _piecewisePaths;
 		struct MotionState;
 		std::unordered_map<std::uint64_t, Watch> _watches;
 		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
@@ -76,6 +84,8 @@ namespace spk
 		void _advanceMotion(double dt);
 		void _advanceWithTriggerEvents(double dt);
 		void _solvePenetrations();
+		void _updateGrounding(bool beforeMotion, double dt);
+		void _probeGround(PhysicsComponent3D &body);
 		[[nodiscard]] bool _includes(const Collider &collider) const noexcept;
 		[[nodiscard]] static PhysicsComponent3D *_physicalBody(Collider &collider);
 		bool _translateBody(PhysicsComponent3D &body, const ShapeCasting::Point &displacement);
@@ -85,6 +95,8 @@ namespace spk
 
 	public:
 		PhysicsSystem3D();
+		void setGravityForce(const Vector3 &gravity);
+		[[nodiscard]] const Vector3 &gravityForce() const noexcept;
 		void attach(EngineHeadless *engine) override;
 		[[nodiscard]] const Statistics &statistics() const noexcept;
 	};

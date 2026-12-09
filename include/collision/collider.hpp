@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -22,6 +23,7 @@ namespace spk
 {
 	class Collider;
 	class EngineHeadless;
+	class PhysicsComponent3D;
 	class RaycastService;
 	class IntersectionService;
 	class ShapeCastService;
@@ -109,6 +111,7 @@ namespace spk
 		friend class ShapeCastService;
 		friend class ShapeCastRenderer;
 		friend class PhysicsSystem3D;
+		friend class PhysicsComponent3D;
 		friend class ColliderRenderer;
 
 		enum class ContactEvent
@@ -130,6 +133,7 @@ namespace spk
 		const std::uint64_t _contactId = _nextContactId.fetch_add(1, std::memory_order_relaxed);
 		std::shared_ptr<int> _contactLifetime = std::make_shared<int>(0);
 		Contacts _contacts;
+		std::unordered_set<PhysicsComponent3D *> _supportedObjects;
 		Geometry::BVH::Filter _contactFilter;
 		GroupMask _groups;
 		ContactProvider _entry, _exit;
@@ -233,5 +237,9 @@ namespace spk
 		// or exact trigger surface/volume overlap). Entry and Exit are
 		// published once per collider pair, not once per mesh pair.
 		[[nodiscard]] std::size_t contactCount() const noexcept;
+		// Borrowed reverse support relation. Do not retain elements beyond
+		// their ECS lifetime or iterate across callbacks that edit grounding.
+		[[nodiscard]] const std::unordered_set<PhysicsComponent3D *> &supportedObjects() const noexcept;
+		[[nodiscard]] std::size_t penetrationCount() const noexcept;
 	};
 }

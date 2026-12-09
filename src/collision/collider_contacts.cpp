@@ -381,7 +381,7 @@ namespace spk
 						if (touching)
 						{
 							contact.hit.surfaceOnly = true;
-							contact.surfaceSeparationChecked = !MeshContact::hasSeparationDepth(a.bounds, b.bounds);
+							contact.surfaceSeparationChecked = triggerPair;
 						}
 						else if ((_isTrigger && volumeOverlaps(a, b)) || (other._isTrigger && volumeOverlaps(b, a)))
 						{
@@ -427,7 +427,30 @@ namespace spk
 			return;
 		}
 		_contactFilter = std::move(filter);
+		const std::weak_ptr<int> lifetime = _contactLifetime;
 		_refreshContacts();
+		if (!lifetime.expired())
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		}
+	}
+
+	const std::unordered_set<PhysicsComponent3D *> &Collider::supportedObjects() const noexcept
+	{
+		return _supportedObjects;
+	}
+
+	std::size_t Collider::penetrationCount() const noexcept
+	{
+		std::size_t count = 0;
+		for (const auto &[key, contact] : _contacts)
+		{
+			if (contact.hit.penetrationDepth && *contact.hit.penetrationDepth > Collision::Constants::ContactTolerance)
+			{
+				++count;
+			}
+		}
+		return count;
 	}
 
 	std::size_t Collider::contactCount() const noexcept

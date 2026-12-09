@@ -18,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <stdexcept>
 #include <typeinfo>
 #include <unordered_set>
@@ -73,9 +74,26 @@ namespace spk
 			return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count());
 		}
 
+		bool walkable(const Point &normal, double degrees)
+		{
+			return normal.y >= std::cos(degrees * std::numbers::pi_v<double> / 180.0) - Physics::Constants::WalkableNormalTolerance;
+		}
+
 		Point scaled(const Point &value, double factor)
 		{
 			return value * Point{factor, factor, factor};
+		}
+
+		Point surfaceVelocity(const Point &velocity, const Point &normal, double speed)
+		{
+			const double squared = normal.dot(normal);
+			if (squared <= Physics::Constants::MotionContactTolerance)
+			{
+				return velocity;
+			}
+			const auto tangent = velocity - scaled(normal, velocity.dot(normal) / squared);
+			const auto length = tangent.length();
+			return length > Physics::Constants::MotionContactTolerance ? scaled(tangent, speed / length) : Point{};
 		}
 
 		Quaternion rotationDelta(const Point &rotation)
@@ -130,6 +148,36 @@ namespace spk
 		Point angular;
 		std::vector<Collider::ContactShape> shapes;
 		std::size_t depth;
+		Point initialPosition{};
+		bool walking = false;
+		bool piecewise = false;
+		bool trackPath = false;
+		bool rotated = false;
+		std::vector<Point> path{};
+		std::optional<Point> stepVelocity{};
+
+		void recordTranslation()
+		{
+			if (trackPath)
+			{
+				const auto offset = position - initialPosition;
+				if (path.empty() || path.back() != offset)
+				{
+					path.push_back(offset);
+				}
+			}
+		}
+
+		void translate(const Point &displacement)
+		{
+			for (auto &shape : shapes)
+			{
+				shape.transform = ShapeCasting::transformAt(shape.transform, {displacement, {}, position}, 1);
+				shape.bounds = shape.shape ? ShapeCasting::bounds(*shape.shape, shape.transform) : ShapeCasting::sweptBounds(shape.bounds, displacement);
+			}
+			position += displacement;
+			recordTranslation();
+		}
 
 		[[nodiscard]] ShapeCasting::Motion motion(double dt) const
 		{
@@ -152,8 +200,10 @@ namespace spk
 				}
 			}
 			position += step.translation;
+			recordTranslation();
 			if (step.rotation != Point{})
 			{
+				rotated = true;
 				orientation = (rotationDelta(step.rotation) * orientation).normalized();
 			}
 		}
@@ -518,6 +568,244 @@ namespace spk
 		}
 	}
 
+	void PhysicsSystem3D::setGravityForce(const Vector3 &gravity)
+	{
+		if (!std::isfinite(gravity.x) || !std::isfinite(gravity.y) || !std::isfinite(gravity.z))
+		{
+			throw std::invalid_argument("Gravity acceleration must be finite");
+		}
+		_gravityForce = gravity;
+	}
+
+	const Vector3 &PhysicsSystem3D::gravityForce() const noexcept
+	{
+		return _gravityForce;
+	}
+
+	void PhysicsSystem3D::_probeGround(PhysicsComponent3D &body)
+	{
+		++_statistics.groundProbes;
+		std::vector<Collider::ContactShape> shapes;
+		std::vector<const Collider *> sources;
+		const auto collect = [&](const auto &self, Entity &entity) -> void {
+			for (const auto *collider : entity.getComponents<Collider>())
+			{
+				if (collider->isEffectivelyActive() && collider->hasGeometry() && _includes(*collider))
+				{
+					collider->_collectContactShapes(shapes);
+					sources.push_back(collider);
+				}
+			}
+			for (auto *child : entity.children())
+			{
+				if (child != nullptr && child->getComponent<Transform3D>() != nullptr)
+				{
+					const auto *physics = child->getComponent<PhysicsComponent3D>();
+					if (physics == nullptr || !physics->isEffectivelyActive())
+					{
+						self(self, *child);
+					}
+				}
+			}
+		};
+		collect(collect, *body.owner());
+		const Point down{0, -Collision::Constants::ContactTolerance, 0};
+		const Collider *support = nullptr;
+		Point normal{};
+		double best = 1.0;
+		bool unresolved = false;
+		std::vector<Collider::ContactShape> targets;
+		const auto *previous = body._grounded.support();
+		const auto query = services(engine())->colliders;
+		for (const auto &source : shapes)
+		{
+			if (!source.shape || source.participant.collider == nullptr)
+			{
+				continue;
+			}
+			const auto *collider = source.participant.collider;
+			auto filter = collider->contactFilter();
+			filter.groups = PhysicsComponent3D::PhysicsMask;
+			const auto swept = ShapeCasting::sweptBounds(source.bounds, down);
+			query->query(swept, filter, [&](const Collider &candidate) {
+				++_statistics.staticCandidates;
+				if (!_includes(candidate) || _physicalBody(const_cast<Collider &>(candidate)) == &body ||
+					!collider->_acceptsContact(candidate) || !candidate._acceptsContact(*collider))
+				{
+					return true;
+				}
+				targets.clear();
+				candidate._collectContactShapes(targets);
+				for (const auto &target : targets)
+				{
+					if (!swept.overlaps(target.bounds))
+					{
+						continue;
+					}
+					if (!target.shape)
+					{
+						unresolved = true;
+						continue;
+					}
+					++_statistics.casts;
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, down, true, MeshContact::SupportMode::Ground);
+					if (hit.status == ShapeCasting::Status::Unsupported || hit.status == ShapeCasting::Status::NonConvergent)
+					{
+						unresolved = true;
+					}
+					if ((hit.status != ShapeCasting::Status::Impact && hit.status != ShapeCasting::Status::InitialContact) ||
+						!hit.normal || !walkable(*hit.normal, body.maxSlopeAngle()))
+					{
+						continue;
+					}
+					const bool prefer = support == nullptr || &candidate == previous || (support != previous && (hit.time < best || (hit.time == best && candidate._contactId < support->_contactId)));
+					if (prefer)
+					{
+						support = &candidate;
+						normal = *hit.normal;
+						best = hit.time;
+					}
+				}
+				return true;
+			});
+		}
+		if (unresolved)
+		{
+			support = nullptr;
+		}
+		const std::weak_ptr<int> lifetime = body._lifetime;
+		const std::weak_ptr<int> supportLifetime = support == nullptr ? std::weak_ptr<int>{} : support->_contactLifetime;
+		// A contact can first be discovered by the grounding probe, including
+		// an impact at the very end of a tick. Do not turn the falling speed
+		// into a walking-speed bonus on the next tick.
+		if (support != nullptr && previous == nullptr)
+		{
+			const Point velocity(body.velocity());
+			if (velocity.y < -Physics::Constants::MotionContactTolerance && velocity.dot(normal) < -Physics::Constants::WalkableNormalTolerance * velocity.length())
+			{
+				const Point horizontal{velocity.x, 0, velocity.z};
+				body.setVelocity(Vector3(surfaceVelocity(horizontal, normal, horizontal.length())));
+			}
+		}
+		body._groundDirty = false;
+		if (body._grounded._support != support || (body._grounded._support != nullptr && previous == nullptr))
+		{
+			body._clearGrounding();
+			if (lifetime.expired() || body.context() != engine() || body.owner() == nullptr)
+			{
+				return;
+			}
+			if (support != nullptr && !supportLifetime.expired())
+			{
+				// Check the registry again after arbitrary OnUngrounded callbacks.
+				const auto watched = _watchIds.find(support);
+				if (watched != _watchIds.end())
+				{
+					const_cast<Collider *>(support)->_supportedObjects.insert(&body);
+					body._grounded._support = support;
+					body._grounded._supportLifetime = support->_contactLifetime;
+					body._grounded._normal = Vector3(normal);
+					body._supportEdition = const_cast<Collider *>(support)->subscribeToEdition([&body](const Collider &) {
+						body._groundDirty = true;
+					});
+					body._groundDirty = false;
+					body._grounded._onGrounded.triggerAll(support);
+				}
+			}
+		}
+		else if (support != nullptr)
+		{
+			body._grounded._normal = Vector3(normal);
+		}
+		if (lifetime.expired() || body.context() != engine())
+		{
+			return;
+		}
+		const auto sameSource = [](const Collider *source, const PhysicsComponent3D::GroundSource &watch) {
+			return source == watch.collider && !watch.lifetime.expired();
+		};
+		const bool sameSources = sources.size() == body._groundShapeEditions.size() && std::equal(sources.begin(), sources.end(), body._groundShapeEditions.begin(), sameSource);
+		if (sameSources && body.isGrounded())
+		{
+			body._refreshRegistration();
+			return;
+		}
+		body._groundShapeEditions.clear();
+		if (body.isGrounded())
+		{
+			for (const auto *source : sources)
+			{
+				if (_watchIds.contains(source))
+				{
+					auto edition = const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
+						body._groundDirty = true;
+					});
+					body._groundShapeEditions.push_back({source, source->_contactLifetime, std::move(edition)});
+				}
+			}
+		}
+		body._refreshRegistration();
+	}
+
+	void PhysicsSystem3D::_updateGrounding(bool beforeMotion, double dt)
+	{
+		const auto &active = PhysicsComponent3D::_active();
+		const auto found = active.find(engine());
+		if (found == active.end())
+		{
+			return;
+		}
+		std::vector<std::pair<PhysicsComponent3D *, std::weak_ptr<int>>> bodies;
+		for (auto *body : found->second)
+		{
+			if (body->owner() != nullptr && (body->_traversalEnabled() || body->_grounded._support != nullptr))
+			{
+				bodies.emplace_back(body, body->_lifetime);
+			}
+		}
+		for (const auto &[body, lifetime] : bodies)
+		{
+			if (lifetime.expired() || body->context() != engine() || body->owner() == nullptr)
+			{
+				continue;
+			}
+			if (!body->isEffectivelyActive())
+			{
+				body->_clearGrounding();
+				if (!lifetime.expired())
+				{
+					body->_refreshRegistration();
+				}
+				continue;
+			}
+			const auto *support = body->_grounded.support();
+			const bool invalidSource = std::any_of(body->_groundShapeEditions.begin(), body->_groundShapeEditions.end(), [&](const PhysicsComponent3D::GroundSource &source) {
+				return source.lifetime.expired() || source.collider->context() != engine() || !source.collider->isEffectivelyActive() || !_includes(*source.collider);
+			});
+			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support) || invalidSource;
+			if (body->_groundDirty || invalid || (!beforeMotion && body->_groundProbeAfterMotion))
+			{
+				_probeGround(*body);
+			}
+			if (lifetime.expired() || body->context() != engine() || !body->isEffectivelyActive())
+			{
+				continue;
+			}
+			if (beforeMotion)
+			{
+				if (body->isGravityEnabled() && !body->isGrounded())
+				{
+					body->addVelocity(Vector3(scaled(Point(_gravityForce), dt)));
+				}
+				body->_groundProbeAfterMotion = body->hasMotion();
+			}
+			else
+			{
+				body->_groundProbeAfterMotion = false;
+			}
+		}
+	}
+
 	const PhysicsSystem3D::Statistics &PhysicsSystem3D::statistics() const noexcept
 	{
 		return _statistics;
@@ -526,6 +814,8 @@ namespace spk
 	void PhysicsSystem3D::_updateState(UpdateContext &context)
 	{
 		_statistics = {};
+		_piecewiseColliders.clear();
+		_piecewisePaths.clear();
 		_statistics.watchedColliders = _watches.size();
 		const double dt = std::chrono::duration<double>(context.deltaTime).count();
 		if (engine() == nullptr || dt <= 0)
@@ -535,6 +825,7 @@ namespace spk
 		const auto penetrationStart = Clock::now();
 		_solvePenetrations();
 		_statistics.penetrationNs = elapsedNs(penetrationStart);
+		_updateGrounding(true, dt);
 		_advanceWithTriggerEvents(dt);
 		if (_statistics.activeBodies != 0)
 		{
@@ -542,6 +833,7 @@ namespace spk
 			_solvePenetrations();
 			_statistics.penetrationNs += elapsedNs(residualStart);
 		}
+		_updateGrounding(false, dt);
 	}
 
 	void PhysicsSystem3D::_advanceWithTriggerEvents(double dt)
@@ -623,6 +915,18 @@ namespace spk
 		advance();
 		const auto after = capture();
 		contracts.clear();
+		const auto sweptFrame = [&](const Snapshot &initial, const Snapshot &final) {
+			auto result = initial.bounds.merged(final.bounds);
+			const auto path = _piecewisePaths.find(initial.collider->_contactId);
+			if (path != _piecewisePaths.end())
+			{
+				for (const auto &offset : path->second)
+				{
+					result = result.merged(ShapeCasting::sweptBounds(initial.bounds, offset));
+				}
+			}
+			return result;
+		};
 
 		// The ordinary collider state machine already handles contacts at
 		// either endpoint. Only complete, otherwise unseen crossings require
@@ -652,7 +956,7 @@ namespace spk
 					!matches(initial, otherInitial) || !matches(otherInitial, initial) ||
 					!matches(final, otherFinal) || !matches(otherFinal, final) ||
 					initial.contacts.contains(otherId) || final.contacts.contains(otherId) || observed.contains({id, otherId}) ||
-					!initial.bounds.merged(final.bounds).overlaps(otherInitial.bounds.merged(otherFinal.bounds)))
+					!sweptFrame(initial, final).overlaps(sweptFrame(otherInitial, otherFinal)))
 				{
 					continue;
 				}
@@ -682,9 +986,45 @@ namespace spk
 						{
 							continue;
 						}
-						const auto relative = *otherMovement - *movement;
-						if (relative == Point{} || !ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) ||
-							!ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit())
+						bool hitPath = false;
+						if (!_piecewiseColliders.contains(id) && !_piecewiseColliders.contains(otherId))
+						{
+							const auto relative = *otherMovement - *movement;
+							hitPath = relative != Point{} && ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) && ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit();
+						}
+						else
+						{
+							// A committed stair/snap path is tested segment by segment
+							// against an unchanged stationary counterpart, never by
+							// the chord between its endpoints.
+							const auto movingPath = _piecewisePaths.find(otherId);
+							const auto triggerPath = _piecewisePaths.find(id);
+							const bool moveOther = movingPath != _piecewisePaths.end() && !_piecewiseColliders.contains(id) && *movement == Point{};
+							const bool moveTrigger = triggerPath != _piecewisePaths.end() && !_piecewiseColliders.contains(otherId) && *otherMovement == Point{};
+							if (moveOther || moveTrigger)
+							{
+								const auto &path = moveOther ? movingPath->second : triggerPath->second;
+								const auto &moving = moveOther ? otherPart : part;
+								const auto &fixed = moveOther ? part : otherPart;
+								const auto actual = moveOther ? *otherMovement : *movement;
+								if ((path.back() - actual).length() <= Collision::Constants::ContactTolerance)
+								{
+									for (std::size_t segment = 1; segment < path.size(); ++segment)
+									{
+										const auto end = segment + 1 == path.size() ? actual : path[segment];
+										const auto displacement = end - path[segment - 1];
+										const auto matrix = ShapeCasting::transformAt(moving.transform, {path[segment - 1], {}, {}}, 1);
+										const auto bounds = ShapeCasting::bounds(*moving.shape, matrix);
+										if (displacement != Point{} && ShapeCasting::sweptBounds(bounds, displacement).overlaps(fixed.bounds) && ShapeCasting::cast(*moving.shape, matrix, *fixed.shape, fixed.transform, displacement).hit())
+										{
+											hitPath = true;
+											break;
+										}
+									}
+								}
+							}
+						}
+						if (!hitPath)
 						{
 							continue;
 						}
@@ -731,11 +1071,32 @@ namespace spk
 			const auto depth = transformDepth(*entity);
 			const auto frame = depth == 0 ? ReferenceFrame::Local : ReferenceFrame::World;
 			states.push_back({&component, component._lifetime, entity, Point(transform.position(frame)), transform.rotation(frame), Point(component.velocity()), Point(component.angularVelocity()), {}, depth});
+			auto &state = states.back();
+			state.initialPosition = state.position;
+			state.trackPath = !_triggerColliders.empty() && component._traversalEnabled();
+			state.recordTranslation();
+			if (component._traversalEnabled() && component.isGrounded())
+			{
+				const Point normal(component.grounded().normal());
+				const bool rising = state.velocity.y > Physics::Constants::MotionContactTolerance && state.velocity.dot(normal) > Physics::Constants::WalkableNormalTolerance * state.velocity.length();
+				state.walking = !rising;
+				if (state.walking && std::abs(state.velocity.y) <= Physics::Constants::MotionContactTolerance)
+				{
+					state.velocity = surfaceVelocity(state.velocity, normal, state.velocity.length());
+				}
+				else if (state.walking && state.velocity.y < 0 && state.velocity.dot(normal) < -Physics::Constants::WalkableNormalTolerance * state.velocity.length())
+				{
+					// A downward command into an existing support is not
+					// tangential walking speed. Discard its falling component.
+					const Point horizontal{state.velocity.x, 0, state.velocity.z};
+					state.velocity = surfaceVelocity(horizontal, normal, horizontal.length());
+				}
+			}
 			owners.insert(entity);
 		};
 		for (auto *component : found->second)
 		{
-			if (component->isEffectivelyActive() && component->owner() != nullptr)
+			if (component->isEffectivelyActive() && component->owner() != nullptr && component->hasMotion())
 			{
 				addState(*component);
 			}
@@ -801,13 +1162,22 @@ namespace spk
 				throw std::logic_error("World-space physics rotation requires a parent without shear, reflection or nonuniform scale");
 			}
 		}
+		const bool traversing = std::any_of(states.begin(), states.end(), [](const MotionState &state) {
+			return state.component->_traversalEnabled();
+		});
 		const bool hierarchical = std::any_of(states.begin(), states.end(), [](const MotionState &state) {
 			return state.depth != 0;
 		});
-		if (hierarchical)
+		if (hierarchical || traversing)
 		{
-			std::stable_sort(states.begin(), states.end(), [](const MotionState &a, const MotionState &b) {
-				return a.depth < b.depth;
+			std::stable_sort(states.begin(), states.end(), [traversing](const MotionState &a, const MotionState &b) {
+				if (a.depth != b.depth || !traversing)
+				{
+					return a.depth < b.depth;
+				}
+				const auto first = a.shapes.empty() ? std::uint64_t{} : a.shapes.front().participant.colliderId;
+				const auto second = b.shapes.empty() ? std::uint64_t{} : b.shapes.front().participant.colliderId;
+				return first < second;
 			});
 		}
 
@@ -830,6 +1200,222 @@ namespace spk
 		std::vector<Collider::ContactShape> targets;
 		sweeps.reserve(states.size());
 		double remaining = dt;
+
+		// The predicted moving-body index is shared by all trials in the
+		// current phase. A prefix maximum makes interval queries conservative
+		// even when collider widths differ. No second persistent BVH is needed.
+		std::vector<Sweep> traversalSweeps;
+		std::vector<float> traversalPrefixMax;
+		bool traversalIndexValid = false;
+		double traversalHorizon = 0;
+		const auto prepareTraversalIndex = [&](double horizon) {
+			if (traversalIndexValid && horizon == traversalHorizon)
+			{
+				return;
+			}
+			traversalSweeps.clear();
+			traversalPrefixMax.clear();
+			for (std::size_t i = 0; i < states.size(); ++i)
+			{
+				const auto &state = states[i];
+				if (state.shapes.empty())
+				{
+					continue;
+				}
+				const auto motion = state.motion(horizon);
+				auto bounds = ShapeCasting::motionBounds(state.shapes.front().bounds, motion);
+				for (std::size_t shape = 1; shape < state.shapes.size(); ++shape)
+				{
+					bounds = bounds.merged(ShapeCasting::motionBounds(state.shapes[shape].bounds, motion));
+				}
+				if (horizon == 0 && state.walking && !state.stepVelocity)
+				{
+					const double crestHeight = (std::max)(0.0, state.position.y - state.initialPosition.y);
+					const double height = (std::max)(static_cast<double>(state.component->stepHeight()), crestHeight);
+					bounds = ShapeCasting::sweptBounds(bounds, {0, -height, 0});
+				}
+				traversalSweeps.push_back({i, bounds});
+			}
+			std::sort(traversalSweeps.begin(), traversalSweeps.end(), [](const Sweep &a, const Sweep &b) {
+				return a.bounds.minimum.x == b.bounds.minimum.x ? a.index < b.index : a.bounds.minimum.x < b.bounds.minimum.x;
+			});
+			float maximum = -std::numeric_limits<float>::infinity();
+			for (const auto &sweep : traversalSweeps)
+			{
+				maximum = (std::max)(maximum, sweep.bounds.maximum.x);
+				traversalPrefixMax.push_back(maximum);
+			}
+			traversalHorizon = horizon;
+			traversalIndexValid = true;
+		};
+
+		// Speculative traversal uses the same blocking mesh cast and bilateral
+		// filters as ordinary motion. No speculative pose is published.
+		const auto traversalCast = [&](std::size_t index, const std::vector<Collider::ContactShape> &shapes, const Point &displacement, double horizon, MeshContact::SupportMode supportMode = MeshContact::SupportMode::None) {
+			prepareTraversalIndex(horizon);
+			ShapeCasting::Result best;
+			double earliest = 1;
+			bool unresolved = false;
+			for (const auto &source : shapes)
+			{
+				if (!source.shape || source.participant.collider == nullptr)
+				{
+					unresolved = true;
+					continue;
+				}
+				const auto *sourceCollider = source.participant.collider;
+				const auto swept = ShapeCasting::sweptBounds(source.bounds, displacement);
+				const auto test = [&](const Collider::ContactShape &target) {
+					if (!target.shape || target.participant.collider == nullptr)
+					{
+						unresolved = true;
+						return;
+					}
+					const auto *targetCollider = target.participant.collider;
+					if (!sourceCollider->_acceptsContact(*targetCollider) || !targetCollider->_acceptsContact(*sourceCollider))
+					{
+						return;
+					}
+					++_statistics.casts;
+					const auto hit = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, displacement, true, supportMode);
+					if (hit.status == ShapeCasting::Status::Miss)
+					{
+						return;
+					}
+					if (!hit.hit())
+					{
+						unresolved = true;
+						return;
+					}
+					if ((hit.status == ShapeCasting::Status::InitialContact || hit.status == ShapeCasting::Status::InitialOverlap) && hit.normal && displacement.dot(*hit.normal) >= -Physics::Constants::MotionContactTolerance)
+					{
+						return;
+					}
+					if (!best.hit() || hit.time < earliest || (hit.time == earliest && supportMode != MeshContact::SupportMode::None && hit.normal && (!best.normal || hit.normal->y > best.normal->y)))
+					{
+						best = hit;
+						earliest = hit.time;
+					}
+				};
+				auto filter = sourceCollider->contactFilter();
+				filter.groups = PhysicsComponent3D::PhysicsMask;
+				query->query(swept, filter, [&](const Collider &candidate) {
+					++_statistics.staticCandidates;
+					if (moving.contains(candidate.owner()) || !_includes(candidate) || !sourceCollider->_acceptsContact(candidate) || !candidate._acceptsContact(*sourceCollider))
+					{
+						return true;
+					}
+					targets.clear();
+					candidate._collectContactShapes(targets);
+					for (const auto &target : targets)
+					{
+						if (swept.overlaps(target.bounds))
+						{
+							test(target);
+						}
+					}
+					return true;
+				});
+				const auto first = std::lower_bound(traversalPrefixMax.begin(), traversalPrefixMax.end(), swept.minimum.x);
+				for (std::size_t candidateIndex = static_cast<std::size_t>(first - traversalPrefixMax.begin()); candidateIndex < traversalSweeps.size(); ++candidateIndex)
+				{
+					const auto &candidate = traversalSweeps[candidateIndex];
+					if (candidate.bounds.minimum.x > swept.maximum.x)
+					{
+						break;
+					}
+					if (candidate.index == index || !swept.overlaps(candidate.bounds))
+					{
+						continue;
+					}
+					const auto &obstacle = states[candidate.index];
+					for (const auto &target : obstacle.shapes)
+					{
+						const auto *targetCollider = target.participant.collider;
+						if (targetCollider != nullptr && (!sourceCollider->_acceptsContact(*targetCollider) || !targetCollider->_acceptsContact(*sourceCollider)))
+						{
+							continue;
+						}
+						if (!swept.overlaps(ShapeCasting::motionBounds(target.bounds, obstacle.motion(horizon))))
+						{
+							continue;
+						}
+						++_statistics.movingPairCandidates;
+						// A simultaneous moving obstacle is not certified by a
+						// static stair trial. Keep ordinary CCD in that case.
+						if (horizon > 0 && (obstacle.velocity != Point{} || obstacle.angular != Point{}))
+						{
+							unresolved = true;
+						}
+						else
+						{
+							test(target);
+						}
+					}
+				}
+			}
+			return unresolved ? ShapeCasting::Result{.status = ShapeCasting::Status::Unsupported} : best;
+		};
+		const auto tryStep = [&](std::size_t index) {
+			auto &state = states[index];
+			const double height = state.component->stepHeight();
+			const Point forward = scaled(Point{state.velocity.x, 0, state.velocity.z}, remaining);
+			if (!state.walking || state.stepVelocity || height <= 0 || state.angular != Point{} || forward.length() <= Physics::Constants::MotionContactTolerance || state.shapes.empty())
+			{
+				return false;
+			}
+			++_statistics.stepAttempts;
+			// Work on a copy until all three segments are certified.
+			auto trial = state;
+			// Include the existing contact band in the trial, not in the
+			// configured step height. Exact-limit treads can round slightly
+			// above the lifted feet when world transforms are stored as floats.
+			const double clearance = Collision::Constants::ContactTolerance;
+			double lift = height + clearance;
+			const auto overhead = traversalCast(index, trial.shapes, {0, lift, 0}, remaining);
+			if (overhead.status != ShapeCasting::Status::Miss)
+			{
+				// Full stepHeight is a limit, not a required clearance. A
+				// lower ceiling may permit a shorter, fully certified lift.
+				if (overhead.status != ShapeCasting::Status::Impact || !overhead.normal || overhead.normal->y >= 0)
+				{
+					return false;
+				}
+				lift = lift * std::clamp(overhead.time, 0.0, 1.0) - clearance;
+				if (lift <= Collision::Constants::ContactTolerance || traversalCast(index, trial.shapes, {0, lift, 0}, remaining).status != ShapeCasting::Status::Miss)
+				{
+					return false;
+				}
+			}
+			trial.translate({0, lift, 0});
+			if (traversalCast(index, trial.shapes, forward, remaining).status != ShapeCasting::Status::Miss)
+			{
+				return false;
+			}
+			trial.translate(forward);
+			const Point down{0, -lift, 0};
+			const auto landing = traversalCast(index, trial.shapes, down, remaining, MeshContact::SupportMode::StepLanding);
+			if ((landing.status != ShapeCasting::Status::Impact && landing.status != ShapeCasting::Status::InitialContact) || !landing.normal || !walkable(*landing.normal, state.component->maxSlopeAngle()))
+			{
+				return false;
+			}
+			const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
+			const double rise = lift + descent.y;
+			if (rise <= clearance || rise > height + clearance)
+			{
+				return false;
+			}
+			trial.translate(descent);
+			state.position = trial.position;
+			state.shapes = std::move(trial.shapes);
+			state.path = std::move(trial.path);
+			state.piecewise = true;
+			traversalIndexValid = false;
+			++_statistics.acceptedSteps;
+			state.stepVelocity = Point{state.velocity.x, 0, state.velocity.z};
+			state.velocity = {};
+			return true;
+		};
 		_statistics.snapshotNs = elapsedNs(snapshotStart);
 		for (std::size_t iteration = 0; remaining > 0 && iteration < Physics::Constants::MaxMotionIterations; ++iteration)
 		{
@@ -858,7 +1444,8 @@ namespace spk
 				{
 					if (motion.rotation == Point{})
 					{
-						result = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, motion.translation);
+						const bool surfacePlanes = states[a].component->_traversalEnabled() || (b != Static && states[b].component->_traversalEnabled());
+						result = MeshContact::castBlocking(*source.shape, source.transform, source.bounds, *target.shape, target.transform, target.bounds, motion.translation, surfacePlanes);
 					}
 					else
 					{
@@ -1013,7 +1600,8 @@ namespace spk
 				const auto relative = states[contact.first].velocity - targetVelocity;
 				const double closing = -relative.dot(*contact.result.normal);
 				const auto tangent = relative + scaled(*contact.result.normal, closing);
-				if (closing > Physics::Constants::MotionContactTolerance && tangent.length() > Physics::Constants::MotionContactTolerance)
+				const double closingTolerance = states[contact.first].component->_traversalEnabled() ? Physics::Constants::WalkableNormalTolerance * relative.length() : Physics::Constants::MotionContactTolerance;
+				if (closing > closingTolerance && tangent.length() > Physics::Constants::MotionContactTolerance)
 				{
 					// Keep the next cast outside the numerical contact band so
 					// tangential movement can reach other faces of the same mesh.
@@ -1023,9 +1611,10 @@ namespace spk
 			}
 			for (auto &state : states)
 			{
-				state.advance(remaining * safeTime, !contacts.empty() && earliest < 1);
+				state.advance(remaining * safeTime, traversing || (!contacts.empty() && earliest < 1));
 			}
 			remaining *= 1 - earliest;
+			traversalIndexValid = false;
 			if (contacts.empty())
 			{
 				_statistics.advanceResponseNs += elapsedNs(responseStart);
@@ -1037,6 +1626,10 @@ namespace spk
 			{
 				auto &a = states[contact.first];
 				auto *b = contact.second == Static ? nullptr : &states[contact.second];
+				if (a.stepVelocity || (b != nullptr && b->stepVelocity))
+				{
+					continue;
+				}
 				const auto oldA = a.velocity;
 				const auto oldAngular = a.angular;
 				const auto oldB = b == nullptr ? Point{} : b->velocity;
@@ -1046,6 +1639,14 @@ namespace spk
 				if (contact.angular)
 				{
 					a.angular = {};
+				}
+				// A real edge hit may have no unique response normal. A fully
+				// certified stair trial is still allowed, but an unresolved
+				// collision never becomes permission to move.
+				if (!contact.angular && contact.result.hit() && (!contact.result.normal || !walkable(*contact.result.normal, a.component->maxSlopeAngle())) && tryStep(contact.first))
+				{
+					changed = true;
+					continue;
 				}
 				if (!contact.result.normal)
 				{
@@ -1068,6 +1669,23 @@ namespace spk
 						if (towardA < 0)
 						{
 							a.velocity -= scaled(n, towardA);
+							if (a.component->_traversalEnabled() && !contact.angular)
+							{
+								if (walkable(n, a.component->maxSlopeAngle()) && oldA.y <= Physics::Constants::MotionContactTolerance)
+								{
+									const Point horizontal{oldA.x, 0, oldA.z};
+									a.velocity = surfaceVelocity(horizontal, n, a.walking ? oldA.length() : horizontal.length());
+								}
+								else if (n.y > 0 && !walkable(n, a.component->maxSlopeAngle()) && a.velocity.y > 0 && oldA.y <= Physics::Constants::MotionContactTolerance)
+								{
+									const Point uphill = Point{0, 1, 0} - scaled(n, n.y);
+									const double squared = uphill.dot(uphill);
+									if (squared > Physics::Constants::MotionContactTolerance)
+									{
+										a.velocity -= scaled(uphill, a.velocity.dot(uphill) / squared);
+									}
+								}
+							}
 						}
 						if (b != nullptr)
 						{
@@ -1089,6 +1707,57 @@ namespace spk
 			}
 		}
 
+		traversalIndexValid = false;
+		// Downward adherence is a certified position correction after ordinary
+		// motion, not an extra velocity or a jump cancellation.
+		for (std::size_t index = 0; index < states.size(); ++index)
+		{
+			auto &state = states[index];
+			const Point moved = state.position - state.initialPosition;
+			// Uphill tangent motion may pass a convex crest during this tick.
+			// Recover only the elevation created by that tangent, not an
+			// arbitrary additional fall distance or intentional jump.
+			const double crestHeight = state.walking ? (std::max)(0.0, moved.y) : 0.0;
+			const double height = (std::max)(static_cast<double>(state.component->stepHeight()), crestHeight);
+			if (!state.walking || state.stepVelocity || height <= 0 || state.shapes.empty() || (moved.x == 0 && moved.z == 0))
+			{
+				continue;
+			}
+			// A plane exactly stepHeight below the feet must still be found
+			// after rounding the committed world transform. The same contact
+			// band applies to the eligibility query and the certified descent.
+			const double snapRange = height + Collision::Constants::ContactTolerance;
+			const Point down{0, -snapRange, 0};
+			const auto landing = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::Ground);
+			if ((landing.status == ShapeCasting::Status::Impact || landing.status == ShapeCasting::Status::InitialContact) && landing.normal && walkable(*landing.normal, state.component->maxSlopeAngle()))
+			{
+				const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
+				if (descent.y < -Physics::Constants::MotionContactTolerance)
+				{
+					// Uphill tangent motion can lift a rounded mesh away
+					// from a convex tread edge. Undoing only that rise is
+					// crest recovery, not a step down: the certified landing
+					// remains at or above the tick's starting elevation.
+					const bool recoveringCrest = crestHeight > Physics::Constants::MotionContactTolerance && -descent.y <= crestHeight + Collision::Constants::ContactTolerance;
+					if (!recoveringCrest)
+					{
+						// A rounded mesh can otherwise follow a nosing down
+						// a drop larger than stepHeight. Require a real
+						// landing plane for downward traversal. This query
+						// never authorizes moving through the earlier hit.
+						const auto fullLanding = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::FullSupport);
+						if ((fullLanding.status != ShapeCasting::Status::Impact && fullLanding.status != ShapeCasting::Status::InitialContact) || !fullLanding.normal || !walkable(*fullLanding.normal, state.component->maxSlopeAngle()))
+						{
+							continue;
+						}
+					}
+					state.translate(descent);
+					state.piecewise = true;
+					++_statistics.snapCorrections;
+				}
+				state.velocity = surfaceVelocity(state.velocity, *landing.normal, state.velocity.length());
+			}
+		}
 		const auto publicationStart = Clock::now();
 		// Only now publish the predicted poses. Callbacks can remove components.
 		for (auto &state : states)
@@ -1097,7 +1766,28 @@ namespace spk
 			{
 				continue;
 			}
-			const Vector3 velocity(state.velocity);
+			if (state.piecewise)
+			{
+				const auto collect = [&](const auto &self, Entity &entity) -> void {
+					for (const auto *collider : entity.getComponents<Collider>())
+					{
+						_piecewiseColliders.insert(collider->_contactId);
+						if (!state.rotated && state.path.size() >= 2)
+						{
+							_piecewisePaths.emplace(collider->_contactId, state.path);
+						}
+					}
+					for (auto *child : entity.children())
+					{
+						if (child != nullptr && child->getComponent<Transform3D>() != nullptr && !owners.contains(child))
+						{
+							self(self, *child);
+						}
+					}
+				};
+				collect(collect, *state.entity);
+			}
+			const Vector3 velocity(state.stepVelocity.value_or(state.velocity));
 			const Vector3 angularVelocity(state.angular);
 			if (state.component->velocity() != velocity)
 			{

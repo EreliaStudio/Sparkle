@@ -98,6 +98,7 @@ namespace
 					  << " mean_response_ms=" << phaseTotals[3] << " mean_publication_ms=" << phaseTotals[4] << " mean_penetration_ms=" << phaseTotals[5]
 					  << " mean_other_engine_ms=" << std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size() - std::accumulate(phaseTotals.begin(), phaseTotals.end(), 0.0)
 					  << " max_static_candidates=" << maxStaticCandidates << " max_moving_pair_candidates=" << maxMovingCandidates << '\n';
+			std::cout.flush();
 		}
 	}
 }
