@@ -982,6 +982,8 @@ namespace
 	TEST(PhysicsMotionGoldenTest, TraversalWalkableSlope)
 	{
 		Scene scene;
+		// Elevated three-quarter view exposes the ramp's upper surface and depth.
+		scene.voxelCamera({-8, 6, 12});
 		auto &ramp = scene.box({0, -1, 0}, {6, 0.25f, 3});
 		ramp.transform().rotate({0, 0, 45});
 		auto &body = scene.box({-1.6f, -0.5f, 0}, {0.5f, 1, 0.5f});
