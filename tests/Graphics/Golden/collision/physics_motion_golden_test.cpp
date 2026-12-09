@@ -943,7 +943,9 @@ namespace
 		scene.box({0, -1.75f + height / 2, 0}, {2, height, 2});
 		if (ceiling)
 		{
-			scene.box({0, 0.05f, 0}, {5, 0.15f, 2});
+			// The standing body reaches y=-0.75. Leave 0.25 units
+			// of headroom, less than the 0.30-unit step.
+			scene.box({0, -0.425f, 0}, {5, 0.15f, 2});
 		}
 		auto &body = scene.box({-3, -1.25f, 0}, {0.5f, 1, 0.5f});
 		auto &physics = body.addComponent<PhysicsComponent3D>();

@@ -768,6 +768,10 @@ namespace spk::ShapeCasting
 			std::optional<Point> initialNormal;
 			double initialClosing = 0;
 			bool separatingInitialAxis = false;
+			// World transforms are floats. At a triangle seam the projected
+			// gap and the normal component of a tangent can differ by a few
+			// ulps even when the intended motion is exactly on the plane.
+			constexpr double tangentTolerance = 8 * Collision::Constants::ShapeCastImpactTolerance;
 			const auto clip = [&](const Point &axis) {
 				// Interval clipping is invariant under positive scaling of the axis.
 				// Normalize only the final blocking normal, not every candidate.
@@ -781,17 +785,19 @@ namespace spk::ShapeCasting
 				if (surfacePlanes)
 				{
 					const double length = axis.length();
-					const double tolerance = Collision::Constants::ShapeCastImpactTolerance * length;
+					const double tolerance = tangentTolerance * length;
 					const auto touch = [&](double gap, double closing, double sign) {
 						if (gap < -tolerance || gap > tolerance)
 						{
 							return;
 						}
-						if (closing <= 0)
+						if (closing <= tolerance && gap - closing >= -tolerance)
 						{
+							// This same axis separates the complete swept pair
+							// to within numerical precision, not just at t=0.
 							separatingInitialAxis = true;
 						}
-						else if (closing / length > initialClosing)
+						else if (closing > 0 && closing / length > initialClosing)
 						{
 							initialClosing = closing / length;
 							initialNormal = times(axis, sign / length);
@@ -808,7 +814,7 @@ namespace spk::ShapeCasting
 						const double closing = -motion.dot(face);
 						if (na.dot(nb) < 0 && std::abs(face.dot(axis)) >= length * (1 - Collision::Constants::ShapeCastImpactTolerance))
 						{
-							if (closing <= 0)
+							if (closing <= tangentTolerance && (b[0] - a[0]).dot(face) + closing <= tangentTolerance)
 							{
 								separatingInitialAxis = true;
 							}
@@ -852,7 +858,7 @@ namespace spk::ShapeCasting
 			// A touching pair with an unchanged or opening separating axis
 			// cannot cross during this translation. In particular this releases
 			// rounded capsule contacts when the step trial raises the body.
-			if (surfacePlanes && entry == 0 && separatingInitialAxis)
+			if (surfacePlanes && separatingInitialAxis)
 			{
 				return {};
 			}
@@ -864,7 +870,14 @@ namespace spk::ShapeCasting
 			const auto distance = convexDistance(triangleSupport(a), triangleSupport(b), translation);
 			if (!std::isfinite(distance.upper) || distance.upper > ContactTolerance)
 			{
-				return Result{.status = Status::NonConvergent, .time = entry};
+				// The independent edge/face distance check can certify an
+				// exact SAT impact even when GJK fails at a degenerate
+				// contact simplex. Keep conservative failure otherwise.
+				const std::array<Point, 3> moved{a[0] + translation, a[1] + translation, a[2] + translation};
+				if (!surfacePlanes || !MeshContact::trianglesIntersect(moved, b, ContactTolerance))
+				{
+					return Result{.status = Status::NonConvergent, .time = entry};
+				}
 			}
 			// An initially touching oblique plane has no strictly positive SAT
 			// entry time. Recover its normal only from the actual triangle
@@ -895,7 +908,10 @@ namespace spk::ShapeCasting
 			{
 				result.normal = times(*normal, 1 / normal->length());
 			}
-			result.witness = distance.witness;
+			if (std::isfinite(distance.upper) && distance.upper <= ContactTolerance)
+			{
+				result.witness = distance.witness;
+			}
 			return result;
 		}
 
@@ -1016,7 +1032,7 @@ namespace spk::ShapeCasting
 					best = hit;
 					maximumTime = best.time;
 				}
-				return best.hit() && best.time <= certifiedEntry && (!surfacePlanes || best.time > 0);
+				return best.hit() && best.time <= certifiedEntry && !surfacePlanes;
 			};
 			using Traversal = MeshContact::Traversal;
 			const auto &firstTree = Traversal::index(first);

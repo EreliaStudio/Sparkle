@@ -413,6 +413,86 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
+	void capsuleRampTicks(float angle, bool descending = false, bool diagonal = false)
+	{
+		EngineHeadless engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("capsule"), floor("floor"), ramp("ramp"), platform("platform");
+		constexpr float radius = 0.35f;
+		constexpr float halfSegment = 0.45f;
+		constexpr float halfHeight = radius + halfSegment;
+		constexpr float run = 4;
+		constexpr float thickness = 0.2f;
+		constexpr auto delta = std::chrono::milliseconds(20);
+		const float radians = angle * std::numbers::pi_v<float> / 180;
+		const float height = run * std::tan(radians);
+		auto &collider = body.addComponent<MeshCollider>();
+		collider.bind(Geometry::Primitives::capsule({}, radius, halfSegment));
+		collider.setGroups({"Physics"});
+		sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {24, 0.5f, 16}});
+		floor.transform().place({0, -0.25f, 0});
+		sparkle_test::collision::addPhysicalMesh(ramp, sparkle_test::collision::Box{{}, {run / std::cos(radians), thickness, 6}});
+		ramp.transform().place({run / 2 + thickness / 2 * std::sin(radians), height / 2 - thickness / 2 * std::cos(radians), 0});
+		ramp.transform().rotate({0, 0, angle});
+		sparkle_test::collision::addPhysicalMesh(platform, sparkle_test::collision::Box{{}, {6, height, 6}});
+		platform.transform().place({run + 3, height / 2, 0});
+		body.transform().place(descending ? Vector3{5.5f, height + halfHeight, 0} : Vector3{-1.5f, halfHeight, diagonal ? -2.0f : 0.0f});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		physics.setMaxSlopeAngle(50);
+		physics.setStepHeight(0.35f);
+		engine.addEntity(&floor);
+		engine.addEntity(&ramp);
+		engine.addEntity(&platform);
+		engine.addEntity(&body);
+		for (int tick = 0; tick < 200; ++tick)
+		{
+			Vector3 direction = tick >= 10 && tick < 180 ? Vector3{descending ? -2.8f : 2.8f, 0, diagonal ? 0.65f : 0.0f} : Vector3{};
+			direction.y = physics.isGrounded() ? 0 : physics.velocity().y;
+			physics.setVelocity(direction);
+			UpdateContext context{delta * (tick + 1), delta};
+			engine.updateState(context);
+			EXPECT_EQ(collider.penetrationCount(), 0u) << tick << " angle=" << angle << " position=" << body.transform().position();
+		}
+		const auto end = body.transform().position();
+		EXPECT_TRUE(physics.isGrounded()) << end;
+		if (descending)
+		{
+			EXPECT_LT(end.x, -0.5f);
+			EXPECT_NEAR(end.y, halfHeight, 2e-3);
+		}
+		else
+		{
+			EXPECT_GT(end.x, 4.5f);
+			EXPECT_NEAR(end.y, height + halfHeight, 2e-3);
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsShallowRamp)
+	{
+		capsuleRampTicks(15);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsFortyFiveDegreeRamp)
+	{
+		capsuleRampTicks(45);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsSlopeAtConfiguredLimit)
+	{
+		capsuleRampTicks(50);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleDescendsFortyFiveDegreeRamp)
+	{
+		capsuleRampTicks(45, true);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleClimbsDiagonalRamp)
+	{
+		capsuleRampTicks(45, false, true);
+	}
+
 	TEST(PhysicsMotionIntegrationTest, CustomGravityAndNoImplicitSystem)
 	{
 		EngineHeadless engine;

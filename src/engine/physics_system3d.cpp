@@ -86,7 +86,12 @@ namespace spk
 
 		Point surfaceVelocity(const Point &velocity, const Point &normal, double speed)
 		{
-			const auto tangent = velocity - scaled(normal, velocity.dot(normal));
+			const double squared = normal.dot(normal);
+			if (squared <= Physics::Constants::MotionContactTolerance)
+			{
+				return velocity;
+			}
+			const auto tangent = velocity - scaled(normal, velocity.dot(normal) / squared);
 			const auto length = tangent.length();
 			return length > Physics::Constants::MotionContactTolerance ? scaled(tangent, speed / length) : Point{};
 		}
@@ -1061,7 +1066,7 @@ namespace spk
 			if (component._traversalEnabled() && component.isGrounded())
 			{
 				const Point normal(component.grounded().normal());
-				const bool rising = state.velocity.y > Physics::Constants::MotionContactTolerance && state.velocity.dot(normal) > Physics::Constants::MotionContactTolerance;
+				const bool rising = state.velocity.y > Physics::Constants::MotionContactTolerance && state.velocity.dot(normal) > Physics::Constants::WalkableNormalTolerance * state.velocity.length();
 				state.walking = !rising;
 				if (state.walking && std::abs(state.velocity.y) <= Physics::Constants::MotionContactTolerance)
 				{
@@ -1560,7 +1565,8 @@ namespace spk
 				const auto relative = states[contact.first].velocity - targetVelocity;
 				const double closing = -relative.dot(*contact.result.normal);
 				const auto tangent = relative + scaled(*contact.result.normal, closing);
-				if (closing > Physics::Constants::MotionContactTolerance && tangent.length() > Physics::Constants::MotionContactTolerance)
+				const double closingTolerance = states[contact.first].component->_traversalEnabled() ? Physics::Constants::WalkableNormalTolerance * relative.length() : Physics::Constants::MotionContactTolerance;
+				if (closing > closingTolerance && tangent.length() > Physics::Constants::MotionContactTolerance)
 				{
 					// Keep the next cast outside the numerical contact band so
 					// tangential movement can reach other faces of the same mesh.
