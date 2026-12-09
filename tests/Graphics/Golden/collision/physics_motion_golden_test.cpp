@@ -1491,6 +1491,57 @@ namespace
 		EXPECT_TRUE(physics.isGrounded());
 	}
 
+	TEST(PhysicsMotionGoldenTest, PlayerViewsJumpAndWallSlide)
+	{
+		Scene scene;
+		playerFloor(scene);
+		scene.box({0.1f, 3, 0}, {0.2f, 6, 12});
+		constexpr float startX = -PlayerRadius - 0.5f;
+		constexpr float startZ = -2.0f;
+		constexpr float lateralSpeed = 1.5f;
+		constexpr int launchTick = PlayerWarmupTicks;
+		constexpr int stopTick = launchTick + 75;
+		auto &player = makePlayer(scene, {startX, PlayerHalfHeight, startZ});
+		auto &physics = *player.getComponent<PhysicsComponent3D>();
+		std::size_t airborneWallSamples = 0;
+		const auto trace = scene.recordPlayerViews("JumpAndWallSlide", player, {1, 0, 0.75f}, [&](int tick) {
+			if (tick == launchTick)
+			{
+				EXPECT_TRUE(physics.isGrounded());
+				physics.setVelocity({2, 5, lateralSpeed});
+			}
+			else if (tick > launchTick && tick <= stopTick)
+			{
+				const auto position = player.transform().position();
+				const auto velocity = physics.velocity();
+				const double time = (tick - launchTick) * 0.02;
+				const double expectedX = (std::min)(-static_cast<double>(PlayerRadius), startX + 2 * time);
+				EXPECT_NEAR(position.x, expectedX, 2e-3) << tick;
+				EXPECT_NEAR(position.z, startZ + lateralSpeed * time, 2e-3) << tick;
+				EXPECT_NEAR(velocity.z, lateralSpeed, 2e-3) << tick;
+				if (time > 0.25)
+				{
+					EXPECT_NEAR(velocity.x, 0, 2e-3) << tick;
+					if (position.y > PlayerHalfHeight + 0.1f)
+					{
+						++airborneWallSamples;
+						EXPECT_FALSE(physics.isGrounded()) << tick;
+					}
+				}
+				if (tick == stopTick)
+				{
+					physics.setVelocity({});
+				}
+			}
+		});
+		EXPECT_GT(airborneWallSamples, 0u);
+		EXPECT_GT(trace.highest, PlayerHalfHeight + 1);
+		EXPECT_NEAR(trace.last.x, -PlayerRadius, 2e-3);
+		EXPECT_NEAR(trace.last.z, startZ + lateralSpeed * 1.5f, 2e-3);
+		EXPECT_NEAR(trace.last.y, PlayerHalfHeight, 2e-3);
+		EXPECT_TRUE(physics.isGrounded());
+	}
+
 	TEST(PhysicsMotionGoldenTest, PlayerViewsVoxelChunkSeam)
 	{
 		Scene scene;
