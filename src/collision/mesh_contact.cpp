@@ -689,10 +689,52 @@ namespace spk::MeshContact
 		const auto identityBounds = [](const Bounds &box) {
 			return box;
 		};
-		const auto seed = [](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
-			return canSeedCrossing(ta, tb);
+		Triangle seedA{}, seedB{};
+		const auto seed = [&](const Triangle &ta, const Triangle &tb, std::size_t, std::size_t) {
+			if (!canSeedCrossing(ta, tb))
+			{
+				return false;
+			}
+			seedA = ta;
+			seedB = tb;
+			return true;
 		};
 		if (!Traversal::traversePair(firstTree, 0, ma, Traversal::bounds(firstTree, 0, ma), secondTree, 0, mb, Traversal::bounds(secondTree, 0, mb), identityBounds, seed))
+		{
+			return std::nullopt;
+		}
+		// A rounded transform can leave a strict triangle crossing at an
+		// otherwise resting wall. Test the actual geometry at one numerical
+		// contact tolerance along a shallow face axis before enumerating
+		// every edge axis or projecting the complete meshes.
+		const auto shallowEscape = [&](const D &axis) {
+			const double length = axis.length();
+			if (length == 0)
+			{
+				return false;
+			}
+			const auto unit = times(axis, 1 / length);
+			const auto origin = seedB[0];
+			const auto ar = std::minmax({(seedA[0] - origin).dot(unit), (seedA[1] - origin).dot(unit), (seedA[2] - origin).dot(unit)});
+			const auto br = std::minmax({0.0, (seedB[1] - origin).dot(unit), (seedB[2] - origin).dot(unit)});
+			const double negative = ar.second - br.first;
+			const double positive = br.second - ar.first;
+			const double tolerance = ShapeCasting::ContactTolerance;
+			if ((std::min)(negative, positive) > tolerance)
+			{
+				return false;
+			}
+			const auto offset = times(unit, negative <= positive ? -tolerance : tolerance);
+			// The sweep is only a conservative candidate query. Every
+			// surviving triangle pair is checked at the actual translated pose.
+			const auto crossing = [&](const Triangle &ta, const Triangle &tb) {
+				const Triangle moved{ta[0] + offset, ta[1] + offset, ta[2] + offset};
+				return canSeedCrossing(moved, tb);
+			};
+			return !Traversal::sweepPair(firstTree, 0, ma, secondTree, 0, mb, offset, crossing);
+		};
+		if (shallowEscape((seedA[1] - seedA[0]).cross(seedA[2] - seedA[0])) ||
+			shallowEscape((seedB[1] - seedB[0]).cross(seedB[2] - seedB[0])))
 		{
 			return std::nullopt;
 		}
@@ -725,6 +767,13 @@ namespace spk::MeshContact
 					if (interval->first < -ShapeCasting::ContactTolerance)
 					{
 						exit = (std::max)(exit, interval->second);
+						// An initially intersecting pair already requires more
+						// distance than this candidate may use. No later pair
+						// can reduce that lower bound.
+						if (exit > shortest)
+						{
+							return true;
+						}
 					}
 					else
 					{
@@ -733,8 +782,8 @@ namespace spk::MeshContact
 				}
 				return false;
 			};
-			Traversal::sweepPair(Traversal::index(first), 0, ma, Traversal::index(second), 0, mb, times(direction, shortest), visit);
-			if (exit == 0)
+			const bool exceedsLimit = Traversal::sweepPair(firstTree, 0, ma, secondTree, 0, mb, times(direction, shortest), visit);
+			if (exceedsLimit || exit == 0)
 			{
 				return std::nullopt;
 			}
