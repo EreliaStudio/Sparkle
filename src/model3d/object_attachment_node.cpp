@@ -91,13 +91,20 @@ namespace spk::Model3D
 				child->_invalidateTransform();
 			}
 		}
+		_owner->instance()._notifyEdition();
 	}
 
 	void AttachmentNode::setRotation(const Quaternion &rotation)
 	{
 		validateRotation(rotation);
-		_rotation = rotation.normalized();
-		_rotationMatrix = Matrix4x4::rotation(_rotation);
+		const auto normalized = rotation.normalized();
+		const auto matrix = Matrix4x4::rotation(normalized);
+		if (_rotationMatrix == matrix)
+		{
+			return;
+		}
+		_rotation = normalized;
+		_rotationMatrix = matrix;
 		_refreshTransform();
 	}
 
@@ -109,9 +116,7 @@ namespace spk::Model3D
 	void AttachmentNode::rotate(const Quaternion &rotation)
 	{
 		validateRotation(rotation);
-		_rotation = (_rotation * rotation.normalized()).normalized();
-		_rotationMatrix = Matrix4x4::rotation(_rotation);
-		_refreshTransform();
+		setRotation(_rotation * rotation.normalized());
 	}
 
 	void AttachmentNode::rotate(const Vector3 &euler)
@@ -122,6 +127,10 @@ namespace spk::Model3D
 	void AttachmentNode::setScale(const Vector3 &scale)
 	{
 		validateScale(scale);
+		if (_scale == scale)
+		{
+			return;
+		}
 		_scale = scale;
 		_refreshTransform();
 	}
@@ -149,6 +158,7 @@ namespace spk::Model3D
 		ObjectHeadless &result = *_bound.back();
 		result._parentAttachment = this;
 		result._invalidateTransform();
+		_owner->instance()._notifyEdition();
 		return result;
 	}
 
@@ -190,6 +200,7 @@ namespace spk::Model3D
 		(*it)->_invalidateTransform();
 		ObjectHeadless detached(std::move(**it));
 		_bound.erase(it);
+		_owner->instance()._notifyEdition();
 		return detached;
 	}
 }

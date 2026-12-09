@@ -24,7 +24,7 @@ namespace spk
 	protected:
 		void notifyEdition(const TContext &context)
 		{
-			_onEditionContractProvider.trigger(context);
+			_onEditionContractProvider.triggerAll(context);
 		}
 
 	public:

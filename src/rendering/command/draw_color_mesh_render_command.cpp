@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
 
@@ -22,18 +23,25 @@ namespace spk
 		return *program;
 	}
 	DrawColorMeshRenderCommand::DrawColorMeshRenderCommand(ColorMesh2D mesh) :
-		_mesh(std::move(mesh))
+		_layout()
 	{
+		if (!mesh.empty())
+		{
+			_layout.vertexBuffer().setLayout(MeshVertexLayout::color2D());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
+		}
 	}
 	void DrawColorMeshRenderCommand::execute(RenderContext &context) const
 	{
-		if (_mesh.empty())
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
 		auto &p = _sharedProgram();
 		p.activate(context);
-		_mesh.layout().activate(context);
-		p.render(Program::Primitive::Triangles, _mesh.indexType(), 0, _mesh.indexCount());
+		_layout.activate(context);
+		p.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

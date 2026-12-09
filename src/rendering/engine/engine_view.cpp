@@ -5,8 +5,11 @@
 #include <utility>
 
 #include "core/context/render_context.hpp"
+#include "engine/entity.hpp"
+#include "engine/entity_attachment.hpp"
 #include "exception.hpp"
 #include "rendering/engine/engine.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -130,19 +133,50 @@ namespace spk
 		{
 			return true;
 		}
-		return std::ranges::any_of(candidate, [this](const std::string &layer) {
-			return std::ranges::find(*layers, layer) != layers->end();
+		if (layerMask)
+		{
+			return (*layerMask & NamedMaskRegistry::layers().mask(candidate)).any();
+		}
+		// Manually constructed contexts can contain names without registered bits.
+		// Compare those names directly instead of registering them during a query.
+		return std::ranges::any_of(candidate, [this](const std::string &name) {
+			return std::ranges::find(*layers, name) != layers->end();
 		});
 	}
 
-	void EngineView::Contributor::setLayers(Layers layers)
+	bool EngineView::CaptureContext::isLayerMaskCompatible(const CategoryMask &candidate) const
 	{
-		_layers = std::move(layers);
+		if (!layers)
+		{
+			return true;
+		}
+		const auto mask = layerMask ? *layerMask : NamedMaskRegistry::layers().mask(*layers);
+		return (mask & candidate).any();
 	}
 
 	const EngineView::Layers &EngineView::Contributor::layers() const noexcept
 	{
-		return _layers;
+		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
+		{
+			return entity->layers();
+		}
+		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
+		if (attachment != nullptr && attachment->owner() != nullptr)
+		{
+			return attachment->owner()->layers();
+		}
+		static const Layers empty;
+		return empty;
+	}
+
+	CategoryMask EngineView::Contributor::effectiveLayerMask() const noexcept
+	{
+		if (const auto *entity = dynamic_cast<const Entity *>(this); entity != nullptr)
+		{
+			return entity->layerMask();
+		}
+		const auto *attachment = dynamic_cast<const EntityAttachment *>(this);
+		return attachment != nullptr && attachment->owner() != nullptr ? attachment->owner()->layerMask() : CategoryMask{};
 	}
 
 	bool EngineView::Contributor::canContribute() const
@@ -181,6 +215,7 @@ namespace spk
 		context.lightChannel = _lightChannel;
 		context.resolution = _resolution;
 		context.layers = _layers;
+		context.layerMask = _layerMask;
 		context.backgroundColor = _backgroundColor;
 		context.ambientRGB = _ambientLight.contribution();
 		context.exposure = _exposure;
@@ -227,6 +262,25 @@ namespace spk
 	{
 		return _camera;
 	}
+	std::optional<RaycastHit> EngineView::pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter) const
+	{
+		if (_camera == nullptr)
+		{
+			return std::nullopt;
+		}
+		const auto ray = _camera->captureCamera().ray(pixel, viewport);
+		if (!ray)
+		{
+			return std::nullopt;
+		}
+		auto effective = filter;
+		if (!effective.layers && _layerMask)
+		{
+			effective.layers = _layerMask;
+		}
+		return spk::services(_engine)->raycast->cast(*ray, effective);
+	}
+
 	void EngineView::setCamera(CameraComponent3D *camera)
 	{
 		if (_camera == camera)
@@ -279,12 +333,15 @@ namespace spk
 
 	void EngineView::setLayers(Layers layers)
 	{
+		const auto mask = NamedMaskRegistry::layers().registerNames(layers);
 		_layers = std::move(layers);
+		_layerMask = mask;
 	}
 
 	void EngineView::clearLayerFilter() noexcept
 	{
 		_layers.reset();
+		_layerMask.reset();
 	}
 
 	const std::optional<EngineView::Layers> &EngineView::layers() const noexcept

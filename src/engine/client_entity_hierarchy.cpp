@@ -201,7 +201,7 @@ namespace spk
 
 	void ClientEntityHierarchy::_onPublished(const Message &message)
 	{
-		const auto reader = message.reader();
+		auto reader = message.reader();
 		std::uint64_t sequence;
 		std::uint32_t count;
 		reader >> sequence >> count;
@@ -331,7 +331,7 @@ namespace spk
 
 	void ClientEntityHierarchy::_onInitialized(const Message &message)
 	{
-		const auto reader = message.reader();
+		auto reader = message.reader();
 		UUID::Storage uuidBytes;
 		std::uint8_t outcomeByte;
 		reader >> uuidBytes >> outcomeByte;

@@ -17,7 +17,7 @@
 namespace spk
 {
 	template <typename TResult>
-		requires std::movable<TResult>
+		requires(std::movable<TResult> || std::is_void_v<TResult>)
 	class TaskGroup final
 	{
 	public:
@@ -126,11 +126,12 @@ namespace spk
 					std::memory_order_acquire);
 			}
 
-			void wait() const noexcept
+			void wait() const
 			{
 				Status current = status();
 				while (current == Status::Pending)
 				{
+					TaskWaitContext::ensureBlockingAllowed();
 					_state->status.wait(
 						Status::Pending,
 						std::memory_order_acquire);

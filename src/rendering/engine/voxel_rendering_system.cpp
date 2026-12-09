@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "lighting/system.hpp"
 #include "rendering/command/camera_uniform_render_command.hpp"
 #include "rendering/command/draw_voxel_command.hpp"
+#include "voxel/model_3d.hpp"
 #include "voxel/renderer.hpp"
 
 namespace spk::Voxel
@@ -43,6 +45,8 @@ namespace spk::Voxel
 		struct Bucket
 		{
 			Geometry geometry;
+			std::optional<MeshBuffer> opaqueLayout;
+			std::optional<MeshBuffer> translucentLayout;
 			spk::Palette palette;
 			std::vector<std::uint32_t> materialRemap;
 			std::vector<spk::Matrix4x4> models;
@@ -60,17 +64,46 @@ namespace spk::Voxel
 			}
 		}
 
+		void validateModelMatrix(const Matrix4x4 &matrix)
+		{
+			// The voxel shader assumes a positive uniform scale and an
+			// orthogonal world basis, including the complete joint chain.
+			const Vector3 x{matrix[0][0], matrix[0][1], matrix[0][2]};
+			const Vector3 y{matrix[1][0], matrix[1][1], matrix[1][2]};
+			const Vector3 z{matrix[2][0], matrix[2][1], matrix[2][2]};
+			const float sx = std::sqrt(x.x * x.x + x.y * x.y + x.z * x.z);
+			const float sy = std::sqrt(y.x * y.x + y.y * y.y + y.z * y.z);
+			const float sz = std::sqrt(z.x * z.x + z.y * z.y + z.z * z.z);
+			validateScale({sx, sy, sz});
+			const auto dot = [](const Vector3 &a, const Vector3 &b) {
+				return a.x * b.x + a.y * b.y + a.z * b.z;
+			};
+			const float tolerance = 1.0e-5f * sx * sx;
+			const float determinant = x.x * (y.y * z.z - y.z * z.y) - x.y * (y.x * z.z - y.z * z.x) + x.z * (y.x * z.y - y.y * z.x);
+			if (std::abs(dot(x, y)) > tolerance || std::abs(dot(x, z)) > tolerance || std::abs(dot(y, z)) > tolerance || !(determinant > 0.0f))
+			{
+				throw spk::Exception("Voxel RenderingSystem: model parts require a positive uniform scale without shear");
+			}
+		}
+
 		void appendBucket(
 			std::vector<Bucket> &buckets,
 			std::unordered_map<BucketKey, std::size_t, BucketHash> &indices,
-			const Renderer &renderer,
+			const Graphics &renderer,
 			const spk::Matrix4x4 &model)
 		{
+			if (renderer.geometry() == nullptr || renderer.palette() == nullptr ||
+				(renderer.geometry()->opaqueMesh().empty() && renderer.geometry()->transparentMesh().empty()))
+			{
+				return;
+			}
 			const BucketKey key{&renderer.geometry()->materialSlots(), &renderer.palette()->materials()};
 			const auto [position, inserted] = indices.try_emplace(key, buckets.size());
 			if (inserted)
 			{
-				buckets.push_back({*renderer.geometry(), *renderer.palette(), renderer.materialRemap(), {model}});
+				const auto opaque = renderer.opaqueLayout() == nullptr ? std::optional<MeshBuffer>{} : std::optional<MeshBuffer>{*renderer.opaqueLayout()};
+				const auto translucent = renderer.translucentLayout() == nullptr ? std::optional<MeshBuffer>{} : std::optional<MeshBuffer>{*renderer.translucentLayout()};
+				buckets.push_back({*renderer.geometry(), opaque, translucent, *renderer.palette(), renderer.materialRemap(), {model}});
 			}
 			else
 			{
@@ -92,7 +125,7 @@ namespace spk::Voxel
 		std::unordered_map<BucketKey, std::size_t, BucketHash> indices;
 		for (const Renderer *renderer : spk::Registry<Renderer, spk::EngineHeadless *>::instance().elements(engine()))
 		{
-			if (!renderer->canContribute() || !context.isLayerCompatible(renderer->layers()) ||
+			if (!renderer->canContribute() || !context.isLayerMaskCompatible(renderer->effectiveLayerMask()) ||
 				renderer->owner() == nullptr || renderer->geometry() == nullptr || renderer->palette() == nullptr)
 			{
 				continue;
@@ -106,6 +139,22 @@ namespace spk::Voxel
 			validateScale(transform.scale(spk::ReferenceFrame::World));
 			appendBucket(buckets, indices, *renderer, transform.modelMatrix());
 		}
+		for (const Model3DRenderer *renderer : spk::Registry<Model3DRenderer, spk::EngineHeadless *>::instance().elements(engine()))
+		{
+			if (!renderer->canContribute() || !context.isLayerMaskCompatible(renderer->effectiveLayerMask()) ||
+				renderer->owner() == nullptr || renderer->model() == nullptr)
+			{
+				continue;
+			}
+			const auto world = renderer->owner()->transform().modelMatrix();
+			renderer->model()->visitGraphics(world, [&](const Model3DGraphics &graphics, const Matrix4x4 &matrix) {
+				if (graphics.opaqueLayout() != nullptr || graphics.translucentLayout() != nullptr)
+				{
+					validateModelMatrix(matrix);
+					appendBucket(buckets, indices, graphics, matrix);
+				}
+			});
+		}
 		const Light::Selection emptySelection;
 		const auto &selection = context.lightSelection ? *context.lightSelection : emptySelection;
 		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal);
@@ -114,11 +163,11 @@ namespace spk::Voxel
 		{
 			if (!bucket.geometry.opaqueMesh().empty())
 			{
-				builder.renderPass(spk::EngineView::OpaquePassKey).emplace<spk::DrawVoxelCommand>(bucket.geometry, bucket.palette, bucket.materialRemap, bucket.models, lighting, camera, spk::DrawVoxelCommand::Mode::Opaque);
+				builder.renderPass(spk::EngineView::OpaquePassKey).emplace<spk::DrawVoxelCommand>(bucket.geometry, bucket.palette, bucket.materialRemap, bucket.models, lighting, camera, spk::DrawVoxelCommand::Mode::Opaque, *bucket.opaqueLayout);
 			}
 			if (!bucket.geometry.transparentMesh().empty())
 			{
-				builder.renderPass(spk::EngineView::WBOITPassKey).emplace<spk::DrawVoxelCommand>(std::move(bucket.geometry), bucket.palette, std::move(bucket.materialRemap), std::move(bucket.models), lighting, camera, spk::DrawVoxelCommand::Mode::Translucent);
+				builder.renderPass(spk::EngineView::WBOITPassKey).emplace<spk::DrawVoxelCommand>(std::move(bucket.geometry), bucket.palette, std::move(bucket.materialRemap), std::move(bucket.models), lighting, camera, spk::DrawVoxelCommand::Mode::Translucent, *bucket.translucentLayout);
 			}
 		}
 	}

@@ -2,8 +2,11 @@
 
 #include "engine/entity3d.hpp"
 
+#include <algorithm>
+#include <exception>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace spk
 {
@@ -49,6 +52,11 @@ namespace spk
 			}),
 		_localModelMatrix(
 			[this]() {
+				// Pure translation is already the complete local matrix.
+				if (_rotation == Quaternion::identity() && _scale == Vector3{1, 1, 1})
+				{
+					return Matrix4x4::translation(_position.x, _position.y, _position.z);
+				}
 				return Matrix4x4::translation(_position.x, _position.y, _position.z) * Matrix4x4::rotation(_rotation) * Matrix4x4::scale(_scale.x, _scale.y, _scale.z);
 			}),
 		_inverseLocalModelMatrix(
@@ -58,6 +66,10 @@ namespace spk
 					throw std::runtime_error("Can't invert a Transform3D containing a zero-scaled axis");
 				}
 
+				if (_rotation == Quaternion::identity() && _scale == Vector3{1, 1, 1})
+				{
+					return Matrix4x4::translation(-_position.x, -_position.y, -_position.z);
+				}
 				return Matrix4x4::scale(1.0f / _scale.x, 1.0f / _scale.y, 1.0f / _scale.z) * Matrix4x4::rotation(_rotation.inversed()) * Matrix4x4::translation(-_position.x, -_position.y, -_position.z);
 			}),
 		_modelMatrix(
@@ -163,11 +175,85 @@ namespace spk
 		}
 	}
 
+	void Transform3D::_notifyDescendantEditions()
+	{
+		Entity *currentOwner = Component::owner();
+		if (currentOwner == nullptr)
+		{
+			return;
+		}
+
+		std::exception_ptr failure;
+		const std::vector<Entity *> children(currentOwner->children().begin(), currentOwner->children().end());
+		for (Entity *child : children)
+		{
+			if (child == nullptr || std::ranges::find(currentOwner->children(), child) == currentOwner->children().end())
+			{
+				continue;
+			}
+
+			Transform3D *transform = child->getComponent<Transform3D>();
+			if (transform == nullptr || transform->_parentTransform() != this)
+			{
+				continue;
+			}
+
+			try
+			{
+				transform->_onEditionContractProvider.triggerAll(*transform);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
+			if (std::ranges::find(currentOwner->children(), child) != currentOwner->children().end() && child->getComponent<Transform3D>() == transform)
+			{
+				try
+				{
+					transform->_notifyDescendantEditions();
+				} catch (...)
+				{
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
+				}
+			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
+	}
+
 	void Transform3D::_notifyEdition()
 	{
 		_clearAllCaches();
 		_clearDescendantWorldCaches();
-		_onEditionContractProvider.trigger(*this);
+		std::exception_ptr failure;
+		try
+		{
+			_onEditionContractProvider.triggerAll(*this);
+		} catch (...)
+		{
+			failure = std::current_exception();
+		}
+		try
+		{
+			_notifyDescendantEditions();
+		} catch (...)
+		{
+			if (!failure)
+			{
+				failure = std::current_exception();
+			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
 	}
 
 	Transform3D::OnEditionContract Transform3D::subscribeToEdition(OnEditionCallback callback)
@@ -217,6 +303,18 @@ namespace spk
 	Vector3 Transform3D::eulerRotation(ReferenceFrame referenceFrame) const
 	{
 		return rotation(referenceFrame).toEuler();
+	}
+
+	void Transform3D::setPose(const Vector3 &position, const Quaternion &rotation)
+	{
+		const auto normalized = rotation.normalized();
+		if (_position == position && _rotation == normalized)
+		{
+			return;
+		}
+		_position = position;
+		_rotation = normalized;
+		_notifyEdition();
 	}
 
 	void Transform3D::place(const Vector3 &position)

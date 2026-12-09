@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <type_traits>
 
+#include "math/constants.hpp"
 #include "math/quaternion.hpp"
 #include "math/vector4.hpp"
 
@@ -171,7 +172,7 @@ namespace spk
 		{
 			if (!std::isfinite(verticalFieldOfView) || !std::isfinite(aspectRatio) ||
 				!std::isfinite(nearPlane) || !std::isfinite(farPlane) ||
-				verticalFieldOfView <= 0.0f || verticalFieldOfView >= 3.14159265358979323846f ||
+				verticalFieldOfView <= 0.0f || verticalFieldOfView >= Constants::Pi ||
 				aspectRatio <= 0.0f || nearPlane <= 0.0f || farPlane <= nearPlane)
 			{
 				throw std::invalid_argument("Invalid perspective projection parameters");

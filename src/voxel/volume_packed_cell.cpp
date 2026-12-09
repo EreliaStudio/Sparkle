@@ -1,17 +1,17 @@
-#include "voxel/volume.hpp"
+#include "voxel/packed_cell.hpp"
 
 #include "exception.hpp"
 
 namespace spk::Voxel
 {
-	Volume::PackedCell::Storage Volume::PackedCell::encode(
+	PackedCell::Storage PackedCell::encode(
 		std::size_t id,
-		Cell::HorizontalOrientation horizontal,
-		Cell::VerticalOrientation vertical)
+		Shape::HorizontalOrientation horizontal,
+		Shape::VerticalOrientation vertical)
 	{
 		const auto degrees = static_cast<std::uint32_t>(horizontal);
 		if (degrees > 270 || degrees % 90 != 0 ||
-			(vertical != Cell::VerticalOrientation::YPositive && vertical != Cell::VerticalOrientation::YNegative))
+			(vertical != Shape::VerticalOrientation::YPositive && vertical != Shape::VerticalOrientation::YNegative))
 		{
 			throw spk::Exception("Invalid Voxel Volume cell orientation");
 		}
@@ -20,22 +20,22 @@ namespace spk::Voxel
 			throw spk::Exception("Voxel Volume Definition ID exceeds 29-bit capacity");
 		}
 		return (static_cast<Storage>(id) << 3) |
-			   (static_cast<Storage>(vertical == Cell::VerticalOrientation::YNegative) << 2) |
+			   (static_cast<Storage>(vertical == Shape::VerticalOrientation::YNegative) << 2) |
 			   (degrees / 90);
 	}
 
-	Volume::PackedCell::Storage Volume::PackedCell::definitionId(Storage value) noexcept
+	PackedCell::Storage PackedCell::definitionId(Storage value) noexcept
 	{
 		return value >> 3;
 	}
 
-	Cell::HorizontalOrientation Volume::PackedCell::horizontal(Storage value) noexcept
+	Shape::HorizontalOrientation PackedCell::horizontal(Storage value) noexcept
 	{
-		return static_cast<Cell::HorizontalOrientation>((value & 3U) * 90);
+		return static_cast<Shape::HorizontalOrientation>((value & 3U) * 90);
 	}
 
-	Cell::VerticalOrientation Volume::PackedCell::vertical(Storage value) noexcept
+	Shape::VerticalOrientation PackedCell::vertical(Storage value) noexcept
 	{
-		return (value & 4U) ? Cell::VerticalOrientation::YNegative : Cell::VerticalOrientation::YPositive;
+		return (value & 4U) ? Shape::VerticalOrientation::YNegative : Shape::VerticalOrientation::YPositive;
 	}
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "network/constants.hpp"
 #include "network/internal/page.hpp"
 #include "network/transfer.hpp"
 
@@ -28,7 +29,7 @@ namespace spk::NetworkInternal
 		std::unordered_map<std::uint64_t, spk::Transfer> _tracked;
 		std::size_t _pendingBytes = 0;
 		std::size_t _maxPendingBytes;
-		std::size_t _maxMessageBytes = 128u * 1024u * 1024u;
+		std::size_t _maxMessageBytes = Network::Constants::DefaultMaximumMessageBytes;
 		std::uint64_t _nextTransferID = 1;
 		std::size_t _turn = 0;
 
@@ -37,7 +38,7 @@ namespace spk::NetworkInternal
 		void _removeQueued(std::uint64_t id) noexcept;
 
 	public:
-		explicit PageScheduler(std::size_t maxPendingBytes = 64u * 1024u * 1024u);
+		explicit PageScheduler(std::size_t maxPendingBytes = Network::Constants::DefaultMaximumPendingBytes);
 
 		[[nodiscard]] std::uint64_t enqueue(Message message, Message::Priority priority = Message::Priority::Normal);
 		[[nodiscard]] spk::Transfer enqueueTracked(Message message, Message::Priority priority = Message::Priority::Normal, spk::Transfer transfer = {});

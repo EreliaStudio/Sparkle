@@ -1,9 +1,9 @@
 #pragma once
 
+#include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_filter.hpp"
-#include "geometry/shadow_mesh.hpp"
 
 namespace spk::ShadowMap
 {
-	using MeshFilter = spk::MeshFilter<Mesh>;
+	using MeshFilter = spk::MeshFilter<spk::Geometry::Mesh>;
 }

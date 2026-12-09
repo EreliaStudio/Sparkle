@@ -12,7 +12,7 @@ namespace spk
 	{
 	protected:
 		virtual void saveMemento(spk::ByteStream::Writer &writer) const = 0;
-		virtual void loadMemento(const spk::ByteStream::Reader &reader) = 0;
+		virtual void loadMemento(spk::ByteStream::Reader &reader) = 0;
 
 	public:
 		virtual ~MementoTrait() = default;

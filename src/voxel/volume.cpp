@@ -100,7 +100,7 @@ namespace
 	std::vector<PackedCell::Storage> readPackedFile(
 		const std::filesystem::path &filename,
 		std::size_t count,
-		const Registry &registry)
+		const std::optional<Registry> &registry)
 	{
 		validatePackedFileSize(filename, count);
 		std::ifstream input(filename, std::ios::binary);
@@ -112,7 +112,10 @@ namespace
 		for (auto &packed : cells)
 		{
 			packed = readPackedWord(input);
-			(void)registry.at(PackedCell::definitionId(packed));
+			if (registry)
+			{
+				(void)registry->at(PackedCell::definitionId(packed));
+			}
 		}
 		if (input.peek() != std::char_traits<char>::eof())
 		{
@@ -139,18 +142,20 @@ namespace spk::Voxel
 		return _data->cells[cellOffset(position, _data->dimensions)];
 	}
 
-	Cell Volume::at(spk::Vector3UInt position) const
+	std::uint32_t Volume::idAt(spk::Vector3UInt position) const
 	{
-		const auto packed = atRaw(position);
-		return Cell(
-			_data->definitions[PackedCell::definitionId(packed)],
-			PackedCell::horizontal(packed),
-			PackedCell::vertical(packed));
+		return PackedCell::definitionId(atRaw(position));
 	}
 
-	Cell Volume::operator[](spk::Vector3UInt position) const
+	Volume::PackedCell::Storage Volume::Builder::atRaw(spk::Vector3UInt position) const
 	{
-		return at(position);
+		_ensureActive();
+		return _cells[cellOffset(position, _dimensions)];
+	}
+
+	std::uint32_t Volume::Builder::idAt(spk::Vector3UInt position) const
+	{
+		return PackedCell::definitionId(atRaw(position));
 	}
 
 	void Volume::Builder::_ensureActive() const
@@ -176,11 +181,17 @@ namespace spk::Voxel
 			throw spk::Exception("Voxel Volume Builder cannot load a Volume with different dimensions");
 		}
 		auto cells = volume._data->cells;
-		_registry = volume._data->definitions;
+		if (_registry)
+		{
+			for (const auto packed : cells)
+			{
+				(void)_registry->at(PackedCell::definitionId(packed));
+			}
+		}
 		_cells.swap(cells);
 	}
 
-	void Volume::Builder::load(const spk::ByteStream::Reader &reader)
+	void Volume::Builder::load(spk::ByteStream::Reader &reader)
 	{
 		_ensureActive();
 		const auto data = reader.data().subspan(reader.readOffset());
@@ -210,7 +221,7 @@ namespace spk::Voxel
 		for (std::size_t i = 0; i < decoded.size(); ++i)
 		{
 			const auto packed = readWord(data, VolumeStreamHeaderBytes + i * 4);
-			if (!_registry.contains(PackedCell::definitionId(packed)))
+			if (_registry && !_registry->contains(PackedCell::definitionId(packed)))
 			{
 				throw spk::Exception("Voxel Volume stream contains an unknown Definition ID");
 			}
@@ -230,9 +241,9 @@ namespace spk::Voxel
 			{
 				continue;
 			}
-			const auto *current = _registry.tryGet(id);
+			const auto *current = _registry ? _registry->tryGet(id) : nullptr;
 			const auto *replacement = registry.tryGet(id);
-			if (!current || !replacement || !(*current == *replacement))
+			if (!replacement || (current && !(*current == *replacement)))
 			{
 				throw spk::Exception("Voxel Volume Registry rebind would change Definition ID " + std::to_string(id));
 			}
@@ -243,13 +254,16 @@ namespace spk::Voxel
 	void Volume::Builder::set(
 		spk::Vector3UInt position,
 		std::uint32_t definitionId,
-		Cell::HorizontalOrientation horizontal,
-		Cell::VerticalOrientation vertical)
+		Shape::HorizontalOrientation horizontal,
+		Shape::VerticalOrientation vertical)
 	{
 		_ensureActive();
 		const auto offset = cellOffset(position, _dimensions);
 		const auto packed = PackedCell::encode(definitionId, horizontal, vertical);
-		(void)_registry.at(definitionId);
+		if (_registry)
+		{
+			(void)_registry->at(definitionId);
+		}
 		_cells[offset] = packed;
 	}
 
@@ -271,7 +285,6 @@ namespace spk::Voxel
 		_ensureActive();
 		auto data = std::make_shared<Data>();
 		data->dimensions = _dimensions;
-		data->definitions = _registry;
 		data->cells = std::move(_cells);
 		_consumed = true;
 		return Volume(std::move(data));
@@ -290,8 +303,8 @@ namespace spk::Voxel
 			throw spk::Exception("Voxel Volume stream append overflows");
 		}
 		const auto start = writer.size();
-		writer.resize(start + length);
-		const auto data = writer.writableData().subspan(start, length);
+		writer.resize(start + length, spk::ByteStream::Writer::Initialization::Uninitialized);
+		const auto data = writer.data().subspan(start, length);
 		writeWord(data, 0, VolumeStreamMagic);
 		writeWord(data, 4, VolumeStreamVersion);
 		writeWord(data, 8, volume._data->dimensions.x);
@@ -310,7 +323,7 @@ namespace spk::Voxel
 		return writer;
 	}
 
-	const spk::ByteStream::Reader &operator>>(const spk::ByteStream::Reader &reader, Volume::Builder &builder)
+	spk::ByteStream::Reader &operator>>(spk::ByteStream::Reader &reader, Volume::Builder &builder)
 	{
 		builder.load(reader);
 		return reader;

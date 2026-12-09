@@ -69,6 +69,8 @@ namespace spk
 		void setType(Flags<Type> type);
 		void setViewName(std::string name);
 		[[nodiscard]] const std::string &viewName() const noexcept;
+		// The pixel is relative to this widget's top-left corner.
+		[[nodiscard]] std::optional<RaycastHit> pick(const Vector2Int &localPixel, const Geometry::BVH::Filter &filter = {}) const;
 
 		void setEngine(Engine *engine) noexcept;
 		[[nodiscard]] Engine *engine() noexcept;

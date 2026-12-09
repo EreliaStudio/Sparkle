@@ -7,11 +7,6 @@
 
 namespace spk
 {
-	UniformBuffer &ViewportUniformRenderCommand::_sharedBuffer()
-	{
-		static UniformBuffer buffer(MatrixUBOBindingPoint, sizeof(Matrix4x4));
-		return buffer;
-	}
 
 	ViewportUniformRenderCommand::ViewportUniformRenderCommand(const Rect2D &viewport)
 	{
@@ -24,9 +19,10 @@ namespace spk
 
 	void ViewportUniformRenderCommand::execute(RenderContext &context) const
 	{
-		auto &buffer = _sharedBuffer();
-		buffer.setData(_matrix);
-		buffer.validate();
+		static thread_local UniformBuffer buffer(MatrixUBOBindingPoint, sizeof(Matrix4x4));
+		ByteStream::Writer writer(sizeof(Matrix4x4));
+		writer << _matrix;
+		buffer.bind(std::move(writer).build());
 		buffer.activate(context);
 	}
 }

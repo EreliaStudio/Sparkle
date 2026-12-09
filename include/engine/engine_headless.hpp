@@ -1,14 +1,25 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <typeinfo>
 #include <utility>
+#include <vector>
 
+#include "collision/collider.hpp"
+#include "engine/constants.hpp"
 #include "engine/entity.hpp"
+#include "engine/spatial_query_services.hpp"
 #include "engine/system_collection.hpp"
+#include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
+#include "system/services.hpp"
 
 namespace spk
 {
@@ -24,6 +35,17 @@ namespace spk
 		using SystemCollection::registerSystem;
 		using SystemCollection::unregisterSystem;
 
+		friend class Collider;
+		friend class RaycastService;
+		friend class ShapeCastService;
+		friend Services services(const EngineHeadless *engine);
+
+		Geometry::BVH _collisionBVH;
+		ColliderQueryService _colliderQueryService;
+		IntersectionService _intersectionService;
+		RaycastService _raycastService;
+		ShapeCastService _shapeCastService;
+		const Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
 		std::mutex _lightRegistrationMutex;
@@ -31,6 +53,8 @@ namespace spk
 		Registry<Light::Contributor, EngineHeadless *>::OnEditionContract _lightAdditionContract;
 
 	public:
+		using Constants = EngineConstants;
+
 		EngineHeadless();
 		virtual ~EngineHeadless();
 
@@ -41,6 +65,14 @@ namespace spk
 			requires std::derived_from<TSystemType, System>
 		TSystemType &addSystem(TArgs &&...args)
 		{
+			for (const auto &existing : systems())
+			{
+				if (typeid(*existing) == typeid(TSystemType))
+				{
+					throw std::logic_error("An engine can only own one system of each concrete type");
+				}
+			}
+
 			std::unique_ptr<TSystemType> system =
 				std::make_unique<TSystemType>(std::forward<TArgs>(args)...);
 

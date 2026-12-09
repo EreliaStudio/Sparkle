@@ -3,6 +3,7 @@
 #include <array>
 #include <numbers>
 
+#include "math/constants.hpp"
 #include "math/vector3.hpp"
 
 namespace spk
@@ -12,12 +13,12 @@ namespace spk
 	private:
 		static constexpr float radians(float degrees) noexcept
 		{
-			return degrees * std::numbers::pi_v<float> / 180.0f;
+			return degrees * Constants::Pi / Constants::DegreesPerHalfTurn;
 		}
 
 		static constexpr float degrees(float radians) noexcept
 		{
-			return radians * 180.0f / std::numbers::pi_v<float>;
+			return radians * Constants::DegreesPerHalfTurn / Constants::Pi;
 		}
 
 	public:
