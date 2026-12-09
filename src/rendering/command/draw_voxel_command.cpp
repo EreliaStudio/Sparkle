@@ -10,6 +10,7 @@
 
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
 
 namespace spk
@@ -83,6 +84,18 @@ namespace spk
 		return result;
 	}
 
+	MeshBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
+	{
+		MeshBuffer layout(MeshVertexLayout::voxel());
+		const auto &mesh = mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
+		if (!mesh.empty())
+		{
+			layout.vertexBuffer().bind(mesh.vertexBuffer());
+			layout.indexBuffer().bind(mesh.indexBuffer());
+		}
+		return layout;
+	}
+
 	DrawVoxelCommand::DrawVoxelCommand(
 		Voxel::Geometry geometry,
 		const Palette &palette,
@@ -100,12 +113,40 @@ namespace spk
 		Voxel::Geometry geometry,
 		const Palette &palette,
 		std::vector<std::uint32_t> materialRemap,
+		Matrix4x4 model,
+		std::shared_ptr<const Lighting::System> lighting,
+		std::shared_ptr<const CameraUniformRenderCommand> camera,
+		Mode mode,
+		const MeshBuffer &layout) :
+		DrawVoxelCommand(
+			std::move(geometry), palette, std::move(materialRemap), std::vector<Matrix4x4>{model}, std::move(lighting), std::move(camera), mode, layout)
+	{
+	}
+
+	DrawVoxelCommand::DrawVoxelCommand(
+		Voxel::Geometry geometry,
+		const Palette &palette,
+		std::vector<std::uint32_t> materialRemap,
 		std::vector<Matrix4x4> models,
 		std::shared_ptr<const Lighting::System> lighting,
 		std::shared_ptr<const CameraUniformRenderCommand> camera,
 		Mode mode) :
+		DrawVoxelCommand(
+			geometry, palette, std::move(materialRemap), std::move(models), std::move(lighting), std::move(camera), mode, _buildLayout(geometry, mode))
+	{
+	}
+
+	DrawVoxelCommand::DrawVoxelCommand(
+		Voxel::Geometry geometry,
+		const Palette &palette,
+		std::vector<std::uint32_t> materialRemap,
+		std::vector<Matrix4x4> models,
+		std::shared_ptr<const Lighting::System> lighting,
+		std::shared_ptr<const CameraUniformRenderCommand> camera,
+		Mode mode,
+		const MeshBuffer &layout) :
 		_mode(mode),
-		_geometry(std::move(geometry)),
+		_layout(layout),
 		_program(_sharedProgram(mode)),
 		_instances(InstanceBinding, 0, sizeof(Matrix4x4)),
 		_materials(MaterialBinding, 0, sizeof(MaterialData)),
@@ -115,6 +156,21 @@ namespace spk
 		_lighting(std::move(lighting)),
 		_camera(std::move(camera))
 	{
+		const auto &mesh = _mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
+		if (mesh.empty())
+		{
+			if (_layout.vertexBuffer().size() != 0 || _layout.indexBuffer().size() != 0)
+			{
+				throw spk::Exception("Voxel draw: layout does not match the empty mesh");
+			}
+		}
+		else if (
+			_layout.vertexBuffer().buffer() == nullptr || _layout.indexBuffer().buffer() == nullptr ||
+			_layout.vertexBuffer().buffer()->data().data() != mesh.vertexBuffer().data().data() ||
+			_layout.indexBuffer().buffer()->data().data() != mesh.indexBuffer().data().data())
+		{
+			throw spk::Exception("Voxel draw: layout does not match the mesh publications");
+		}
 		if (!_lighting)
 		{
 			throw spk::Exception("Voxel draw: lighting system is required");
@@ -125,7 +181,7 @@ namespace spk
 		}
 		Texture::Handle atlas;
 		const auto materials = _resolveMaterials(palette, atlas);
-		if (materialRemap.size() != _geometry.materialSlots().size())
+		if (materialRemap.size() != geometry.materialSlots().size())
 		{
 			throw spk::Exception("Voxel draw: material remap has an unexpected size");
 		}
@@ -136,27 +192,24 @@ namespace spk
 				throw spk::Exception("Voxel draw: material remap index out of range");
 			}
 		}
-		_materialRemap.resize(materialRemap.size());
-		_materialRemap.setDynamicData(std::span<const std::uint32_t>(materialRemap));
-		_materialRemap.validate();
+		const auto bind = [](ShaderStorageBuffer &gpu, auto values) {
+			ByteStream::Writer writer(values.size_bytes());
+			writer.append(values.data(), values.size_bytes());
+			gpu.bind(std::move(writer).build());
+		};
+		bind(_materialRemap, std::span<const std::uint32_t>(materialRemap));
 		if (_mode == Mode::Translucent)
 		{
 			std::vector<float> opacities;
-			opacities.reserve(_geometry.materialSlots().size());
-			for (const auto &slot : _geometry.materialSlots())
+			opacities.reserve(geometry.materialSlots().size());
+			for (const auto &slot : geometry.materialSlots())
 			{
 				opacities.push_back(slot.opacity);
 			}
-			_slotOpacities.resize(opacities.size());
-			_slotOpacities.setDynamicData(std::span<const float>(opacities));
-			_slotOpacities.validate();
+			bind(_slotOpacities, std::span<const float>(opacities));
 		}
-		_materials.resize(materials.size());
-		_materials.setDynamicData(std::span<const MaterialData>(materials));
-		_materials.validate();
-		_instances.resize(models.size());
-		_instances.setDynamicData(std::span<const Matrix4x4>(models));
-		_instances.validate();
+		bind(_materials, std::span<const MaterialData>(materials));
+		bind(_instances, std::span<const Matrix4x4>(models));
 		if (!atlas)
 		{
 			throw spk::Exception("Voxel draw: no albedo atlas");
@@ -167,8 +220,7 @@ namespace spk
 
 	void DrawVoxelCommand::execute(RenderContext &context) const
 	{
-		const auto &mesh = _mode == Mode::Opaque ? _geometry.opaqueMesh() : _geometry.transparentMesh();
-		if (mesh.empty())
+		if (_layout.indexBuffer().count() == 0)
 		{
 			return;
 		}
@@ -201,8 +253,8 @@ namespace spk
 		_lighting->activate(context);
 		const auto shadows = _lighting->activateShadows(context);
 		_albedo.activate(context);
-		mesh.layout().activate(context);
+		_layout.activate(context);
 		_program.renderInstanced(
-			Program::Primitive::Triangles, mesh.indexType(), 0, mesh.indexCount(), _instances.dynamicElementCount());
+			Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count(), _instances.dynamicElementCount());
 	}
 }

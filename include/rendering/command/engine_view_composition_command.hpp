@@ -1,6 +1,7 @@
 #pragma once
 
 #include "geometry/texture_mesh_2d.hpp"
+#include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "math/vector2.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"
@@ -16,7 +17,7 @@ namespace spk
 		static Program &_sharedProgram();
 		static TextureMesh2D _quad(Vector2UInt resolution);
 
-		TextureMesh2D _mesh;
+		MeshBuffer _layout;
 		Sampler _opaque;
 		Sampler _accumulation;
 		Sampler _revealage;

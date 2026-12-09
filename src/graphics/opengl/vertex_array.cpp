@@ -16,6 +16,8 @@ namespace spk
 		GPUResource::Identifier vertexBufferIdentifier = 0;
 		GPUResource::Identifier indexBufferIdentifier = 0;
 		GPUResource::Generation vertexConfigurationGeneration = 0;
+		GPUResource::Generation vertexGeneration = 0;
+		GPUResource::Generation indexGeneration = 0;
 		std::vector<GLuint> enabledAttributes;
 
 		Instance()
@@ -121,6 +123,8 @@ namespace spk
 		instance.vertexBufferIdentifier = _vertexBuffer.identifier();
 		instance.indexBufferIdentifier = _indexBuffer.identifier();
 		instance.vertexConfigurationGeneration = _vertexBuffer->configurationGeneration();
+		instance.vertexGeneration = _vertexBuffer.generation();
+		instance.indexGeneration = _indexBuffer.generation();
 	}
 
 	std::unique_ptr<GPUResource::Instance> VertexArray::State::_create(RenderContext &) const
@@ -145,6 +149,17 @@ namespace spk
 		if (_needsConfiguration(instance))
 		{
 			_configure(instance, context);
+			return;
+		}
+		if (instance.vertexGeneration != _vertexBuffer.generation())
+		{
+			_vertexBuffer.activate(context);
+			instance.vertexGeneration = _vertexBuffer.generation();
+		}
+		if (instance.indexGeneration != _indexBuffer.generation())
+		{
+			_indexBuffer.activate(context);
+			instance.indexGeneration = _indexBuffer.generation();
 		}
 	}
 

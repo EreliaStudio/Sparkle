@@ -283,7 +283,7 @@ namespace spk
 		return bytes;
 	}
 
-	void Publishable::decode(const ByteStream::Reader &reader)
+	void Publishable::decode(ByteStream::Reader &reader)
 	{
 		if (reader.remaining() == 0)
 		{
@@ -356,7 +356,7 @@ namespace spk
 			}
 			try
 			{
-				const auto payload = reader.subreader(section.begin, section.end);
+				auto payload = reader.subreader(section.begin, section.end);
 				registration.part->_decode(payload);
 				if (payload.remaining() != 0)
 				{

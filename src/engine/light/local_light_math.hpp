@@ -7,7 +7,7 @@
 #include "exception.hpp"
 #include "math/vector3.hpp"
 
-namespace spk::Light::detail
+namespace spk::Light
 {
 	[[nodiscard]] inline float radialAttenuation(float distance, float range)
 	{

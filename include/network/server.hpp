@@ -2,6 +2,7 @@
 
 #include "container/thread_safe_fifo.hpp"
 #include "design_pattern/contract_provider.hpp"
+#include "network/constants.hpp"
 #include "network/message_dispatcher.hpp"
 #include "network/page_failure_limits.hpp"
 #include "network/transfer.hpp"
@@ -82,7 +83,7 @@ namespace spk
 		StatusProvider _statusProvider;
 		mutable std::mutex _connectionsMutex;
 		std::unordered_map<ConnectionID, Connection> _connections;
-		std::atomic_size_t _maxMessageBytes = 128u * 1024u * 1024u;
+		std::atomic_size_t _maxMessageBytes = Network::Constants::DefaultMaximumMessageBytes;
 
 		void _publish(ReceivedMessage message);
 		[[nodiscard]] std::vector<Connection> _snapshotConnections() const;

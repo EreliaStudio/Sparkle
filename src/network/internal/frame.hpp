@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exception.hpp"
+#include "network/constants.hpp"
 #include "network/message.hpp"
 
 #include <algorithm>
@@ -13,13 +14,13 @@
 
 namespace spk::NetworkInternal
 {
-	inline constexpr std::size_t FrameHeaderSize = 32;
-	inline constexpr std::uint16_t ProtocolVersion = 4;
-	inline constexpr std::uint16_t PageFrameKind = 1;
-	inline constexpr std::size_t PageMetadataSize = 24;
-	inline constexpr std::size_t DefaultMaximumPageBytes = 64u * 1024u;
-	inline constexpr std::size_t MaximumSupportedPageBytes = 1024u * 1024u;
-	inline constexpr std::uint32_t MaximumPayloadSize = 32u * 1024u * 1024u;
+	inline constexpr std::size_t FrameHeaderSize = Network::Constants::FrameHeaderSize;
+	inline constexpr std::uint16_t ProtocolVersion = Network::Constants::ProtocolVersion;
+	inline constexpr std::uint16_t PageFrameKind = Network::Constants::PageFrameKind;
+	inline constexpr std::size_t PageMetadataSize = Network::Constants::PageMetadataSize;
+	inline constexpr std::size_t DefaultMaximumPageBytes = Network::Constants::DefaultMaximumPageBytes;
+	inline constexpr std::size_t MaximumSupportedPageBytes = Network::Constants::MaximumSupportedPageBytes;
+	inline constexpr std::uint32_t MaximumPayloadSize = Network::Constants::MaximumPayloadSize;
 
 	struct FrameHeader
 	{

@@ -178,7 +178,7 @@ namespace spk
 
 	void ServerEntityHierarchy::_onInitializationRequest(const ReceivedMessage &received)
 	{
-		const auto reader = received.message.reader();
+		auto reader = received.message.reader();
 		std::uint32_t count;
 		reader >> count;
 		if (count > reader.remaining() / UUID::Size)

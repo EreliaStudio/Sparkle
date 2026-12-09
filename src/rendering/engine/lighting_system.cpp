@@ -1,5 +1,6 @@
 #include "lighting/system.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <span>
@@ -67,10 +68,11 @@ namespace spk::Lighting
 
 		_header = header;
 		_lightData = data;
-		_lights.resize(data.size());
-		_lights.setFixedData(header);
-		_lights.setDynamicData(std::span<const LightData>(data));
-		_lights.validate();
+		ByteStream::Writer writer;
+		writer.reserve(sizeof(Header) + data.size() * sizeof(LightData));
+		writer << header;
+		writer.append(data.data(), data.size() * sizeof(LightData));
+		_lights.bind(std::move(writer).build());
 	}
 
 	const ShaderStorageBuffer &System::buffer() const noexcept
@@ -106,6 +108,11 @@ namespace spk::Lighting
 					const bool point = light.type == Light::Selection::Type::Point;
 					const bool pointCompatible = resolved->faceCount == 6 && resolved->depthTexture->target() == Texture::Target::TextureCubeMap && resolved->depthTexture->format() == Texture::Format::Depth32F && resolved->depthTexture->size().x == resolved->resolution && resolved->depthTexture->size().y == resolved->resolution;
 					const bool compatible = point ? pointCompatible : (resolved->faceCount == 1 && resolved->depthTexture->target() == Texture::Target::Texture2D);
+					std::size_t dynamicMapCount = 0;
+					for (const auto &texture : resolved->cascadeDynamicTextures)
+					{
+						dynamicMapCount += texture ? 1u : 0u;
+					}
 					if (compatible && point && cubeCount < MaxPointShadowSamplers)
 					{
 						const auto &geometry = resolved->light;
@@ -131,7 +138,46 @@ namespace spk::Lighting
 						bindings->samplers.back().setTexture(resolved->depthTexture);
 						bindings->samplers.back().setDepthComparison(Sampler::DepthComparison::LessEqual);
 					}
-					else if (compatible && !point && map2DCount < MaxShadowSamplers)
+					else if (compatible && !point && resolved->cascadeCount > 0 && resolved->cascadeCount <= resolved->cascadeTextures.size() && map2DCount + resolved->cascadeCount + dynamicMapCount <= MaxShadowSamplers)
+					{
+						shadow.viewProjection = resolved->viewProjection;
+						shadow.viewProjection[4] = resolved->cascadeCameraView;
+						shadow.cascadeSplits = resolved->cascadeSplits;
+						shadow.parameters[0] = resolved->cascadeNear;
+						shadow.cascadeDepthBias = resolved->cascadeDepthBias;
+						shadow.cascadeNormalBias = resolved->cascadeNormalBias;
+						const bool soft = light.shadowFilter == Light::ShadowFilter::PCF3x3;
+						shadow.parameters[2] = soft ? 1.0f / static_cast<float>(resolved->resolution) : 0.0f;
+						shadow.parameters[3] = static_cast<float>(map2DCount + 1);
+						for (std::size_t i = 0; i < resolved->cascadeCount; ++i)
+						{
+							const auto &texture = resolved->cascadeTextures[i];
+							// With an independent dynamic map, combine binary
+							// comparisons per tap before filtering.
+							const bool linear = soft && !resolved->cascadeDynamicTextures[i];
+							bindings->samplers.emplace_back(
+								1 + map2DCount++,
+								linear ? Sampler::Filtering::Linear : Sampler::Filtering::Nearest,
+								Sampler::Wrap::ClampToBorder,
+								Sampler::MipmapFiltering::Disabled);
+							bindings->samplers.back().setTexture(texture);
+							bindings->samplers.back().setDepthComparison(Sampler::DepthComparison::LessEqual);
+						}
+						for (std::size_t i = 0; i < resolved->cascadeCount; ++i)
+						{
+							const auto &texture = resolved->cascadeDynamicTextures[i];
+							if (!texture)
+							{
+								continue;
+							}
+							shadow.cascadeDynamicSlots[i] = static_cast<float>(map2DCount + 1);
+							bindings->samplers.emplace_back(
+								1 + map2DCount++, Sampler::Filtering::Nearest, Sampler::Wrap::ClampToBorder, Sampler::MipmapFiltering::Disabled);
+							bindings->samplers.back().setTexture(texture);
+							bindings->samplers.back().setDepthComparison(Sampler::DepthComparison::LessEqual);
+						}
+					}
+					else if (compatible && !point && resolved->cascadeCount == 0 && map2DCount < MaxShadowSamplers)
 					{
 						const std::size_t index = map2DCount++;
 						shadow.viewProjection[0] = resolved->viewProjection[0];
@@ -164,15 +210,16 @@ namespace spk::Lighting
 		{
 			bindings->historicalLights = std::make_unique<ShaderStorageBuffer>(
 				BindingPoint, sizeof(Header), sizeof(LightData));
-			bindings->historicalLights->resize(historicalLights.size());
-			bindings->historicalLights->setFixedData(_header);
-			bindings->historicalLights->setDynamicData(std::span<const LightData>(historicalLights));
-			bindings->historicalLights->validate();
+			ByteStream::Writer writer;
+			writer.reserve(sizeof(Header) + historicalLights.size() * sizeof(LightData));
+			writer << _header;
+			writer.append(historicalLights.data(), historicalLights.size() * sizeof(LightData));
+			bindings->historicalLights->bind(std::move(writer).build());
 			bindings->historicalLights->activate(context);
 		}
-		bindings->buffer.resize(data.size());
-		bindings->buffer.setDynamicData(std::span<const ShadowData>(data));
-		bindings->buffer.validate();
+		ByteStream::Writer writer;
+		writer.append(data.data(), data.size() * sizeof(ShadowData));
+		bindings->buffer.bind(std::move(writer).build());
 		bindings->buffer.activate(context);
 		for (auto &sampler : bindings->samplers)
 		{

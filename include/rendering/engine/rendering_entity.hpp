@@ -29,6 +29,7 @@ namespace spk
 	public:
 		using EngineView::Contributor::updateState;
 		using Entity::Entity;
+		using Entity::layers;
 		using Entity::updateState;
 	};
 
@@ -54,6 +55,7 @@ namespace spk
 	public:
 		using EngineView::Contributor::updateState;
 		using Entity2D::Entity2D;
+		using Entity2D::layers;
 		using Entity2D::updateState;
 	};
 
@@ -79,6 +81,7 @@ namespace spk
 	public:
 		using EngineView::Contributor::updateState;
 		using Entity3D::Entity3D;
+		using Entity3D::layers;
 		using Entity3D::updateState;
 	};
 }

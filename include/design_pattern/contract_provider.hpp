@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -130,6 +131,13 @@ namespace spk
 			_state->trigger(stored_arguments_type(std::forward<TArguments>(arguments)...));
 		}
 
+		// Dispatch every live subscriber, then rethrow the first failure.
+		// Use for committed state changes that must reach all dependants.
+		void triggerAll(TArguments... arguments)
+		{
+			_state->trigger(stored_arguments_type(std::forward<TArguments>(arguments)...), true);
+		}
+
 		void invalidate() noexcept
 		{
 			_state->requestInvalidation();
@@ -211,19 +219,24 @@ namespace spk
 				invalidateImmediately();
 			}
 
-			void trigger(stored_arguments_type &&arguments)
+			void trigger(stored_arguments_type &&arguments, bool continueOnFailure = false)
 			{
 				const std::shared_ptr<State> dispatchLifetime = this->shared_from_this();
 				const std::scoped_lock lock(mutex);
 				if (dispatching)
 				{
 					pendingArguments.emplace(std::move(arguments));
+					pendingContinuesOnFailure = continueOnFailure;
+					return;
+				}
+				if (registrations.empty())
+				{
 					return;
 				}
 				dispatching = true;
 				try
 				{
-					dispatchLoop(std::move(arguments));
+					dispatchLoop(std::move(arguments), continueOnFailure);
 					dispatching = false;
 				} catch (...)
 				{
@@ -260,19 +273,29 @@ namespace spk
 			}
 
 		private:
-			void dispatchLoop(stored_arguments_type &&arguments)
+			void dispatchLoop(stored_arguments_type &&arguments, bool continueOnFailure)
 			{
 				std::optional<stored_arguments_type> currentArguments;
 				currentArguments.emplace(std::move(arguments));
+				std::exception_ptr failure;
 				while (true)
 				{
-					dispatch(*currentArguments);
+					auto currentFailure = dispatch(*currentArguments, continueOnFailure);
+					if (!failure)
+					{
+						failure = currentFailure;
+					}
 					applyMutations();
 					if (!pendingArguments.has_value())
 					{
+						if (failure)
+						{
+							std::rethrow_exception(failure);
+						}
 						return;
 					}
 					currentArguments.emplace(std::move(*pendingArguments));
+					continueOnFailure = pendingContinuesOnFailure;
 					pendingArguments.reset();
 				}
 			}
@@ -290,16 +313,33 @@ namespace spk
 				dispatching = false;
 			}
 
-			void dispatch(stored_arguments_type &arguments)
+			std::exception_ptr dispatch(stored_arguments_type &arguments, bool continueOnFailure)
 			{
-				const std::vector<std::shared_ptr<Registration>> selected = registrations;
-				for (const std::shared_ptr<Registration> &registration : selected)
+				std::exception_ptr failure;
+				// The recursive lock is held and dispatching is true. Every
+				// mutation of the registration vector is deferred until this
+				// pass ends, so a separate allocating snapshot is unnecessary.
+				for (const std::shared_ptr<Registration> &registration : registrations)
 				{
 					if (registration->active)
 					{
-						std::apply(registration->callback, arguments);
+						try
+						{
+							std::apply(registration->callback, arguments);
+						} catch (...)
+						{
+							if (!continueOnFailure)
+							{
+								throw;
+							}
+							if (!failure)
+							{
+								failure = std::current_exception();
+							}
+						}
 					}
 				}
+				return failure;
 			}
 
 			void applyMutations()
@@ -345,6 +385,7 @@ namespace spk
 			std::vector<Mutation> mutations;
 			std::optional<stored_arguments_type> pendingArguments;
 			bool dispatching = false;
+			bool pendingContinuesOnFailure = false;
 		};
 
 		std::shared_ptr<State> _state;

@@ -28,8 +28,9 @@ namespace spk
 	CameraUniformRenderCommand::CameraUniformRenderCommand(CameraData data) :
 		_buffer(BindingPoint, sizeof(CameraData))
 	{
-		_buffer.setData(data);
-		_buffer.validate();
+		ByteStream::Writer writer(sizeof(data));
+		writer << data;
+		_buffer.bind(std::move(writer).build());
 	}
 
 	CameraUniformRenderCommand::CameraUniformRenderCommand(const Camera3D &camera) :

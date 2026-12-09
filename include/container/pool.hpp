@@ -10,10 +10,14 @@
 #include <utility>
 #include <vector>
 
+#include "design_pattern/life_cycle.hpp"
 #include "exception.hpp"
 
 namespace spk
 {
+	template <typename TElement>
+	class CapacityPool;
+
 	template <typename TElement>
 	class Pool
 	{
@@ -22,6 +26,24 @@ namespace spk
 		using Factory = std::function<Element *()>;
 
 	private:
+		friend class CapacityPool<TElement>;
+
+		static void _setAcquired(Element *element)
+		{
+			if constexpr (std::derived_from<Element, LifeCycle>)
+			{
+				static_cast<LifeCycle *>(element)->acquire();
+			}
+		}
+
+		static void _setReleased(Element *element)
+		{
+			if constexpr (std::derived_from<Element, LifeCycle>)
+			{
+				static_cast<LifeCycle *>(element)->release();
+			}
+		}
+
 		class State
 		{
 		private:
@@ -56,6 +78,7 @@ namespace spk
 			};
 
 			std::vector<Element *> _availableElements;
+			std::function<void(Element *)> _recycler;
 			std::shared_ptr<FactoryState> _factory;
 			mutable std::mutex _mutex;
 
@@ -91,10 +114,34 @@ namespace spk
 					throw spk::Exception("Pool factory returned a null element");
 				}
 
+				try
+				{
+					_setReleased(element);
+				} catch (...)
+				{
+					delete element;
+					throw;
+				}
+
 				return element;
 			}
 
+			void setRecycler(std::function<void(Element *)> recycler)
+			{
+				_recycler = std::move(recycler);
+			}
+
 			void recycle(Element *element) noexcept
+			{
+				if (_recycler)
+				{
+					_recycler(element);
+					return;
+				}
+				cache(element);
+			}
+
+			void cache(Element *element) noexcept
 			{
 				try
 				{
@@ -170,6 +217,14 @@ namespace spk
 					return;
 				}
 
+				try
+				{
+					_setReleased(element);
+				} catch (...)
+				{
+					// A failing subscriber must not prevent returning ownership.
+				}
+
 				if (auto state = _state.lock())
 				{
 					state->recycle(element);
@@ -201,6 +256,7 @@ namespace spk
 
 				try
 				{
+					_setAcquired(element);
 					*element = *other._element;
 				} catch (...)
 				{
@@ -354,6 +410,7 @@ namespace spk
 
 			try
 			{
+				_setAcquired(element);
 				std::invoke(
 					std::forward<TOnObtain>(onObtain),
 					*element,

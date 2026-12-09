@@ -1,7 +1,10 @@
 #include "model3d/blueprint.hpp"
 
+#include "../collision/mesh_contact.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace
@@ -83,6 +86,16 @@ namespace spk::Model3D
 	void Blueprint::Element::setAnchor(const Vector3 &position, const Quaternion &orientation)
 	{
 		_anchor = rigidTransform(position, orientation);
+	}
+
+	void Blueprint::Element::addCollisionGeometry(Geometry::Mesh geometry)
+	{
+		_collisionGeometries.push_back(MeshContact::prepare(std::move(geometry)));
+	}
+
+	const std::vector<Geometry::Mesh> &Blueprint::Element::collisionGeometries() const noexcept
+	{
+		return _collisionGeometries;
 	}
 
 	Blueprint::Element::AttachmentPoint &Blueprint::Element::addAttachmentPoint(

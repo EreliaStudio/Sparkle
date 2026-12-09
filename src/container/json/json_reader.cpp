@@ -14,9 +14,17 @@ namespace spk::JSON
 		} catch (...)
 		{
 			throw spk::Exception(
-				detail::makeErrorMessage(file, "$", "invalid JSON"),
+				file.generic_string() + ":$: invalid JSON",
 				std::current_exception());
 		}
+	}
+
+	std::string Reader::_makeErrorMessage(
+		const std::filesystem::path &file,
+		const std::string &path,
+		const std::string &message)
+	{
+		return file.generic_string() + ":" + path + ": " + message;
 	}
 
 	Reader::Reader(const spk::JSON::Value &value, std::filesystem::path file, std::string path) :
@@ -56,7 +64,7 @@ namespace spk::JSON
 	{
 		if (!_value.isObject())
 		{
-			throw spk::Exception(detail::makeErrorMessage(_file, _path, "expected an object"));
+			throw spk::Exception(_makeErrorMessage(_file, _path, "expected an object"));
 		}
 	}
 
@@ -66,7 +74,7 @@ namespace spk::JSON
 		const spk::JSON::Value *member = _value.find(key);
 		if (member == nullptr)
 		{
-			throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), "missing required field"));
+			throw spk::Exception(_makeErrorMessage(_file, pathFor(key), "missing required field"));
 		}
 		return *member;
 	}
@@ -76,7 +84,7 @@ namespace spk::JSON
 		const spk::JSON::Value &member = _requireMember(key);
 		if (!member.isObject())
 		{
-			throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), "expected an object"));
+			throw spk::Exception(_makeErrorMessage(_file, pathFor(key), "expected an object"));
 		}
 		return Reader(member, _file, pathFor(key));
 	}
@@ -86,7 +94,7 @@ namespace spk::JSON
 		const spk::JSON::Value &member = _requireMember(key);
 		if (!member.isArray())
 		{
-			throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), "expected an array"));
+			throw spk::Exception(_makeErrorMessage(_file, pathFor(key), "expected an array"));
 		}
 
 		const spk::JSON::Value::Array &array = member.asArray();
@@ -109,7 +117,7 @@ namespace spk::JSON
 			(void)unused;
 			if (!unorderedAllowedKeys.contains(key))
 			{
-				throw spk::Exception(detail::makeErrorMessage(_file, pathFor(key), "unknown field"));
+				throw spk::Exception(_makeErrorMessage(_file, pathFor(key), "unknown field"));
 			}
 		}
 	}

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <exception>
 #include <functional>
 #include <stdexcept>
@@ -46,6 +47,7 @@ namespace spk
 		TType *_parent = nullptr;
 		bool _destroying = false;
 		ChildrenContainer _children;
+		std::size_t _childRevision = 0;
 		TChildComparator _childComparator;
 		OnParentEditionContractProvider _onParentEditionContractProvider;
 		OnChildEditionContractProvider _onChildEditionContractProvider;
@@ -60,6 +62,7 @@ namespace spk
 		void _appendChild(TType *child)
 		{
 			_children.push_back(child);
+			++_childRevision;
 			_sortChildren();
 		}
 
@@ -72,6 +75,7 @@ namespace spk
 			}
 
 			_children.erase(it);
+			++_childRevision;
 		}
 
 		[[nodiscard]] std::exception_ptr _notifyChild(TType *child, ChildEdition edition)
@@ -186,6 +190,11 @@ namespace spk
 		}
 
 	protected:
+		[[nodiscard]] std::size_t _childMembershipRevision() const noexcept
+		{
+			return _childRevision;
+		}
+
 		virtual void _onChildAdded(TType *)
 		{
 		}
@@ -220,6 +229,7 @@ namespace spk
 			{
 				TType *child = _children.back();
 				_children.pop_back();
+				++_childRevision;
 				child->_parent = nullptr;
 				logException(child->_notifyParent(), "InherenceTrait notification failed during destruction");
 			}

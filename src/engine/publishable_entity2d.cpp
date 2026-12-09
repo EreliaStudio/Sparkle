@@ -17,7 +17,7 @@ namespace spk
 		writer << position.x << position.y << scale.x << scale.y << _transform.rotation() << _transform.depth();
 	}
 
-	void PublishableEntity2D::TransformPart::_decode(const ByteStream::Reader &reader)
+	void PublishableEntity2D::TransformPart::_decode(ByteStream::Reader &reader)
 	{
 		float px, py, sx, sy, rotation, depth;
 		reader >> px >> py >> sx >> sy >> rotation >> depth;
