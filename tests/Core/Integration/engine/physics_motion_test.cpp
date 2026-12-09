@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <random>
 #include <stdexcept>
 #include <vector>
 
@@ -902,6 +903,312 @@ namespace
 			EXPECT_NEAR(highest + halfHeight, ceilingBottom, 2e-3);
 			EXPECT_NEAR(body.transform().position().y, halfHeight, 2e-3);
 			EXPECT_TRUE(physics.isGrounded());
+		}
+	}
+
+	// These fixtures deliberately use the public ECS and simulation API. The
+	// expected heights and bounds come from scene geometry, not the solver.
+	void addTraversalRamp(EngineHeadless &engine, Entity3D &ramp, float startX, float startY, float run, float rise)
+	{
+		constexpr float thickness = 0.2f;
+		const float angle = std::atan(rise / run);
+		sparkle_test::collision::addPhysicalMesh(ramp, sparkle_test::collision::Box{{}, {run / std::cos(angle), thickness, 6}});
+		ramp.transform().place({startX + run / 2 + thickness / 2 * std::sin(angle), startY + rise / 2 - thickness / 2 * std::cos(angle), 0});
+		ramp.transform().rotate({0, 0, angle * 180 / std::numbers::pi_v<float>});
+		engine.addEntity(&ramp);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleTraversesRampStairsAndOpposingRampInBothDirections)
+	{
+		for (const bool reverse : {false, true})
+		{
+			SCOPED_TRACE(reverse);
+			EngineHeadless engine;
+			engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("capsule"), floor("floor"), firstRamp("first ramp"), landing("landing"), stair("stair"), upper("upper"), lastRamp("last ramp");
+			constexpr float halfHeight = 0.8f;
+			constexpr auto delta = std::chrono::milliseconds(20);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::capsule({}, 0.35f, 0.45f));
+			collider.setGroups({"Physics"});
+			sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {30, 0.5f, 10}});
+			floor.transform().place({0, -0.25f, 0});
+			engine.addEntity(&floor);
+			addTraversalRamp(engine, firstRamp, 0, 0, 2, 1);
+			sparkle_test::collision::addPhysicalMesh(landing, sparkle_test::collision::Box{{}, {1, 1, 6}});
+			landing.transform().place({2.5f, 0.5f, 0});
+			engine.addEntity(&landing);
+			sparkle_test::collision::addPhysicalMesh(stair, sparkle_test::collision::Box{{}, {1, 1.25f, 6}});
+			stair.transform().place({3.5f, 0.625f, 0});
+			engine.addEntity(&stair);
+			sparkle_test::collision::addPhysicalMesh(upper, sparkle_test::collision::Box{{}, {1, 1.5f, 6}});
+			upper.transform().place({4.5f, 0.75f, 0});
+			engine.addEntity(&upper);
+			addTraversalRamp(engine, lastRamp, 5, 1.5f, 3, -1.5f);
+			body.transform().place({reverse ? 9.5f : -1.5f, halfHeight, 0});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+			physics.setStepHeight(0.35f);
+			engine.addEntity(&body);
+			std::size_t upperSamples = 0;
+			for (int tick = 1; tick <= 280; ++tick)
+			{
+				const auto previous = body.transform().position();
+				const bool moving = tick > 10 && tick <= 250;
+				physics.setVelocity({moving ? (reverse ? -2.8f : 2.8f) : 0.0f, physics.isGrounded() ? 0.0f : physics.velocity().y, 0});
+				UpdateContext context{delta * tick, delta};
+				engine.updateState(context);
+				const auto position = body.transform().position();
+				EXPECT_EQ(collider.penetrationCount(), 0u) << tick;
+				EXPECT_GE(position.y, halfHeight - 2e-3f) << tick;
+				EXPECT_LE(position.y, halfHeight + 1.5f + 2e-3f) << tick;
+				EXPECT_NEAR(position.z, 0, 2e-3) << tick;
+				if (tick > 10)
+				{
+					EXPECT_TRUE(physics.isGrounded()) << tick;
+					EXPECT_LE(std::abs(position.y - previous.y), 0.35f + 2e-3f) << tick;
+					EXPECT_GE((reverse ? -1 : 1) * (position.x - previous.x), -2e-3f) << tick;
+					EXPECT_LE(std::abs(position.x - previous.x), 2.8f * 0.02f + 2e-3f) << tick;
+				}
+				if (position.x > 4.36f && position.x < 4.64f)
+				{
+					++upperSamples;
+					EXPECT_NEAR(position.y, halfHeight + 1.5f, 2e-3) << tick;
+				}
+			}
+			EXPECT_GT(upperSamples, 0u);
+			const auto end = body.transform().position();
+			EXPECT_TRUE(reverse ? end.x < -0.5f : end.x > 8.5f);
+			EXPECT_NEAR(end.y, halfHeight, 2e-3);
+			EXPECT_TRUE(physics.isGrounded());
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleFollowsRampWhileSlidingAlongWall)
+	{
+		for (const bool descending : {false, true})
+		{
+			SCOPED_TRACE(descending);
+			EngineHeadless engine;
+			engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("capsule"), floor("floor"), ramp("ramp"), platform("platform"), wall("wall");
+			constexpr float radius = 0.35f;
+			constexpr float halfHeight = 0.8f;
+			constexpr float wallFace = 1.0f;
+			constexpr auto delta = std::chrono::milliseconds(20);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::capsule({}, radius, 0.45f));
+			collider.setGroups({"Physics"});
+			sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {24, 0.5f, 10}});
+			floor.transform().place({0, -0.25f, 0});
+			engine.addEntity(&floor);
+			addTraversalRamp(engine, ramp, 0, 0, 4, 2);
+			sparkle_test::collision::addPhysicalMesh(platform, sparkle_test::collision::Box{{}, {6, 2, 6}});
+			platform.transform().place({7, 1, 0});
+			engine.addEntity(&platform);
+			sparkle_test::collision::addPhysicalMesh(wall, sparkle_test::collision::Box{{}, {20, 8, 0.4f}});
+			wall.transform().place({2, 3, wallFace + 0.2f});
+			engine.addEntity(&wall);
+			body.transform().place({descending ? 5.5f : -1.5f, halfHeight + (descending ? 2.0f : 0.0f), 0});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+			physics.setStepHeight(0.35f);
+			engine.addEntity(&body);
+			const double nx = -1 / std::sqrt(5.0);
+			const double ny = 2 / std::sqrt(5.0);
+			std::size_t wallRampSamples = 0;
+			for (int tick = 1; tick <= 210; ++tick)
+			{
+				physics.setVelocity({tick > 10 && tick < 190 ? (descending ? -2.8f : 2.8f) : 0.0f, physics.isGrounded() ? 0.0f : physics.velocity().y, tick > 10 && tick < 190 ? 1.4f : 0.0f});
+				UpdateContext context{delta * tick, delta};
+				engine.updateState(context);
+				const auto position = body.transform().position();
+				EXPECT_EQ(collider.penetrationCount(), 0u) << tick;
+				EXPECT_LE(position.z + radius, wallFace + 2e-3f) << tick;
+				if (position.x > 0.7f && position.x < 3.3f)
+				{
+					EXPECT_TRUE(physics.isGrounded()) << tick;
+					EXPECT_NEAR(minimumPlaneDistance(collider.mesh(), position, nx, ny), 0, 2e-3) << tick;
+					if (position.z > wallFace - radius - 0.01f)
+					{
+						++wallRampSamples;
+						EXPECT_NEAR(physics.velocity().z, 0, 2e-3) << tick;
+					}
+				}
+			}
+			EXPECT_GT(wallRampSamples, 10u);
+			const auto end = body.transform().position();
+			EXPECT_TRUE(descending ? end.x < -0.5f : end.x > 4.5f);
+			EXPECT_NEAR(end.y, halfHeight + (descending ? 0.0f : 2.0f), 2e-3);
+			EXPECT_TRUE(physics.isGrounded());
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, CapsuleSupportLifecycleDuringMotion)
+	{
+		for (const int action : {0, 1, 2, 3, 4})
+		{
+			SCOPED_TRACE(action);
+			EngineHeadless engine;
+			engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("capsule"), lower("lower");
+			auto upper = std::make_unique<Entity3D>("upper");
+			constexpr float halfHeight = 0.8f;
+			constexpr auto delta = std::chrono::milliseconds(20);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::capsule({}, 0.35f, 0.45f));
+			collider.setGroups({"Physics"});
+			sparkle_test::collision::addPhysicalMesh(lower, sparkle_test::collision::Box{{}, {30, 0.5f, 10}});
+			lower.transform().place({0, -0.25f, 0});
+			auto &support = sparkle_test::collision::addPhysicalMesh(*upper, sparkle_test::collision::Box{{}, {12, 0.5f, 8}});
+			upper->transform().place({0, 1.75f, 0});
+			body.transform().place({-2, 2 + halfHeight, 0});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+			physics.setStepHeight(0.35f);
+			engine.addEntity(&lower);
+			engine.addEntity(upper.get());
+			engine.addEntity(&body);
+			for (int tick = 1; tick <= 10; ++tick)
+			{
+				physics.setVelocity({1, 0, 0});
+				UpdateContext context{delta * tick, delta};
+				engine.updateState(context);
+			}
+			ASSERT_TRUE(physics.isGrounded());
+			ASSERT_EQ(physics.grounded().support(), &support);
+			ASSERT_TRUE(support.supportedObjects().contains(&physics));
+			int exits = 0, entries = 0;
+			auto exit = physics.grounded().OnUngrounded().subscribe([&](const Collider *) {
+				++exits;
+			});
+			auto entry = physics.grounded().OnGrounded().subscribe([&](const Collider *) {
+				++entries;
+			});
+			if (action == 0)
+			{
+				support.unbind();
+			}
+			else if (action == 1)
+			{
+				support.deactivate();
+			}
+			else if (action == 2)
+			{
+				upper->transform().place({100, 1.75f, 0});
+			}
+			else if (action == 3)
+			{
+				support.bind(Geometry::Primitives::box({100, 0, 0}, {12, 0.5f, 8}));
+			}
+			else
+			{
+				engine.removeEntity(upper.get());
+				upper.reset();
+			}
+			std::size_t airborne = 0;
+			for (int tick = 11; tick <= 100; ++tick)
+			{
+				const auto previous = body.transform().position();
+				physics.setVelocity({1, physics.isGrounded() ? 0.0f : physics.velocity().y, 0});
+				UpdateContext context{delta * tick, delta};
+				engine.updateState(context);
+				const auto position = body.transform().position();
+				EXPECT_EQ(collider.penetrationCount(), 0u) << tick;
+				EXPECT_LE(position.y, previous.y + 2e-3f) << tick;
+				EXPECT_GE(position.y, halfHeight - 2e-3f) << tick;
+				EXPECT_NEAR(position.x - previous.x, 0.02, 2e-3) << tick;
+				if (!physics.isGrounded())
+				{
+					++airborne;
+				}
+			}
+			EXPECT_GT(airborne, 0u);
+			EXPECT_EQ(exits, 1);
+			EXPECT_EQ(entries, 1);
+			EXPECT_TRUE(physics.isGrounded());
+			EXPECT_EQ(physics.grounded().support(), lower.getComponent<MeshCollider>());
+			EXPECT_NEAR(body.transform().position().y, halfHeight, 2e-3);
+			if (upper)
+			{
+				EXPECT_TRUE(support.supportedObjects().empty());
+			}
+		}
+	}
+
+	TEST(PhysicsMotionIntegrationTest, SeededCapsuleMotionAcrossMeshSeamsHasNoDrift)
+	{
+		for (const unsigned seed : {47u, 143u, 2026u})
+		{
+			SCOPED_TRACE(seed);
+			EngineHeadless engine;
+			engine.addSystem<PhysicsSystem3D>();
+			Entity3D body("capsule");
+			const float radius = seed == 47 ? 0.25f : (seed == 143 ? 0.35f : 0.5f);
+			const float halfSegment = seed == 47 ? 0.6f : (seed == 143 ? 0.45f : 0.3f);
+			const float halfHeight = radius + halfSegment;
+			const int segments = seed == 47 ? 8 : (seed == 143 ? 16 : 32);
+			auto &collider = body.addComponent<MeshCollider>();
+			collider.bind(Geometry::Primitives::capsule({}, radius, halfSegment, segments, 4));
+			collider.setGroups({"Physics"});
+			std::vector<std::unique_ptr<Entity3D>> tiles;
+			for (int x = -2; x < 2; ++x)
+			{
+				for (int z = -2; z < 2; ++z)
+				{
+					auto tile = std::make_unique<Entity3D>("tile");
+					sparkle_test::collision::addPhysicalMesh(*tile, sparkle_test::collision::Box{{}, {4, 0.5f, 4}});
+					tile->transform().place({4.0f * (x + 0.5f), -0.25f, 4.0f * (z + 0.5f)});
+					engine.addEntity(tile.get());
+					tiles.push_back(std::move(tile));
+				}
+			}
+			body.transform().place({0, halfHeight, 0});
+			auto &physics = body.addComponent<PhysicsComponent3D>();
+			physics.setGravityEnabled(true);
+			physics.setStepHeight(0.35f);
+			engine.addEntity(&body);
+			std::mt19937 random(seed);
+			std::chrono::milliseconds elapsed{0};
+			double expectedX = 0, expectedZ = 0;
+			std::size_t changes = 0;
+			const Collider *previousSupport = nullptr;
+			// Repeated out-and-back pairs stay on the finite tiled plane.
+			for (int pair = 0; pair < 60; ++pair)
+			{
+				const float vx = static_cast<float>(static_cast<int>(random() % 9) - 4) * 0.5f;
+				const float vz = static_cast<float>(static_cast<int>(random() % 9) - 4) * 0.5f;
+				const auto delta = std::chrono::milliseconds(5 + static_cast<int>(random() % 46));
+				const double dt = delta.count() / 1000.0;
+				for (const int sign : {1, -1})
+				{
+					for (int tick = 0; tick < 12; ++tick)
+					{
+						physics.setVelocity({sign * vx, 0, sign * vz});
+						elapsed += delta;
+						UpdateContext context{elapsed, delta};
+						engine.updateState(context);
+						expectedX += sign * vx * dt;
+						expectedZ += sign * vz * dt;
+						const auto position = body.transform().position();
+						EXPECT_NEAR(position.x, expectedX, 2e-3) << pair << " tick=" << tick;
+						EXPECT_NEAR(position.z, expectedZ, 2e-3) << pair << " tick=" << tick;
+						EXPECT_NEAR(position.y, halfHeight, 2e-3) << pair << " tick=" << tick;
+						EXPECT_TRUE(physics.isGrounded()) << pair << " tick=" << tick;
+						EXPECT_NEAR(physics.velocity().y, 0, 2e-3);
+						EXPECT_EQ(collider.penetrationCount(), 0u);
+						const auto *support = physics.grounded().support();
+						if (support != previousSupport)
+						{
+							++changes;
+							previousSupport = support;
+						}
+					}
+				}
+			}
+			EXPECT_GT(changes, 1u);
+			EXPECT_NEAR(body.transform().position().x, 0, 2e-3);
+			EXPECT_NEAR(body.transform().position().z, 0, 2e-3);
 		}
 	}
 
