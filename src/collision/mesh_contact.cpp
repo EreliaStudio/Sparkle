@@ -975,6 +975,28 @@ namespace spk::ShapeCasting
 				}
 				const double limit = best.hit() ? (surfacePlanes ? std::nextafter(best.time, std::numeric_limits<double>::infinity()) : best.time) : std::numeric_limits<double>::infinity();
 				auto hit = triangleCast(ta, tb, motion, limit, surfacePlanes);
+				if (supportMode == MeshContact::SupportMode::FullSupport && hit.hit())
+				{
+					const Point cross = (tb[1] - tb[0]).cross(tb[2] - tb[0]);
+					const double length = cross.length();
+					if (length == 0 || !hit.normal)
+					{
+						return false;
+					}
+					const Point face = ConvexContact::times(cross, 1 / length);
+					if (face.y <= 0 || hit.normal->y <= 0 || face.dot(*hit.normal) <= 0)
+					{
+						return false;
+					}
+					const bool horizontal = face.y >= 1 - Collision::Constants::ShapeCastImpactTolerance;
+					if (horizontal && tb[0].y > aBounds.minimum.y + hit.translation.y + Collision::Constants::ContactTolerance)
+					{
+						// This is an edge/nosing hit, not a complete landing
+						// on the horizontal support plane.
+						return false;
+					}
+					hit.normal = face;
+				}
 				if (surfacePlanes && hit.hit() && hit.normal)
 				{
 					const Point cross = (tb[1] - tb[0]).cross(tb[2] - tb[0]);

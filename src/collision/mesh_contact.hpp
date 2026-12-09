@@ -35,7 +35,10 @@ namespace spk::MeshContact
 	{
 		None,
 		Ground,
-		StepLanding
+		StepLanding,
+		// Eligibility only: find a reachable support plane, excluding rounded
+		// edge contacts. Never use this mode to certify a collision-free path.
+		FullSupport
 	};
 	[[nodiscard]] ShapeCasting::Result castBlocking(const Geometry::Mesh &moving, const Matrix4x4 &movingTransform, const Geometry::AxisAlignedBox &movingBounds, const Geometry::Mesh &obstacle, const Matrix4x4 &obstacleTransform, const Geometry::AxisAlignedBox &obstacleBounds, const ShapeCasting::Point &displacement, bool surfacePlanes = false, SupportMode supportMode = SupportMode::None);
 	using WorldTriangle = std::array<ShapeCasting::Point, 3>;

@@ -675,6 +675,18 @@ namespace spk
 		}
 		const std::weak_ptr<int> lifetime = body._lifetime;
 		const std::weak_ptr<int> supportLifetime = support == nullptr ? std::weak_ptr<int>{} : support->_contactLifetime;
+		// A contact can first be discovered by the grounding probe, including
+		// an impact at the very end of a tick. Do not turn the falling speed
+		// into a walking-speed bonus on the next tick.
+		if (support != nullptr && previous == nullptr)
+		{
+			const Point velocity(body.velocity());
+			if (velocity.y < -Physics::Constants::MotionContactTolerance && velocity.dot(normal) < -Physics::Constants::WalkableNormalTolerance * velocity.length())
+			{
+				const Point horizontal{velocity.x, 0, velocity.z};
+				body.setVelocity(Vector3(surfaceVelocity(horizontal, normal, horizontal.length())));
+			}
+		}
 		body._groundDirty = false;
 		if (body._grounded._support != support || (body._grounded._support != nullptr && previous == nullptr))
 		{
@@ -1072,6 +1084,13 @@ namespace spk
 				{
 					state.velocity = surfaceVelocity(state.velocity, normal, state.velocity.length());
 				}
+				else if (state.walking && state.velocity.y < 0 && state.velocity.dot(normal) < -Physics::Constants::WalkableNormalTolerance * state.velocity.length())
+				{
+					// A downward command into an existing support is not
+					// tangential walking speed. Discard its falling component.
+					const Point horizontal{state.velocity.x, 0, state.velocity.z};
+					state.velocity = surfaceVelocity(horizontal, normal, horizontal.length());
+				}
 			}
 			owners.insert(entity);
 		};
@@ -1348,25 +1367,36 @@ namespace spk
 			++_statistics.stepAttempts;
 			// Work on a copy until all three segments are certified.
 			auto trial = state;
-			const Point up{0, height, 0};
-			if (traversalCast(index, trial.shapes, up, remaining).status != ShapeCasting::Status::Miss)
+			double lift = height;
+			const auto overhead = traversalCast(index, trial.shapes, {0, lift, 0}, remaining);
+			if (overhead.status != ShapeCasting::Status::Miss)
 			{
-				return false;
+				// Full stepHeight is a limit, not a required clearance. A
+				// lower ceiling may permit a shorter, fully certified lift.
+				if (overhead.status != ShapeCasting::Status::Impact || !overhead.normal || overhead.normal->y >= 0)
+				{
+					return false;
+				}
+				lift = height * std::clamp(overhead.time, 0.0, 1.0) - Collision::Constants::ContactTolerance;
+				if (lift <= Collision::Constants::ContactTolerance || traversalCast(index, trial.shapes, {0, lift, 0}, remaining).status != ShapeCasting::Status::Miss)
+				{
+					return false;
+				}
 			}
-			trial.translate(up);
+			trial.translate({0, lift, 0});
 			if (traversalCast(index, trial.shapes, forward, remaining).status != ShapeCasting::Status::Miss)
 			{
 				return false;
 			}
 			trial.translate(forward);
-			const Point down{0, -height, 0};
+			const Point down{0, -lift, 0};
 			const auto landing = traversalCast(index, trial.shapes, down, remaining, MeshContact::SupportMode::StepLanding);
 			if ((landing.status != ShapeCasting::Status::Impact && landing.status != ShapeCasting::Status::InitialContact) || !landing.normal || !walkable(*landing.normal, state.component->maxSlopeAngle()))
 			{
 				return false;
 			}
 			const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
-			if (height + descent.y <= Collision::Constants::ContactTolerance)
+			if (lift + descent.y <= Collision::Constants::ContactTolerance)
 			{
 				return false;
 			}
@@ -1695,6 +1725,16 @@ namespace spk
 				const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
 				if (descent.y < -Physics::Constants::MotionContactTolerance)
 				{
+					// A rounded mesh can stay in contact with a horizontal
+					// nosing while descending a fraction of a large drop.
+					// Require a real landing within the configured snap range
+					// before allowing that correction. This eligibility query
+					// never authorizes moving through the earlier edge hit.
+					const auto fullLanding = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::FullSupport);
+					if ((fullLanding.status != ShapeCasting::Status::Impact && fullLanding.status != ShapeCasting::Status::InitialContact) || !fullLanding.normal || !walkable(*fullLanding.normal, state.component->maxSlopeAngle()))
+					{
+						continue;
+					}
 					state.translate(descent);
 					state.piecewise = true;
 					++_statistics.snapCorrections;
