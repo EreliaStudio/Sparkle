@@ -1734,15 +1734,22 @@ namespace spk
 				const auto descent = scaled(down, std::clamp(landing.time, 0.0, 1.0));
 				if (descent.y < -Physics::Constants::MotionContactTolerance)
 				{
-					// A rounded mesh can stay in contact with a horizontal
-					// nosing while descending a fraction of a large drop.
-					// Require a real landing within the configured snap range
-					// before allowing that correction. This eligibility query
-					// never authorizes moving through the earlier edge hit.
-					const auto fullLanding = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::FullSupport);
-					if ((fullLanding.status != ShapeCasting::Status::Impact && fullLanding.status != ShapeCasting::Status::InitialContact) || !fullLanding.normal || !walkable(*fullLanding.normal, state.component->maxSlopeAngle()))
+					// Uphill tangent motion can lift a rounded mesh away
+					// from a convex tread edge. Undoing only that rise is
+					// crest recovery, not a step down: the certified landing
+					// remains at or above the tick's starting elevation.
+					const bool recoveringCrest = crestHeight > Physics::Constants::MotionContactTolerance && -descent.y <= crestHeight + Collision::Constants::ContactTolerance;
+					if (!recoveringCrest)
 					{
-						continue;
+						// A rounded mesh can otherwise follow a nosing down
+						// a drop larger than stepHeight. Require a real
+						// landing plane for downward traversal. This query
+						// never authorizes moving through the earlier hit.
+						const auto fullLanding = traversalCast(index, state.shapes, down, 0, MeshContact::SupportMode::FullSupport);
+						if ((fullLanding.status != ShapeCasting::Status::Impact && fullLanding.status != ShapeCasting::Status::InitialContact) || !fullLanding.normal || !walkable(*fullLanding.normal, state.component->maxSlopeAngle()))
+						{
+							continue;
+						}
 					}
 					state.translate(descent);
 					state.piecewise = true;

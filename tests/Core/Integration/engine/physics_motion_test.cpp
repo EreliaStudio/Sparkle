@@ -216,6 +216,7 @@ namespace
 		{
 			EXPECT_GT(end.x, 4.5f);
 			EXPECT_NEAR(end.y, count * rise + halfHeight, 2e-3);
+			EXPECT_LE(highest, count * rise + halfHeight + 2e-3f);
 			EXPECT_GT(accepted, 0u);
 		}
 	}
