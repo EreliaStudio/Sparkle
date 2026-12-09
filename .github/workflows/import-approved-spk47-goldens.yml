@@ -1,0 +1,64 @@
+name: Import approved SPK-47 Golden GIFs (one shot)
+
+on:
+  push:
+    branches: [chore/import-approved-spk47-goldens-eb65023]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/v0.1.5-character-movement
+      - name: Check approved source revision
+        run: test "$(git rev-parse HEAD)" = "eb650239b371a3bc4118ba2822dbed84c945bc15"
+      - uses: actions/download-artifact@v4
+        with:
+          name: graphics-unit-tests-Golden-Release
+          repository: EreliaStudio/Sparkle
+          run-id: 48184127244
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/spk47-approved
+      - name: Verify and import the 68 explicitly approved GIFs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "spk47-approved"
+          origin = json.loads((root / "build-origin.json").read_text())
+          assert origin["commit"] == "7858a3a16f205d07dac1318439afdedb44ea0e71"
+          assert origin["configuration"] == "Release"
+          source = root / "tests/Graphics/results/rendering"
+          files = list((source / "character-movement").glob("*_actual.gif"))
+          files += list((source / "physics-motion").glob("Traversal*_actual.gif"))
+          assert len(files) == 68
+          assert len({p.name for p in files}) == 68
+          assert sum(p.name.endswith("_FPS_actual.gif") for p in files) == 28
+          assert sum(p.name.endswith("_TPS_actual.gif") for p in files) == 28
+          manifest = hashlib.sha256()
+          for p in sorted(files, key=lambda p: p.name):
+              manifest.update((p.name + " " + hashlib.sha256(p.read_bytes()).hexdigest() + "\n").encode())
+          assert manifest.hexdigest() == "c8b2fbb6d8a9484c61860df6b2e4d47cc859afd45adb4282d3e9192a69f190a4", "Not the approved review archive"
+          destination = pathlib.Path("tests/Graphics/resources/expectedImages/rendering")
+          for p in files:
+              target = destination / p.parent.name / p.name.replace("_actual.gif", "_expected.gif")
+              assert not target.exists(), f"Refusing to overwrite {target}"
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(p, target)
+          print("Verified and copied 68 approved references, byte for byte.")
+          PY
+          git add -- tests/Graphics/resources/expectedImages/rendering/character-movement tests/Graphics/resources/expectedImages/rendering/physics-motion
+          test "$(git diff --cached --name-only | wc -l)" -eq 68
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "SPK-47: import 68 user-approved traversal Golden GIFs"
+          git push origin HEAD:refs/heads/feat/v0.1.5-character-movement
