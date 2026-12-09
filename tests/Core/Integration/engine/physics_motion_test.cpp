@@ -860,6 +860,80 @@ namespace
 		}
 	}
 
+	TEST(PhysicsMotionIntegrationTest, CapsuleJumpSlidesAlongWallWithoutLosingTangentialVelocity)
+	{
+		for (const int milliseconds : {10, 20, 50})
+		{
+			for (const float approachDistance : {0.5f, 1.5f})
+			{
+				for (const float lateralSpeed : {-1.5f, 1.5f})
+				{
+					SCOPED_TRACE(milliseconds);
+					SCOPED_TRACE(approachDistance);
+					SCOPED_TRACE(lateralSpeed);
+					EngineHeadless engine;
+					auto &system = engine.addSystem<PhysicsSystem3D>();
+					system.setGravityForce({0, -10, 0});
+					Entity3D body("capsule"), floor("floor"), wall("wall");
+					constexpr float radius = 0.35f;
+					constexpr float halfHeight = 0.8f;
+					constexpr float forwardSpeed = 2;
+					constexpr float jumpSpeed = 5;
+					constexpr float contactX = -radius;
+					const float startX = contactX - approachDistance;
+					auto &collider = body.addComponent<MeshCollider>();
+					collider.bind(Geometry::Primitives::capsule({}, radius, 0.45f));
+					collider.setGroups({"Physics"});
+					sparkle_test::collision::addPhysicalMesh(floor, sparkle_test::collision::Box{{}, {20, 0.5f, 12}});
+					floor.transform().place({0, -0.25f, 0});
+					sparkle_test::collision::addPhysicalMesh(wall, sparkle_test::collision::Box{{}, {0.2f, 6, 12}});
+					wall.transform().place({0.1f, 3, 0});
+					body.transform().place({startX, halfHeight, 0});
+					auto &physics = body.addComponent<PhysicsComponent3D>();
+					physics.setGravityEnabled(true);
+					physics.setStepHeight(0.35f);
+					engine.addEntity(&floor);
+					engine.addEntity(&wall);
+					engine.addEntity(&body);
+					const auto delta = std::chrono::milliseconds(milliseconds);
+					const double dt = milliseconds / 1000.0;
+					UpdateContext initial{delta, delta};
+					engine.updateState(initial);
+					ASSERT_TRUE(physics.isGrounded());
+					physics.setVelocity({forwardSpeed, jumpSpeed, lateralSpeed});
+					std::size_t airborneWallSamples = 0;
+					for (int tick = 1; tick <= 1500 / milliseconds; ++tick)
+					{
+						UpdateContext context{delta * (tick + 1), delta};
+						engine.updateState(context);
+						const auto position = body.transform().position();
+						const auto velocity = physics.velocity();
+						const double time = tick * dt;
+						const double ballisticY = halfHeight + jumpSpeed * time - 5 * dt * dt * tick * (tick - 1);
+						EXPECT_EQ(collider.penetrationCount(), 0u) << tick;
+						EXPECT_NEAR(position.x, (std::min)(static_cast<double>(contactX), startX + forwardSpeed * time), 2e-3) << tick;
+						EXPECT_NEAR(position.z, lateralSpeed * time, 2e-3) << tick;
+						EXPECT_NEAR(velocity.z, lateralSpeed, 2e-3) << tick;
+						EXPECT_NEAR(position.y, (std::max)(static_cast<double>(halfHeight), ballisticY), 2e-3) << tick;
+						if (time > approachDistance / forwardSpeed + 1e-6)
+						{
+							EXPECT_NEAR(velocity.x, 0, 2e-3) << tick;
+							if (ballisticY > halfHeight + 0.05)
+							{
+								++airborneWallSamples;
+								EXPECT_FALSE(physics.isGrounded()) << tick;
+								EXPECT_NEAR(velocity.y, jumpSpeed - 10 * dt * (tick - 1), 2e-3) << tick;
+							}
+						}
+					}
+					EXPECT_GT(airborneWallSamples, 0u);
+					EXPECT_TRUE(physics.isGrounded());
+					EXPECT_NEAR(physics.velocity().y, 0, 2e-3);
+				}
+			}
+		}
+	}
+
 	TEST(PhysicsMotionIntegrationTest, FastCapsuleJumpCannotTunnelThroughThinCeiling)
 	{
 		for (const int milliseconds : {10, 20, 50, 100})
