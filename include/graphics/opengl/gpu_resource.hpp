@@ -70,6 +70,10 @@ namespace spk
 			}
 			[[nodiscard]] virtual RecyclingScore _recyclingScore(const Instance &instance) const noexcept;
 			[[nodiscard]] virtual std::unique_ptr<Instance> _create(RenderContext &context) const = 0;
+			[[nodiscard]] virtual bool _needsSynchronization(const Instance &) const
+			{
+				return false;
+			}
 			virtual void _synchronize(Instance &instance, RenderContext &context) const = 0;
 			virtual void _bind(Instance &instance, RenderContext &context) const = 0;
 
@@ -101,6 +105,12 @@ namespace spk
 			[[nodiscard]] bool valid() const noexcept
 			{
 				return _state != nullptr;
+			}
+			// Used by resource pools to avoid modifying storage still held by an
+			// immutable publication or another reader.
+			[[nodiscard]] bool hasUniqueOwner() const noexcept
+			{
+				return _state.use_count() == 1;
 			}
 			explicit operator bool() const noexcept
 			{

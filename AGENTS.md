@@ -1,12 +1,11 @@
 # Instructions for AI contributors to Sparkle
 
-Before generating, modifying, or reviewing Sparkle code, read and apply
-[AI Development and Code Review Guide (v2)](docs/ai-development-guidelines.md).
-
-The guide describes the maintainer's architectural philosophy, C++23 conventions,
-ownership/lifetime expectations, error handling, concurrency, testing, and PR
-review workflow. Treat it as a guide for reasoning about code, not an excuse
-to refactor unrelated files.
+Internal design notes, development guidance and historical reviews are maintained in the private
+[Erelia Studio KnowledgeBase](https://github.com/EreliaStudio/KnowledgeBase/tree/master/Sparkle).
+Authorized contributors should consult the relevant notes and the original
+[AI development guide](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Sparkle/Legacy%20Documentation/docs/ai-development-guidelines.md).
+The current code, tests and accepted task requirements are authoritative; historical notes may be outdated.
+If the private repository is unavailable, follow the local rules below and report that limitation.
 
 ## Working rules
 
@@ -21,8 +20,9 @@ to refactor unrelated files.
   an API change is authorized, and report unrelated improvements separately.
 - Add appropriate public-API, failure-path, lifecycle, and concurrency tests.
   Do not claim tests or CI passed unless they were run against the changed head.
+- Never introduce `detail`, `details`, or capitalization variants as namespaces.
+  Use private class members, anonymous namespaces in source files, or meaningfully
+  named domain APIs. Keep reusable expert-level APIs public; do not hide them in
+  generic implementation namespaces or rename a prohibited namespace to a synonym.
 - Apply the repository's pinned clang-format configuration to changed C++ code.
 
-For PR #29 specifically, the PR description remains authoritative for transport
-protocol, handshake, admission, memory budgets, and supported-platform behavior.
-This guide does not authorize changing those decisions or merging the PR.

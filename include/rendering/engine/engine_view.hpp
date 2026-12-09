@@ -8,9 +8,12 @@
 #include <unordered_map>
 #include <vector>
 
+#include "container/named_mask.hpp"
 #include "core/event/event_dispatcher.hpp"
 #include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
+#include "engine/constants.hpp"
+#include "engine/engine_headless.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/framebuffer.hpp"
 #include "graphics/opengl/texture.hpp"
@@ -116,21 +119,20 @@ namespace spk
 			Matrix4x4 inverseViewMatrix{};
 			Matrix4x4 viewProjectionMatrix{};
 			std::optional<Layers> layers;
+			std::optional<CategoryMask> layerMask;
 			RGB backgroundColor{};
 			RGB ambientRGB{};
-			float exposure = 1.0f;
-			float targetFPS = 60.0f;
+			float exposure = EngineConstants::DefaultViewExposure;
+			float targetFPS = EngineConstants::DefaultViewTargetFPS;
 			DetachedOutputPolicy detachedOutputPolicy = DetachedOutputPolicy::Invalid;
 			Texture::Handle fallbackTexture;
 
 			[[nodiscard]] bool isLayerCompatible(const Layers &candidate) const;
+			[[nodiscard]] bool isLayerMaskCompatible(const CategoryMask &candidate) const;
 		};
 
 		class Contributor : public EventDispatcher, public UpdatableByDeviceTrait
 		{
-		private:
-			Layers _layers;
-
 		protected:
 			[[nodiscard]] bool _isAcceptingEvent() const override
 			{
@@ -147,9 +149,13 @@ namespace spk
 		public:
 			virtual ~Contributor() = default;
 
-			void setLayers(Layers layers);
-			[[nodiscard]] const Layers &layers() const noexcept;
+			[[nodiscard]] virtual const Layers &layers() const noexcept;
+			[[nodiscard]] virtual CategoryMask effectiveLayerMask() const noexcept;
 			[[nodiscard]] bool canContribute() const;
+			// Prepare shared scene state before any contributor captures draw commands.
+			virtual void prepareViewRenderSnapshot(const CaptureContext &)
+			{
+			}
 			virtual void buildViewRenderSnapshot(RenderSnapshot::Builder &, const CaptureContext &)
 			{
 			}
@@ -172,6 +178,7 @@ namespace spk
 		Vector2UInt _resolution;
 		std::optional<Order> _order;
 		std::optional<Layers> _layers;
+		std::optional<CategoryMask> _layerMask;
 		DetachedOutputPolicy _detachedOutputPolicy = DetachedOutputPolicy::Invalid;
 		Texture::Handle _fallbackTexture;
 		RGB _backgroundColor{};
@@ -179,8 +186,8 @@ namespace spk
 		std::shared_ptr<Light::Channel> _lightChannel;
 		std::shared_ptr<Output> _output = std::make_shared<Output>();
 		Texture _texture{_output};
-		float _exposure = 1.0f;
-		float _targetFPS = 60.0f;
+		float _exposure = EngineConstants::DefaultViewExposure;
+		float _targetFPS = EngineConstants::DefaultViewTargetFPS;
 
 		EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order);
 		[[nodiscard]] CaptureContext _capture() const;
@@ -200,6 +207,8 @@ namespace spk
 		[[nodiscard]] Light::Channel &lightChannel() noexcept;
 		[[nodiscard]] const Light::Channel &lightChannel() const noexcept;
 		[[nodiscard]] CameraComponent3D *camera() const noexcept;
+		// Uses the current captured camera pose, not the last presented frame.
+		[[nodiscard]] std::optional<RaycastHit> pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter = {}) const;
 		void setCamera(CameraComponent3D *camera);
 		void detachCamera();
 		[[nodiscard]] Vector2UInt resolution() const noexcept;

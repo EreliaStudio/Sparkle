@@ -7,6 +7,7 @@
 
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
+#include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
 
 namespace spk
@@ -70,10 +71,18 @@ namespace spk
 	}
 
 	DrawSkyboxCommand::DrawSkyboxCommand(Texture::Handle albedo, const Sections &sections) :
-		_mesh(_buildMesh(sections)),
+		_layout(),
 		_program(_sharedProgram()),
 		_albedo(0, Sampler::Filtering::Nearest, Sampler::Wrap::ClampToEdge, Sampler::MipmapFiltering::Disabled)
 	{
+		const auto mesh = _buildMesh(sections);
+		if (!mesh.empty())
+		{
+			_layout.vertexBuffer().setLayout(MeshVertexLayout::texture3D());
+			_layout.indexBuffer().setType(IndexBuffer::Type::UnsignedInt);
+			_layout.vertexBuffer().bind(mesh.vertexBuffer());
+			_layout.indexBuffer().bind(mesh.indexBuffer());
+		}
 		if (!albedo)
 		{
 			throw spk::Exception("Skybox draw requires a valid albedo");
@@ -90,7 +99,7 @@ namespace spk
 		OpenGL::State::Blend::disabled(context).apply(context);
 		_program.activate(context);
 		_albedo.activate(context);
-		_mesh.layout().activate(context);
-		_program.render(Program::Primitive::Triangles, _mesh.indexType(), 0, _mesh.indexCount());
+		_layout.activate(context);
+		_program.render(Program::Primitive::Triangles, IndexBuffer::Type::UnsignedInt, 0, _layout.indexBuffer().count());
 	}
 }

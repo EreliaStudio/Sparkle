@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "voxel/cell.hpp"
 #include "voxel/geometry.hpp"
 #include "voxel/occlusion/cache.hpp"
 #include "voxel/volume.hpp"
@@ -30,7 +31,8 @@ namespace spk::Voxel
 
 		[[nodiscard]] virtual OutsideCell outsideCell(
 			spk::Vector3UInt position,
-			Shape::Face direction) const;
+			Shape::Face direction,
+			const Definition::Registry &registry) const;
 
 	public:
 		virtual ~Mesher() = default;
@@ -39,6 +41,6 @@ namespace spk::Voxel
 		void detachCache() noexcept;
 		void setTolerance(float tolerance);
 		[[nodiscard]] float tolerance() const noexcept;
-		[[nodiscard]] Geometry bake(const Volume &volume) const;
+		[[nodiscard]] Geometry bake(const Volume &volume, const Definition::Registry &registry) const;
 	};
 }

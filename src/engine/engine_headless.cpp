@@ -1,13 +1,21 @@
 #include "engine/engine_headless.hpp"
 
 #include "core/context/update_context.hpp"
+#include "engine/entity3d.hpp"
+#include "exception.hpp"
 #include "light/contributor.hpp"
+#include "system/services.hpp"
 
 #include <mutex>
 
 namespace spk
 {
 	EngineHeadless::EngineHeadless() :
+		_colliderQueryService(_collisionBVH),
+		_intersectionService(_colliderQueryService),
+		_raycastService(*this),
+		_shapeCastService(*this),
+		_services(Services::Data{}),
 		_root("EngineHeadless root")
 	{
 		_lightAdditionContract = Registry<Light::Contributor, EngineHeadless *>::instance().subscribeToAddition(
@@ -19,19 +27,39 @@ namespace spk
 				_lastLightRegistrationOrder = nextOrder;
 			});
 		_root.changeContext(this);
+		_services._data->colliders = &_colliderQueryService;
+		_services._data->intersection = &_intersectionService;
+		_services._data->raycast = &_raycastService;
+		_services._data->shapeCast = &_shapeCastService;
 	}
 
 	EngineHeadless::~EngineHeadless()
 	{
+		_services._data->colliders = nullptr;
+		_services._data->intersection = nullptr;
+		_services._data->raycast = nullptr;
+		_services._data->shapeCast = nullptr;
 		while (!_root.children().empty())
 		{
-			_root.children().back()->clearParent();
+			try
+			{
+				_root.children().back()->clearParent();
+			} catch (...)
+			{
+				logException(std::current_exception(), "Entity detachment observer failed during engine destruction");
+			}
 		}
 
 		Registry<Entity, EngineHeadless *> &entityRegistry = Registry<Entity, EngineHeadless *>::instance();
 		while (!entityRegistry.elements(this).empty())
 		{
-			(*entityRegistry.elements(this).begin())->changeContext(nullptr);
+			try
+			{
+				(*entityRegistry.elements(this).begin())->changeContext(nullptr);
+			} catch (...)
+			{
+				logException(std::current_exception(), "Context observer failed during engine destruction");
+			}
 		}
 
 		while (!systems().empty())
@@ -47,8 +75,12 @@ namespace spk
 			return;
 		}
 
-		entity->changeContext(this);
+		if (entity == &_root)
+		{
+			return;
+		}
 		entity->setParent(_root);
+		entity->changeContext(this);
 		entity->setGeometry(_geometry);
 	}
 
@@ -59,6 +91,10 @@ namespace spk
 			return;
 		}
 
+		if (entity->context() != this || entity == &_root)
+		{
+			return;
+		}
 		entity->clearParent();
 		entity->changeContext(nullptr);
 	}

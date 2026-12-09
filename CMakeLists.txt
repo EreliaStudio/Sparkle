@@ -22,16 +22,19 @@ set(SPARKLE_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     CONFIGURE_DEPENDS
     "${SPARKLE_SOURCE_DIR}/asset/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/collision/*.cpp"
     "${SPARKLE_SOURCE_DIR}/container/*.cpp"
     "${SPARKLE_SOURCE_DIR}/design_pattern/*.cpp"
     "${SPARKLE_SOURCE_DIR}/diagnostics/*.cpp"
     "${SPARKLE_SOURCE_DIR}/engine/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/geometry/*.cpp"
     "${SPARKLE_SOURCE_DIR}/math/*.cpp"
     "${SPARKLE_SOURCE_DIR}/network/*.cpp"
     "${SPARKLE_SOURCE_DIR}/model3d/*.cpp"
     "${SPARKLE_SOURCE_DIR}/system/*.cpp"
     "${SPARKLE_SOURCE_DIR}/type/*.cpp"
     "${SPARKLE_SOURCE_DIR}/voxel/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/world/*.cpp"
 )
 list(APPEND SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/exception.cpp"
@@ -47,6 +50,10 @@ set_target_properties(sparkle_core PROPERTIES
     DEBUG_POSTFIX d
 )
 target_compile_features(sparkle_core PUBLIC cxx_std_23)
+
+if(SPARKLE_BUILD_TESTS)
+    target_compile_definitions(sparkle_core PUBLIC SPARKLE_ENABLE_GENERATION_PROFILING)
+endif()
 
 if(WIN32)
     target_link_libraries(sparkle_core PRIVATE ws2_32)
@@ -145,7 +152,7 @@ if(SPARKLE_BUILD_TEST_LIBRARY AND NOT SPARKLE_BUILD_GRAPHICS)
 endif()
 
 if(SPARKLE_BUILD_GRAPHICS AND (SPARKLE_BUILD_TEST_LIBRARY OR SPARKLE_BUILD_TESTS))
-    add_subdirectory(tests/TU/SparkleTestLibrary)
+    add_subdirectory(tests/SparkleTestLibrary)
 endif()
 
 if(SPARKLE_BUILD_TESTS)

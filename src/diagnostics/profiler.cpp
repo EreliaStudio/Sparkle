@@ -20,25 +20,39 @@ namespace spk
 	Profiler::TimeMeasurement::Scope::Scope(TimeMeasurement &measurement) :
 		_measurement(measurement)
 	{
-		try
+		resume();
+	}
+
+	void Profiler::TimeMeasurement::Scope::pause()
+	{
+		if (_chronometer.isRunning())
 		{
-			_measurement.start();
-		} catch (...)
-		{
-			throw spk::Exception(
-				"Exception while creating a TimeMeasurement::Scope",
-				std::current_exception());
+			(void)_chronometer.stop();
+			_measurement._activeScopes.fetch_sub(1, std::memory_order_relaxed);
 		}
+	}
+
+	void Profiler::TimeMeasurement::Scope::resume()
+	{
+		if (!_chronometer.isRunning())
+		{
+			_measurement._activeScopes.fetch_add(1, std::memory_order_relaxed);
+			_chronometer.start();
+		}
+	}
+
+	bool Profiler::TimeMeasurement::Scope::isRunning() const
+	{
+		return _chronometer.isRunning();
 	}
 
 	Profiler::TimeMeasurement::Scope::~Scope() noexcept
 	{
+		pause();
 		try
 		{
-			if (_measurement.isRunning() == true)
-			{
-				_measurement.stop();
-			}
+			const std::scoped_lock lock(_measurement._mutex);
+			_measurement._stats.insert(_chronometer.elapsedTime());
 		} catch (...)
 		{
 		}
@@ -51,6 +65,7 @@ namespace spk
 
 	void Profiler::TimeMeasurement::start()
 	{
+		const std::scoped_lock lock(_mutex);
 		if (_running == true)
 		{
 			throw spk::Exception("TimeMeasurement already started");
@@ -63,6 +78,7 @@ namespace spk
 
 	void Profiler::TimeMeasurement::stop()
 	{
+		const std::scoped_lock lock(_mutex);
 		if (_running == false)
 		{
 			throw spk::Exception("TimeMeasurement isn't running");
@@ -76,7 +92,8 @@ namespace spk
 
 	bool Profiler::TimeMeasurement::isRunning() const
 	{
-		return _running;
+		const std::scoped_lock lock(_mutex);
+		return _running || _activeScopes.load(std::memory_order_relaxed) != 0;
 	}
 
 	Profiler::TimeMeasurement::Statistics &Profiler::TimeMeasurement::stats()
@@ -87,6 +104,23 @@ namespace spk
 	const Profiler::TimeMeasurement::Statistics &Profiler::TimeMeasurement::stats() const
 	{
 		return _stats;
+	}
+
+	Profiler::TimeMeasurement::Summary Profiler::TimeMeasurement::summary() const
+	{
+		const std::scoped_lock lock(_mutex);
+		return {_stats.total(), _stats.average(), _stats.min(), _stats.max(), _stats.nbSample()};
+	}
+
+	Profiler::TimeMeasurementSummaries Profiler::timeMeasurementSummaries() const
+	{
+		const std::scoped_lock lock(_mutex);
+		TimeMeasurementSummaries result;
+		for (const auto *measurement : _measurements.timeMeasurements())
+		{
+			result.emplace(measurement->identifier(), measurement->summary());
+		}
+		return result;
 	}
 
 	Profiler::Measurement *Profiler::MeasurementCollection::find(

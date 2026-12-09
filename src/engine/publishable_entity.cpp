@@ -23,7 +23,7 @@ namespace spk
 		writer << static_cast<std::uint8_t>(_entity.isActive());
 	}
 
-	void PublishableEntity::ActivationPart::_decode(const ByteStream::Reader &reader)
+	void PublishableEntity::ActivationPart::_decode(ByteStream::Reader &reader)
 	{
 		std::uint8_t active;
 		reader >> active;

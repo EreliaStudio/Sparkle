@@ -63,7 +63,7 @@ namespace spk
 			void invalidate();
 
 			virtual void _encode(ByteStream::Writer &writer) const = 0;
-			virtual void _decode(const ByteStream::Reader &reader) = 0;
+			virtual void _decode(ByteStream::Reader &reader) = 0;
 
 		public:
 			virtual ~Part();
@@ -110,6 +110,10 @@ namespace spk
 		[[nodiscard]] ByteStream encodeUpdate(UpdateSelection selection = UpdateSelection::Modified) const;
 		[[nodiscard]] UpdateCapture captureUpdate(UpdateSelection selection = UpdateSelection::Modified) const;
 		void commitUpdate(const UpdateCapture &capture) const;
-		void decode(const ByteStream::Reader &reader);
+		void decode(ByteStream::Reader &reader);
+		void decode(ByteStream::Reader &&reader)
+		{
+			decode(reader);
+		}
 	};
 }
