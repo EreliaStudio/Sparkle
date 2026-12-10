@@ -5,8 +5,8 @@
 
 #include "container/thread_safe_slot.hpp"
 #include "core/window.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "graphics/color.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "threading/task.hpp"
 
 namespace spk

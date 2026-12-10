@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "engine/rendering/render_snapshot.hpp"
 #include "graphics/sprite_sheet.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

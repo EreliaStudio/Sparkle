@@ -1,7 +1,7 @@
 #pragma once
 
+#include "engine/query/union.hpp"
 #include "engine/registry.hpp"
-#include "query/union.hpp"
 
 namespace spk
 {

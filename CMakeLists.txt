@@ -29,12 +29,11 @@ file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/geometry/*.cpp"
     "${SPARKLE_SOURCE_DIR}/math/*.cpp"
     "${SPARKLE_SOURCE_DIR}/network/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/model3d/*.cpp"
     "${SPARKLE_SOURCE_DIR}/system/*.cpp"
     "${SPARKLE_SOURCE_DIR}/type/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/voxel/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/world/*.cpp"
 )
+# Engine rendering and graphical voxel code belong to the optional graphics target.
+list(FILTER SPARKLE_CORE_SOURCES EXCLUDE REGEX "/engine/(rendering|voxel/graphics)/")
 list(APPEND SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/exception.cpp"
     "${SPARKLE_SOURCE_DIR}/file_utils.cpp"
@@ -79,7 +78,8 @@ if(SPARKLE_BUILD_GRAPHICS)
         "${SPARKLE_SOURCE_DIR}/core/*.cpp"
         "${SPARKLE_SOURCE_DIR}/graphics/*.cpp"
         "${SPARKLE_SOURCE_DIR}/input/*.cpp"
-        "${SPARKLE_SOURCE_DIR}/rendering/*.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/*.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/voxel/graphics/*.cpp"
         "${SPARKLE_SOURCE_DIR}/ui/*.cpp"
     )
 

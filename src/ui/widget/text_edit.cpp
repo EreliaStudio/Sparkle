@@ -5,10 +5,10 @@
 #include <utility>
 
 #include "core/context/update_context.hpp"
+#include "engine/rendering/command/draw_color_mesh_render_command.hpp"
+#include "engine/rendering/command/nine_slice_render_command.hpp"
+#include "engine/rendering/command/text_render_command.hpp"
 #include "geometry/color_mesh_2d.hpp"
-#include "rendering/command/draw_color_mesh_render_command.hpp"
-#include "rendering/command/nine_slice_render_command.hpp"
-#include "rendering/command/text_render_command.hpp"
 
 namespace
 {

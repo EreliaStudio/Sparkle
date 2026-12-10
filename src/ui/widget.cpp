@@ -8,14 +8,14 @@
 
 #include "core/context/update_context.hpp"
 
+#include "engine/rendering/command/scissor_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/command/viewport_uniform_render_command.hpp"
 #include "exception.hpp"
 #include "graphics/font.hpp"
 #include "graphics/image.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/sprite_sheet.hpp"
-#include "rendering/command/scissor_render_command.hpp"
-#include "rendering/command/viewport_render_command.hpp"
-#include "rendering/command/viewport_uniform_render_command.hpp"
 
 namespace spk
 {

@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "../../../../Common/engine/collision/mesh_fixtures.hpp"
-#include "voxel/mesher.hpp"
+#include "engine/voxel/mesher.hpp"
 
 #include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/constants.hpp"

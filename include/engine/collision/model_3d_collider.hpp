@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/collision/composite_collider.hpp"
-#include "model3d/object_headless.hpp"
+#include "engine/model3d/object_headless.hpp"
 
 namespace spk
 {

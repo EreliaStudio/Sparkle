@@ -2,10 +2,10 @@
 
 #include "core/context/update_context.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 #include "exception.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/render_command.hpp"
 #include "sparkle_test.hpp"
 #include "ui/widget/engine_widget.hpp"
 

@@ -14,8 +14,8 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "engine/services.hpp"
+#include "engine/voxel/mesher.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "voxel/mesher.hpp"
 
 TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 {

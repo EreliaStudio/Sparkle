@@ -2,9 +2,9 @@
 
 #include <utility>
 
+#include "engine/rendering/command/draw_engine_view_command.hpp"
+#include "engine/rendering/command/viewport_uniform_render_command.hpp"
 #include "exception.hpp"
-#include "rendering/command/draw_engine_view_command.hpp"
-#include "rendering/command/viewport_uniform_render_command.hpp"
 
 #include "core/context/update_context.hpp"
 

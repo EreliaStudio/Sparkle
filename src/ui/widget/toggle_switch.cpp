@@ -7,10 +7,10 @@
 #include <utility>
 
 #include "core/context/update_context.hpp"
+#include "engine/rendering/command/image_render_command.hpp"
+#include "engine/rendering/command/nine_slice_render_command.hpp"
+#include "engine/rendering/command/scissor_render_command.hpp"
 #include "graphics/sprite_sheet.hpp"
-#include "rendering/command/image_render_command.hpp"
-#include "rendering/command/nine_slice_render_command.hpp"
-#include "rendering/command/scissor_render_command.hpp"
 
 namespace spk
 {

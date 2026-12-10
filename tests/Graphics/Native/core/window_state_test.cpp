@@ -3,7 +3,7 @@
 #include <type_traits>
 
 #include "core/window.hpp"
-#include "rendering/render_snapshot.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "ui/widget.hpp"
 
