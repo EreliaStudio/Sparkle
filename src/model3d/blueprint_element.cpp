@@ -1,6 +1,6 @@
 #include "model3d/blueprint.hpp"
 
-#include "../collision/mesh_contact.hpp"
+#include "../engine/collision/mesh_contact.hpp"
 
 #include <algorithm>
 #include <cmath>

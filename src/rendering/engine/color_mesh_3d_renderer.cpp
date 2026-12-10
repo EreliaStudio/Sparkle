@@ -12,7 +12,7 @@
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
-#include "lighting/system.hpp"
+#include "rendering/light/system.hpp"
 #include "rendering/render_command.hpp"
 
 namespace spk

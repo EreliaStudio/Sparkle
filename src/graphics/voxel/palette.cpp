@@ -1,4 +1,4 @@
-#include "voxel/palette.hpp"
+#include "graphics/voxel/palette.hpp"
 
 #include <string>
 #include <string_view>

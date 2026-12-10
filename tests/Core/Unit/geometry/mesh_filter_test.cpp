@@ -12,7 +12,7 @@
 #include "geometry/mesh_filter.hpp"
 #include "math/vector4.hpp"
 #include "mesh_test_utils.hpp"
-#include "shadow_map/mesh_filter.hpp"
+#include "rendering/shadow_map/mesh_filter.hpp"
 
 namespace
 {

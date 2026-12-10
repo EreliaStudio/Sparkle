@@ -12,9 +12,9 @@
 
 #include "../../../Common/voxel/voxel_world_generation_fixture.hpp"
 #include "graphics/opengl/texture.hpp"
+#include "graphics/voxel/palette.hpp"
 #include "math/perlin.hpp"
 #include "voxel/definition.hpp"
-#include "voxel/palette.hpp"
 #include "world/voxel/biome_generator.hpp"
 #include "world/voxel/chunk.hpp"
 

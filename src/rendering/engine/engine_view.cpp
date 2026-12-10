@@ -7,9 +7,9 @@
 #include "core/context/render_context.hpp"
 #include "engine/entity.hpp"
 #include "engine/entity_attachment.hpp"
+#include "engine/services.hpp"
 #include "exception.hpp"
 #include "rendering/engine/engine.hpp"
-#include "system/services.hpp"
 
 namespace spk
 {

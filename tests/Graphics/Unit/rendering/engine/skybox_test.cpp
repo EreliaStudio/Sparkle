@@ -14,12 +14,15 @@
 
 #include "container/json/object.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/light/directional.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/material.hpp"
 #include "graphics/opengl/framebuffer.hpp"
 #include "graphics/sprite_sheet.hpp"
-#include "light/directional.hpp"
+#include "graphics/voxel/palette.hpp"
+#include "graphics/voxel/renderer.hpp"
+#include "graphics/voxel/rendering_system.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/skybox.hpp"
 #include "rendering/render_snapshot.hpp"
@@ -28,9 +31,6 @@
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/engine_widget.hpp"
 #include "voxel/mesher.hpp"
-#include "voxel/palette.hpp"
-#include "voxel/renderer.hpp"
-#include "voxel/rendering_system.hpp"
 
 namespace
 {

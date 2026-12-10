@@ -4,10 +4,10 @@
 #include <string>
 #include <utility>
 
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
+#include "graphics/voxel/model_3d.hpp"
 #include "model3d/object.hpp"
 #include "rendering/engine/model_3d_renderer.hpp"
-#include "voxel/model_3d.hpp"
 
 namespace
 {

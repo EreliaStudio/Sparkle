@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
+#include "engine/light/directional.hpp"
+#include "engine/light/frustum.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
 #include "exception.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "light/directional.hpp"
-#include "light/frustum.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
 #include "rendering/command/engine_view_composition_command.hpp"
 #include "rendering/command/engine_view_pass_command.hpp"
 #include "rendering/command/execute_engine_view_command.hpp"
@@ -24,7 +24,7 @@
 #include "rendering/engine/rendering_entity.hpp"
 #include "rendering/engine/rendering_system.hpp"
 #include "rendering/render_command.hpp"
-#include "shadow_map/point_budget.hpp"
+#include "rendering/shadow_map/point_budget.hpp"
 
 namespace spk
 {

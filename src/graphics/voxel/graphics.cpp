@@ -1,4 +1,4 @@
-#include "voxel/graphics.hpp"
+#include "graphics/voxel/graphics.hpp"
 
 #include <cstdint>
 #include <limits>

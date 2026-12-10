@@ -12,8 +12,8 @@
 #include "container/thread_safe_slot.hpp"
 #include "design_pattern/trait/render_snapshot_contributor_trait.hpp"
 #include "engine/engine_headless.hpp"
+#include "engine/light/contributor.hpp"
 #include "engine/transform3d.hpp"
-#include "light/contributor.hpp"
 #include "rendering/engine/engine_view.hpp"
 
 namespace spk

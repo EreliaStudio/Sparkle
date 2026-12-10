@@ -1,4 +1,4 @@
-#include "light/prioritizer.hpp"
+#include "engine/light/prioritizer.hpp"
 
 #include <algorithm>
 #include <cmath>

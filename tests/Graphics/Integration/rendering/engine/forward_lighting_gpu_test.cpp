@@ -4,10 +4,10 @@
 #include <cstdint>
 
 #include "engine/entity3d.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
-#include "lighting/system.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
 #include "rendering/engine/ambient_light.hpp"
+#include "rendering/light/system.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 TEST(ForwardLighting, AmbientDefaultsAndLinearHDRCapture)

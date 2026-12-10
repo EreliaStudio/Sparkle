@@ -10,15 +10,15 @@
 #include <vector>
 
 #include "engine/entity3d.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
-#include "light/channel.hpp"
-#include "light/directional.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
 #include "rendering/engine/camera_component3d.hpp"
 #include "rendering/engine/engine.hpp"
 #include "rendering/engine/rendering_behaviour.hpp"
+#include "rendering/light/channel.hpp"
 
 namespace
 {

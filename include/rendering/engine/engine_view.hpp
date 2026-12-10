@@ -17,12 +17,12 @@
 #include "graphics/color.hpp"
 #include "graphics/opengl/framebuffer.hpp"
 #include "graphics/opengl/texture.hpp"
-#include "light/channel.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 #include "math/vector2.hpp"
 #include "rendering/engine/ambient_light.hpp"
 #include "rendering/engine/camera_component3d.hpp"
+#include "rendering/light/channel.hpp"
 #include "rendering/render_snapshot.hpp"
 
 namespace spk

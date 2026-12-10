@@ -51,7 +51,7 @@ target_include_directories(SparkleGraphicsTestSuite PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/rendering
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/rendering/engine
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/shadow_map
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/rendering/shadow_map
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
 )
 set_target_properties(SparkleGraphicsTestSuite PROPERTIES CXX_EXTENSIONS OFF)
@@ -184,11 +184,11 @@ target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::sparkle Sparkle::Tes
 
 # Interactive validation scene; not discovered by CTest or included in coverage.
 add_executable(SparkleCharacterMovementShowcase
-    Showcase/collision/character_movement_showcase.cpp
+    Showcase/engine/physics/character_movement_showcase.cpp
 )
 target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
 set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(SparkleCharacterMovementShowcase PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision
+    ${CMAKE_CURRENT_SOURCE_DIR}/Golden/engine/collision
 )
 target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::sparkle)

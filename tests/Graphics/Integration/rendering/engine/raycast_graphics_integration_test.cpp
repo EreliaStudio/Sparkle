@@ -3,7 +3,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "../../../../Common/collision/mesh_fixtures.hpp"
+#include "../../../../Common/engine/collision/mesh_fixtures.hpp"
 #include "engine/entity3d.hpp"
 #include "rendering/command/draw_engine_view_command.hpp"
 #include "rendering/command/viewport_uniform_render_command.hpp"

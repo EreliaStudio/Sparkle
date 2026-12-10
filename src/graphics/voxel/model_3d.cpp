@@ -1,4 +1,4 @@
-#include "voxel/model_3d.hpp"
+#include "graphics/voxel/model_3d.hpp"
 
 #include <utility>
 
