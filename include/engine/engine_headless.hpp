@@ -12,14 +12,14 @@
 #include <utility>
 #include <vector>
 
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
 #include "engine/constants.hpp"
 #include "engine/entity.hpp"
-#include "engine/spatial_query_services.hpp"
+#include "engine/services.hpp"
 #include "engine/system_collection.hpp"
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
-#include "system/services.hpp"
 
 namespace spk
 {

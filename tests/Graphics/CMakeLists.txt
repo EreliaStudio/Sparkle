@@ -49,10 +49,9 @@ target_link_libraries(SparkleGraphicsTestSuite
 target_include_directories(SparkleGraphicsTestSuite PRIVATE
     ${Stb_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/rendering
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/rendering/engine
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/shadow_map
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/engine/rendering
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/engine/rendering/shadow_map
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/engine/voxel
 )
 set_target_properties(SparkleGraphicsTestSuite PROPERTIES CXX_EXTENSIONS OFF)
 
@@ -167,7 +166,7 @@ sparkle_discover_category(SparkleGraphicsTestSuite Graphics
 
 # Presentation-only executable: never discovered by CTest or included in coverage.
 add_executable(SparkleBiomeShowcase EXCLUDE_FROM_ALL
-    Showcase/voxel/biome_showcase.cpp
+    Showcase/engine/voxel/biome_showcase.cpp
 )
 target_compile_features(SparkleBiomeShowcase PRIVATE cxx_std_23)
 set_target_properties(SparkleBiomeShowcase PROPERTIES CXX_EXTENSIONS OFF)
@@ -178,17 +177,17 @@ target_compile_definitions(SparkleBiomeShowcase PRIVATE
     SPARKLE_VOXEL_SHAPES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Core/resources/voxel/shapes"
 )
 target_include_directories(SparkleBiomeShowcase PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers/engine/voxel
 )
 target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::sparkle Sparkle::TestLibrary)
 
 # Interactive validation scene; not discovered by CTest or included in coverage.
 add_executable(SparkleCharacterMovementShowcase
-    Showcase/collision/character_movement_showcase.cpp
+    Showcase/engine/physics/character_movement_showcase.cpp
 )
 target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
 set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(SparkleCharacterMovementShowcase PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision
+    ${CMAKE_CURRENT_SOURCE_DIR}/Golden/engine/collision
 )
 target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::sparkle)

@@ -1,4 +1,4 @@
-#include "light/contributor.hpp"
+#include "engine/light/contributor.hpp"
 
 #include <cmath>
 #include <limits>

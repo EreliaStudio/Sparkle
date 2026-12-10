@@ -7,10 +7,10 @@
 #include <type_traits>
 #include <utility>
 
-#include "../../../Common/collision/mesh_fixtures.hpp"
+#include "../../../Common/engine/collision/mesh_fixtures.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 static_assert(std::is_same_v<decltype(spk::services()), spk::Services>);
 static_assert(std::is_copy_constructible_v<spk::Services>);

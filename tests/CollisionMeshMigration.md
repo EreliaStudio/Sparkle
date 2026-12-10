@@ -14,7 +14,7 @@ Scope: V0.1.5 collision/spatial interaction, not unrelated networking, UI or wor
 
 Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain scenario but replace analytic oracle or primitive-specific setup; REVIEW = resolve event, physics, expert API or voxel scope before rewriting; REPLACE = obsolete primitive-only API/pair matrix, replace with mesh contract tests.
 
-### `tests/Core/Unit/collision/collider_test.cpp`
+### `tests/Core/Unit/engine/collision/collider_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -69,7 +69,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `ColliderTest.CollisionChannelsDistinguishContactAndPenetration` | REVIEW — preserve applicable lifecycle/geometry guarantee; contact-event policy and numerical oracle require explicit contract |
 | `ColliderTest.CollisionChannelsUseEngineContactTolerance` | REVIEW — preserve applicable lifecycle/geometry guarantee; contact-event policy and numerical oracle require explicit contract |
 
-### `tests/Core/Unit/collision/model_3d_collider_test.cpp`
+### `tests/Core/Unit/engine/collision/model_3d_collider_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -120,7 +120,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `BVHTest.BranchStorageSurvivesGrowthRemovalAndReuse` | KEEP — retain observable contract |
 | `BVHTest.RayTraversalPrunesCategoriesAndStopsAtVisitorRequest` | KEEP + EXTEND — add independent group masks and brute-force oracle |
 
-### `tests/Graphics/Golden/collision/shape_cast_golden_test.cpp`
+### `tests/Graphics/Golden/engine/collision/shape_cast_golden_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -166,7 +166,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `ShapeCastGoldenTest.CombinedCapsuleClearance` | REWRITE — use generated meshes and triangle-based expected values |
 | `ShapeCastGoldenTest.FixedSourceProgressiveTranslation` | REWRITE — real engine scene, mesh-only fixtures and numerical assertions; regenerate visual baseline |
 
-### `tests/Core/Unit/collision/shape_cast_test.cpp`
+### `tests/Core/Unit/engine/collision/shape_cast_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -185,7 +185,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `ShapeCastTest.NonuniformReflectedSphereUsesAffineGeometry` | REWRITE — use generated meshes and triangle-based expected values |
 | `ShapeCastTest.RejectsInvalidGeometryTransformAndMotion` | KEEP — retain observable contract |
 
-### `tests/Core/Unit/collision/raycast_test.cpp`
+### `tests/Core/Unit/engine/collision/raycast_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -195,7 +195,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `RaycastTest.ReportsModelElementIdentityAndIgnoresInactiveCollider` | KEEP — retain observable contract |
 | `RaycastTest.InsideSphereReturnsForwardSurface` | REWRITE — use generated meshes and triangle-based expected values |
 
-### `tests/Core/Unit/collision/primitive_collider_test.cpp`
+### `tests/Core/Unit/engine/collision/primitive_collider_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -206,7 +206,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `PrimitiveColliderTest.EngineQueriesTrackShapeAndTransformEditions` | REWRITE — generated mesh, transformed bounds and lifecycle |
 | `PrimitiveColliderTest.InvalidWorldBoundsDetachAndRecover` | REWRITE — generated mesh, transformed bounds and lifecycle |
 
-### `tests/Core/Unit/collision/mesh_contact_test.cpp`
+### `tests/Core/Unit/engine/collision/mesh_contact_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -231,7 +231,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `GeometryMeshTest.BoundsUseSharedAxisAlignedBox` | REWRITE — use generated meshes and triangle-based expected values |
 | `GeometryMeshTest.BuilderRejectsNonFiniteUnreferencedVertices` | KEEP — retain observable contract |
 
-### `tests/Graphics/Golden/collision/raycast_golden_test.cpp`
+### `tests/Graphics/Golden/engine/collision/raycast_golden_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |
@@ -241,7 +241,7 @@ Legend: KEEP = retain contract, adapt fixture/API if needed; REWRITE = retain sc
 | `RaycastGoldenTest.OrthographicPickingFromSecondCamera` | REWRITE — real engine scene, mesh-only fixtures and numerical assertions; regenerate visual baseline |
 | `ChunkColliderRaycastGoldenTest.VoxelOpeningAndBackground` | REVIEW — preserve voxel scenario via the final mesh-based collider path |
 
-### `tests/Graphics/Golden/collision/collider_golden_test.cpp`
+### `tests/Graphics/Golden/engine/collision/collider_golden_test.cpp`
 
 | Test | Proposed disposition |
 | --- | --- |

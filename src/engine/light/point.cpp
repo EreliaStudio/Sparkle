@@ -1,4 +1,4 @@
-#include "light/point.hpp"
+#include "engine/light/point.hpp"
 
 #include <cmath>
 

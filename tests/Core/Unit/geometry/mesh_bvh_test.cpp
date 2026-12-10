@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "collision/mesh_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
 #include "geometry/primitive_mesh.hpp"

@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "core/context/update_context.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/render_snapshot.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/render_snapshot.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

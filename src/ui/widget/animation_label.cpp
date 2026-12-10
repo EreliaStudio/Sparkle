@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "core/context/update_context.hpp"
-#include "rendering/command/sprite_render_command.hpp"
+#include "engine/rendering/command/sprite_render_command.hpp"
 
 namespace spk
 {

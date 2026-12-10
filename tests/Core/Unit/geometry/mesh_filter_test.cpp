@@ -6,13 +6,13 @@
 #include <type_traits>
 
 #include "engine/entity3d.hpp"
+#include "engine/rendering/shadow_map/mesh_filter.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_filter.hpp"
 #include "math/vector4.hpp"
 #include "mesh_test_utils.hpp"
-#include "shadow_map/mesh_filter.hpp"
 
 namespace
 {

@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "rendering/command/sprite_render_command.hpp"
+#include "engine/rendering/command/sprite_render_command.hpp"
 
 namespace
 {

@@ -13,15 +13,15 @@
 #include <string>
 #include <vector>
 
-#include "../../Common/collision/mesh_fixtures.hpp"
-#include "collision/collider.hpp"
-#include "collision/mesh_collider.hpp"
+#include "../../Common/engine/collision/mesh_fixtures.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "engine/services.hpp"
 #include "geometry/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
 #include "geometry/mesh_intersection.hpp"
-#include "system/services.hpp"
 
 namespace
 {

@@ -4,9 +4,9 @@
 #include <utility>
 
 #include "engine/engine_headless.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 #include "input/keyboard.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
 #include "ui/widget/engine_widget.hpp"
 
 namespace

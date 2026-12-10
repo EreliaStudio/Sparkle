@@ -2,7 +2,7 @@
 
 #include <exception>
 
-#include "rendering/render_snapshot.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 
 namespace spk
 {
