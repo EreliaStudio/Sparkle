@@ -43,6 +43,7 @@
 #include "input/device_context.hpp"
 #include "input/input_state.hpp"
 #include "input/keyboard.hpp"
+#include "input/macro.hpp"
 #include "input/mouse.hpp"
 #include "model3d/object.hpp"
 #include "rendering/command/camera_uniform_render_command.hpp"
