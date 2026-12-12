@@ -389,6 +389,7 @@ namespace spk
 		std::vector<Window::Identifier> _completedWindowClosures;
 		std::mutex _windowClosureMutex;
 		PlatformRequestProducer _platformRequestProducer;
+		spk::ThreadSafeFIFO<EventRecord>::Producer _eventRecordProducer;
 		spk::ThreadSafeFIFO<UpdateRequest>::Producer _updateRequestProducer;
 		spk::ThreadSafeFIFO<RenderRequest>::Producer _renderRequestProducer;
 		PlatformRuntime _platform;

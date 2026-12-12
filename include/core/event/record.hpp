@@ -1,10 +1,10 @@
 #pragma once
 
+#include <string>
 #include <variant>
 
 #include "core/event/event.hpp"
 
-#include "core/window.hpp"
 #include "input/keyboard.hpp"
 #include "input/mouse.hpp"
 
@@ -12,7 +12,7 @@ namespace spk
 {
 	struct BaseEventRecord
 	{
-		Window::Identifier windowIdentifier;
+		std::string windowIdentifier;
 	};
 
 	struct WindowResizedRecord : public BaseEventRecord
