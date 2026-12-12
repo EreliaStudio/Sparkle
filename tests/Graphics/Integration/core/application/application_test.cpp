@@ -17,6 +17,7 @@
 #include "core/context/update_context.hpp"
 #include "diagnostics/logger.hpp"
 #include "exception.hpp"
+#include "input/macro.hpp"
 #include "rendering/render_command.hpp"
 #include "rendering/render_snapshot.hpp"
 #include "sparkle_test.hpp"
@@ -366,6 +367,168 @@ TEST(ApplicationTest, InjectedAndNativeEventsUseTheSameQueueAndRespectTheReceivi
 	EXPECT_TRUE(helperSucceeded.load());
 	EXPECT_EQ(first.keyCalls.load(), 2u);
 	EXPECT_EQ(second.keyCalls.load(), 0u);
+}
+
+TEST(ApplicationTest, MacroWaitLeavesUpdatesAndNativeInputRunning)
+{
+	spk::Application application;
+	auto &window = application.createWindow("macro-wait", offscreenConfiguration("Sparkle macro wait"));
+	ApplicationProbeWidget probe("probe", &window.root());
+	bool updatesContinued = false;
+	std::exception_ptr failure;
+	std::jthread playback([&] {
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		while (probe.renderCalls.load() == 0 && std::chrono::steady_clock::now() < deadline)
+		{
+			std::this_thread::yield();
+		}
+		if (probe.renderCalls.load() == 0)
+		{
+			application.quit(EXIT_FAILURE);
+			return;
+		}
+		try
+		{
+			spk::Macro::Executor executor;
+			std::size_t before = 0;
+			executor.commandParser().addCommand({
+				.name = "before",
+				.description = "Observe update progress",
+				.parameters = {},
+				.callback = [&](const auto &) {
+					before = probe.updateCalls.load();
+					const auto handle = ::FindWindowA(nullptr, "Sparkle macro wait");
+					if (handle == nullptr || !::PostMessageW(handle, WM_KEYDOWN, VK_F24, 0))
+					{
+						throw std::runtime_error("Could not post native input during macro playback");
+					}
+				},
+			});
+			executor.commandParser().addCommand({
+				.name = "after",
+				.description = "Observe update progress",
+				.parameters = {},
+				.callback = [&](const auto &) {
+					updatesContinued = probe.updateCalls.load() > before;
+				},
+			});
+			spk::Macro::Builder builder;
+			builder.add("/before");
+			builder.add("/keyPress F24");
+			builder.add("/wait 100");
+			builder.add("/keyRelease F24");
+			builder.add("/after");
+			executor.execute(builder.build(), window);
+		} catch (...)
+		{
+			failure = std::current_exception();
+		}
+		application.quit(failure == nullptr && updatesContinued ? EXIT_SUCCESS : EXIT_FAILURE);
+	});
+
+	EXPECT_EQ(application.run(), EXIT_SUCCESS);
+	playback.join();
+	EXPECT_EQ(failure, nullptr);
+	EXPECT_TRUE(updatesContinued);
+	EXPECT_EQ(probe.keyCalls.load(), 2u);
+}
+
+TEST(ApplicationTest, MacroFinishesItsWaitAndReportsClosureAfterApplicationDestruction)
+{
+	for (const bool appendCommand : {false, true})
+	{
+		SCOPED_TRACE(appendCommand);
+		auto application = std::make_unique<spk::Application>();
+		auto &window = application->createWindow("macro-close", offscreenConfiguration("Sparkle macro closure"));
+		const auto retained = window;
+		std::atomic_bool waitEntered = false;
+		std::atomic_bool waitFinished = false;
+		std::atomic_bool closureRequested = false;
+		std::atomic_bool closureDuringWait = false;
+		ApplicationProbeWidget probe("probe", &window.root(), [&] {
+			if (waitEntered.load() && !closureRequested.exchange(true))
+			{
+				closureDuringWait.store(!waitFinished.load());
+				application->quit(19);
+			}
+		});
+		bool reportedClosure = false;
+		bool commandAfterWait = false;
+		std::chrono::steady_clock::duration waited{};
+		std::string diagnostic;
+		std::exception_ptr unexpected;
+		std::jthread playback([&] {
+			const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+			while (probe.renderCalls.load() == 0 && std::chrono::steady_clock::now() < deadline)
+			{
+				std::this_thread::yield();
+			}
+			if (probe.renderCalls.load() == 0)
+			{
+				application->quit(EXIT_FAILURE);
+				return;
+			}
+			try
+			{
+				spk::Macro::Executor executor;
+				executor.commandParser().addCommand({
+					.name = "waitForClosure",
+					.description = "Expose the active invocation, then run the real wait command",
+					.parameters = {},
+					.callback = [&](const auto &) {
+						const auto begin = std::chrono::steady_clock::now();
+						waitEntered.store(true);
+						const auto result = executor.commandParser().execute("/wait 200");
+						EXPECT_EQ(result.status, spk::CommandParser::Status::Accepted);
+						waited = std::chrono::steady_clock::now() - begin;
+						waitFinished.store(true);
+					},
+				});
+				executor.commandParser().addCommand({
+					.name = "after",
+					.description = "Must not execute",
+					.parameters = {},
+					.callback = [&](const auto &) {
+						commandAfterWait = true;
+					},
+				});
+				spk::Macro::Builder builder;
+				builder.add("/waitForClosure");
+				if (appendCommand)
+				{
+					builder.add("/after");
+				}
+				try
+				{
+					executor.execute(builder.build(), window);
+				} catch (const spk::Exception &error)
+				{
+					reportedClosure = true;
+					diagnostic = error.what();
+				}
+			} catch (...)
+			{
+				unexpected = std::current_exception();
+				if (!waitEntered.load())
+				{
+					application->quit(EXIT_FAILURE);
+				}
+			}
+		});
+
+		EXPECT_EQ(application->run(), 19);
+		application.reset();
+		playback.join();
+		EXPECT_EQ(unexpected, nullptr);
+		EXPECT_TRUE(retained.isClosed());
+		EXPECT_TRUE(closureRequested.load());
+		EXPECT_TRUE(closureDuringWait.load());
+		EXPECT_TRUE(waitFinished.load());
+		EXPECT_GE(waited, std::chrono::milliseconds(200));
+		EXPECT_TRUE(reportedClosure);
+		EXPECT_NE(diagnostic.find("closing or closed"), std::string::npos);
+		EXPECT_FALSE(commandAfterWait);
+	}
 }
 
 TEST(ApplicationTest, WorkerExceptionsAreLoggedBeforeCrossingTheRunBoundary)
