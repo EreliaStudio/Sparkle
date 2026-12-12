@@ -281,6 +281,10 @@ jobs:
             configuration: Debug
           - category: Golden
             configuration: Release
+          - category: MacroGolden
+            configuration: Debug
+          - category: MacroGolden
+            configuration: Release
           - category: Benchmark
             configuration: Release
     steps:
@@ -321,7 +325,13 @@ jobs:
         if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'Golden'
         run: >-
           ctest --test-dir build/standard-test -L '^Golden$'
+          -E '^Graphics.MacroApplicationGolden\.'
           --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit golden-results.xml
+      - name: Run macro application golden tests
+        if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'MacroGolden'
+        run: >-
+          ctest --test-dir build/standard-test -L '^Golden$' -R '^Graphics.MacroApplicationGolden\.'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit macro-golden-results.xml
       - name: Build visual comparison gallery
         if: always()
         run: >-

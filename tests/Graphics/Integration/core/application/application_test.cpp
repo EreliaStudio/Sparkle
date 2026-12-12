@@ -133,8 +133,6 @@ namespace
 		}
 
 	protected:
-		using Widget::_updateState;
-
 		void _onGeometryChange() override
 		{
 			_status.setGeometry({.anchor = {0, 0}, .size = geometry().size});
