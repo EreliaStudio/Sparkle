@@ -770,6 +770,7 @@ TEST(ApplicationTest, MacroFinishesItsWaitAndReportsClosureAfterApplicationDestr
 		std::atomic_bool waitFinished = false;
 		std::atomic_bool closureRequested = false;
 		std::atomic_bool closureDuringWait = false;
+		std::atomic_bool applicationDestroyed = false;
 		ApplicationProbeWidget probe("probe", &window.root(), [&] {
 			if (waitEntered.load() && !closureRequested.exchange(true))
 			{
@@ -807,6 +808,15 @@ TEST(ApplicationTest, MacroFinishesItsWaitAndReportsClosureAfterApplicationDestr
 						EXPECT_EQ(result.status, spk::CommandParser::Status::Accepted);
 						waited = std::chrono::steady_clock::now() - begin;
 						waitFinished.store(true);
+						const auto destructionDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+						while (!applicationDestroyed.load() && std::chrono::steady_clock::now() < destructionDeadline)
+						{
+							std::this_thread::yield();
+						}
+						if (!applicationDestroyed.load())
+						{
+							throw std::runtime_error("Application destruction did not complete during the active invocation");
+						}
 					},
 				});
 				executor.commandParser().addCommand({
@@ -843,6 +853,7 @@ TEST(ApplicationTest, MacroFinishesItsWaitAndReportsClosureAfterApplicationDestr
 
 		EXPECT_EQ(application->run(), 19);
 		application.reset();
+		applicationDestroyed.store(true);
 		playback.join();
 		EXPECT_EQ(unexpected, nullptr);
 		EXPECT_TRUE(retained.isClosed());
