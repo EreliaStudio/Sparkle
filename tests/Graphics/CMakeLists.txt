@@ -98,6 +98,7 @@ string(JOIN ":" cpuSuites
 set(cpuGolden "PerlinNoiseGolden.*")
 
 string(JOIN ":" goldenSuites
+    "MacroApplicationGolden.*"
     "BiomeWorldGolden.*"
     "BiomeWorldShadowDiagnostics.*"
     "ShadowRenderingGolden.*"
