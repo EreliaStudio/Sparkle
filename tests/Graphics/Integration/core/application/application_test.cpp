@@ -327,6 +327,47 @@ TEST(ApplicationTest, EventRoutingTargetsOnlyTheMatchingWindow)
 	EXPECT_EQ(second.keyCalls.load(), 0u);
 }
 
+TEST(ApplicationTest, InjectedAndNativeEventsUseTheSameQueueAndRespectTheReceivingWindow)
+{
+	spk::Application application;
+	spk::Window &firstWindow = application.createWindow("injection-first", offscreenConfiguration("Sparkle injection first"));
+	spk::Window &secondWindow = application.createWindow("injection-second", offscreenConfiguration("Sparkle injection second"));
+	ApplicationProbeWidget first("first", &firstWindow.root());
+	ApplicationProbeWidget second("second", &secondWindow.root());
+	spk::KeyPressedRecord record{};
+	record.windowIdentifier = "injection-second";
+	record.key = spk::Keyboard::F24;
+	firstWindow.insertEventRecord(record);
+	std::atomic_bool helperSucceeded = false;
+	std::jthread helper([&] {
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		HWND handle = nullptr;
+		while (std::chrono::steady_clock::now() < deadline && (handle == nullptr || first.keyCalls.load() == 0))
+		{
+			handle = ::FindWindowA(nullptr, "Sparkle injection first");
+			std::this_thread::yield();
+		}
+		if (handle == nullptr || first.keyCalls.load() != 1)
+		{
+			application.quit(EXIT_FAILURE);
+			return;
+		}
+		::PostMessageW(handle, WM_KEYDOWN, VK_F24, 0);
+		while (std::chrono::steady_clock::now() < deadline && first.keyCalls.load() < 2)
+		{
+			std::this_thread::yield();
+		}
+		helperSucceeded.store(first.keyCalls.load() == 2 && second.keyCalls.load() == 0);
+		application.quit(helperSucceeded.load() ? EXIT_SUCCESS : EXIT_FAILURE);
+	});
+
+	EXPECT_EQ(application.run(), EXIT_SUCCESS);
+	helper.join();
+	EXPECT_TRUE(helperSucceeded.load());
+	EXPECT_EQ(first.keyCalls.load(), 2u);
+	EXPECT_EQ(second.keyCalls.load(), 0u);
+}
+
 TEST(ApplicationTest, WorkerExceptionsAreLoggedBeforeCrossingTheRunBoundary)
 {
 	const auto path = sparkle_test::freshResultFilePath("application", "worker_failure.log");

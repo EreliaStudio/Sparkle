@@ -2,8 +2,11 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "container/thread_safe_fifo.hpp"
+#include "core/event/record.hpp"
 #include "graphics/color.hpp"
 #include "math/rect2d.hpp"
 #include "type/focus_mode.hpp"
@@ -156,9 +159,19 @@ namespace spk
 		std::shared_ptr<Native> _native;
 		std::shared_ptr<State> _state;
 		std::shared_ptr<Surface> _surface;
+		Identifier _identifier;
+		std::optional<ThreadSafeFIFO<EventRecord>::Producer> _eventRecordProducer;
 
 	public:
 		Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<Surface> surface);
+		Window(
+			Identifier identifier,
+			std::shared_ptr<Native> native,
+			std::shared_ptr<State> state,
+			std::shared_ptr<Surface> surface,
+			ThreadSafeFIFO<EventRecord>::Producer eventRecordProducer);
+
+		void insertEventRecord(EventRecord record);
 
 		[[nodiscard]] bool isClosing() const noexcept;
 		[[nodiscard]] bool isClosed() const noexcept;

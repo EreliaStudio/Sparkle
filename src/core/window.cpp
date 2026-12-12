@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "exception.hpp"
 #include "ui/widget.hpp"
 
 namespace spk
@@ -12,6 +13,36 @@ namespace spk
 		_surface(std::move(surface))
 	{
 		_surface->setProfiler(&_state->profiler());
+	}
+
+	Window::Window(
+		Identifier identifier,
+		std::shared_ptr<Native> native,
+		std::shared_ptr<State> state,
+		std::shared_ptr<Surface> surface,
+		ThreadSafeFIFO<EventRecord>::Producer eventRecordProducer) :
+		Window(std::move(native), std::move(state), std::move(surface))
+	{
+		_identifier = std::move(identifier);
+		_eventRecordProducer.emplace(std::move(eventRecordProducer));
+	}
+
+	void Window::insertEventRecord(EventRecord record)
+	{
+		if (!_eventRecordProducer.has_value())
+		{
+			throw spk::Exception("Cannot insert an event into a window without an event producer");
+		}
+		if (isClosing() || isClosed())
+		{
+			throw spk::Exception("Cannot insert an event into closing or closed window [" + _identifier + "]");
+		}
+
+		std::visit([this](auto &value) {
+			value.windowIdentifier = _identifier;
+		},
+				   record);
+		_eventRecordProducer->publish(std::move(record));
 	}
 
 	bool Window::isClosing() const noexcept

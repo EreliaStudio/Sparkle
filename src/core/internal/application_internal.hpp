@@ -240,84 +240,7 @@ namespace spk
 			spk::ThreadSafeFIFO<PlatformRequest>::Consumer platformRequestConsumer,
 			spk::ThreadSafeFIFO<EventRecord>::Producer eventRecordProducer,
 			spk::ThreadSafeFIFO<RenderRequest>::Producer renderRequestProducer,
-			ClosureRequest closureRequest);
-
-		void waitForActivity()
-		{
-			WinAPI::MessageQueue::waitForActivity(_wakeEvent.handle());
-		}
-	};
-
-	class Application::UpdateRuntime final : public Runtime<Window::State>
-	{
-	private:
-		struct RenderSnapshotEntry
-		{
-			spk::ThreadSafeSlot<spk::RenderSnapshot>::Producer producer;
-			std::shared_ptr<std::atomic_bool> isRequested;
-		};
-
-		PlatformRequestProducer _platformRequestProducer;
-		spk::ThreadSafeFIFO<EventRecord>::Consumer _eventRecordConsumer;
-		spk::ThreadSafeFIFO<UpdateRequest>::Consumer _updateRequestConsumer;
-		std::unordered_map<Window::Identifier, RenderSnapshotEntry> _renderSnapshotEntries;
-		std::chrono::steady_clock::time_point _startTime;
-		std::chrono::steady_clock::time_point _currentTime;
-		std::optional<std::chrono::steady_clock::time_point> _lastTime;
-		std::chrono::steady_clock::duration _deltaTime = std::chrono::steady_clock::duration::zero();
-		Profiler::TimeMeasurement *_updateFrameDuration = nullptr;
-		Profiler::TimeMeasurement *_buildRenderSnapshotFrameDuration = nullptr;
-
-		void _registerSnapshotProducer(
-			const Window::Identifier &identifier,
-			spk::ThreadSafeSlot<spk::RenderSnapshot>::Producer producer,
-			std::shared_ptr<std::atomic_bool> isRequested);
-
-		template <typename TEvent>
-		void _applyFocusChanges(const TEvent &event, Window::State &state);
-
-		template <typename TRecord>
-		void _dispatch(const TRecord &record, Window::State &state);
-
-		template <typename TRecord>
-		void _dispatchMouse(const TRecord &record, Window::State &state);
-
-		template <typename TRecord>
-		void _dispatchKeyboard(const TRecord &record, Window::State &state);
-
-		template <typename TRecord>
-		[[nodiscard]] Window::State *_state(const TRecord &record);
-
-		void _consume(const WindowResizedRecord &record);
-		void _consume(const WindowMovedRecord &record);
-		void _consume(const WindowFocusGainedRecord &record);
-		void _consume(const WindowFocusLostRecord &record);
-		void _consume(const MouseEnteredRecord &record);
-		void _consume(const MouseLeftRecord &record);
-		void _consume(const MouseMovedRecord &record);
-		void _consume(const MouseWheelScrolledRecord &record);
-		void _consume(const MouseButtonPressedRecord &record);
-		void _consume(const MouseButtonReleasedRecord &record);
-		void _consume(const MouseButtonDoubleClickedRecord &record);
-		void _consume(const KeyPressedRecord &record);
-		void _consume(const KeyReleasedRecord &record);
-		void _consume(const TextInputRecord &record);
-		void _consume(const EventRecord &event);
-		void _consume(const StateRegistrationRequest &request);
-		void _consume(const StateDeletionRequest &request);
-		void _consumeEvents();
-		void _consumeRequests();
-		void _resetInput(Window::State &state);
-		void _updateState(Window::State &state, UpdateContext &context);
-		[[nodiscard]] spk::RenderSnapshot _buildRenderSnapshot(const Window::Identifier &identifier, Window::State &state);
-		void _publishSnapshot(const Window::Identifier &identifier, spk::RenderSnapshot &&snapshot);
-		bool _consumeSnapshotRequest(const Window::Identifier &identifier);
-
-	protected:
-		void consumeIncoming() override;
-		void prepareCycle() override;
-		void tickOnce(const Window::Identifier &identifier, Window::State &state) override;
-		void finishCycle() override;
+			Cl…868 tokens truncated…ride;
 		void release(Window::State &state) override;
 
 	public:
@@ -389,6 +312,7 @@ namespace spk
 		std::vector<Window::Identifier> _completedWindowClosures;
 		std::mutex _windowClosureMutex;
 		PlatformRequestProducer _platformRequestProducer;
+		spk::ThreadSafeFIFO<EventRecord>::Producer _eventRecordProducer;
 		spk::ThreadSafeFIFO<UpdateRequest>::Producer _updateRequestProducer;
 		spk::ThreadSafeFIFO<RenderRequest>::Producer _renderRequestProducer;
 		PlatformRuntime _platform;
