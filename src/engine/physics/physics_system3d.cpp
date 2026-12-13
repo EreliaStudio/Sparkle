@@ -1,14 +1,14 @@
-#include "engine/physics_system3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 
-#include "../collision/mesh_contact.hpp"
+#include "engine/collision/mesh_contact.hpp"
 
-#include "collision/collider.hpp"
-#include "collision/constants.hpp"
-#include "collision/penetration_solver.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/constants.hpp"
+#include "engine/collision/penetration_solver.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_constants.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_constants.hpp"
 #include "engine/transform3d.hpp"
 
 #include <algorithm>
