@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "rendering/render_pass.hpp"
+#include "engine/rendering/render_pass.hpp"
 
 namespace spk
 {

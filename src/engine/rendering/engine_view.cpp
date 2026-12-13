@@ -1,4 +1,4 @@
-#include "rendering/engine/engine_view.hpp"
+#include "engine/rendering/engine_view.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,9 +7,9 @@
 #include "core/context/render_context.hpp"
 #include "engine/entity.hpp"
 #include "engine/entity_attachment.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/services.hpp"
 #include "exception.hpp"
-#include "rendering/engine/engine.hpp"
-#include "system/services.hpp"
 
 namespace spk
 {

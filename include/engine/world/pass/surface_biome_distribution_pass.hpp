@@ -2,8 +2,8 @@
 
 #include <cstdint>
 
-#include "world/pass/surface_pass.hpp"
-#include "world/surface_biome.hpp"
+#include "engine/world/pass/surface_pass.hpp"
+#include "engine/world/surface_biome.hpp"
 
 namespace spk::World
 {

@@ -5,11 +5,11 @@
 #include <type_traits>
 #include <unordered_map>
 
-#include "container/query.hpp"
 #include "engine/engine_headless.hpp"
-#include "engine/query_operations.hpp"
+#include "engine/query/operations.hpp"
+#include "engine/query/query.hpp"
+#include "engine/query/query_operations.hpp"
 #include "engine/registry.hpp"
-#include "query/operations.hpp"
 
 namespace
 {

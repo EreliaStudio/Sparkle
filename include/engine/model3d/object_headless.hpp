@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "design_pattern/contract_provider.hpp"
-#include "model3d/blueprint.hpp"
+#include "engine/model3d/blueprint.hpp"
 
 namespace spk::Model3D
 {

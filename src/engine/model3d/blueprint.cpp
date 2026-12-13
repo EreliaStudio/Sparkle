@@ -1,4 +1,4 @@
-#include "model3d/blueprint.hpp"
+#include "engine/model3d/blueprint.hpp"
 
 #include <unordered_map>
 #include <unordered_set>

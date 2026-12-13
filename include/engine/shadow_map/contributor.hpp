@@ -5,7 +5,7 @@
 
 #include "engine/component3d.hpp"
 #include "engine/registry.hpp"
-#include "shadow_map/mesh_filter.hpp"
+#include "engine/shadow_map/mesh_filter.hpp"
 
 namespace spk::ShadowMap
 {

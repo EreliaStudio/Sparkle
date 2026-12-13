@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "engine/spatial_query_services.hpp"
+#include "engine/collision/spatial_query_services.hpp"
 #include "threading/worker_pool.hpp"
 
 namespace spk

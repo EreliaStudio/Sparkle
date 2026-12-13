@@ -5,10 +5,10 @@
 #include <stdexcept>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "collision/shape_cast.hpp"
+#include "engine/collision/shape_cast.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 namespace
 {

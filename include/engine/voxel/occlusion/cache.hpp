@@ -4,8 +4,8 @@
 #include <unordered_map>
 
 #include "container/protected_data.hpp"
-#include "voxel/constants.hpp"
-#include "voxel/occlusion/algorithm.hpp"
+#include "engine/voxel/constants.hpp"
+#include "engine/voxel/occlusion/algorithm.hpp"
 
 namespace spk::Voxel::Occlusion
 {

@@ -12,20 +12,20 @@
 
 #include "container/json/object.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/voxel/mesher.hpp"
+#include "engine/voxel/renderer.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk_mesher.hpp"
+#include "engine/world/voxel/chunk_rendering_system.hpp"
 #include "graphics/opengl/texture.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/engine_widget.hpp"
-#include "voxel/mesher.hpp"
-#include "voxel/renderer.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/voxel/chunk_mesher.hpp"
-#include "world/voxel/chunk_rendering_system.hpp"
 
 namespace
 {

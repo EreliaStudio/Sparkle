@@ -4,9 +4,9 @@
 #include <cmath>
 #include <cstddef>
 
+#include "engine/world/biome.hpp"
+#include "engine/world/surface_grid.hpp"
 #include "exception.hpp"
-#include "world/biome.hpp"
-#include "world/surface_grid.hpp"
 
 namespace spk::World
 {

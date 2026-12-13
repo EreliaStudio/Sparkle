@@ -1,10 +1,10 @@
-#include "rendering/command/draw_engine_view_command.hpp"
+#include "engine/rendering/command/draw_engine_view_command.hpp"
 
 #include <stdexcept>
 #include <utility>
 
 #include "core/context/render_context.hpp"
-#include "rendering/command/image_render_command.hpp"
+#include "engine/rendering/command/image_render_command.hpp"
 
 namespace spk
 {

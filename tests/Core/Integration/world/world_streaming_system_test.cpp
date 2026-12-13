@@ -15,13 +15,13 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/chunk_interest.hpp"
+#include "engine/world/chunk_requester.hpp"
+#include "engine/world/world_observer.hpp"
+#include "engine/world/world_streaming_system.hpp"
 #include "exception.hpp"
-#include "world/chunk.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/chunk_interest.hpp"
-#include "world/chunk_requester.hpp"
-#include "world/world_observer.hpp"
-#include "world/world_streaming_system.hpp"
 
 namespace
 {

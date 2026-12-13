@@ -2,8 +2,8 @@
 
 #include <utility>
 
+#include "engine/rendering/engine_view.hpp"
 #include "engine/system.hpp"
-#include "rendering/engine/engine_view.hpp"
 
 namespace spk
 {

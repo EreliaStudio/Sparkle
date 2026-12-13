@@ -10,7 +10,7 @@
 
 #include "container/capacity_pool.hpp"
 #include "container/grid_2d.hpp"
-#include "world/voxel/biome.hpp"
+#include "engine/world/voxel/biome.hpp"
 
 namespace spk::World::Voxel
 {

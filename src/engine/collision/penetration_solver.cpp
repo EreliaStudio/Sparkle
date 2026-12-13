@@ -1,8 +1,8 @@
-#include "collision/penetration_solver.hpp"
+#include "engine/collision/penetration_solver.hpp"
 
 #include <cmath>
 
-#include "collision/constants.hpp"
+#include "engine/collision/constants.hpp"
 
 namespace spk::Collision
 {

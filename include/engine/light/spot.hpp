@@ -2,9 +2,9 @@
 
 #include <string>
 
-#include "light/constants.hpp"
-#include "light/contributor.hpp"
-#include "light/frustum.hpp"
+#include "engine/light/constants.hpp"
+#include "engine/light/contributor.hpp"
+#include "engine/light/frustum.hpp"
 
 namespace spk::Light
 {

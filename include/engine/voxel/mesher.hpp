@@ -2,10 +2,10 @@
 
 #include <cstdint>
 
-#include "voxel/cell.hpp"
-#include "voxel/geometry.hpp"
-#include "voxel/occlusion/cache.hpp"
-#include "voxel/volume.hpp"
+#include "engine/voxel/cell.hpp"
+#include "engine/voxel/geometry.hpp"
+#include "engine/voxel/occlusion/cache.hpp"
+#include "engine/voxel/volume.hpp"
 
 namespace spk::Voxel
 {

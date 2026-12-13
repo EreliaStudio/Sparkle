@@ -1,5 +1,5 @@
 #pragma once
 
-#include "engine/from_registry.hpp"
 #include "engine/query/contain_behaviour.hpp"
 #include "engine/query/contain_component.hpp"
+#include "engine/query/from_registry.hpp"

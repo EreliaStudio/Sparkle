@@ -1,8 +1,8 @@
 #pragma once
 
-#include "voxel/constants.hpp"
-#include "voxel/definition.hpp"
-#include "voxel/occlusion/result.hpp"
+#include "engine/voxel/constants.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/voxel/occlusion/result.hpp"
 
 namespace spk::Voxel::Occlusion
 {

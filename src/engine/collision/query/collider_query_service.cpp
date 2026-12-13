@@ -1,4 +1,4 @@
-#include "engine/spatial_query_services.hpp"
+#include "engine/collision/spatial_query_services.hpp"
 
 namespace spk
 {

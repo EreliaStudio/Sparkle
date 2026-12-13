@@ -15,12 +15,12 @@
 #include "core/context/update_context.hpp"
 #include "engine/registry.hpp"
 #include "engine/system.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/chunk_interest.hpp"
+#include "engine/world/chunk_requester.hpp"
+#include "engine/world/constants.hpp"
+#include "engine/world/world_observer.hpp"
 #include "exception.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/chunk_interest.hpp"
-#include "world/chunk_requester.hpp"
-#include "world/constants.hpp"
-#include "world/world_observer.hpp"
 
 namespace spk::World
 {

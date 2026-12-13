@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <utility>
 
+#include "engine/voxel/volume.hpp"
+#include "engine/world/chunk.hpp"
 #include "exception.hpp"
-#include "voxel/volume.hpp"
-#include "world/chunk.hpp"
 
 namespace spk::World::Voxel
 {

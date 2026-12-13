@@ -5,7 +5,7 @@
 #include <limits>
 #include <map>
 
-#include "world/chunk.hpp"
+#include "engine/world/chunk.hpp"
 
 namespace
 {

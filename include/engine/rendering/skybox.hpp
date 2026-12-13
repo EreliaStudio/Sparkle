@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "engine/rendering/rendering_component.hpp"
 #include "graphics/material.hpp"
-#include "rendering/engine/rendering_component.hpp"
 
 namespace spk
 {

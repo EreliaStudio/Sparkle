@@ -1,4 +1,4 @@
-#include "world/chunk_interest.hpp"
+#include "engine/world/chunk_interest.hpp"
 
 #include <cstdint>
 #include <limits>

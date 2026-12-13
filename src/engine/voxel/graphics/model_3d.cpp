@@ -1,9 +1,9 @@
-#include "voxel/model_3d.hpp"
+#include "engine/voxel/model_3d.hpp"
 
 #include <utility>
 
+#include "engine/voxel/mesher.hpp"
 #include "exception.hpp"
-#include "voxel/mesher.hpp"
 
 namespace spk::Voxel
 {

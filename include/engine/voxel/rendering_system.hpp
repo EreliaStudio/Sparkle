@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rendering/engine/rendering_system.hpp"
+#include "engine/rendering/rendering_system.hpp"
 
 namespace spk::Voxel
 {

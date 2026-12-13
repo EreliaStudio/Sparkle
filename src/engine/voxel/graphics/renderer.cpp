@@ -1,4 +1,4 @@
-#include "voxel/renderer.hpp"
+#include "engine/voxel/renderer.hpp"
 
 namespace spk::Voxel
 {

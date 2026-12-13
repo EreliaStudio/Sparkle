@@ -1,7 +1,7 @@
 #pragma once
 
-#include "container/query.hpp"
 #include "engine/entity.hpp"
+#include "engine/query/query.hpp"
 
 #include <concepts>
 #include <functional>

@@ -1,4 +1,4 @@
-#include "lighting/system.hpp"
+#include "engine/lighting/system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +7,8 @@
 #include <string>
 
 #include "core/context/render_context.hpp"
+#include "engine/light/channel.hpp"
 #include "exception.hpp"
-#include "light/channel.hpp"
 
 namespace spk::Lighting
 {

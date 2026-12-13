@@ -1,4 +1,4 @@
-#include "rendering/engine/collider_renderer.hpp"
+#include "engine/rendering/collider_renderer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
 
 namespace spk
 {

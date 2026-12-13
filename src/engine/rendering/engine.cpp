@@ -1,4 +1,4 @@
-#include "rendering/engine/engine.hpp"
+#include "engine/rendering/engine.hpp"
 
 #include <algorithm>
 #include <array>
@@ -9,22 +9,22 @@
 #include <utility>
 #include <vector>
 
+#include "engine/light/directional.hpp"
+#include "engine/light/frustum.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
+#include "engine/rendering/command/engine_view_composition_command.hpp"
+#include "engine/rendering/command/engine_view_pass_command.hpp"
+#include "engine/rendering/command/execute_engine_view_command.hpp"
+#include "engine/rendering/command/execute_snapshot_render_command.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
+#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering/rendering_entity.hpp"
+#include "engine/rendering/rendering_system.hpp"
+#include "engine/shadow_map/point_budget.hpp"
 #include "exception.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "light/directional.hpp"
-#include "light/frustum.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
-#include "rendering/command/engine_view_composition_command.hpp"
-#include "rendering/command/engine_view_pass_command.hpp"
-#include "rendering/command/execute_engine_view_command.hpp"
-#include "rendering/command/execute_snapshot_render_command.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/engine/rendering_component.hpp"
-#include "rendering/engine/rendering_entity.hpp"
-#include "rendering/engine/rendering_system.hpp"
-#include "rendering/render_command.hpp"
-#include "shadow_map/point_budget.hpp"
 
 namespace spk
 {

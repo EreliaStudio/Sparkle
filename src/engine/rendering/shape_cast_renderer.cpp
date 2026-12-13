@@ -1,4 +1,4 @@
-#include "rendering/engine/shape_cast_renderer.hpp"
+#include "engine/rendering/shape_cast_renderer.hpp"
 
 #include <array>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
 
 namespace spk
 {

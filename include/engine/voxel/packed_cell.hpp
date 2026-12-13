@@ -1,5 +1,5 @@
 #pragma once
-#include "voxel/shape.hpp"
+#include "engine/voxel/shape.hpp"
 namespace spk::Voxel
 {
 	struct PackedCell

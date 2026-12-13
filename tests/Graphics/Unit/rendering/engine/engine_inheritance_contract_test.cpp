@@ -11,16 +11,16 @@
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
+#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering/rendering_system.hpp"
 #include "engine/system.hpp"
 #include "input/device_context.hpp"
 #include "input/keyboard.hpp"
 #include "input/mouse.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/engine/rendering_component.hpp"
-#include "rendering/engine/rendering_system.hpp"
-#include "rendering/render_command.hpp"
 
 namespace
 {

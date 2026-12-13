@@ -2,9 +2,9 @@
 
 #include <utility>
 
-#include "collision/mesh_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/entity3d.hpp"
-#include "engine/physics_component3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 
 namespace sparkle_test::collision

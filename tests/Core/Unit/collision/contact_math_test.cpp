@@ -2,7 +2,7 @@
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "engine/engine_headless.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 TEST(ContactMathTest, MeshPairsAreSymmetricAndContainmentIsNotSolidOverlap)
 {

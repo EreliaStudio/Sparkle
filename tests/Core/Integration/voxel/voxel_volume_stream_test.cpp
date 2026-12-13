@@ -1,11 +1,11 @@
 #include "byte_stream_test_utils.hpp"
-#include "voxel/cell.hpp"
+#include "engine/voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include "container/byte_stream.hpp"
+#include "engine/voxel/volume.hpp"
 #include "exception.hpp"
 #include "network/message.hpp"
-#include "voxel/volume.hpp"
 
 #include <array>
 #include <cstddef>

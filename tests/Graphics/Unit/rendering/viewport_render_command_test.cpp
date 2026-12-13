@@ -4,7 +4,7 @@
 
 #include <array>
 
-#include "rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

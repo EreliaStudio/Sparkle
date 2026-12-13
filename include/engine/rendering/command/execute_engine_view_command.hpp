@@ -2,11 +2,11 @@
 
 #include <memory>
 
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "rendering/command/camera_uniform_render_command.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/render_command.hpp"
-#include "rendering/render_snapshot.hpp"
 
 namespace spk
 {

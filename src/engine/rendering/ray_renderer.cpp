@@ -1,4 +1,4 @@
-#include "rendering/engine/ray_renderer.hpp"
+#include "engine/rendering/ray_renderer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "engine/rendering/render_command.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
@@ -14,7 +15,6 @@
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {

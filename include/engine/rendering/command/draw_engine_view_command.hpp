@@ -2,9 +2,9 @@
 
 #include <memory>
 
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/render_command.hpp"
 #include "math/rect2d.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {

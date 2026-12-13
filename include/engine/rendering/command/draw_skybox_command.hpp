@@ -2,11 +2,11 @@
 
 #include <array>
 
+#include "engine/rendering/render_command.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/sampler.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {

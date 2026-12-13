@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "model3d/animation.hpp"
-#include "model3d/object_headless.hpp"
+#include "engine/model3d/animation.hpp"
+#include "engine/model3d/object_headless.hpp"
 
 namespace spk::Model3D
 {

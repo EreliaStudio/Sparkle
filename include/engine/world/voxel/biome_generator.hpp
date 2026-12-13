@@ -1,11 +1,11 @@
 #pragma once
 
-#include "world/pass/surface_biome_distribution_pass.hpp"
-#include "world/pass/surface_height_combination_pass.hpp"
-#include "world/voxel/biome_generation_data.hpp"
-#include "world/voxel/pass/prefab_pass.hpp"
-#include "world/voxel/pass/strata_application_pass.hpp"
-#include "world/voxel/pass/strata_generation_pass.hpp"
+#include "engine/world/pass/surface_biome_distribution_pass.hpp"
+#include "engine/world/pass/surface_height_combination_pass.hpp"
+#include "engine/world/voxel/biome_generation_data.hpp"
+#include "engine/world/voxel/pass/prefab_pass.hpp"
+#include "engine/world/voxel/pass/strata_application_pass.hpp"
+#include "engine/world/voxel/pass/strata_generation_pass.hpp"
 
 namespace spk::World::Voxel
 {

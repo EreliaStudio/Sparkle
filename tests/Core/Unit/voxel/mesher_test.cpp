@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "container/json/object.hpp"
+#include "engine/voxel/mesher.hpp"
 #include "exception.hpp"
-#include "voxel/mesher.hpp"
 
 namespace
 {

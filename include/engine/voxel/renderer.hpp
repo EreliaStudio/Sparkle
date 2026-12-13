@@ -3,8 +3,8 @@
 #include <string>
 
 #include "engine/registry.hpp"
-#include "rendering/engine/rendering_component.hpp"
-#include "voxel/graphics.hpp"
+#include "engine/rendering/rendering_component.hpp"
+#include "engine/voxel/graphics.hpp"
 
 namespace spk::Voxel
 {

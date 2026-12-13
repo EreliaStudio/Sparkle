@@ -9,9 +9,9 @@
 #include <unordered_map>
 #include <utility>
 
-#include "model3d/object_headless.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/render_snapshot.hpp"
+#include "engine/model3d/object_headless.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 
 namespace spk::Model3D
 {

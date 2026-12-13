@@ -1,7 +1,7 @@
 #pragma once
 
+#include "engine/rendering/line_renderer_3d.hpp"
 #include "geometry/axis_aligned_box.hpp"
-#include "rendering/engine/line_renderer_3d.hpp"
 
 namespace spk
 {

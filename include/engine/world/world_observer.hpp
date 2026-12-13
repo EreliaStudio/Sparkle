@@ -3,8 +3,8 @@
 #include "design_pattern/contract_provider.hpp"
 #include "engine/component3d.hpp"
 #include "engine/registry.hpp"
+#include "engine/world/chunk_interest.hpp"
 #include "math/vector3.hpp"
-#include "world/chunk_interest.hpp"
 
 namespace spk::World
 {

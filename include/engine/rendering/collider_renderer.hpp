@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rendering/engine/line_renderer_3d.hpp"
+#include "engine/rendering/line_renderer_3d.hpp"
 
 namespace spk
 {

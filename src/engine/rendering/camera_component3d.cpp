@@ -1,11 +1,11 @@
-#include "rendering/engine/camera_component3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
 
 #include <stdexcept>
 #include <utility>
 
+#include "engine/rendering/engine.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
-#include "rendering/engine/engine.hpp"
 
 namespace spk
 {

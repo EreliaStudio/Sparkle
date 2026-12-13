@@ -1,4 +1,4 @@
-#include "shadow_map/rendering_system.hpp"
+#include "engine/shadow_map/rendering_system.hpp"
 
 #include <GL/glew.h>
 
@@ -21,6 +21,13 @@
 #include <vector>
 
 #include "core/context/render_context.hpp"
+#include "engine/light/channel.hpp"
+#include "engine/lighting/system.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/shadow_map/constants.hpp"
+#include "engine/shadow_map/contributor.hpp"
+#include "engine/shadow_map/point_budget.hpp"
+#include "engine/shadow_map/projection.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
@@ -30,14 +37,7 @@
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
-#include "light/channel.hpp"
-#include "lighting/system.hpp"
 #include "math/vector4.hpp"
-#include "rendering/render_command.hpp"
-#include "shadow_map/constants.hpp"
-#include "shadow_map/contributor.hpp"
-#include "shadow_map/point_budget.hpp"
-#include "shadow_map/projection.hpp"
 
 namespace spk::ShadowMap
 {

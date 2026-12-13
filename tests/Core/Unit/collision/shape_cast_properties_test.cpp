@@ -4,7 +4,7 @@
 #include <limits>
 #include <random>
 
-#include "../../../../src/collision/shape_cast_algorithm.hpp"
+#include "../../../../src/engine/collision/shape_cast_algorithm.hpp"
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 

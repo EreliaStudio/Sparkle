@@ -1,5 +1,5 @@
 #pragma once
-#include "world/generator.hpp"
+#include "engine/world/generator.hpp"
 namespace spk::World
 {
 	template <typename TChunk, typename TGenerationData>

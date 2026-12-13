@@ -8,9 +8,9 @@
 #include <optional>
 #include <vector>
 
-#include "light/prioritizer.hpp"
+#include "engine/light/prioritizer.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 #include "math/camera_3d.hpp"
-#include "shadow_map/result_collection.hpp"
 
 namespace spk
 {

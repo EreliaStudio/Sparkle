@@ -7,11 +7,11 @@
 #include <utility>
 
 #include "diagnostics/profiler.hpp"
-#include "world/chunk_coordinate.hpp"
-#include "world/generation_state.hpp"
-#include "world/height_map.hpp"
-#include "world/voxel/prefab_distribution.hpp"
-#include "world/voxel/strata.hpp"
+#include "engine/world/chunk_coordinate.hpp"
+#include "engine/world/generation_state.hpp"
+#include "engine/world/height_map.hpp"
+#include "engine/world/voxel/prefab_distribution.hpp"
+#include "engine/world/voxel/strata.hpp"
 
 namespace spk::World::Voxel
 {

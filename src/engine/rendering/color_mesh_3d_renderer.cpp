@@ -1,4 +1,4 @@
-#include "rendering/engine/color_mesh_3d_renderer.hpp"
+#include "engine/rendering/color_mesh_3d_renderer.hpp"
 
 #include <cmath>
 #include <memory>
@@ -6,14 +6,14 @@
 #include <string>
 #include <utility>
 
+#include "engine/lighting/system.hpp"
+#include "engine/rendering/render_command.hpp"
 #include "engine/transform3d.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
-#include "lighting/system.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {

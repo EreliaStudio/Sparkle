@@ -7,11 +7,11 @@
 #include <type_traits>
 #include <vector>
 
+#include "engine/light/selection.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/padding.hpp"
 #include "graphics/opengl/sampler.hpp"
 #include "graphics/opengl/shader_storage_buffer.hpp"
-#include "light/selection.hpp"
 #include "math/matrix.hpp"
 #include "math/vector3.hpp"
 

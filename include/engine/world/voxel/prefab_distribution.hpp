@@ -1,6 +1,6 @@
 #pragma once
-#include "voxel/prefab.hpp"
-#include "world/biome.hpp"
+#include "engine/voxel/prefab.hpp"
+#include "engine/world/biome.hpp"
 #include <functional>
 #include <set>
 

@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "diagnostics/logger.hpp"
+#include "engine/voxel/cell.hpp"
 #include "exception.hpp"
-#include "voxel/cell.hpp"
 
 namespace
 {

@@ -12,10 +12,10 @@
 #include <variant>
 #include <vector>
 
+#include "engine/voxel/volume.hpp"
+#include "engine/world/surface_biome.hpp"
+#include "engine/world/voxel/prefab_distribution.hpp"
 #include "math/perlin.hpp"
-#include "voxel/volume.hpp"
-#include "world/surface_biome.hpp"
-#include "world/voxel/prefab_distribution.hpp"
 
 namespace spk::World::Voxel
 {

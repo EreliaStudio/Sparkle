@@ -1,4 +1,4 @@
-#include "model3d/animator.hpp"
+#include "engine/model3d/animator.hpp"
 
 #include <algorithm>
 #include <cmath>

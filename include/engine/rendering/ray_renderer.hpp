@@ -2,9 +2,9 @@
 
 #include <optional>
 
+#include "engine/rendering/rendering_component.hpp"
 #include "geometry/ray.hpp"
 #include "graphics/color.hpp"
-#include "rendering/engine/rendering_component.hpp"
 
 namespace spk
 {

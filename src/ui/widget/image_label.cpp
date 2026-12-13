@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "engine/rendering/command/image_render_command.hpp"
 #include "graphics/image.hpp"
-#include "rendering/command/image_render_command.hpp"
 
 namespace spk
 {

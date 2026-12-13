@@ -14,16 +14,16 @@
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
 #include "engine/constants.hpp"
 #include "engine/engine_headless.hpp"
+#include "engine/light/channel.hpp"
+#include "engine/rendering/ambient_light.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/framebuffer.hpp"
 #include "graphics/opengl/texture.hpp"
-#include "light/channel.hpp"
 #include "math/camera_3d.hpp"
 #include "math/matrix.hpp"
 #include "math/vector2.hpp"
-#include "rendering/engine/ambient_light.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/render_snapshot.hpp"
 
 namespace spk
 {

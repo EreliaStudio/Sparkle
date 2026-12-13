@@ -3,10 +3,10 @@
 #include <optional>
 #include <string>
 
-#include "model3d/object.hpp"
-#include "rendering/engine/model_3d_renderer.hpp"
-#include "voxel/graphics.hpp"
-#include "voxel/volume.hpp"
+#include "engine/model3d/object.hpp"
+#include "engine/rendering/model_3d_renderer.hpp"
+#include "engine/voxel/graphics.hpp"
+#include "engine/voxel/volume.hpp"
 
 namespace spk::Voxel
 {

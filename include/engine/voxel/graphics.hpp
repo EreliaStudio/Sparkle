@@ -4,9 +4,9 @@
 #include <optional>
 #include <vector>
 
+#include "engine/voxel/geometry.hpp"
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/palette.hpp"
-#include "voxel/geometry.hpp"
 
 namespace spk::Voxel
 {

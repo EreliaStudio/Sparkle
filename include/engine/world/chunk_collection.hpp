@@ -11,10 +11,10 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_coordinate.hpp"
+#include "engine/world/chunk_filter.hpp"
 #include "exception.hpp"
-#include "world/chunk.hpp"
-#include "world/chunk_coordinate.hpp"
-#include "world/chunk_filter.hpp"
 
 namespace spk::World
 {

@@ -1,10 +1,10 @@
-#include "voxel/definition.hpp"
+#include "engine/voxel/definition.hpp"
 
 #include <string>
 #include <utility>
 
+#include "engine/voxel/volume.hpp"
 #include "exception.hpp"
-#include "voxel/volume.hpp"
 
 namespace spk::Voxel
 {

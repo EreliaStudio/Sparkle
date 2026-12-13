@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "design_pattern/contract_provider.hpp"
+#include "engine/world/chunk_coordinate.hpp"
 #include "exception.hpp"
-#include "world/chunk_coordinate.hpp"
 
 namespace spk::World
 {

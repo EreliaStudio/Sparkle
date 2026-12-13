@@ -1,10 +1,10 @@
-#include "voxel/palette.hpp"
+#include "engine/voxel/palette.hpp"
 
 #include <string>
 #include <string_view>
 
+#include "engine/voxel/geometry.hpp"
 #include "exception.hpp"
-#include "voxel/geometry.hpp"
 
 namespace spk::Voxel::Palette
 {

@@ -1,5 +1,5 @@
-#include "voxel/cell.hpp"
-#include "voxel/packed_cell.hpp"
+#include "engine/voxel/cell.hpp"
+#include "engine/voxel/packed_cell.hpp"
 
 #include <utility>
 

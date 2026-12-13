@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "world/chunk_coordinate.hpp"
+#include "engine/world/chunk_coordinate.hpp"
 
 namespace spk::World
 {

@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "collision/collider.hpp"
-#include "collision/shape_cast.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/shape_cast.hpp"
 #include "geometry/ray.hpp"
 
 namespace spk

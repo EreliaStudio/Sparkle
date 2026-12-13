@@ -1,4 +1,4 @@
-#include "rendering/command/execute_engine_view_command.hpp"
+#include "engine/rendering/command/execute_engine_view_command.hpp"
 
 #include <GL/glew.h>
 
@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "core/context/render_context.hpp"
-#include "rendering/command/render_to_framebuffer_command.hpp"
+#include "engine/rendering/command/render_to_framebuffer_command.hpp"
 
 namespace spk
 {

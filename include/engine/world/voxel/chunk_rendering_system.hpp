@@ -11,14 +11,14 @@
 
 #include "design_pattern/life_cycle.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/shadow_map/contributor.hpp"
+#include "engine/voxel/palette.hpp"
+#include "engine/voxel/renderer.hpp"
+#include "engine/voxel/rendering_system.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk_mesher.hpp"
 #include "exception.hpp"
-#include "rendering/engine/engine.hpp"
-#include "shadow_map/contributor.hpp"
-#include "voxel/palette.hpp"
-#include "voxel/renderer.hpp"
-#include "voxel/rendering_system.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/voxel/chunk_mesher.hpp"
 
 namespace spk::World::Voxel
 {

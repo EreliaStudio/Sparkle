@@ -1,8 +1,8 @@
 #pragma once
 
-#include "system/services.hpp"
-#include "world/chunk_requester.hpp"
-#include "world/generator.hpp"
+#include "engine/services.hpp"
+#include "engine/world/chunk_requester.hpp"
+#include "engine/world/generator.hpp"
 
 namespace spk::World
 {

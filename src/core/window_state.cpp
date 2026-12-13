@@ -10,9 +10,9 @@
 #include "input/mouse.hpp"
 #include "ui/widget.hpp"
 
-#include "rendering/command/clear_render_command.hpp"
-#include "rendering/command/scissor_render_command.hpp"
-#include "rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/command/clear_render_command.hpp"
+#include "engine/rendering/command/scissor_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
 
 namespace spk
 {

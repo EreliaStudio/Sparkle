@@ -1,4 +1,4 @@
-#include "shadow_map/projection.hpp"
+#include "engine/shadow_map/projection.hpp"
 
 #include <algorithm>
 #include <array>
@@ -6,9 +6,9 @@
 #include <limits>
 #include <vector>
 
+#include "engine/shadow_map/constants.hpp"
 #include "exception.hpp"
 #include "math/vector4.hpp"
-#include "shadow_map/constants.hpp"
 
 namespace spk::ShadowMap
 {

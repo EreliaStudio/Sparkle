@@ -6,8 +6,8 @@
 #include <string>
 #include <utility>
 
-#include "collision/constants.hpp"
-#include "collision/shape_cast.hpp"
+#include "engine/collision/constants.hpp"
+#include "engine/collision/shape_cast.hpp"
 
 namespace spk
 {

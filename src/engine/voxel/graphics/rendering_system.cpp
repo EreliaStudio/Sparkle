@@ -1,4 +1,4 @@
-#include "voxel/rendering_system.hpp"
+#include "engine/voxel/rendering_system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,14 +11,14 @@
 #include <utility>
 #include <vector>
 
+#include "engine/lighting/system.hpp"
 #include "engine/reference_frame.hpp"
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
+#include "engine/rendering/command/draw_voxel_command.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/voxel/model_3d.hpp"
+#include "engine/voxel/renderer.hpp"
 #include "exception.hpp"
-#include "lighting/system.hpp"
-#include "rendering/command/camera_uniform_render_command.hpp"
-#include "rendering/command/draw_voxel_command.hpp"
-#include "voxel/model_3d.hpp"
-#include "voxel/renderer.hpp"
 
 namespace spk::Voxel
 {

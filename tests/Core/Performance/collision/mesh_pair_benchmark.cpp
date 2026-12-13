@@ -7,13 +7,13 @@
 #include <numeric>
 #include <vector>
 
-#include "collision/mesh_collider.hpp"
 #include "core/context/update_context.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_system3d.hpp"
-#include "system/services.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
+#include "engine/services.hpp"
 
 namespace
 {

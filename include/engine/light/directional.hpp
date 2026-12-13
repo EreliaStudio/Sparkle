@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "light/contributor.hpp"
+#include "engine/light/contributor.hpp"
 
 namespace spk::Light
 {

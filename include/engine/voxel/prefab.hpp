@@ -1,6 +1,6 @@
 #pragma once
-#include "voxel/volume.hpp"
-#include "world/chunk_coordinate.hpp"
+#include "engine/voxel/volume.hpp"
+#include "engine/world/chunk_coordinate.hpp"
 
 namespace spk::Voxel
 {

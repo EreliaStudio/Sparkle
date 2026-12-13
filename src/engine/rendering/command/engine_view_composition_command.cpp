@@ -1,4 +1,4 @@
-#include "rendering/command/engine_view_composition_command.hpp"
+#include "engine/rendering/command/engine_view_composition_command.hpp"
 
 #include <GL/glew.h>
 

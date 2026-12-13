@@ -1,4 +1,4 @@
-#include "voxel/occlusion/algorithm.hpp"
+#include "engine/voxel/occlusion/algorithm.hpp"
 
 #include <algorithm>
 #include <cmath>

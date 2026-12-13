@@ -1,11 +1,11 @@
-#include "rendering/engine/skybox.hpp"
+#include "engine/rendering/skybox.hpp"
 
 #include <cmath>
 #include <string>
 #include <utility>
 
+#include "engine/rendering/command/draw_skybox_command.hpp"
 #include "exception.hpp"
-#include "rendering/command/draw_skybox_command.hpp"
 
 namespace spk
 {

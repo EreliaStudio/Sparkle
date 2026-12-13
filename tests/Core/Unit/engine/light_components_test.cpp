@@ -10,15 +10,15 @@
 
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/light/contributor.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/frustum.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
 #include "engine/reference_frame.hpp"
 #include "engine/registry.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
-#include "light/contributor.hpp"
-#include "light/directional.hpp"
-#include "light/frustum.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
 #include "math/camera_3d.hpp"
 
 namespace

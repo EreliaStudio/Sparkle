@@ -1,9 +1,9 @@
 #pragma once
 #include "diagnostics/profiler.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
+#include "engine/world/chunk_coordinate.hpp"
+#include "engine/world/generation_state.hpp"
 #include "threading/task_group.hpp"
-#include "world/chunk_coordinate.hpp"
-#include "world/generation_state.hpp"
 #include <span>
 
 namespace spk::World

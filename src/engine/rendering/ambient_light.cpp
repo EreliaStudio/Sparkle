@@ -1,4 +1,4 @@
-#include "rendering/engine/ambient_light.hpp"
+#include "engine/rendering/ambient_light.hpp"
 
 #include <cmath>
 

@@ -1,11 +1,11 @@
 
-#include "voxel/occlusion/result.hpp"
+#include "engine/voxel/occlusion/result.hpp"
 
 #include <limits>
 #include <string_view>
 #include <unordered_map>
 
-#include "voxel/definition.hpp"
+#include "engine/voxel/definition.hpp"
 
 #include <utility>
 

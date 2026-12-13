@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "rendering/command/text_render_command.hpp"
+#include "engine/rendering/command/text_render_command.hpp"
 
 namespace spk
 {

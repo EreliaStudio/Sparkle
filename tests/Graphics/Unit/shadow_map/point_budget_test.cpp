@@ -4,8 +4,8 @@
 #include <cstdint>
 
 #include "core/context/render_context.hpp"
-#include "shadow_map/point_budget.hpp"
-#include "shadow_map/rendering_system.hpp"
+#include "engine/shadow_map/point_budget.hpp"
+#include "engine/shadow_map/rendering_system.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

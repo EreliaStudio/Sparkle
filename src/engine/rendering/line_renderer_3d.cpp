@@ -1,17 +1,17 @@
-#include "rendering/engine/line_renderer_3d.hpp"
+#include "engine/rendering/line_renderer_3d.hpp"
 
 #include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "engine/rendering/render_command.hpp"
 #include "engine/transform3d.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
-#include "rendering/render_command.hpp"
 
 namespace spk
 {

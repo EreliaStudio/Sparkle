@@ -1,4 +1,4 @@
-#include "rendering/engine/transform_gizmo_3d.hpp"
+#include "engine/rendering/transform_gizmo_3d.hpp"
 
 #include <array>
 #include <cmath>

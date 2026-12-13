@@ -15,15 +15,15 @@
 #include "core/platform/window.hpp"
 #include "core/window.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/light/channel.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/selection.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
+#include "engine/shadow_map/result.hpp"
 #include "graphics/opengl/cube_map.hpp"
-#include "light/channel.hpp"
-#include "light/directional.hpp"
-#include "light/point.hpp"
-#include "light/selection.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "shadow_map/result.hpp"
 
 namespace
 {

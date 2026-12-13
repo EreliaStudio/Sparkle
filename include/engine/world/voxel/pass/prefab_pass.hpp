@@ -1,9 +1,9 @@
 #pragma once
 
 #include "diagnostics/profiler.hpp"
-#include "world/generator.hpp"
-#include "world/voxel/pass/strata_generation_pass.hpp"
-#include "world/voxel/prefab_distribution.hpp"
+#include "engine/world/generator.hpp"
+#include "engine/world/voxel/pass/strata_generation_pass.hpp"
+#include "engine/world/voxel/prefab_distribution.hpp"
 #include <cmath>
 
 namespace spk::World::Voxel

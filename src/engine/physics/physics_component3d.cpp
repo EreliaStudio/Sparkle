@@ -1,6 +1,6 @@
-#include "engine/physics_component3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
 
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
 #include "engine/transform3d.hpp"
 
 #include <cmath>

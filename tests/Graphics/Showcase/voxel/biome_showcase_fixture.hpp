@@ -7,8 +7,8 @@
 #include <span>
 #include <vector>
 
-#include "rendering/engine/skybox.hpp"
-#include "voxel/palette.hpp"
+#include "engine/rendering/skybox.hpp"
+#include "engine/voxel/palette.hpp"
 
 #include "../../../Common/voxel/biome_showcase_generation.hpp"
 

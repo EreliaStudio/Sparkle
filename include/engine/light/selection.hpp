@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "engine/light/shadow_filter.hpp"
+#include "engine/shadow_map/constants.hpp"
 #include "graphics/color.hpp"
-#include "light/shadow_filter.hpp"
 #include "math/vector3.hpp"
-#include "shadow_map/constants.hpp"
 
 namespace spk::Light
 {

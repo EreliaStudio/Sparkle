@@ -4,14 +4,14 @@
 #include <utility>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "voxel/mesher.hpp"
+#include "engine/voxel/mesher.hpp"
 
-#include "collision/chunk_collider.hpp"
-#include "collision/constants.hpp"
-#include "collision/mesh_collider.hpp"
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/chunk_collider.hpp"
+#include "engine/collision/constants.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 namespace
 {

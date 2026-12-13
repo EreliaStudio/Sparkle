@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-#include "world/height_map.hpp"
-#include "world/pass/surface_pass.hpp"
-#include "world/voxel/strata.hpp"
+#include "engine/world/height_map.hpp"
+#include "engine/world/pass/surface_pass.hpp"
+#include "engine/world/voxel/strata.hpp"
 
 namespace spk::World::Voxel
 {

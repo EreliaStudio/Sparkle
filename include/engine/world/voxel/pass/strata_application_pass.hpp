@@ -1,8 +1,8 @@
 #pragma once
 
-#include "voxel/volume.hpp"
-#include "world/generator.hpp"
-#include "world/voxel/strata.hpp"
+#include "engine/voxel/volume.hpp"
+#include "engine/world/generator.hpp"
+#include "engine/world/voxel/strata.hpp"
 
 namespace spk::World::Voxel
 {

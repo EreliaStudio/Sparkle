@@ -2,10 +2,10 @@
 
 #include <vector>
 
+#include "engine/rendering/rendering_component.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "graphics/color.hpp"
 #include "graphics/opengl/mesh_buffer.hpp"
-#include "rendering/engine/rendering_component.hpp"
 
 namespace spk
 {

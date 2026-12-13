@@ -5,10 +5,10 @@
 #include <string>
 
 #include "container/json/object.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/chunk.hpp"
 #include "math/perlin.hpp"
-#include "voxel/definition.hpp"
-#include "world/voxel/biome_generator.hpp"
-#include "world/voxel/chunk.hpp"
 
 namespace sparkle_test::voxel_world
 {

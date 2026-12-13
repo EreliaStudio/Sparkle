@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "light/selection.hpp"
+#include "engine/light/selection.hpp"
 
 namespace spk::Light
 {

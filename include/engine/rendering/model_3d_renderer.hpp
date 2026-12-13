@@ -1,9 +1,9 @@
 #pragma once
 
+#include "engine/model3d/object.hpp"
 #include "engine/registry.hpp"
+#include "engine/rendering/rendering_component.hpp"
 #include "engine/transform3d.hpp"
-#include "model3d/object.hpp"
-#include "rendering/engine/rendering_component.hpp"
 
 namespace spk
 {

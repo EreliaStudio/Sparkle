@@ -1,6 +1,6 @@
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
 
-#include "collision/constants.hpp"
+#include "engine/collision/constants.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "engine/engine_headless.hpp"
-#include "engine/physics_system3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 #include "exception.hpp"
 #include "mesh_contact.hpp"
 

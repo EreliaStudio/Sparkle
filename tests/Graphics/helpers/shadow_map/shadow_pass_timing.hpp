@@ -8,8 +8,8 @@
 #include <string_view>
 
 #include "core/context/render_context.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/render_snapshot.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 
 namespace sparkle_test
 {

@@ -1,4 +1,4 @@
-#include "light/channel.hpp"
+#include "engine/light/channel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +7,8 @@
 #include <ranges>
 #include <utility>
 
+#include "engine/rendering/engine.hpp"
 #include "exception.hpp"
-#include "rendering/engine/engine.hpp"
 
 namespace spk::Light
 {

@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "core/window_surface_render_target.hpp"
-#include "rendering/render_command.hpp"
+#include "engine/rendering/render_command.hpp"
 
 namespace spk
 {

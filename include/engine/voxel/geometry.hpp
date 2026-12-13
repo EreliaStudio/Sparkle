@@ -6,11 +6,11 @@
 #include <unordered_map>
 #include <vector>
 
+#include "engine/voxel/definition.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh.hpp"
 #include "math/vector2.hpp"
 #include "math/vector3.hpp"
-#include "voxel/definition.hpp"
 
 namespace spk::Voxel
 {

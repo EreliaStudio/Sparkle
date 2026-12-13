@@ -5,13 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "collision/composite_collider.hpp"
-#include "collision/constants.hpp"
-#include "collision/mesh_collider.hpp"
 #include "core/context/update_context.hpp"
+#include "engine/collision/composite_collider.hpp"
+#include "engine/collision/constants.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_system3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 
 namespace

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "voxel/shape.hpp"
+#include "engine/voxel/shape.hpp"
 
 namespace spk::Voxel
 {

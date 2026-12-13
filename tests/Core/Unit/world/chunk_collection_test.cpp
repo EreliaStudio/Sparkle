@@ -12,7 +12,7 @@
 #include "engine/engine_headless.hpp"
 #include "engine/registry.hpp"
 #include "engine/transform3d.hpp"
-#include "world/chunk_collection.hpp"
+#include "engine/world/chunk_collection.hpp"
 
 namespace
 {

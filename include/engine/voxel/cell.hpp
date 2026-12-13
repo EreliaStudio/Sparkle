@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "voxel/definition.hpp"
+#include "engine/voxel/definition.hpp"
 
 namespace spk::Voxel
 {

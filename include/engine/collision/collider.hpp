@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "collision/hit.hpp"
 #include "design_pattern/contract_provider.hpp"
+#include "engine/collision/hit.hpp"
 #include "engine/component3d.hpp"
 #include "engine/entity.hpp"
 #include "engine/transform3d.hpp"

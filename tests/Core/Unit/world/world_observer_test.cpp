@@ -11,10 +11,10 @@
 #include "engine/entity3d.hpp"
 #include "engine/registry.hpp"
 #include "engine/transform3d.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_interest.hpp"
+#include "engine/world/world_observer.hpp"
 #include "exception.hpp"
-#include "world/chunk.hpp"
-#include "world/chunk_interest.hpp"
-#include "world/world_observer.hpp"
 
 namespace
 {

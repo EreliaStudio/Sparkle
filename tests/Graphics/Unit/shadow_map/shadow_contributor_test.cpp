@@ -7,14 +7,14 @@
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
 #include "engine/registry.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/rendering_component.hpp"
+#include "engine/shadow_map/contributor.hpp"
+#include "engine/shadow_map/mesh_filter.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "math/vector4.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/engine/rendering_component.hpp"
-#include "shadow_map/contributor.hpp"
-#include "shadow_map/mesh_filter.hpp"
 
 namespace
 {

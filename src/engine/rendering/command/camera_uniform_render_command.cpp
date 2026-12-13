@@ -1,4 +1,4 @@
-#include "rendering/command/camera_uniform_render_command.hpp"
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
 
 #include "engine/reference_frame.hpp"
 #include "engine/transform3d.hpp"

@@ -31,7 +31,7 @@
 #include "core/platform/wake_event.hpp"
 #include "core/platform/window.hpp"
 #include "core/window.hpp"
-#include "rendering/render_snapshot.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 
 namespace spk
 {

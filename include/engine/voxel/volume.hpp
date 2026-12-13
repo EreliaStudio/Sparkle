@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "container/byte_stream.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/voxel/packed_cell.hpp"
 #include "math/vector3.hpp"
 #include "network/message.hpp"
-#include "voxel/definition.hpp"
-#include "voxel/packed_cell.hpp"
 
 namespace spk::Voxel
 {

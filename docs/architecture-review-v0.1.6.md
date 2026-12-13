@@ -8,9 +8,9 @@ The KnowledgeBase architecture principles A1–A14 are approved; the coding styl
 
 ## Implemented structural cleanup
 
-Engine-owned collision, physics, queries, models, world, voxels, lights, shadows, rendering and services are grouped under `engine/` in the canonical include and source trees. Legacy headers forward to their canonical locations to avoid breaking consumers. Public C++ names, namespaces and class contracts are unchanged. Core and graphical source sets remain separate; the graphical engine sources must not enter the headless target.
+Engine-owned collision, physics, queries, models, world, voxels, lights, shadows, rendering and services are grouped under `engine/` in the canonical include and source trees. Legacy include paths have been removed; consumers using individual headers must migrate to the canonical paths. Public C++ names, namespaces and class contracts are unchanged. Core and graphical source sets remain separate; the graphical engine sources must not enter the headless target.
 
-The new umbrella headers use canonical paths. Other legacy include directives remain supported during migration; further cleanup can be done without changing the public API.
+All tracked C++ include directives have been migrated to canonical paths. No forwarding headers are retained.
 
 ## Findings requiring a design decision
 

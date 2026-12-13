@@ -3,7 +3,7 @@
 #include "engine/behaviour.hpp"
 #include "engine/behaviour2d.hpp"
 #include "engine/behaviour3d.hpp"
-#include "rendering/engine/engine_view.hpp"
+#include "engine/rendering/engine_view.hpp"
 
 namespace spk
 {

@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <limits>
 
-#include "voxel/mesher.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/voxel/chunk.hpp"
+#include "engine/voxel/mesher.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk.hpp"
 
 namespace spk::World::Voxel
 {

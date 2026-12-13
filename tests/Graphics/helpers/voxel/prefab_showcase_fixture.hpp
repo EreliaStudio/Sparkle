@@ -1,6 +1,6 @@
 #pragma once
+#include "engine/world/voxel/prefab_distribution.hpp"
 #include "voxel_world_fixture.hpp"
-#include "world/voxel/prefab_distribution.hpp"
 #include <map>
 
 namespace sparkle_test::prefab_showcase

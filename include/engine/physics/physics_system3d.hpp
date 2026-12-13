@@ -10,9 +10,9 @@
 #include <unordered_set>
 #include <vector>
 
-#include "collision/hit.hpp"
 #include "container/named_mask.hpp"
 #include "design_pattern/contract_provider.hpp"
+#include "engine/collision/hit.hpp"
 #include "engine/component3d.hpp"
 #include "engine/system.hpp"
 
