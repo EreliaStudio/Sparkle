@@ -1,22 +1,3 @@
 #pragma once
 
-#include "geometry/color_mesh_2d.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "rendering/render_command.hpp"
-
-namespace spk
-{
-	class Program;
-
-	class DrawColorMeshRenderCommand final : public RenderCommand
-	{
-	private:
-		static Program &_sharedProgram();
-
-		MeshBuffer _layout;
-
-	public:
-		explicit DrawColorMeshRenderCommand(ColorMesh2D mesh);
-		void execute(RenderContext &) const override;
-	};
-}
+#include "engine/rendering/command/draw_color_mesh_render_command.hpp"
