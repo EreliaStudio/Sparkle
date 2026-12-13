@@ -67,3 +67,17 @@ TEST(ToggleSwitchTest, InvalidConfigurationThrowsAtomically)
 	EXPECT_EQ(toggle.animationDuration(), duration);
 	EXPECT_EQ(toggle.uncheckedBackgroundTexture(), unchecked);
 }
+
+TEST(ToggleSwitchTest, BackgroundOverloadsPreserveImageSectionAndNineSliceSemantics)
+{
+	spk::ToggleSwitch toggle("Toggle");
+	const auto *sheet = spk::Widget::defaultStyle.get().toggleSwitchOffBackground.get();
+	ASSERT_NE(sheet, nullptr);
+	const spk::Texture::Section section{{0.25f, 0.25f}, {0.5f, 0.5f}};
+	toggle.setUncheckedBackgroundTexture(static_cast<const spk::Texture *>(sheet), section);
+	EXPECT_EQ(toggle.uncheckedBackgroundTexture(), sheet);
+	EXPECT_EQ(toggle.uncheckedBackgroundSection(), section);
+	toggle.setUncheckedBackgroundTexture(sheet);
+	EXPECT_EQ(toggle.uncheckedBackgroundTexture(), sheet);
+	EXPECT_EQ(toggle.uncheckedBackgroundSection(), spk::Texture::Section::whole);
+}

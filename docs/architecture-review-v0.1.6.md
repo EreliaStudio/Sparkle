@@ -796,3 +796,29 @@ This continuation screened all 219 previously pending header paths. The original
 ### Verification and next action
 
 This commit updates the review report only, as requested. No new C++ modifications, golden replacements, or tests were executed in this review. Read implementation excerpts and existing test cases for the new findings; the initially guessed standalone IndexBuffer test path does not exist, and its actual coverage is in buffer_resources_test.cpp, which was inspected. The previous DNS/pinned-formatter limitation remains; no local build or format result is claimed. Continue class-by-class implementation and call-site review, prioritize the confirmed R25–R27, R29, R31–R33 and R41 defects, complete SPK-73, and verify exact PR revision CI. Approval and performance/lifetime evidence are required before changing public contracts or removing synchronization/caches.
+
+## Second correction checkpoint — 2026-12-13
+
+The maintainer requested implementation after the full declaration screening. The selected concrete changes were recorded in SPK-74. This checkpoint is not a completed implementation audit or merge approval.
+
+| Finding | Status |
+| --- | --- |
+| R25 | Implemented: one ContainAttachment template with an explicit compile-time attachment family and public ContainComponent/ContainBehaviour aliases; existing headers define these aliases, not obsolete-path forwarding headers. Preserve type, regex, predicate and reactive behavior. |
+| R26 | Implemented: use a single exception-safe geometry bypass operation, restoring the prior guard value on every exit. Added throwing-hook regression. |
+| R27–R29 | Implemented: rolling windows keyed by size_t, both overloads use sample counts; average is derived and returned by value (zero and single-sample semantics retained); manual timing state derived from Chronometer, preserving scope tracking. RollingStatistic now divides non-arithmetic totals by a count rather than by another sample value. Added duration/floating window coverage. Existing signed arithmetic behavior in the summary calculation is not broadened by this refactor. |
+| R30 | Implemented: optional start time replaces the separate running flag; added repeated start/stop/reset coverage. This is a representational simplification, not a measured size reduction. |
+| R31 | Implemented for metadata and exceptional registration: one per-element metadata record includes generation and type hits; rollback on allocation failure, including positive-cache insertion; attachment name subscription is removed when ownership was not committed. Keep cached type lookup, generation checks and callback ordering. Arbitrary reentrant removal and fault-injection tests remain open. |
+| R32 | Implemented: Uniform no longer owns a per-surface/program map. Each native linked program instance owns its location cache; RenderContext observes it weakly. Relinking replaces the cache and invalidates stale contexts, destruction releases it; no mutex added to the per-surface GPU execution path. Added regression for stale binding after relink; existing multi-surface coverage retained. |
+| R33 | Implemented: derive stride from optional IndexBuffer::Type, preserving zero stride when unconfigured. Existing buffer tests cover all configured types. |
+| R34 | Implemented: derive thumb corner size from Panel; each background is an exclusive image-section or nine-slice representation instead of duplicate texture pointers. Added overload transition regression. Preserve animation and style API. |
+| R35 | Implemented: ordered vector of named owning button records; name lookup is linear, appropriate for small command panels but not benchmarked. Preserve insertion order and public errors. |
+| R36 | Open: shared Task<T>/Task<void> settlement redesign needs concurrency and coroutine review. |
+| R37 | Open: explicit retained light capture ownership may be required by custom snapshot contributors. No fields removed without a lifetime contract. |
+| R38 | Partial: renew expired attachment subscriptions when a reused entity address is encountered. Added deterministic optional-storage reuse regression. Context-level retirement and cache lifecycle remain open. |
+| R39 | Implemented: shared Voxel::Graphics::createLayout operation; preserves optional empty layout in Graphics and empty configured layout in DrawVoxelCommand. |
+| R40 | Open: small 2D/3D replication classes retain distinct wire formats; abstraction has not yet been justified. |
+| R41 | Implemented: SpinBox and NumericSpinBox share the existing saturating integral arithmetic in math/saturated_arithmetic.hpp. Negative steps retain their directional semantics, floating arithmetic is unchanged. Added signed/unsigned boundary tests. |
+
+Implementation commits: [8feea09](https://github.com/EreliaStudio/Sparkle/commit/8feea0940f6fa6812ba2bc701d3ce3b889af8571), [3a33075](https://github.com/EreliaStudio/Sparkle/commit/3a330758a3fafc277e58c7066095650f7e48503a), [d23756f](https://github.com/EreliaStudio/Sparkle/commit/d23756f3436096a7224eeb6f31a8c3943f412670), followed by final consistency corrections and this report. Prior unresolved R03–R05 and other candidates remain open, including SPK-73. No golden references changed.
+
+Verification: reviewed the changed source via the GitHub connector, and ran isolated C++23 language checks for duration/count arithmetic, projected string/string_view lookup and nested friend access. These are not a build or test run of Sparkle. Local Git checkout remains blocked by DNS and clang-format is unavailable. The preceding code revision's CI was cancelled; require successful checks on the final head. The maintainer's broad request was interpreted as implementation authorization for the concrete findings, without a separate class-by-class approval cycle; this is recorded in SPK-74. No merge performed.

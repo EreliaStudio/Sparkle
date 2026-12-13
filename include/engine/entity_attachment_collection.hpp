@@ -68,7 +68,9 @@ namespace spk
 				Base::registerElement(std::move(attachment));
 			} catch (...)
 			{
-				if (std::ranges::none_of(Base::elements(), [observed](const auto &owned) { return owned.get() == observed; }))
+				if (std::ranges::none_of(Base::elements(), [observed](const auto &owned) {
+						return owned.get() == observed;
+					}))
 				{
 					_attachmentNameEditionContracts.erase(observed);
 				}

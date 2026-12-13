@@ -43,8 +43,21 @@ namespace spk
 			TBase *element,
 			const std::type_index &typeIndex) const
 		{
-			_cachedElementsByType[typeIndex].push_back(element);
-			_typeidsPerElement.at(element).positiveHits.insert(typeIndex);
+			auto &hits = _typeidsPerElement.at(element).positiveHits;
+			hits.insert(typeIndex);
+			try
+			{
+				_cachedElementsByType[typeIndex].push_back(element);
+			} catch (...)
+			{
+				hits.erase(typeIndex);
+				const auto it = _cachedElementsByType.find(typeIndex);
+				if (it != _cachedElementsByType.end() && it->second.empty())
+				{
+					_cachedElementsByType.erase(it);
+				}
+				throw;
+			}
 		}
 
 		void _cacheNegativeHit(

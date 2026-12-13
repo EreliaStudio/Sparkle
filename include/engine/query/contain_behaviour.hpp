@@ -6,5 +6,5 @@ namespace spk
 {
 	template <typename TBehaviour>
 		requires std::derived_from<TBehaviour, Behaviour>
-	using ContainBehaviour = ContainAttachment<TBehaviour>;
+	using ContainBehaviour = ContainAttachment<TBehaviour, Behaviour>;
 }

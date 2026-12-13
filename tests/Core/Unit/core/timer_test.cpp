@@ -1,3 +1,4 @@
+#include "core/platform/chronometer.hpp"
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -134,4 +135,22 @@ TEST(TimerTest, SharedStateMachineSupportsPolymorphicSystemTimer)
 	timer.reset();
 	EXPECT_EQ(timer.elapsedTime(), 0ms);
 	EXPECT_EQ(timer.state(), spk::Timer::State::Off);
+}
+
+TEST(ChronometerTest, ResetAndRepeatedStartStopPreserveTheRunningContract)
+{
+	spk::Chronometer chronometer;
+	EXPECT_FALSE(chronometer.isRunning());
+	EXPECT_EQ(chronometer.stop(), spk::Chronometer::Duration::zero());
+	chronometer.start();
+	chronometer.start();
+	EXPECT_TRUE(chronometer.isRunning());
+	chronometer.reset();
+	EXPECT_TRUE(chronometer.isRunning());
+	const auto elapsed = chronometer.stop();
+	EXPECT_FALSE(chronometer.isRunning());
+	EXPECT_EQ(chronometer.stop(), elapsed);
+	EXPECT_EQ(chronometer.elapsedTime(), elapsed);
+	chronometer.reset();
+	EXPECT_EQ(chronometer.elapsedTime(), spk::Chronometer::Duration::zero());
 }

@@ -4,7 +4,6 @@
 #include <functional>
 #include <iterator>
 #include <regex>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -13,15 +12,15 @@
 
 namespace spk
 {
-	template <typename TAttachment>
-		requires(std::derived_from<TAttachment, Component> || std::derived_from<TAttachment, Behaviour>)
+	template <typename TAttachment, typename TFamily>
+		requires(std::derived_from<TAttachment, TFamily> && (std::same_as<TFamily, Component> || std::same_as<TFamily, Behaviour>))
 	class ContainAttachment : public Query<Entity, EngineHeadless *>::Operation
 	{
 	private:
 		using Context = EngineHeadless *;
 		using ElementSet = typename Query<Entity, Context>::ElementSet;
-		static constexpr bool IsComponent = std::derived_from<TAttachment, Component>;
-		using Attachment = std::conditional_t<IsComponent, Component, Behaviour>;
+		static constexpr bool IsComponent = std::same_as<TFamily, Component>;
+		using Attachment = TFamily;
 		using Contract = typename ContractProvider<Attachment &>::Contract;
 
 		struct Subscription
