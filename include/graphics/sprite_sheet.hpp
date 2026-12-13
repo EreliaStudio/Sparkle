@@ -20,10 +20,7 @@ namespace spk
 
 	private:
 		Vector2UInt _nbSprite{0, 0};
-		Vector2 _unit{0.0f, 0.0f};
-		std::vector<Sprite> _sprites;
-
-		void _buildSprites(const Vector2UInt &spriteCount);
+		void _setSpriteCount(const Vector2UInt &spriteCount);
 
 	public:
 		using Texture::resolution;
@@ -42,12 +39,13 @@ namespace spk
 		[[nodiscard]] static SpriteSheet open(const std::filesystem::path &path, const Vector2UInt &spriteCount);
 
 		[[nodiscard]] const Vector2UInt &nbSprite() const noexcept;
-		[[nodiscard]] const Vector2 &unit() const noexcept;
-		[[nodiscard]] const std::vector<Sprite> &sprites() const noexcept;
+		[[nodiscard]] Vector2 unit() const noexcept;
+		[[nodiscard]] std::size_t spriteCount() const noexcept;
+		[[nodiscard]] std::vector<Sprite> sprites() const;
 
 		[[nodiscard]] std::size_t spriteID(const Vector2UInt &coord) const;
-		[[nodiscard]] const Sprite &sprite(const Vector2UInt &coord) const;
-		[[nodiscard]] const Sprite &sprite(std::size_t spriteID) const;
+		[[nodiscard]] Sprite sprite(const Vector2UInt &coord) const;
+		[[nodiscard]] Sprite sprite(std::size_t spriteID) const;
 	};
 }
 

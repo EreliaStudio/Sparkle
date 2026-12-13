@@ -16,3 +16,7 @@ For a retained data handle, check the field before using it when the engine migh
 The WorkerPool remains the single process-wide lazily initialized instance. All containers, including the static null-engine container and retained invalidated data, access the same pool. Its pre-initialization configuration API remains unchanged. Retrieving a container or constructing an engine does not start workers. The null-engine container has null spatial service pointers.
 
 The engine retains the single collision BVH and its event-driven registration lifecycle. ColliderQuery exposes broad-phase traversal of effectively active colliders (the count includes inactive registered colliders); visitors must not mutate the index and return false to stop traversal. Raycast and ShapeCast preserve exact queries, filters, ordering and results. The engine no longer exposes spatial query methods.
+
+## Lifetime and threading
+
+Services handles do not extend the engine or spatial-service lifetime. Engine destruction clears the shared borrowed pointers. Access to these pointers and destruction must be externally serialized; a shared handle is not a synchronization mechanism. Do not retain raw service pointers across engine destruction. The shared worker pool has a separate lifetime and its own synchronization contract.

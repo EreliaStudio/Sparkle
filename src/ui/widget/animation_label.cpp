@@ -35,7 +35,7 @@ namespace spk
 		{
 			return 0;
 		}
-		return static_cast<std::size_t>(_spriteSheet->nbSprite().x) * static_cast<std::size_t>(_spriteSheet->nbSprite().y);
+		return _spriteSheet->spriteCount();
 	}
 
 	void AnimationLabel::_advanceFrame()
