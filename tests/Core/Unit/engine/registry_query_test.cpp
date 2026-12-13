@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <optional>
 
 #include <memory>
 #include <regex>
@@ -470,4 +471,21 @@ TEST(RegistryQueryTest, AttachmentNameChangesInvalidateRegexQueries)
 	behaviour.setName("before");
 	EXPECT_FALSE(componentQuery.elements(&engine).contains(&entity));
 	EXPECT_FALSE(behaviourQuery.elements(&engine).contains(&entity));
+}
+
+TEST(RegistryQueryTest, ReusedEntityAddressRenewsAttachmentSubscriptions)
+{
+	spk::EngineHeadless engine;
+	std::optional<spk::Entity> entity(std::in_place, "first");
+	engine.addEntity(&*entity);
+	spk::Query<spk::Entity, spk::EngineHeadless *> query;
+	query.insert<spk::FromRegistry<spk::Entity>>()
+		.insert<spk::ContainComponent<QueryComponent>>();
+	EXPECT_FALSE(query.elements(&engine).contains(&*entity));
+	entity.reset();
+	entity.emplace("replacement");
+	engine.addEntity(&*entity);
+	EXPECT_FALSE(query.elements(&engine).contains(&*entity));
+	entity->addComponent<QueryComponent>("later", 7);
+	EXPECT_TRUE(query.elements(&engine).contains(&*entity));
 }

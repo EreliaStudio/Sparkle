@@ -25,6 +25,7 @@ namespace spk::Voxel
 			const Geometry &geometry, const spk::Palette &palette);
 
 	public:
+		[[nodiscard]] static MeshBuffer createLayout(const Geometry::SurfaceMesh &mesh);
 		void bind(Geometry geometry);
 		void bind(spk::Palette palette);
 		void clearGeometry() noexcept;

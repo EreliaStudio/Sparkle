@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/voxel/graphics.hpp"
 #include "exception.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
@@ -86,14 +87,8 @@ namespace spk
 
 	MeshBuffer DrawVoxelCommand::_buildLayout(const Voxel::Geometry &geometry, Mode mode)
 	{
-		MeshBuffer layout(MeshVertexLayout::voxel());
 		const auto &mesh = mode == Mode::Opaque ? geometry.opaqueMesh() : geometry.transparentMesh();
-		if (!mesh.empty())
-		{
-			layout.vertexBuffer().bind(mesh.vertexBuffer());
-			layout.indexBuffer().bind(mesh.indexBuffer());
-		}
-		return layout;
+		return Voxel::Graphics::createLayout(mesh);
 	}
 
 	DrawVoxelCommand::DrawVoxelCommand(

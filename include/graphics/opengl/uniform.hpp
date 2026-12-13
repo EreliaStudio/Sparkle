@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 
 #include "core/context/render_context.hpp"
@@ -164,16 +163,6 @@ namespace spk
 			}
 		};
 
-		struct Binding
-		{
-			GPUResource::Generation generation = 0;
-			std::uint32_t nativeProgramIdentifier = 0;
-			BindingPoint point = -1;
-		};
-
-		using ProgramBindings = std::unordered_map<GPUResource::Identifier, Binding>;
-		using ContextBindings = std::unordered_map<Window::Surface *, ProgramBindings>;
-
 		static constexpr bool Supported = requires(GLint location, const Data &data) {
 			Pusher::push(location, data);
 		};
@@ -181,7 +170,6 @@ namespace spk
 
 		std::string _name;
 		Data _data{};
-		mutable ContextBindings _bindings;
 
 		[[nodiscard]] BindingPoint _bindingPoint(RenderContext &context) const
 		{
@@ -191,21 +179,19 @@ namespace spk
 			}
 
 			const auto &program = context._activeProgram;
-			if (program._surface != context.targetSurface || program._identifier == 0 || program._nativeIdentifier == 0)
+			const auto linked = program._linked.lock();
+			if (program._surface != context.targetSurface || !linked)
 			{
 				throw std::logic_error("Cannot activate a Uniform without an active Program");
 			}
 
-			auto &programs = _bindings[context.targetSurface];
-			auto [iterator, inserted] = programs.try_emplace(program._identifier);
-			auto &binding = iterator->second;
-			if (inserted || binding.generation != program._generation || binding.nativeProgramIdentifier != program._nativeIdentifier)
+			if (const auto it = linked->locations.find(_name); it != linked->locations.end())
 			{
-				binding.generation = program._generation;
-				binding.nativeProgramIdentifier = program._nativeIdentifier;
-				binding.point = glGetUniformLocation(static_cast<GLuint>(program._nativeIdentifier), _name.c_str());
+				return it->second;
 			}
-			return binding.point;
+			const BindingPoint point = glGetUniformLocation(static_cast<GLuint>(linked->nativeIdentifier), _name.c_str());
+			linked->locations.emplace(_name, point);
+			return point;
 		}
 
 		template <typename TValue>

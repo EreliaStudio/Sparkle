@@ -28,30 +28,26 @@ namespace spk
 	class RenderContextProgramAccess final
 	{
 	public:
-		static void set(
-			RenderContext &context,
-			GPUResource::Identifier identifier,
-			GPUResource::Generation generation,
-			GLuint nativeIdentifier) noexcept
+		using LinkedProgram = RenderContext::ActiveProgram::LinkedProgram;
+
+		static void set(RenderContext &context, const std::shared_ptr<LinkedProgram> &linked) noexcept
 		{
 			auto &program = context._activeProgram;
 			program._surface = context.targetSurface;
-			program._identifier = identifier;
-			program._generation = generation;
-			program._nativeIdentifier = nativeIdentifier;
+			program._linked = linked;
 		}
 	};
 
 	class Program::Instance final : public GPUResource::Instance
 	{
 	public:
-		GLuint identifier = 0;
+		std::shared_ptr<RenderContextProgramAccess::LinkedProgram> linked;
 
 		~Instance() override
 		{
-			if (identifier != 0)
+			if (linked)
 			{
-				glDeleteProgram(identifier);
+				glDeleteProgram(linked->nativeIdentifier);
 			}
 		}
 	};
@@ -207,6 +203,7 @@ namespace spk
 		}
 
 		auto &instance = static_cast<Instance &>(base);
+		auto linked = std::make_shared<RenderContextProgramAccess::LinkedProgram>();
 		const GLuint identifier = _buildProgram(_vertexShaderSource, _fragmentShaderSource);
 
 		try
@@ -220,19 +217,20 @@ namespace spk
 			throw;
 		}
 
-		if (instance.identifier != 0)
+		if (instance.linked)
 		{
-			glDeleteProgram(instance.identifier);
+			glDeleteProgram(instance.linked->nativeIdentifier);
 		}
 
-		instance.identifier = identifier;
+		linked->nativeIdentifier = identifier;
+		instance.linked = std::move(linked);
 	}
 
 	void Program::State::_bind(GPUResource::Instance &base, RenderContext &context) const
 	{
 		auto &instance = static_cast<Instance &>(base);
-		glUseProgram(instance.identifier);
-		RenderContextProgramAccess::set(context, identifier(), version(), instance.identifier);
+		glUseProgram(instance.linked->nativeIdentifier);
+		RenderContextProgramAccess::set(context, instance.linked);
 	}
 
 	Program::Program() :

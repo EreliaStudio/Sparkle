@@ -67,6 +67,17 @@ namespace spk::Voxel
 		return remap;
 	}
 
+	MeshBuffer Graphics::createLayout(const Geometry::SurfaceMesh &mesh)
+	{
+		MeshBuffer layout(MeshVertexLayout::voxel());
+		if (!mesh.empty())
+		{
+			layout.vertexBuffer().bind(mesh.vertexBuffer());
+			layout.indexBuffer().bind(mesh.indexBuffer());
+		}
+		return layout;
+	}
+
 	void Graphics::bind(Geometry geometry)
 	{
 		std::vector<std::uint32_t> remap;
@@ -79,10 +90,7 @@ namespace spk::Voxel
 			{
 				return {};
 			}
-			MeshBuffer layout(MeshVertexLayout::voxel());
-			layout.vertexBuffer().bind(mesh.vertexBuffer());
-			layout.indexBuffer().bind(mesh.indexBuffer());
-			return layout;
+			return Graphics::createLayout(mesh);
 		};
 		auto opaque = createLayout(geometry.opaqueMesh());
 		auto translucent = createLayout(geometry.transparentMesh());
