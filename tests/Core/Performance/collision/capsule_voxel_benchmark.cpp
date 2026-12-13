@@ -110,7 +110,7 @@ TEST(PhysicsMotionBenchmark, CapsulesInVoxelChunks)
 
 TEST(PhysicsMotionBenchmark, CapsulesInNativeChunkColliderBaseline)
 {
-	capsulesInVoxelChunks<spk::ChunkCollider>("ChunkCollider");
+	capsulesInVoxelChunks<spk::MeshCollider>("MeshCollider");
 }
 
 TEST(PhysicsMotionBenchmark, ObliqueCapsulesInVoxelChunks)
@@ -120,5 +120,5 @@ TEST(PhysicsMotionBenchmark, ObliqueCapsulesInVoxelChunks)
 
 TEST(PhysicsMotionBenchmark, ObliqueCapsulesInNativeChunkColliderBaseline)
 {
-	capsulesInVoxelChunks<spk::ChunkCollider>("ChunkCollider", true);
+	capsulesInVoxelChunks<spk::MeshCollider>("MeshCollider", true);
 }

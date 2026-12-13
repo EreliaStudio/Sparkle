@@ -204,6 +204,27 @@ namespace spk
 		}
 	}
 
+	void PhysicsComponent3D::_setGroundSupport(const Collider &support, const Vector3 &normal)
+	{
+		if (_grounded.support() == &support)
+		{
+			_grounded._normal = normal;
+			return;
+		}
+
+		auto &collider = const_cast<Collider &>(support);
+		auto edition = collider.subscribeToEdition([this](const Collider &) {
+			_groundDirty = true;
+		});
+		collider._supportedObjects.insert(this);
+		_grounded._support = &support;
+		_grounded._supportLifetime = collider._contactLifetime;
+		_grounded._normal = normal;
+		_supportEdition = std::move(edition);
+		_groundDirty = false;
+		_grounded._onGrounded.triggerAll(&support);
+	}
+
 	const Vector3 &PhysicsComponent3D::velocity() const noexcept
 	{
 		return _velocity;

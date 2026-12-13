@@ -88,6 +88,7 @@ namespace spk
 		void _refreshRegistration();
 		void _unregister() noexcept;
 		void _clearGrounding();
+		void _setGroundSupport(const Collider &support, const Vector3 &normal);
 		[[nodiscard]] bool _traversalEnabled() const noexcept;
 
 	public:

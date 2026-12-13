@@ -6,7 +6,6 @@
 #include "../../../../src/engine/collision/mesh_contact.hpp"
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/mesh_collider.hpp"
 #include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -185,7 +184,7 @@ namespace
 		ASSERT_FALSE(voxel.depthMesh().empty());
 		EngineHeadless engine;
 		Entity3D terrain("voxel terrain");
-		auto &collider = terrain.addComponent<ChunkCollider>();
+		auto &collider = terrain.addComponent<MeshCollider>();
 		collider.bind(voxel.depthMesh());
 		engine.addEntity(&terrain);
 		Entity3D source("source");

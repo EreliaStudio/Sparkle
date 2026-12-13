@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 
-#include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/mesh_collider.hpp"
 #include "engine/world/chunk_collection.hpp"
 #include "engine/world/voxel/chunk_mesher.hpp"

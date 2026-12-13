@@ -29,8 +29,6 @@ namespace spk
 				report.unresolved.push_back(hit);
 			}
 		}
-
-
 	}
 
 	bool ShapeCastService::_nearer(const ShapeCastHit &a, const ShapeCastHit &b)

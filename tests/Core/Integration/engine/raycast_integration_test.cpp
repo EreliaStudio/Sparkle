@@ -8,7 +8,6 @@
 #include <random>
 #include <vector>
 
-#include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/mesh_collider.hpp"
 #include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
@@ -253,7 +252,7 @@ TEST(ChunkColliderRaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTranspa
 	ASSERT_GT(surface.indexCount(), 0u);
 	spk::EngineHeadless engine;
 	spk::Entity3D entity("voxel chunk");
-	auto &collider = entity.addComponent<spk::ChunkCollider>();
+	auto &collider = entity.addComponent<spk::MeshCollider>();
 	collider.bind(surface);
 	engine.addEntity(&entity);
 	const auto bounds = surface.bounds();

@@ -24,7 +24,10 @@ namespace spk
 			{
 				_group->_onButtonStateChanged(*this, checked);
 			}
-			_stateProvider.trigger(isChecked());
+			if (isChecked() == checked)
+			{
+				_stateProvider.trigger(checked);
+			}
 		});
 		setIndicatorSize(_indicatorSize);
 		setSpacing(_spacing);

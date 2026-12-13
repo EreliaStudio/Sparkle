@@ -13,7 +13,6 @@
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/mesh_collider.hpp"
 #include "engine/collision/model_3d_collider.hpp"
 #include "engine/entity3d.hpp"
@@ -503,7 +502,7 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 TEST(ChunkColliderShapeCastGoldenTest, VoxelTerrainOpening)
 {
 	Scene scene;
-	scene.voxelOpening<ChunkCollider>();
+	scene.voxelOpening<MeshCollider>();
 	sweep(scene, "ChunkColliderVoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
@@ -608,7 +607,7 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 TEST(ChunkColliderShapeCastGoldenTest, CapsuleVoxelStairs)
 {
 	Scene scene;
-	scene.voxelStairs<ChunkCollider>();
+	scene.voxelStairs<MeshCollider>();
 	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)

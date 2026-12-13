@@ -701,21 +701,13 @@ namespace spk
 				const auto watched = _watchIds.find(support);
 				if (watched != _watchIds.end())
 				{
-					const_cast<Collider *>(support)->_supportedObjects.insert(&body);
-					body._grounded._support = support;
-					body._grounded._supportLifetime = support->_contactLifetime;
-					body._grounded._normal = Vector3(normal);
-					body._supportEdition = const_cast<Collider *>(support)->subscribeToEdition([&body](const Collider &) {
-						body._groundDirty = true;
-					});
-					body._groundDirty = false;
-					body._grounded._onGrounded.triggerAll(support);
+					body._setGroundSupport(*support, Vector3(normal));
 				}
 			}
 		}
 		else if (support != nullptr)
 		{
-			body._grounded._normal = Vector3(normal);
+			body._setGroundSupport(*support, Vector3(normal));
 		}
 		if (lifetime.expired() || body.context() != engine())
 		{

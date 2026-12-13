@@ -46,7 +46,6 @@
 #include "engine/behaviour2d.hpp"
 #include "engine/behaviour3d.hpp"
 #include "engine/behaviour_collection.hpp"
-#include "engine/collision/chunk_collider.hpp"
 #include "engine/collision/collider.hpp"
 #include "engine/collision/composite_collider.hpp"
 #include "engine/collision/constants.hpp"
