@@ -19,7 +19,7 @@ namespace spk
 		_outline(this->name() + ".outline", this),
 		_thumb(this->name() + ".thumb", this)
 	{
-		_thumb.setCornerSize(_thumbCornerSize);
+		_thumb.setCornerSize({8, 8});
 		applyStyle(defaultStyle);
 		_outline.setZOrder(1.0f);
 		_thumb.setZOrder(2.0f);
@@ -45,6 +45,24 @@ namespace spk
 		{
 			_thumb.setSpriteSheet(style.toggleSwitchThumb.get());
 		}
+	}
+
+	const Texture *ToggleSwitch::_texture(const Background &background) noexcept
+	{
+		if (const auto *image = std::get_if<ImageBackground>(&background))
+		{
+			return image->texture;
+		}
+		return std::get<const SpriteSheet *>(background);
+	}
+
+	const Texture::Section &ToggleSwitch::_section(const Background &background) noexcept
+	{
+		if (const auto *image = std::get_if<ImageBackground>(&background))
+		{
+			return image->section;
+		}
+		return Texture::Section::whole;
 	}
 
 	void ToggleSwitch::_cancelPress() noexcept
@@ -80,8 +98,8 @@ namespace spk
 	void ToggleSwitch::_updateSizeHint()
 	{
 		const Vector2UInt thumbSize{
-			static_cast<unsigned int>(_thumbCornerSize.x * 2),
-			static_cast<unsigned int>(_thumbCornerSize.y * 2)};
+			static_cast<unsigned int>(_thumb.cornerSize().x * 2),
+			static_cast<unsigned int>(_thumb.cornerSize().y * 2)};
 		Vector2 preferred;
 		if (_orientation == Orientation::Horizontal)
 		{
@@ -139,18 +157,18 @@ namespace spk
 			uncheckedClip.height -= checkedHeight;
 		}
 		auto renderBackground = [&pass, &full](
-									const Texture *texture,
-									const Texture::Section &section,
-									const SpriteSheet *nineSlice,
+									const Background &background,
 									const Rect2D &clip,
 									const Rect2D &scissor) {
+			const Texture *texture = _texture(background);
 			if (texture == nullptr || clip.width == 0 || clip.height == 0)
 			{
 				return;
 			}
 			pass.emplace<ScissorRenderCommand>(clip.intersect(scissor));
-			if (nineSlice != nullptr)
+			if (const auto *sheet = std::get_if<const SpriteSheet *>(&background); sheet != nullptr)
 			{
+				const SpriteSheet *nineSlice = *sheet;
 				const Vector2UInt cornerSize{
 					std::min(nineSlice->size().x / 3, full.width / 2),
 					std::min(nineSlice->size().y / 3, full.height / 2)};
@@ -158,17 +176,11 @@ namespace spk
 			}
 			else
 			{
-				pass.emplace<ImageRenderCommand>(texture, section, full, 0.0f);
+				pass.emplace<ImageRenderCommand>(texture, _section(background), full, 0.0f);
 			}
 		};
-		if (_checkedTexture != nullptr && checkedClip.width != 0 && checkedClip.height != 0)
-		{
-			renderBackground(_checkedTexture, _checkedSection, _checkedNineSlice, checkedClip, region.scissor);
-		}
-		if (_uncheckedTexture != nullptr && uncheckedClip.width != 0 && uncheckedClip.height != 0)
-		{
-			renderBackground(_uncheckedTexture, _uncheckedSection, _uncheckedNineSlice, uncheckedClip, region.scissor);
-		}
+		renderBackground(_checkedBackground, checkedClip, region.scissor);
+		renderBackground(_uncheckedBackground, uncheckedClip, region.scissor);
 		pass.emplace<ScissorRenderCommand>(region.scissor);
 	}
 
@@ -274,9 +286,7 @@ namespace spk
 		{
 			throw std::invalid_argument("ToggleSwitch unchecked texture cannot be null");
 		}
-		_uncheckedTexture = texture;
-		_uncheckedSection = section;
-		_uncheckedNineSlice = nullptr;
+		_uncheckedBackground = ImageBackground{texture, section};
 	}
 	void ToggleSwitch::setUncheckedBackgroundTexture(const SpriteSheet *texture)
 	{
@@ -288,9 +298,7 @@ namespace spk
 		{
 			throw std::invalid_argument("ToggleSwitch unchecked nine-slice texture must be a 3x3 sprite sheet");
 		}
-		_uncheckedTexture = texture;
-		_uncheckedSection = Texture::Section::whole;
-		_uncheckedNineSlice = texture;
+		_uncheckedBackground = texture;
 	}
 	void ToggleSwitch::setCheckedBackgroundTexture(const Texture *texture, const Texture::Section &section)
 	{
@@ -298,9 +306,7 @@ namespace spk
 		{
 			throw std::invalid_argument("ToggleSwitch checked texture cannot be null");
 		}
-		_checkedTexture = texture;
-		_checkedSection = section;
-		_checkedNineSlice = nullptr;
+		_checkedBackground = ImageBackground{texture, section};
 	}
 	void ToggleSwitch::setCheckedBackgroundTexture(const SpriteSheet *texture)
 	{
@@ -312,9 +318,7 @@ namespace spk
 		{
 			throw std::invalid_argument("ToggleSwitch checked nine-slice texture must be a 3x3 sprite sheet");
 		}
-		_checkedTexture = texture;
-		_checkedSection = Texture::Section::whole;
-		_checkedNineSlice = texture;
+		_checkedBackground = texture;
 	}
 	void ToggleSwitch::setOutlineTexture(const SpriteSheet *texture)
 	{
@@ -331,7 +335,6 @@ namespace spk
 	void ToggleSwitch::setThumbCornerSize(const Vector2Int &size)
 	{
 		_thumb.setCornerSize(size);
-		_thumbCornerSize = size;
 		_updateSizeHint();
 	}
 	bool ToggleSwitch::isChecked() const noexcept
@@ -360,19 +363,19 @@ namespace spk
 	}
 	const Texture *ToggleSwitch::uncheckedBackgroundTexture() const noexcept
 	{
-		return _uncheckedTexture;
+		return _texture(_uncheckedBackground);
 	}
 	const Texture::Section &ToggleSwitch::uncheckedBackgroundSection() const noexcept
 	{
-		return _uncheckedSection;
+		return _section(_uncheckedBackground);
 	}
 	const Texture *ToggleSwitch::checkedBackgroundTexture() const noexcept
 	{
-		return _checkedTexture;
+		return _texture(_checkedBackground);
 	}
 	const Texture::Section &ToggleSwitch::checkedBackgroundSection() const noexcept
 	{
-		return _checkedSection;
+		return _section(_checkedBackground);
 	}
 	const SpriteSheet *ToggleSwitch::outlineTexture() const noexcept
 	{
@@ -388,7 +391,7 @@ namespace spk
 	}
 	const Vector2Int &ToggleSwitch::thumbCornerSize() const noexcept
 	{
-		return _thumbCornerSize;
+		return _thumb.cornerSize();
 	}
 	ToggleSwitch::StateContract ToggleSwitch::subscribeToState(StateCallback callback)
 	{

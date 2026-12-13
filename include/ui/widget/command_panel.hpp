@@ -3,7 +3,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 #include "ui/layout/linear_layout.hpp"
@@ -18,8 +17,12 @@ namespace spk
 		bool _layoutReady = false;
 		HorizontalLayout _layout;
 		SpacerWidget _spacer;
-		std::unordered_map<std::string, std::unique_ptr<PushButton>> _buttons;
-		std::vector<std::string> _buttonOrder;
+		struct Button
+		{
+			std::string name;
+			std::unique_ptr<PushButton> widget;
+		};
+		std::vector<Button> _buttons;
 		Layout::SizeSettings _sizePolicy{Layout::SizePolicy::Minimum, Layout::SizePolicy::Minimum};
 
 		void _rebuildLayout();

@@ -263,3 +263,27 @@ TEST(NumericSpinBoxTest, ThrowingTextObserverDoesNotDisableSubsequentEdits)
 	EXPECT_EQ(box.value(), 35);
 	EXPECT_EQ(box.valueEdit().textAsUTF8(), "35");
 }
+
+TEST(NumericSpinBoxTest, IntegralStepsSaturateWithoutOverflowOrWrapping)
+{
+	spk::NumericSpinBox<int> signedBox("Signed");
+	signedBox.setValue(std::numeric_limits<int>::max());
+	signedBox.increase();
+	EXPECT_EQ(signedBox.value(), std::numeric_limits<int>::max());
+	signedBox.setValue(std::numeric_limits<int>::lowest());
+	signedBox.decrease();
+	EXPECT_EQ(signedBox.value(), std::numeric_limits<int>::lowest());
+	signedBox.setStep(std::numeric_limits<int>::lowest());
+	signedBox.increase();
+	EXPECT_EQ(signedBox.value(), std::numeric_limits<int>::lowest());
+	signedBox.setValue(0);
+	signedBox.decrease();
+	EXPECT_EQ(signedBox.value(), std::numeric_limits<int>::max());
+
+	spk::NumericSpinBox<unsigned int> unsignedBox("Unsigned");
+	unsignedBox.decrease();
+	EXPECT_EQ(unsignedBox.value(), 0u);
+	unsignedBox.setValue(std::numeric_limits<unsigned int>::max());
+	unsignedBox.increase();
+	EXPECT_EQ(unsignedBox.value(), std::numeric_limits<unsigned int>::max());
+}
