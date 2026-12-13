@@ -273,13 +273,13 @@ namespace spk::Light
 	std::uint64_t Channel::publishedGeneration() const
 	{
 		std::lock_guard lock(_mutex);
-		return _publishedGeneration;
+		return _published ? _published->generation : 0;
 	}
 
 	std::shared_ptr<const Selection> Channel::current() const
 	{
 		std::lock_guard lock(_mutex);
-		return _closed || !_published || _publishedGeneration != _generation ? nullptr : _published;
+		return _closed || !_published || _published->generation != _generation ? nullptr : _published;
 	}
 
 	std::shared_ptr<const Selection> Channel::acquire(const Camera3D &camera, std::uint64_t captureOrdinal)
@@ -292,7 +292,7 @@ namespace spk::Light
 				{
 					throw spk::Exception("Cannot acquire a closed Light::Channel");
 				}
-				if (_published && _publishedGeneration == _generation)
+				if (_published && _published->generation == _generation)
 				{
 					return _published;
 				}
@@ -302,7 +302,7 @@ namespace spk::Light
 					break;
 				}
 				_ready.wait(lock, [this] {
-					return _closed || !_building || (_published && _publishedGeneration == _generation);
+					return _closed || !_building || (_published && _published->generation == _generation);
 				});
 			}
 		}
@@ -315,8 +315,7 @@ namespace spk::Light
 				std::size_t limit;
 				float hysteresis;
 				bool resetHistory;
-				std::vector<std::uint64_t> history;
-				std::vector<std::uint64_t> pointShadowHistory;
+				std::shared_ptr<const Selection> previous;
 				std::size_t targetShadowCount;
 				std::size_t maxShadowCount;
 				float shadowPriorityTolerance;
@@ -331,12 +330,26 @@ namespace spk::Light
 					limit = _limit;
 					hysteresis = _hysteresis;
 					resetHistory = _resetNext;
-					history = _history;
-					pointShadowHistory = _pointShadowHistory;
+					previous = _published;
 					targetShadowCount = _targetShadowCount;
 					maxShadowCount = _maxShadowCount;
 					shadowPriorityTolerance = _shadowPriorityTolerance;
 					shadowSelectionHysteresis = _shadowSelectionHysteresis;
+				}
+
+				std::vector<std::uint64_t> history;
+				std::vector<std::uint64_t> pointShadowHistory;
+				if (previous)
+				{
+					history.reserve(previous->local.size());
+					for (const auto &entry : previous->local)
+					{
+						history.push_back(entry.registrationOrder);
+						if (entry.type == Selection::Type::Point && entry.pointShadowStatus == Selection::Entry::PointShadowStatus::Selected)
+						{
+							pointShadowHistory.push_back(entry.registrationOrder);
+						}
+					}
 				}
 
 				std::vector<Selection::Entry> candidates;
@@ -415,26 +428,8 @@ namespace spk::Light
 					restoreAdmissions(fresh->local);
 					restoreAdmissions(fresh->directional);
 
-					std::vector<std::uint64_t> newHistory;
-					newHistory.reserve(fresh->local.size());
-					for (const auto &entry : fresh->local)
-					{
-						newHistory.push_back(entry.registrationOrder);
-					}
-					std::vector<std::uint64_t> nextPointShadowHistory;
-					for (const auto &entry : fresh->local)
-					{
-						if (entry.type == Selection::Type::Point &&
-							entry.pointShadowStatus == Selection::Entry::PointShadowStatus::Selected)
-						{
-							nextPointShadowHistory.push_back(entry.registrationOrder);
-						}
-					}
-					_pointShadowHistory = std::move(nextPointShadowHistory);
-					_history = std::move(newHistory);
 					_lastAdmission = nextAdmission;
 					_published = fresh;
-					_publishedGeneration = observedGeneration;
 					_resetNext = false;
 					_building = false;
 				}
@@ -463,7 +458,7 @@ namespace spk::Light
 
 	bool Channel::_isShadowAdmissionCurrentLocked(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
-		if (_closed || !_published || _publishedGeneration != _generation)
+		if (_closed || !_published || _published->generation != _generation)
 		{
 			return false;
 		}
@@ -573,7 +568,7 @@ namespace spk::Light
 	bool Channel::isAdmissionCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
 		std::lock_guard lock(_mutex);
-		if (_closed || !_published || _publishedGeneration != _generation)
+		if (_closed || !_published || _published->generation != _generation)
 		{
 			return false;
 		}

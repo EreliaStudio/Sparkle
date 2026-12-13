@@ -35,13 +35,10 @@ namespace spk::Light
 		float _shadowPriorityTolerance = 0.10f;
 		float _shadowSelectionHysteresis = 0.10f;
 		std::uint64_t _generation = 0;
-		std::uint64_t _publishedGeneration = 0;
 		std::uint64_t _lastAdmission = 0;
 		bool _resetNext = true;
 		bool _building = false;
 		bool _closed = false;
-		std::vector<std::uint64_t> _history;
-		std::vector<std::uint64_t> _pointShadowHistory;
 		std::shared_ptr<const Selection> _published;
 		ShadowMap::ResultCollection _shadowResultCollection;
 
