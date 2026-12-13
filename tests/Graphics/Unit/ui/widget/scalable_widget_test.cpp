@@ -1,5 +1,6 @@
 #include "ui/widget/scalable_widget.hpp"
 #include <gtest/gtest.h>
+#include <stdexcept>
 
 namespace
 {
@@ -141,4 +142,33 @@ TEST(ScalableWidgetTest, MouseFocusReleaseAndDeactivationCancelResizing)
 	const auto before = widget.geometry();
 	move(widget, {20, 20});
 	EXPECT_EQ(widget.geometry(), before);
+}
+
+TEST(ScalableWidgetTest, ThrowingGeometryHookDoesNotDisableConstraints)
+{
+	class ThrowingWidget final : public spk::ScalableWidget
+	{
+	public:
+		using ScalableWidget::ScalableWidget;
+		using ScalableWidget::_setGeometryWithoutConstraints;
+		bool fail = false;
+
+	protected:
+		void _onGeometryChange() override
+		{
+			ScalableWidget::_onGeometryChange();
+			if (fail)
+			{
+				throw std::runtime_error("Geometry hook failed");
+			}
+		}
+	};
+
+	ThrowingWidget widget("Resizable");
+	widget.setMaximalSize({100, 100});
+	widget.fail = true;
+	EXPECT_THROW(widget._setGeometryWithoutConstraints({.anchor = {0, 0}, .size = {50, 50}}), std::runtime_error);
+	widget.fail = false;
+	static_cast<spk::Widget &>(widget).setGeometry({.anchor = {0, 0}, .size = {200, 200}});
+	EXPECT_EQ(widget.geometry().size, spk::Vector2UInt(100, 100));
 }

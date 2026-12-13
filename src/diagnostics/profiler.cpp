@@ -66,26 +66,24 @@ namespace spk
 	void Profiler::TimeMeasurement::start()
 	{
 		const std::scoped_lock lock(_mutex);
-		if (_running == true)
+		if (_chronometer.isRunning())
 		{
 			throw spk::Exception("TimeMeasurement already started");
 		}
 
 		_chronometer.reset();
 		_chronometer.start();
-		_running = true;
 	}
 
 	void Profiler::TimeMeasurement::stop()
 	{
 		const std::scoped_lock lock(_mutex);
-		if (_running == false)
+		if (!_chronometer.isRunning())
 		{
 			throw spk::Exception("TimeMeasurement isn't running");
 		}
 
 		const Duration elapsedTime = _chronometer.stop();
-		_running = false;
 
 		_stats.insert(elapsedTime);
 	}
@@ -93,7 +91,7 @@ namespace spk
 	bool Profiler::TimeMeasurement::isRunning() const
 	{
 		const std::scoped_lock lock(_mutex);
-		return _running || _activeScopes.load(std::memory_order_relaxed) != 0;
+		return _chronometer.isRunning() || _activeScopes.load(std::memory_order_relaxed) != 0;
 	}
 
 	Profiler::TimeMeasurement::Statistics &Profiler::TimeMeasurement::stats()

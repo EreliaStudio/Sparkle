@@ -283,8 +283,16 @@ namespace spk
 			TBase *elementPtr = element.get();
 
 			_elementGenerations.emplace(elementPtr, ++_nextElementGeneration);
-			_typeidsPerElement.emplace(elementPtr, ElementCache{});
-			_elements.push_back(std::move(element));
+			try
+			{
+				_typeidsPerElement.emplace(elementPtr, ElementCache{});
+				_elements.push_back(std::move(element));
+			} catch (...)
+			{
+				_typeidsPerElement.erase(elementPtr);
+				_elementGenerations.erase(elementPtr);
+				throw;
+			}
 			_onElementAdditionContractProvider.trigger(*elementPtr);
 		}
 
