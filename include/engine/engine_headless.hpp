@@ -36,7 +36,6 @@ namespace spk
 		using SystemCollection::unregisterSystem;
 
 		friend class Collider;
-		friend class RaycastService;
 		friend class ShapeCastService;
 		friend Services services(const EngineHeadless *engine);
 

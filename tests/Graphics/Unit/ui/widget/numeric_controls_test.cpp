@@ -3,6 +3,7 @@
 #include "ui/widget/numeric_spin_box.hpp"
 #include "ui/widget/spin_box.hpp"
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 namespace
@@ -242,4 +243,23 @@ TYPED_TEST(SpinBoxTypedTest, NumericGrammarAcceptsRepresentableExtrema)
 		EXPECT_EQ(box.valueEdit().validationState(), spk::TextEdit::ValidationState::Valid);
 		EXPECT_EQ(box.value(), value);
 	}
+}
+
+TEST(NumericSpinBoxTest, ThrowingTextObserverDoesNotDisableSubsequentEdits)
+{
+	spk::NumericSpinBox<int> box("Numeric");
+	auto failure = box.valueEdit().subscribeToEdition([](const spk::Font::Text &) {
+		throw std::runtime_error("Text observer failed");
+	});
+
+	EXPECT_THROW(box.setValue(12), std::runtime_error);
+	EXPECT_EQ(box.value(), 12);
+	EXPECT_EQ(box.valueEdit().textAsUTF8(), "12");
+
+	failure.resign();
+	box.valueEdit().setText("34");
+	EXPECT_EQ(box.value(), 34);
+	box.increase();
+	EXPECT_EQ(box.value(), 35);
+	EXPECT_EQ(box.valueEdit().textAsUTF8(), "35");
 }

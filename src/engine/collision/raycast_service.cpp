@@ -1,4 +1,4 @@
-#include "engine/engine_headless.hpp"
+#include "engine/collision/spatial_query_services.hpp"
 
 #include "engine/collision/mesh_contact.hpp"
 
@@ -9,7 +9,7 @@ namespace spk
 {
 	bool RaycastService::_visitRayHits(const Geometry::Ray &ray, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const double &maximumDistance, const std::function<bool(const RaycastHit &)> &visitor) const
 	{
-		return _engine._collisionBVH.queryRay(ray, filter, maximumDistance, [&](const Geometry::BVH::Leaf &leaf) {
+		return _index.queryRay(ray, filter, maximumDistance, [&](const Geometry::BVH::Leaf &leaf) {
 			const auto &collider = static_cast<const Collider &>(leaf);
 			if (!collider.isEffectivelyActive() || (excludedOwner != nullptr && collider.owner() == excludedOwner))
 			{

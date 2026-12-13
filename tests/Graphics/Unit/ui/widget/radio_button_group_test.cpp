@@ -135,3 +135,49 @@ TEST(RadioButtonGroupTest, InvalidSelectionInsertionResourcesAndIndicesThrowWith
 	group.erase(9, 9);
 	EXPECT_EQ(group.size(), 1u);
 }
+
+TEST(RadioButtonGroupTest, ThrowingStateObserverDoesNotInterruptSelectionOrDisableSynchronization)
+{
+	spk::RadioButtonGroup group("Group");
+	auto &first = group.insert(0, 0, "First");
+	auto &second = group.insert(1, 0, "Second");
+	auto &third = group.insert(2, 0, "Third");
+	auto failure = first.subscribeToState([](bool checked) {
+		if (!checked)
+		{
+			throw std::runtime_error("State observer failed");
+		}
+	});
+
+	EXPECT_THROW(group.select(second), std::runtime_error);
+	EXPECT_EQ(group.selectedButton(), &second);
+	EXPECT_FALSE(first.isChecked());
+	EXPECT_TRUE(second.isChecked());
+	EXPECT_FALSE(third.isChecked());
+
+	failure.resign();
+	third.indicator().setChecked(true);
+	EXPECT_EQ(group.selectedButton(), &third);
+	EXPECT_FALSE(second.isChecked());
+	EXPECT_TRUE(third.isChecked());
+}
+
+TEST(RadioButtonGroupTest, ThrowingObserverDuringMandatorySelectionRestorationDoesNotDisableSynchronization)
+{
+	spk::RadioButtonGroup group("Group");
+	auto &first = group.insert(0, 0, "First");
+	auto &second = group.insert(1, 0, "Second");
+	auto failure = first.subscribeToState([](bool) {
+		throw std::runtime_error("State observer failed");
+	});
+
+	EXPECT_THROW(first.indicator().setChecked(false), std::runtime_error);
+	EXPECT_EQ(group.selectedButton(), &first);
+	EXPECT_TRUE(first.isChecked());
+
+	failure.resign();
+	second.indicator().setChecked(true);
+	EXPECT_EQ(group.selectedButton(), &second);
+	EXPECT_FALSE(first.isChecked());
+	EXPECT_TRUE(second.isChecked());
+}

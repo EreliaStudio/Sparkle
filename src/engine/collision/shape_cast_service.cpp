@@ -18,11 +18,6 @@ namespace spk
 
 	namespace
 	{
-		bool nearer(const ShapeCastHit &a, const ShapeCastHit &b)
-		{
-			return std::tie(a.geometry.time, a.participant.colliderId, a.participant.elementId, a.participant.geometryIndex, a.moving.elementId, a.moving.geometryIndex) < std::tie(b.geometry.time, b.participant.colliderId, b.participant.elementId, b.participant.geometryIndex, b.moving.elementId, b.moving.geometryIndex);
-		}
-
 		void append(ShapeCastReport &report, const ShapeCastHit &hit)
 		{
 			if (hit.geometry.hit())
@@ -35,11 +30,18 @@ namespace spk
 			}
 		}
 
-		void sort(ShapeCastReport &report)
-		{
-			std::sort(report.hits.begin(), report.hits.end(), nearer);
-			std::sort(report.unresolved.begin(), report.unresolved.end(), nearer);
-		}
+
+	}
+
+	bool ShapeCastService::_nearer(const ShapeCastHit &a, const ShapeCastHit &b)
+	{
+		return std::tie(a.geometry.time, a.participant.colliderId, a.participant.elementId, a.participant.geometryIndex, a.moving.elementId, a.moving.geometryIndex) < std::tie(b.geometry.time, b.participant.colliderId, b.participant.elementId, b.participant.geometryIndex, b.moving.elementId, b.moving.geometryIndex);
+	}
+
+	void ShapeCastService::_sort(ShapeCastReport &report)
+	{
+		std::sort(report.hits.begin(), report.hits.end(), _nearer);
+		std::sort(report.unresolved.begin(), report.unresolved.end(), _nearer);
 	}
 
 	bool ShapeCastService::_visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Geometry::BVH::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const
@@ -90,7 +92,7 @@ namespace spk
 			append(report, hit);
 			return true;
 		});
-		sort(report);
+		_sort(report);
 		return report;
 	}
 
@@ -107,7 +109,7 @@ namespace spk
 			append(report, hit);
 			return true;
 		});
-		sort(report);
+		_sort(report);
 		return report;
 	}
 
@@ -120,14 +122,14 @@ namespace spk
 			{
 				report.unresolved.push_back(hit);
 			}
-			else if (report.hits.empty() || nearer(hit, report.hits.front()))
+			else if (report.hits.empty() || _nearer(hit, report.hits.front()))
 			{
 				report.hits.assign(1, hit);
 				maximumTime = hit.geometry.time;
 			}
 			return true;
 		});
-		sort(report);
+		_sort(report);
 		return report;
 	}
 
@@ -146,14 +148,14 @@ namespace spk
 			{
 				report.unresolved.push_back(hit);
 			}
-			else if (report.hits.empty() || nearer(hit, report.hits.front()))
+			else if (report.hits.empty() || _nearer(hit, report.hits.front()))
 			{
 				report.hits.assign(1, hit);
 				maximumTime = hit.geometry.time;
 			}
 			return true;
 		});
-		sort(report);
+		_sort(report);
 		return report;
 	}
 

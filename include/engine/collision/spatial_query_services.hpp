@@ -98,9 +98,9 @@ namespace spk
 	{
 	private:
 		friend class EngineHeadless;
-		EngineHeadless &_engine;
-		explicit RaycastService(EngineHeadless &engine) noexcept :
-			_engine(engine)
+		const Geometry::BVH &_index;
+		explicit RaycastService(const Geometry::BVH &index) noexcept :
+			_index(index)
 		{
 		}
 		bool _visitRayHits(const Geometry::Ray &ray, const Collider::Filter &filter, const Entity *excludedOwner, const double &maximumDistance, const std::function<bool(const RaycastHit &)> &visitor) const;
@@ -125,6 +125,8 @@ namespace spk
 		{
 		}
 		void _validateContext(const Collider &collider) const;
+		static bool _nearer(const ShapeCastHit &a, const ShapeCastHit &b);
+		static void _sort(ShapeCastReport &report);
 		bool _visitShapeCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Point &displacement, const Collider::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const double &maximumTime, const std::function<bool(const ShapeCastHit &)> &visitor) const;
 
 		bool _visitMotionCasts(const std::vector<Collider::ContactShape> &moving, const ShapeCasting::Motion &motion, const Collider::Filter &filter, const Entity *excludedOwner, const Collider *excludedCollider, const std::function<bool(const ShapeCastHit &)> &visitor) const;

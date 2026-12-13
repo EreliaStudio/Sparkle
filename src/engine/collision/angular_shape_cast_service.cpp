@@ -1,23 +1,9 @@
 #include "engine/engine_headless.hpp"
 
-#include <algorithm>
-#include <tuple>
-
 namespace spk
 {
 	namespace
 	{
-		bool motionNearer(const ShapeCastHit &a, const ShapeCastHit &b)
-		{
-			return std::tie(a.geometry.time, a.participant.colliderId, a.participant.elementId, a.participant.geometryIndex, a.moving.elementId, a.moving.geometryIndex) < std::tie(b.geometry.time, b.participant.colliderId, b.participant.elementId, b.participant.geometryIndex, b.moving.elementId, b.moving.geometryIndex);
-		}
-
-		void sortMotion(ShapeCastReport &report)
-		{
-			std::sort(report.hits.begin(), report.hits.end(), motionNearer);
-			std::sort(report.unresolved.begin(), report.unresolved.end(), motionNearer);
-		}
-
 		ShapeCastReport nearestMotion(ShapeCastReport report)
 		{
 			if (report.hits.size() > 1)
@@ -70,7 +56,7 @@ namespace spk
 			(hit.geometry.hit() ? report.hits : report.unresolved).push_back(hit);
 			return true;
 		});
-		sortMotion(report);
+		_sort(report);
 		return report;
 	}
 
@@ -87,7 +73,7 @@ namespace spk
 			(hit.geometry.hit() ? report.hits : report.unresolved).push_back(hit);
 			return true;
 		});
-		sortMotion(report);
+		_sort(report);
 		return report;
 	}
 

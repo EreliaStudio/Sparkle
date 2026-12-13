@@ -129,9 +129,16 @@ namespace spk
 
 		void _synchronizeText()
 		{
-			_synchronizing = true;
-			_valueEdit.setText(std::to_string(_value));
-			_synchronizing = false;
+			const bool wasSynchronizing = std::exchange(_synchronizing, true);
+			try
+			{
+				_valueEdit.setText(std::to_string(_value));
+			} catch (...)
+			{
+				_synchronizing = wasSynchronizing;
+				throw;
+			}
+			_synchronizing = wasSynchronizing;
 		}
 
 		void _onTextEdition(const Font::Text &text)

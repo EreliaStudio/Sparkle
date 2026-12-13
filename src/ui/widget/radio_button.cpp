@@ -1,6 +1,7 @@
 #include "ui/widget/radio_button.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -19,11 +20,11 @@ namespace spk
 		auto *labelElement = _layout.addWidget(&_label, {Layout::SizePolicy::Extend, Layout::SizePolicy::Minimum});
 		labelElement->setVerticalAlignment(Alignment::Vertical::Center);
 		_indicatorContract = _indicator.subscribeToState([this](bool checked) {
-			_stateProvider.trigger(checked);
 			if (_group != nullptr)
 			{
 				_group->_onButtonStateChanged(*this, checked);
 			}
+			_stateProvider.trigger(isChecked());
 		});
 		setIndicatorSize(_indicatorSize);
 		setSpacing(_spacing);
@@ -227,13 +228,36 @@ namespace spk
 			return;
 		}
 		_selected = button;
-		_synchronizing = true;
+		const bool wasSynchronizing = std::exchange(_synchronizing, true);
+		std::exception_ptr failure;
 		for (auto &entry : _entries)
 		{
-			entry.button->_setCheckedFromGroup(entry.button.get() == _selected);
+			try
+			{
+				entry.button->_setCheckedFromGroup(entry.button.get() == _selected);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
 		}
-		_synchronizing = false;
-		_selectionProvider.trigger(selection());
+		_synchronizing = wasSynchronizing;
+		try
+		{
+			_selectionProvider.triggerAll(selection());
+		} catch (...)
+		{
+			if (!failure)
+			{
+				failure = std::current_exception();
+			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
 	}
 	void RadioButtonGroup::_onButtonStateChanged(RadioButton &button, bool checked)
 	{
@@ -254,7 +278,14 @@ namespace spk
 			else
 			{
 				_synchronizing = true;
-				button._setCheckedFromGroup(true);
+				try
+				{
+					button._setCheckedFromGroup(true);
+				} catch (...)
+				{
+					_synchronizing = false;
+					throw;
+				}
 				_synchronizing = false;
 			}
 		}
