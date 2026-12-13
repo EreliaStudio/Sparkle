@@ -22,6 +22,10 @@ namespace spk
 		_indicatorContract = _indicator.subscribeToState([this](bool checked) {
 			if (_group != nullptr)
 			{
+				if (_group->_synchronizing)
+				{
+					return;
+				}
 				_group->_onButtonStateChanged(*this, checked);
 			}
 			if (isChecked() == checked)
@@ -230,6 +234,16 @@ namespace spk
 		{
 			return;
 		}
+		std::vector<std::pair<RadioButton *, bool>> changed;
+		changed.reserve(_entries.size());
+		for (const auto &entry : _entries)
+		{
+			const bool checked = entry.button.get() == button;
+			if (entry.button->isChecked() != checked)
+			{
+				changed.emplace_back(entry.button.get(), checked);
+			}
+		}
 		_selected = button;
 		const bool wasSynchronizing = std::exchange(_synchronizing, true);
 		std::exception_ptr failure;
@@ -247,6 +261,23 @@ namespace spk
 			}
 		}
 		_synchronizing = wasSynchronizing;
+		for (const auto &[member, checked] : changed)
+		{
+			if (_entry(member) == nullptr || member->isChecked() != checked)
+			{
+				continue;
+			}
+			try
+			{
+				member->_stateProvider.triggerAll(checked);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
+		}
 		try
 		{
 			_selectionProvider.triggerAll(selection());

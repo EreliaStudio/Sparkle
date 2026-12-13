@@ -370,3 +370,7 @@ single-value collision mode. A Model3DCollider automatically unbinds when the
 borrowed model is destroyed; explicit unbind is also available. Model moves
 still require a stable binding address. Surface crossings emit OnContact;
 legacy volume penetration notifications are not emitted by mesh-only geometry.
+
+## v0.1.6 architecture review follow-up
+
+The redundant ChunkCollider implementation has been removed. Voxel terrain now uses MeshCollider with the same supplied geometry. Historical test and golden scenario identifiers containing ChunkCollider are retained to preserve regression coverage and reference assets; they no longer identify a distinct production collider type.

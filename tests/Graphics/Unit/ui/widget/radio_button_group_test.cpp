@@ -142,9 +142,12 @@ TEST(RadioButtonGroupTest, ThrowingStateObserverDoesNotInterruptSelectionOrDisab
 	auto &first = group.insert(0, 0, "First");
 	auto &second = group.insert(1, 0, "Second");
 	auto &third = group.insert(2, 0, "Third");
-	auto failure = first.subscribeToState([](bool checked) {
+	auto failure = first.subscribeToState([&](bool checked) {
 		if (!checked)
 		{
+			EXPECT_EQ(group.selectedButton(), &second);
+			EXPECT_TRUE(second.isChecked());
+			EXPECT_FALSE(third.isChecked());
 			throw std::runtime_error("State observer failed");
 		}
 	});
