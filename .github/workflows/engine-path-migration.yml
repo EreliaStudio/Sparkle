@@ -17,7 +17,7 @@ jobs:
           ref: refactor/v0.1.6-architecture-review
           fetch-depth: 0
       - run: python -m pip install clang-format==21.1.0
-      - name: Migrate canonical includes
+      - name: Migrate and validate canonical includes
         run: python tools/ci/engine-path-migration.py
       - name: Commit migration on the review branch
         run: |

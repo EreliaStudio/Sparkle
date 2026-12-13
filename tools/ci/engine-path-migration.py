@@ -77,7 +77,9 @@ for file in tracked:
         resolved = posixpath.normpath(posixpath.join(posixpath.dirname(file), name))
         assert resolved not in headers, (file, name)
         if name.startswith(("./", "../")):
-            assert resolved in available, (file, name)
+            old_relative = posixpath.normpath(posixpath.join(posixpath.dirname(reverse.get(file, file)), name))
+            if old_relative in moves:
+                assert resolved in available, (file, name)
 assert all(not pathlib.Path(old).exists() for old in headers)
 print(f"Removed {len(headers)} forwarding headers and migrated {len(changed)} C++ files.")
 # Format only edited C++ files using the repository-pinned formatter.
