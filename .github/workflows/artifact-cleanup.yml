@@ -1,0 +1,112 @@
+name: One-off obsolete artifact cleanup
+on:
+  push:
+    branches:
+      - maintenance/artifact-cleanup-2026-12-14
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Remove superseded CI artifacts only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          base = "https://api.github.com"
+          prefix = "/repos/" + repo
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json",
+                     "X-GitHub-Api-Version": "2022-11-28",
+                     "User-Agent": "erelia-one-off-artifact-cleanup"}
+          def call(path, method="GET"):
+              with urllib.request.urlopen(urllib.request.Request(base + path, headers=headers, method=method), timeout=30) as response:
+                  data = response.read()
+                  return json.loads(data) if data else None
+          def pages(path, key=None, **query):
+              page = 1
+              while True:
+                  params = urllib.parse.urlencode(dict(query, per_page=100, page=page))
+                  result = call(prefix + path + "?" + params)
+                  items = result[key] if key else result
+                  yield from items
+                  if len(items) < 100:
+                      break
+                  page += 1
+          # Freeze the protected set before making any destructive request.
+          branches = list(pages("/branches"))
+          tags = list(pages("/tags"))
+          pulls = list(pages("/pulls", state="open"))
+          protected_sha = {b["commit"]["sha"] for b in branches}
+          protected_sha.update(t["commit"]["sha"] for t in tags)
+          protected_sha.update(p["head"]["sha"] for p in pulls)
+          tag_names = {t["name"] for t in tags}
+          relevant_branches = {os.environ["DEFAULT_BRANCH"]}
+          relevant_branches.update(p["head"]["ref"] for p in pulls)
+          relevant_branches.update(b["name"] for b in branches
+                                   if re.match(r"^(v[0-9]|release/|feat/v[0-9])", b["name"]))
+          protected_runs = set()
+          for status in ("queued", "in_progress", "requested", "waiting", "pending"):
+              protected_runs.update(r["id"] for r in pages("/actions/runs", "workflow_runs", status=status))
+          for branch in sorted(relevant_branches):
+              seen = set()
+              # Keep the latest successful run per workflow on each relevant branch.
+              result = call(prefix + "/actions/runs?" + urllib.parse.urlencode(
+                  {"branch": branch, "status": "success", "per_page": 100}))
+              for run in result["workflow_runs"]:
+                  if run["workflow_id"] not in seen:
+                      protected_runs.add(run["id"])
+                      seen.add(run["workflow_id"])
+          cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)
+          candidates = []
+          scanned = 0
+          for artifact in pages("/actions/artifacts", "artifacts"):
+              scanned += 1
+              run = artifact.get("workflow_run") or {}
+              if not run.get("id") or not run.get("head_sha"):
+                  continue
+              if run["id"] in protected_runs or run["head_sha"] in protected_sha or run.get("head_branch") in tag_names:
+                  continue
+              if artifact.get("expired") or dt.datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00")) >= cutoff:
+                  continue
+              candidates.append(artifact)
+          candidates.sort(key=lambda a: a["size_in_bytes"], reverse=True)
+          remaining = call("/rate_limit")["resources"]["core"]["remaining"]
+          # Leave API headroom for other CI jobs and respect secondary rate limits.
+          limit = min(len(candidates), 850, max(0, remaining - 60))
+          print(f"Scanned: {scanned}; eligible: {len(candidates)}; selected: {limit}; protected runs: {len(protected_runs)}; protected commits: {len(protected_sha)}", flush=True)
+          deleted = 0
+          released = 0
+          error = None
+          for artifact in candidates[:limit]:
+              try:
+                  call(prefix + "/actions/artifacts/" + str(artifact["id"]), "DELETE")
+              except urllib.error.HTTPError as exc:
+                  if exc.code == 404:
+                      continue
+                  error = f"HTTP {exc.code}; stopped without retrying"
+                  break
+              deleted += 1
+              released += artifact["size_in_bytes"]
+              if deleted % 25 == 0:
+                  print(f"Progress: {deleted} artifacts deleted; {released} bytes", flush=True)
+              time.sleep(1)
+          print(f"CLEANUP_RESULT deleted={deleted} bytes={released} eligible={len(candidates)} selected={limit}", flush=True)
+          if error:
+              raise SystemExit(error)
+          PY
