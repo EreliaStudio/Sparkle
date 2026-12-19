@@ -4,12 +4,12 @@
 #include <memory>
 #include <type_traits>
 
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/engine/rendering_component.hpp"
-#include "rendering/engine/rendering_entity.hpp"
-#include "rendering/engine/rendering_object_trait.hpp"
-#include "rendering/engine/rendering_system.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
+#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering/rendering_entity.hpp"
+#include "engine/rendering/rendering_object_trait.hpp"
+#include "engine/rendering/rendering_system.hpp"
 
 namespace
 {

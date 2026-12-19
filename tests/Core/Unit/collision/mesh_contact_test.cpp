@@ -4,14 +4,13 @@
 #include <utility>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "voxel/mesher.hpp"
+#include "engine/voxel/mesher.hpp"
 
-#include "collision/chunk_collider.hpp"
-#include "collision/constants.hpp"
-#include "collision/mesh_collider.hpp"
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/constants.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 namespace
 {
@@ -68,9 +67,9 @@ TEST(ChunkColliderTest, MeshPairsDirectAndHierarchical)
 {
 	for (const auto count : {1u, 64u})
 	{
-		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Box{});
-		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Sphere{});
-		exerciseMesh<spk::ChunkCollider>(count, sparkle_test::collision::Capsule{});
+		exerciseMesh<spk::MeshCollider>(count, sparkle_test::collision::Box{});
+		exerciseMesh<spk::MeshCollider>(count, sparkle_test::collision::Sphere{});
+		exerciseMesh<spk::MeshCollider>(count, sparkle_test::collision::Capsule{});
 	}
 }
 
@@ -120,7 +119,7 @@ TEST(ChunkColliderTest, CoplanarMeshPairsReciprocalEventsAndReplacement)
 	{
 		spk::EngineHeadless engine;
 		spk::Entity3D left("left"), right("right");
-		auto &a = left.addComponent<spk::ChunkCollider>();
+		auto &a = left.addComponent<spk::MeshCollider>();
 		auto &b = right.addComponent<spk::MeshCollider>();
 		const auto shared = triangles(count);
 		a.bind(shared);

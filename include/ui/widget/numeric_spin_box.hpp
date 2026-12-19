@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "design_pattern/contract_provider.hpp"
+#include "math/saturated_arithmetic.hpp"
 #include "ui/widget/icon_button.hpp"
 #include "ui/widget/text_edit.hpp"
 
@@ -129,9 +130,16 @@ namespace spk
 
 		void _synchronizeText()
 		{
-			_synchronizing = true;
-			_valueEdit.setText(std::to_string(_value));
-			_synchronizing = false;
+			const bool wasSynchronizing = std::exchange(_synchronizing, true);
+			try
+			{
+				_valueEdit.setText(std::to_string(_value));
+			} catch (...)
+			{
+				_synchronizing = wasSynchronizing;
+				throw;
+			}
+			_synchronizing = wasSynchronizing;
 		}
 
 		void _onTextEdition(const Font::Text &text)
@@ -245,12 +253,12 @@ namespace spk
 
 		void increase()
 		{
-			setValue(static_cast<TType>(_value + _step));
+			setValue(saturatedAdd(_value, _step));
 		}
 
 		void decrease()
 		{
-			setValue(static_cast<TType>(_value - _step));
+			setValue(saturatedSubtract(_value, _step));
 		}
 
 		void setIconset(const SpriteSheet *iconset)

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <type_traits>
 #include <vector>
 
 #include "cached_data.hpp"
@@ -100,7 +101,14 @@ namespace spk
 		[[nodiscard]] TType average() const
 		{
 			_throwIfEmpty();
-			return _total / static_cast<TType>(_nbSample);
+			if constexpr (std::is_arithmetic_v<TType>)
+			{
+				return _total / static_cast<TType>(_nbSample);
+			}
+			else
+			{
+				return _total / _nbSample;
+			}
 		}
 
 		[[nodiscard]] const TType &min() const

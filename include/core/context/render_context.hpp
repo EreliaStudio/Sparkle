@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -24,10 +25,14 @@ namespace spk
 			friend class Uniform;
 
 		private:
+			struct LinkedProgram
+			{
+				std::uint32_t nativeIdentifier = 0;
+				std::unordered_map<std::string, int> locations;
+			};
+
 			Window::Surface *_surface = nullptr;
-			GPUResource::Identifier _identifier = 0;
-			GPUResource::Generation _generation = 0;
-			std::uint32_t _nativeIdentifier = 0;
+			std::weak_ptr<LinkedProgram> _linked;
 
 		public:
 			ActiveProgram() = default;

@@ -10,15 +10,15 @@
 #include <vector>
 
 #include "engine/entity3d.hpp"
+#include "engine/light/channel.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/transform3d.hpp"
 #include "exception.hpp"
-#include "light/channel.hpp"
-#include "light/directional.hpp"
-#include "light/point.hpp"
-#include "light/spot.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
 
 namespace
 {
@@ -92,6 +92,7 @@ TEST(GraphicsLightChannel, DefaultsAndDirectionalOutsideLocalQuota)
 {
 	Scene scene;
 	auto &view = scene.addView("main");
+	EXPECT_EQ(view.lightChannel().publishedGeneration(), 0u);
 	EXPECT_EQ(view.lightChannel().limit(), 8u);
 	EXPECT_FLOAT_EQ(view.lightChannel().hysteresis(), 0.10f);
 	for (int i = 0; i < 9; ++i)
@@ -110,6 +111,8 @@ TEST(GraphicsLightChannel, DefaultsAndDirectionalOutsideLocalQuota)
 	auto first = view.lightChannel().current();
 	ASSERT_NE(first, nullptr);
 	ASSERT_EQ(first->local.size(), 8u);
+	EXPECT_EQ(view.lightChannel().publishedGeneration(), first->generation);
+	EXPECT_EQ(view.lightChannel().generation(), first->generation);
 	for (std::uint64_t ordinal = 1; ordinal <= 8; ++ordinal)
 	{
 		EXPECT_EQ(first->local[ordinal - 1].registrationOrder, ordinal);
@@ -118,9 +121,15 @@ TEST(GraphicsLightChannel, DefaultsAndDirectionalOutsideLocalQuota)
 	EXPECT_EQ(first->directional.front().registrationOrder, sun.registrationOrder());
 
 	view.lightChannel().setLimit(0);
+	EXPECT_EQ(view.lightChannel().current(), nullptr);
+	EXPECT_EQ(view.lightChannel().publishedGeneration(), first->generation);
+	EXPECT_GT(view.lightChannel().generation(), first->generation);
 	scene.engine.refreshRenderSnapshot();
 	auto zero = view.lightChannel().current();
 	ASSERT_NE(zero, nullptr);
+	EXPECT_EQ(view.lightChannel().publishedGeneration(), zero->generation);
+	EXPECT_EQ(view.lightChannel().generation(), zero->generation);
+	EXPECT_GT(zero->generation, first->generation);
 	EXPECT_TRUE(zero->local.empty());
 	EXPECT_EQ(zero->directional.size(), 1u);
 	EXPECT_EQ(first->local.size(), 8u);

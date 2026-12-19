@@ -6,14 +6,14 @@
 
 #include <gtest/gtest.h>
 
+#include "engine/model3d/animation.hpp"
+#include "engine/model3d/animator.hpp"
+#include "engine/model3d/blueprint.hpp"
+#include "engine/model3d/object_headless.hpp"
 #include "exception.hpp"
 #include "math/vector2.hpp"
 #include "math/vector3.hpp"
 #include "math/vector4.hpp"
-#include "model3d/animation.hpp"
-#include "model3d/animator.hpp"
-#include "model3d/blueprint.hpp"
-#include "model3d/object_headless.hpp"
 
 namespace
 {

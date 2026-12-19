@@ -8,12 +8,12 @@
 #include <utility>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "collision/mesh_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/services.hpp"
 #include "geometry/mesh_intersection.hpp"
-#include "system/services.hpp"
 
 namespace
 {

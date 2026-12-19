@@ -16,9 +16,9 @@
 #include <vector>
 
 #include "container/json/object.hpp"
-#include "voxel/occlusion/cache.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/voxel/chunk_mesher.hpp"
+#include "engine/voxel/occlusion/cache.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk_mesher.hpp"
 
 namespace
 {

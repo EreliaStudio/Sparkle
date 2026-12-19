@@ -1,0 +1,16 @@
+#pragma once
+
+#include "engine/rendering/rendering_system.hpp"
+
+namespace spk::Voxel
+{
+	class RenderingSystem : public spk::RenderingSystem
+	{
+	public:
+		RenderingSystem();
+
+		void buildViewRenderSnapshot(
+			spk::RenderSnapshot::Builder &builder,
+			const spk::EngineView::CaptureContext &context) override;
+	};
+}

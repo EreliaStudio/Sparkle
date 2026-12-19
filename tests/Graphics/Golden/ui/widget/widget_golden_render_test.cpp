@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "core/context/update_context.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "input/device_context.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

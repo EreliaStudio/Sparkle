@@ -13,26 +13,25 @@
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "collision/chunk_collider.hpp"
-#include "collision/mesh_collider.hpp"
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/color_mesh_3d_renderer.hpp"
+#include "engine/rendering/color_mesh_model_3d.hpp"
+#include "engine/rendering/command/draw_engine_view_command.hpp"
+#include "engine/rendering/command/viewport_uniform_render_command.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/shape_cast_renderer.hpp"
+#include "engine/rendering/transform_gizmo_3d.hpp"
+#include "engine/services.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "light/directional.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
-#include "rendering/command/draw_engine_view_command.hpp"
-#include "rendering/command/viewport_uniform_render_command.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/color_mesh_3d_renderer.hpp"
-#include "rendering/engine/color_mesh_model_3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/shape_cast_renderer.hpp"
-#include "rendering/engine/transform_gizmo_3d.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "system/services.hpp"
 
 namespace
 {
@@ -503,7 +502,7 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 TEST(ChunkColliderShapeCastGoldenTest, VoxelTerrainOpening)
 {
 	Scene scene;
-	scene.voxelOpening<ChunkCollider>();
+	scene.voxelOpening<MeshCollider>();
 	sweep(scene, "ChunkColliderVoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
@@ -608,7 +607,7 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 TEST(ChunkColliderShapeCastGoldenTest, CapsuleVoxelStairs)
 {
 	Scene scene;
-	scene.voxelStairs<ChunkCollider>();
+	scene.voxelStairs<MeshCollider>();
 	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
 	std::vector<sparkle_test::FramebufferImage> frames;
 	for (int frame = 0; frame < FrameCount; ++frame)

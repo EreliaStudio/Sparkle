@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "engine/model3d/object_headless.hpp"
 #include "exception.hpp"
-#include "model3d/object_headless.hpp"
 
 namespace
 {

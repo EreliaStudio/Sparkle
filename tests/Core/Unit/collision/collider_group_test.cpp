@@ -2,9 +2,9 @@
 
 #include <set>
 
-#include "collision/mesh_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 namespace
 {

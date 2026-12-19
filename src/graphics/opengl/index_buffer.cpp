@@ -26,7 +26,8 @@ namespace spk
 
 	void IndexBuffer::State::_validateBuffer(const ByteStream &buffer) const
 	{
-		if (!buffer.empty() && (_stride == 0 || buffer.size() % _stride != 0))
+		const auto indexStride = stride();
+		if (!buffer.empty() && (indexStride == 0 || buffer.size() % indexStride != 0))
 		{
 			throw std::logic_error("IndexBuffer data size does not match its configured stride");
 		}
@@ -49,7 +50,6 @@ namespace spk
 			throw std::logic_error("IndexBuffer type cannot change while it contains data");
 		}
 		content._type = type;
-		content._stride = _typeSize(type);
 	}
 
 	void IndexBuffer::clearConfiguration()
@@ -60,7 +60,6 @@ namespace spk
 			throw std::logic_error("IndexBuffer configuration cannot change while it contains data");
 		}
 		content._type.reset();
-		content._stride = 0;
 	}
 
 	bool IndexBuffer::isConfigured() const noexcept
@@ -75,12 +74,12 @@ namespace spk
 
 	std::size_t IndexBuffer::stride() const noexcept
 	{
-		return state<State>()._stride;
+		return state<State>().stride();
 	}
 
 	std::size_t IndexBuffer::count() const noexcept
 	{
-		const auto stride = state<State>()._stride;
+		const auto stride = state<State>().stride();
 		return stride == 0 ? 0 : size() / stride;
 	}
 }

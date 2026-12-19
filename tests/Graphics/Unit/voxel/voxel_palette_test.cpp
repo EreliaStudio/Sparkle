@@ -10,11 +10,11 @@
 #include <vector>
 
 #include "container/json/object.hpp"
+#include "engine/voxel/geometry.hpp"
+#include "engine/voxel/mesher.hpp"
+#include "engine/voxel/palette.hpp"
 #include "exception.hpp"
 #include "graphics/palette.hpp"
-#include "voxel/geometry.hpp"
-#include "voxel/mesher.hpp"
-#include "voxel/palette.hpp"
 
 namespace
 {

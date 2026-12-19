@@ -16,22 +16,21 @@
 #include <vector>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
-#include "collision/chunk_collider.hpp"
-#include "collision/mesh_collider.hpp"
 #include "core/context/update_context.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_constants.hpp"
-#include "engine/physics_system3d.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_constants.hpp"
+#include "engine/physics/physics_system3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/collider_renderer.hpp"
+#include "engine/rendering/color_mesh_3d_renderer.hpp"
+#include "engine/rendering/command/draw_engine_view_command.hpp"
+#include "engine/rendering/command/viewport_uniform_render_command.hpp"
+#include "engine/rendering/engine.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "light/directional.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
-#include "rendering/command/draw_engine_view_command.hpp"
-#include "rendering/command/viewport_uniform_render_command.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/collider_renderer.hpp"
-#include "rendering/engine/color_mesh_3d_renderer.hpp"
-#include "rendering/engine/engine.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -481,7 +480,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelWall)
 	{
-		CapsuleVoxelWall<ChunkCollider>("ChunkColliderCapsuleVoxelWall");
+		CapsuleVoxelWall<MeshCollider>("ChunkColliderCapsuleVoxelWall");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCorridor)
@@ -491,7 +490,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelCorridor)
 	{
-		CapsuleVoxelCorridor<ChunkCollider>("ChunkColliderCapsuleVoxelCorridor");
+		CapsuleVoxelCorridor<MeshCollider>("ChunkColliderCapsuleVoxelCorridor");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSlope)
@@ -501,7 +500,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelSlope)
 	{
-		CapsuleVoxelSlope<ChunkCollider>("ChunkColliderCapsuleVoxelSlope");
+		CapsuleVoxelSlope<MeshCollider>("ChunkColliderCapsuleVoxelSlope");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelStair)
@@ -511,7 +510,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelStair)
 	{
-		CapsuleVoxelStair<ChunkCollider>("ChunkColliderCapsuleVoxelStair");
+		CapsuleVoxelStair<MeshCollider>("ChunkColliderCapsuleVoxelStair");
 	}
 
 	template <typename TCollider>
@@ -549,7 +548,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelReverseWall)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[0], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[0], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFloorGlide)
@@ -559,7 +558,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelFloorGlide)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[1], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[1], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFallAndSlide)
@@ -569,7 +568,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelFallAndSlide)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[2], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[2], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
@@ -579,7 +578,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[3], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[3], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousCorner)
@@ -589,7 +588,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousCorner)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[4], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[4], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlide)
@@ -599,7 +598,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlide)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[5], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[5], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlideIntoCorner)
@@ -609,7 +608,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlideIntoCorner)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[6], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[6], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelLeaveWall)
@@ -619,7 +618,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelLeaveWall)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[7], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[7], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelTraverseOpening)
@@ -629,7 +628,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelTraverseOpening)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[8], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[8], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningThenBackWall)
@@ -639,7 +638,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningThenBackWall)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[9], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[9], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
@@ -649,7 +648,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[10], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[10], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCeilingContact)
@@ -659,7 +658,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelCeilingContact)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[11], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[11], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
@@ -669,7 +668,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[12], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[12], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFastWallImpact)
@@ -679,7 +678,7 @@ namespace
 
 	TEST(ChunkColliderGoldenTest, CapsuleVoxelFastWallImpact)
 	{
-		recordMotionCase<ChunkCollider>(sparkle_test::capsule_terrain::motionCases[13], "ChunkColliderCapsuleVoxel");
+		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[13], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, TraversesUnmarkedCubeAndStopsAtPhysicalCube)

@@ -9,8 +9,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "engine/rendering/command/draw_texture_mesh_render_command.hpp"
 #include "render_command_test_utils.hpp"
-#include "rendering/command/draw_texture_mesh_render_command.hpp"
 
 namespace test = render_command_test;
 

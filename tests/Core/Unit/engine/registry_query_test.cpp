@@ -1,15 +1,16 @@
 #include <gtest/gtest.h>
+#include <optional>
 
 #include <memory>
 #include <regex>
 #include <type_traits>
 #include <unordered_map>
 
-#include "container/query.hpp"
 #include "engine/engine_headless.hpp"
-#include "engine/query_operations.hpp"
+#include "engine/query/operations.hpp"
+#include "engine/query/query.hpp"
+#include "engine/query/query_operations.hpp"
 #include "engine/registry.hpp"
-#include "query/operations.hpp"
 
 namespace
 {
@@ -470,4 +471,21 @@ TEST(RegistryQueryTest, AttachmentNameChangesInvalidateRegexQueries)
 	behaviour.setName("before");
 	EXPECT_FALSE(componentQuery.elements(&engine).contains(&entity));
 	EXPECT_FALSE(behaviourQuery.elements(&engine).contains(&entity));
+}
+
+TEST(RegistryQueryTest, ReusedEntityAddressRenewsAttachmentSubscriptions)
+{
+	spk::EngineHeadless engine;
+	std::optional<spk::Entity> entity(std::in_place, "first");
+	engine.addEntity(&*entity);
+	spk::Query<spk::Entity, spk::EngineHeadless *> query;
+	query.insert<spk::FromRegistry<spk::Entity>>()
+		.insert<spk::ContainComponent<QueryComponent>>();
+	EXPECT_FALSE(query.elements(&engine).contains(&*entity));
+	entity.reset();
+	entity.emplace("replacement");
+	engine.addEntity(&*entity);
+	EXPECT_FALSE(query.elements(&engine).contains(&*entity));
+	entity->addComponent<QueryComponent>("later", 7);
+	EXPECT_TRUE(query.elements(&engine).contains(&*entity));
 }

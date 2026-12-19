@@ -135,3 +135,88 @@ TEST(RadioButtonGroupTest, InvalidSelectionInsertionResourcesAndIndicesThrowWith
 	group.erase(9, 9);
 	EXPECT_EQ(group.size(), 1u);
 }
+
+TEST(RadioButtonGroupTest, ThrowingStateObserverDoesNotInterruptSelectionOrDisableSynchronization)
+{
+	spk::RadioButtonGroup group("Group");
+	auto &first = group.insert(0, 0, "First");
+	auto &second = group.insert(1, 0, "Second");
+	auto &third = group.insert(2, 0, "Third");
+	auto failure = first.subscribeToState([&](bool checked) {
+		if (!checked)
+		{
+			EXPECT_EQ(group.selectedButton(), &second);
+			EXPECT_TRUE(second.isChecked());
+			EXPECT_FALSE(third.isChecked());
+			throw std::runtime_error("State observer failed");
+		}
+	});
+
+	EXPECT_THROW(group.select(second), std::runtime_error);
+	EXPECT_EQ(group.selectedButton(), &second);
+	EXPECT_FALSE(first.isChecked());
+	EXPECT_TRUE(second.isChecked());
+	EXPECT_FALSE(third.isChecked());
+
+	failure.resign();
+	third.indicator().setChecked(true);
+	EXPECT_EQ(group.selectedButton(), &third);
+	EXPECT_FALSE(second.isChecked());
+	EXPECT_TRUE(third.isChecked());
+}
+
+TEST(RadioButtonGroupTest, ThrowingObserverDuringMandatorySelectionRestorationDoesNotDisableSynchronization)
+{
+	spk::RadioButtonGroup group("Group");
+	auto &first = group.insert(0, 0, "First");
+	auto &second = group.insert(1, 0, "Second");
+	auto failure = first.subscribeToState([](bool) {
+		throw std::runtime_error("State observer failed");
+	});
+
+	EXPECT_THROW(first.indicator().setChecked(false), std::runtime_error);
+	EXPECT_EQ(group.selectedButton(), &first);
+	EXPECT_TRUE(first.isChecked());
+
+	failure.resign();
+	second.indicator().setChecked(true);
+	EXPECT_EQ(group.selectedButton(), &second);
+	EXPECT_FALSE(first.isChecked());
+	EXPECT_TRUE(second.isChecked());
+}
+
+TEST(RadioButtonGroupTest, MandatoryRestorationNotifiesAttemptAndRestorationDespiteFailures)
+{
+	spk::RadioButtonGroup group("Group");
+	auto &first = group.insert(0, 0, "First");
+	auto &second = group.insert(1, 0, "Second");
+	int selections = 0;
+	auto selectionContract = group.subscribeToSelection([&](auto) {
+		++selections;
+	});
+	std::vector<bool> throwingStates;
+	auto throwingContract = first.subscribeToState([&](bool checked) {
+		throwingStates.push_back(checked);
+		if (!checked)
+		{
+			throw std::runtime_error("Attempted uncheck observer failed");
+		}
+	});
+	std::vector<bool> states;
+	auto stateContract = first.subscribeToState([&](bool checked) {
+		states.push_back(checked);
+	});
+
+	EXPECT_THROW(first.indicator().setChecked(false), std::runtime_error);
+	EXPECT_EQ(group.selectedButton(), &first);
+	EXPECT_TRUE(first.isChecked());
+	EXPECT_EQ(selections, 0);
+	EXPECT_EQ(throwingStates, (std::vector<bool>{false, true}));
+	EXPECT_EQ(states, (std::vector<bool>{false, true}));
+
+	throwingContract.resign();
+	second.indicator().setChecked(true);
+	EXPECT_EQ(group.selectedButton(), &second);
+	EXPECT_EQ(selections, 1);
+	EXPECT_EQ(states, (std::vector<bool>{false, true, false}));
+}

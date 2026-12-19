@@ -4,8 +4,8 @@
 #include <limits>
 #include <vector>
 
+#include "engine/light/prioritizer.hpp"
 #include "exception.hpp"
-#include "light/prioritizer.hpp"
 
 namespace
 {

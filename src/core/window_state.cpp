@@ -10,9 +10,9 @@
 #include "input/mouse.hpp"
 #include "ui/widget.hpp"
 
-#include "rendering/command/clear_render_command.hpp"
-#include "rendering/command/scissor_render_command.hpp"
-#include "rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/command/clear_render_command.hpp"
+#include "engine/rendering/command/scissor_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
 
 namespace spk
 {
@@ -64,9 +64,13 @@ namespace spk
 		Window::Identifier windowID;
 		std::atomic<LifeCycle> lifeCycle = LifeCycle::Pending;
 		std::unique_ptr<RootWidget> root;
-		std::array<Widget *, FocusMode::ChannelCount> focusedWidgets{};
-		std::array<ActivableTrait::DeactivationContract, FocusMode::ChannelCount> focusedWidgetDeactivationContracts{};
-		std::array<spk::LifeCycle::DestructionContract, FocusMode::ChannelCount> focusedWidgetDestructionContracts{};
+		struct Focus
+		{
+			Widget *widget = nullptr;
+			ActivableTrait::DeactivationContract deactivation;
+			spk::LifeCycle::DestructionContract destruction;
+		};
+		std::array<Focus, FocusMode::ChannelCount> focus{};
 		spk::Keyboard keyboard;
 		spk::Mouse mouse;
 		spk::Profiler profiler;
@@ -80,14 +84,14 @@ namespace spk
 
 		void forgetFocus(std::size_t index, Widget *expected, bool notify) noexcept
 		{
-			Widget *&owner = focusedWidgets[index];
+			Widget *&owner = focus[index].widget;
 			if (owner != expected)
 			{
 				return;
 			}
 			owner = nullptr;
-			focusedWidgetDeactivationContracts[index] = {};
-			focusedWidgetDestructionContracts[index] = {};
+			focus[index].deactivation = {};
+			focus[index].destruction = {};
 			if (notify && expected != nullptr)
 			{
 				expected->notifyFocusReleased(static_cast<FocusMode::Channel>(index));
@@ -108,12 +112,12 @@ namespace spk
 
 	Widget *Window::State::focusedWidget(FocusMode::Channel channel) noexcept
 	{
-		return _impl->focusedWidgets[static_cast<std::size_t>(channel)];
+		return _impl->focus[static_cast<std::size_t>(channel)].widget;
 	}
 
 	const Widget *Window::State::focusedWidget(FocusMode::Channel channel) const noexcept
 	{
-		return _impl->focusedWidgets[static_cast<std::size_t>(channel)];
+		return _impl->focus[static_cast<std::size_t>(channel)].widget;
 	}
 
 	void Window::State::setBackgroundColor(const spk::Color &backgroundColor)
@@ -128,7 +132,7 @@ namespace spk
 			return;
 		}
 		const std::size_t index = static_cast<std::size_t>(channel);
-		Widget *&owner = _impl->focusedWidgets[index];
+		Widget *&owner = _impl->focus[index].widget;
 		if (owner == widget)
 		{
 			return;
@@ -140,10 +144,10 @@ namespace spk
 		owner = widget;
 		try
 		{
-			_impl->focusedWidgetDeactivationContracts[index] = widget->subscribeToDeactivation([impl = _impl.get(), index, widget]() {
+			_impl->focus[index].deactivation = widget->subscribeToDeactivation([impl = _impl.get(), index, widget]() {
 				impl->forgetFocus(index, widget, true);
 			});
-			_impl->focusedWidgetDestructionContracts[index] = widget->subscribeToDestruction([impl = _impl.get(), index, widget]() {
+			_impl->focus[index].destruction = widget->subscribeToDestruction([impl = _impl.get(), index, widget]() {
 				impl->forgetFocus(index, widget, false);
 			});
 		} catch (...)
@@ -157,7 +161,7 @@ namespace spk
 	void Window::State::releaseFocus(FocusMode::Channel channel, Widget *widget) noexcept
 	{
 		const std::size_t index = static_cast<std::size_t>(channel);
-		Widget *&owner = _impl->focusedWidgets[index];
+		Widget *&owner = _impl->focus[index].widget;
 		if (owner == widget)
 		{
 			_impl->forgetFocus(index, owner, true);
@@ -167,7 +171,7 @@ namespace spk
 	void Window::State::clearFocus(FocusMode::Channel channel) noexcept
 	{
 		const std::size_t index = static_cast<std::size_t>(channel);
-		Widget *&owner = _impl->focusedWidgets[index];
+		Widget *&owner = _impl->focus[index].widget;
 		if (owner != nullptr)
 		{
 			_impl->forgetFocus(index, owner, true);

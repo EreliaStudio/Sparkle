@@ -209,3 +209,21 @@ TEST(SpriteSheetTest, CoordinatesAndLinearIDsAtEveryBoundaryAreRejected)
 	EXPECT_THROW((void)sheet.sprite(6), std::out_of_range);
 	EXPECT_THROW((void)sheet.sprite(static_cast<std::size_t>(-1)), std::out_of_range);
 }
+
+TEST(SpriteSheetTest, EmptySheetAndGeneratedSectionsHaveConsistentGridSemantics)
+{
+	const spk::SpriteSheet empty;
+	EXPECT_EQ(empty.spriteCount(), 0u);
+	EXPECT_EQ(empty.unit(), spk::Vector2(0.0f, 0.0f));
+	EXPECT_TRUE(empty.sprites().empty());
+	EXPECT_THROW((void)empty.sprite(0), std::out_of_range);
+
+	const auto encoded = makePnm('6', 5, 4, std::vector<std::uint8_t>(5 * 4 * 3, 42));
+	const spk::SpriteSheet sheet(encoded, {3, 2});
+	const auto sprites = sheet.sprites();
+	ASSERT_EQ(sprites.size(), sheet.spriteCount());
+	for (std::size_t id = 0; id < sheet.spriteCount(); ++id)
+	{
+		EXPECT_EQ(sprites[id], sheet.sprite(id));
+	}
+}

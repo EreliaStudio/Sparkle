@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <string>
+#include <variant>
 
 #include "design_pattern/contract_provider.hpp"
 #include "graphics/opengl/texture.hpp"
@@ -28,17 +29,20 @@ namespace spk
 		Duration _animationDuration = std::chrono::milliseconds(150);
 		Orientation _orientation = Orientation::Horizontal;
 		Vector2UInt _padding{2, 2};
-		Vector2Int _thumbCornerSize{8, 8};
-		const Texture *_uncheckedTexture = nullptr;
-		Texture::Section _uncheckedSection = Texture::Section::whole;
-		const SpriteSheet *_uncheckedNineSlice = nullptr;
-		const Texture *_checkedTexture = nullptr;
-		Texture::Section _checkedSection = Texture::Section::whole;
-		const SpriteSheet *_checkedNineSlice = nullptr;
+		struct ImageBackground
+		{
+			const Texture *texture = nullptr;
+			Texture::Section section = Texture::Section::whole;
+		};
+		using Background = std::variant<ImageBackground, const SpriteSheet *>;
+		Background _uncheckedBackground{ImageBackground{}};
+		Background _checkedBackground{ImageBackground{}};
 		Panel _outline;
 		Panel _thumb;
 		StateProvider _stateProvider;
 
+		[[nodiscard]] static const Texture *_texture(const Background &background) noexcept;
+		[[nodiscard]] static const Texture::Section &_section(const Background &background) noexcept;
 		void _cancelPress() noexcept;
 		void _updateVisualGeometry();
 		void _updateSizeHint() override;

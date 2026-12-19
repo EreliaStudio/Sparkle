@@ -2,12 +2,12 @@
 
 #include <stdexcept>
 
+#include "engine/voxel/geometry.hpp"
 #include "geometry/color_mesh_2d.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "geometry/texture_mesh_2d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "math/vector3.hpp"
-#include "voxel/geometry.hpp"
 
 namespace spk::MeshVertexLayout
 {

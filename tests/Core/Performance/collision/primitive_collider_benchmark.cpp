@@ -3,10 +3,10 @@
 #include <chrono>
 #include <iostream>
 
-#include "collision/mesh_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
 #include "engine/engine_headless.hpp"
+#include "engine/services.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "system/services.hpp"
 
 TEST(MeshBoundsBenchmark, RecomputeWorldBounds)
 {

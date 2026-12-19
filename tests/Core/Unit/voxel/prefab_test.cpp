@@ -1,4 +1,4 @@
-#include "voxel/prefab.hpp"
+#include "engine/voxel/prefab.hpp"
 #include <gtest/gtest.h>
 #include <random>
 

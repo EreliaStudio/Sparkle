@@ -2,13 +2,13 @@
 
 #include <cmath>
 
-#include "collision/mesh_collider.hpp"
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/services.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "math/camera_3d.hpp"
-#include "system/services.hpp"
 
 TEST(RaycastTest, FindsMeshHitsInDistanceOrder)
 {

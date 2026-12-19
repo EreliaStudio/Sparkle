@@ -9,9 +9,9 @@
 #include <random>
 #include <vector>
 
+#include "engine/shadow_map/projection.hpp"
 #include "exception.hpp"
 #include "math/vector4.hpp"
-#include "shadow_map/projection.hpp"
 
 TEST(ShadowProjectionTest, SpotUsesFinitePerspectiveAndLightForwardDirection)
 {

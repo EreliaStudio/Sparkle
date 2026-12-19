@@ -27,12 +27,12 @@ namespace spk
 	private:
 		struct ElementCache
 		{
+			std::size_t generation;
 			std::set<std::type_index> positiveHits;
 			std::set<std::type_index> negativeHits;
 		};
 
 		std::vector<std::unique_ptr<TBase>> _elements;
-		std::unordered_map<TBase *, std::size_t> _elementGenerations;
 		std::size_t _nextElementGeneration = 0;
 		mutable std::unordered_map<std::type_index, std::vector<TBase *>> _cachedElementsByType;
 		mutable std::unordered_map<TBase *, ElementCache> _typeidsPerElement;
@@ -43,15 +43,28 @@ namespace spk
 			TBase *element,
 			const std::type_index &typeIndex) const
 		{
-			_cachedElementsByType[typeIndex].push_back(element);
-			_typeidsPerElement[element].positiveHits.insert(typeIndex);
+			auto &hits = _typeidsPerElement.at(element).positiveHits;
+			hits.insert(typeIndex);
+			try
+			{
+				_cachedElementsByType[typeIndex].push_back(element);
+			} catch (...)
+			{
+				hits.erase(typeIndex);
+				const auto it = _cachedElementsByType.find(typeIndex);
+				if (it != _cachedElementsByType.end() && it->second.empty())
+				{
+					_cachedElementsByType.erase(it);
+				}
+				throw;
+			}
 		}
 
 		void _cacheNegativeHit(
 			TBase *element,
 			const std::type_index &typeIndex) const
 		{
-			_typeidsPerElement[element].negativeHits.insert(typeIndex);
+			_typeidsPerElement.at(element).negativeHits.insert(typeIndex);
 		}
 
 		[[nodiscard]] bool _wasParsedAs(
@@ -253,15 +266,15 @@ namespace spk
 			result.reserve(_elements.size());
 			for (const auto &element : _elements)
 			{
-				result.push_back({element.get(), _elementGenerations.at(element.get())});
+				result.push_back({element.get(), _typeidsPerElement.at(element.get()).generation});
 			}
 			return result;
 		}
 
 		[[nodiscard]] bool containsSnapshotElement(const ElementSnapshot &snapshot) const
 		{
-			const auto it = _elementGenerations.find(snapshot.element);
-			return it != _elementGenerations.end() && it->second == snapshot.generation;
+			const auto it = _typeidsPerElement.find(snapshot.element);
+			return it != _typeidsPerElement.end() && it->second.generation == snapshot.generation;
 		}
 
 		[[nodiscard]] OnElementEditionContract subscribeToElementAddition(
@@ -280,11 +293,18 @@ namespace spk
 			requires std::derived_from<TElementType, TBase>
 		void registerElement(std::unique_ptr<TElementType> element)
 		{
-			TBase *elementPtr = element.get();
+			std::unique_ptr<TBase> owned = std::move(element);
+			TBase *elementPtr = owned.get();
 
-			_elementGenerations.emplace(elementPtr, ++_nextElementGeneration);
-			_typeidsPerElement.emplace(elementPtr, ElementCache{});
-			_elements.push_back(std::move(element));
+			_typeidsPerElement.emplace(elementPtr, ElementCache{++_nextElementGeneration, {}, {}});
+			try
+			{
+				_elements.push_back(std::move(owned));
+			} catch (...)
+			{
+				_typeidsPerElement.erase(elementPtr);
+				throw;
+			}
 			_onElementAdditionContractProvider.trigger(*elementPtr);
 		}
 
@@ -314,7 +334,6 @@ namespace spk
 			_onElementRemovalContractProvider.trigger(elementToRemove);
 			_removeFromTypeCaches(element);
 			_removeFromElements(element);
-			_elementGenerations.erase(element);
 
 			return true;
 		}

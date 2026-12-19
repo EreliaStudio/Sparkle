@@ -112,7 +112,7 @@ TEST(PushButtonTest, InvalidIconsThrowWithoutReplacingValidIcon)
 	button.setIcon(icons, 0);
 	EXPECT_THROW(button.setIcon(static_cast<const spk::Texture *>(nullptr)), std::invalid_argument);
 	EXPECT_THROW(button.setIcon(static_cast<const spk::SpriteSheet *>(nullptr), 0), std::invalid_argument);
-	EXPECT_THROW(button.setIcon(icons, icons->sprites().size()), std::out_of_range);
+	EXPECT_THROW(button.setIcon(icons, icons->spriteCount()), std::out_of_range);
 	EXPECT_THROW(button.setIcon(icons, icons->nbSprite()), std::out_of_range);
 	EXPECT_TRUE(button.hasIcon());
 }

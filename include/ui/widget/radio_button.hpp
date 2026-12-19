@@ -99,6 +99,7 @@ namespace spk
 		RadioButton *_selected = nullptr;
 		bool _allowNoSelection = false;
 		bool _synchronizing = false;
+		bool _restoringSelection = false;
 		unsigned int _spacing = 4;
 		Vector2UInt _indicatorSize{16, 16};
 		Vector2UInt _elementPadding{0, 0};

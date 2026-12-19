@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <optional>
 
 namespace spk
 {
@@ -12,22 +13,21 @@ namespace spk
 		using Duration = Clock::duration;
 
 	private:
-		TimePoint _startingTime{};
+		std::optional<TimePoint> _startingTime;
 		Duration _savedDuration = Duration::zero();
-		bool _running = false;
 
 	public:
 		Chronometer() = default;
 
 		bool isRunning() const
 		{
-			return _running;
+			return _startingTime.has_value();
 		}
 
 		void reset()
 		{
 			_savedDuration = Duration::zero();
-			if (_running)
+			if (isRunning())
 			{
 				_startingTime = Clock::now();
 			}
@@ -35,21 +35,20 @@ namespace spk
 
 		void start()
 		{
-			if (_running)
+			if (isRunning())
 			{
 				return;
 			}
 
 			_startingTime = Clock::now();
-			_running = true;
 		}
 
 		[[nodiscard]] Duration stop()
 		{
-			if (_running)
+			if (isRunning())
 			{
 				_savedDuration += currentElapsedTime();
-				_running = false;
+				_startingTime.reset();
 			}
 
 			return _savedDuration;
@@ -57,12 +56,12 @@ namespace spk
 
 		[[nodiscard]] Duration currentElapsedTime() const
 		{
-			if (!_running)
+			if (!isRunning())
 			{
 				return Duration::zero();
 			}
 
-			return Clock::now() - _startingTime;
+			return Clock::now() - *_startingTime;
 		}
 
 		[[nodiscard]] Duration elapsedTime() const

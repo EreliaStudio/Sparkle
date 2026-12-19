@@ -13,11 +13,11 @@
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
 #include "engine/engine_headless.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_system3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
+#include "engine/services.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/mesh_intersection.hpp"
-#include "system/services.hpp"
 
 namespace
 {

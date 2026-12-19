@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "engine/rendering/rendering_system.hpp"
 #include "engine_view_test_utils.hpp"
-#include "rendering/engine/rendering_system.hpp"
 #include <functional>
 #include <optional>
 

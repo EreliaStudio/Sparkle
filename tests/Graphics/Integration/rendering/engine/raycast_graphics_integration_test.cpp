@@ -5,11 +5,11 @@
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
 #include "engine/entity3d.hpp"
-#include "rendering/command/draw_engine_view_command.hpp"
-#include "rendering/command/viewport_uniform_render_command.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/ray_renderer.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/command/draw_engine_view_command.hpp"
+#include "engine/rendering/command/viewport_uniform_render_command.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/ray_renderer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "ui/widget/engine_widget.hpp"
 

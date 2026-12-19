@@ -301,6 +301,27 @@ TEST(UniformTest, RefreshesBindingAfterProgramRelink)
 	EXPECT_FLOAT_EQ(uniformFloat(activeProgram(), "uFloat"), 4.0f);
 }
 
+TEST(UniformTest, RelinkingInvalidatesPreviouslyCapturedProgramBinding)
+{
+	auto &openGL = sparkle_test::OpenGLTestContext::instance();
+	openGL.reset();
+	spk::RenderContext previous{openGL.surface()};
+	spk::RenderContext current{openGL.surface()};
+	spk::Program program(UniformVertexShader, UniformFragmentShader);
+	spk::Uniform<float> uniform("uFloat", 1.0f);
+
+	program.activate(previous);
+	uniform.activate(previous);
+	program.setSources(UniformVertexShader + "\n", UniformFragmentShader);
+	program.activate(current);
+	EXPECT_THROW(uniform.activate(previous), std::logic_error);
+	uniform.setData(6.0f);
+	uniform.activate(current);
+	EXPECT_FLOAT_EQ(uniformFloat(activeProgram(), "uFloat"), 6.0f);
+	program.activate(previous);
+	EXPECT_NO_THROW(uniform.activate(previous));
+}
+
 TEST(UniformTest, ProgramHandleActivationUpdatesTheRenderContext)
 {
 	auto &openGL = sparkle_test::OpenGLTestContext::instance();

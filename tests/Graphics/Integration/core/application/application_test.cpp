@@ -16,9 +16,9 @@
 #include "core/context/render_context.hpp"
 #include "core/context/update_context.hpp"
 #include "diagnostics/logger.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "exception.hpp"
-#include "rendering/render_command.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test.hpp"
 #include "ui/widget.hpp"
 

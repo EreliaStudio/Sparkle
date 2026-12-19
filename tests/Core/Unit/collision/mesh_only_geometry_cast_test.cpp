@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "collision/shape_cast.hpp"
+#include "engine/collision/shape_cast.hpp"
 #include "geometry/primitive_mesh.hpp"
 
 TEST(MeshOnlyGeometryCastTest, DirectMeshQueriesUseSurfaceGeometry)

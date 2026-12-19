@@ -65,6 +65,6 @@ TEST(ScrollBarTest, InvalidStepRangeAndSpriteConfigurationPropagateExactExceptio
 		EXPECT_THROW(bar.setStep(value), std::invalid_argument);
 	}
 	EXPECT_THROW(bar.setRange(10, -10), std::invalid_argument);
-	const auto count = spk::Widget::defaultStyle->iconset->sprites().size();
+	const auto count = spk::Widget::defaultStyle->iconset->spriteCount();
 	EXPECT_THROW(bar.setArrowSpriteIDs({.up = count, .down = count, .left = count, .right = count}), std::out_of_range);
 }

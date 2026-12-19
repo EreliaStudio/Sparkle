@@ -12,11 +12,11 @@
 
 #include "container/grid_2d.hpp"
 
-#include "world/height_map.hpp"
-#include "world/pass/surface_biome_distribution_pass.hpp"
-#include "world/pass/surface_height_combination_pass.hpp"
-#include "world/surface_biome.hpp"
-#include "world/voxel/biome_generation_data.hpp"
+#include "engine/world/height_map.hpp"
+#include "engine/world/pass/surface_biome_distribution_pass.hpp"
+#include "engine/world/pass/surface_height_combination_pass.hpp"
+#include "engine/world/surface_biome.hpp"
+#include "engine/world/voxel/biome_generation_data.hpp"
 
 namespace
 {

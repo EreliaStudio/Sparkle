@@ -19,10 +19,26 @@ set(SPARKLE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(SPARKLE_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
 set(SPARKLE_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 
+# Engine modules share the same directory layout in include/ and src/.
+# Select graphics-only implementations independently of that layout.
+file(GLOB_RECURSE SPARKLE_ENGINE_GRAPHICS_SOURCES
+    CONFIGURE_DEPENDS
+    "${SPARKLE_SOURCE_DIR}/engine/rendering/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/lighting/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/shadow_map/*.cpp"
+)
+list(APPEND SPARKLE_ENGINE_GRAPHICS_SOURCES
+    "${SPARKLE_SOURCE_DIR}/engine/light/channel.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/voxel/graphics.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/voxel/model_3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/voxel/palette.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/voxel/renderer.cpp"
+    "${SPARKLE_SOURCE_DIR}/engine/voxel/rendering_system.cpp"
+)
+
 file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     CONFIGURE_DEPENDS
     "${SPARKLE_SOURCE_DIR}/asset/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/collision/*.cpp"
     "${SPARKLE_SOURCE_DIR}/container/*.cpp"
     "${SPARKLE_SOURCE_DIR}/design_pattern/*.cpp"
     "${SPARKLE_SOURCE_DIR}/diagnostics/*.cpp"
@@ -30,12 +46,12 @@ file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/geometry/*.cpp"
     "${SPARKLE_SOURCE_DIR}/math/*.cpp"
     "${SPARKLE_SOURCE_DIR}/network/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/model3d/*.cpp"
+    "${SPARKLE_SOURCE_DIR}/primitive3d/*.cpp"
     "${SPARKLE_SOURCE_DIR}/system/*.cpp"
     "${SPARKLE_SOURCE_DIR}/type/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/voxel/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/world/*.cpp"
 )
+# Engine graphics implementations are built by the optional graphical target.
+list(REMOVE_ITEM SPARKLE_CORE_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
 list(APPEND SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/exception.cpp"
     "${SPARKLE_SOURCE_DIR}/file_utils.cpp"
@@ -80,9 +96,10 @@ if(SPARKLE_BUILD_GRAPHICS)
         "${SPARKLE_SOURCE_DIR}/core/*.cpp"
         "${SPARKLE_SOURCE_DIR}/graphics/*.cpp"
         "${SPARKLE_SOURCE_DIR}/input/*.cpp"
-        "${SPARKLE_SOURCE_DIR}/rendering/*.cpp"
         "${SPARKLE_SOURCE_DIR}/ui/*.cpp"
     )
+
+    list(APPEND SPARKLE_GRAPHICS_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
 
     add_library(sparkle STATIC ${SPARKLE_GRAPHICS_SOURCES})
     add_library(sparkle::sparkle ALIAS sparkle)

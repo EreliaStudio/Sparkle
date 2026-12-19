@@ -1,4 +1,4 @@
-#include "light/directional.hpp"
+#include "engine/light/directional.hpp"
 
 #include <cmath>
 

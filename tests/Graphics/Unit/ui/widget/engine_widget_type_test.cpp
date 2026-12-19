@@ -7,10 +7,10 @@
 
 #include "core/context/update_context.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "exception.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "ui/widget/engine_widget.hpp"
 
 namespace

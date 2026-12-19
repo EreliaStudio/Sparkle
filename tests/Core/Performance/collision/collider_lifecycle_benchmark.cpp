@@ -5,9 +5,9 @@
 #include <memory>
 #include <vector>
 
-#include "collision/collider.hpp"
+#include "engine/collision/collider.hpp"
 #include "engine/engine_headless.hpp"
-#include "system/services.hpp"
+#include "engine/services.hpp"
 
 namespace
 {

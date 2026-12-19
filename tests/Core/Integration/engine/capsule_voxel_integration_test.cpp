@@ -7,8 +7,8 @@
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "../../../Common/collision/mesh_fixtures.hpp"
 #include "core/context/update_context.hpp"
-#include "engine/physics_component3d.hpp"
-#include "engine/physics_system3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 
 namespace
 {
@@ -177,7 +177,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, RoundedFaceContactDoesNotGenerateReverseVelocity)
 	{
-		RoundedFaceContactDoesNotGenerateReverseVelocity<ChunkCollider>();
+		RoundedFaceContactDoesNotGenerateReverseVelocity<MeshCollider>();
 	}
 
 	template <typename TCollider>
@@ -206,7 +206,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, RoundedWallContactAndRealPenetrationRemainDistinct)
 	{
-		RoundedWallContactAndRealPenetrationRemainDistinct<ChunkCollider>();
+		RoundedWallContactAndRealPenetrationRemainDistinct<MeshCollider>();
 	}
 
 	template <typename TCollider>
@@ -248,7 +248,7 @@ namespace
 	{
 		for (const auto &test : motionCases)
 		{
-			exerciseMotionCase<ChunkCollider>(test);
+			exerciseMotionCase<MeshCollider>(test);
 		}
 	}
 
@@ -259,7 +259,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, VariedCapsuleDimensionsAndSpeed)
 	{
-		variedCapsuleDimensionsAndSpeed<ChunkCollider>();
+		variedCapsuleDimensionsAndSpeed<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, FrontalWallStopsCapsule)
@@ -269,7 +269,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, FrontalWallStopsCapsule)
 	{
-		FrontalWallStopsCapsule<ChunkCollider>();
+		FrontalWallStopsCapsule<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, ObliqueWallAllowsTangentialMotion)
@@ -279,7 +279,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, ObliqueWallAllowsTangentialMotion)
 	{
-		ObliqueWallAllowsTangentialMotion<ChunkCollider>();
+		ObliqueWallAllowsTangentialMotion<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, SlidesAlongExistingWallThenStopsAtAnotherWallInSameMesh)
@@ -289,7 +289,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, SlidesAlongExistingWallThenStopsAtAnotherWallInSameMesh)
 	{
-		SlidesAlongExistingWallThenStopsAtAnotherWallInSameMesh<ChunkCollider>();
+		SlidesAlongExistingWallThenStopsAtAnotherWallInSameMesh<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, CapsuleCanMoveAwayFromTouchingWall)
@@ -299,7 +299,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, CapsuleCanMoveAwayFromTouchingWall)
 	{
-		CapsuleCanMoveAwayFromTouchingWall<ChunkCollider>();
+		CapsuleCanMoveAwayFromTouchingWall<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, CrossesAdjacentFlatChunks)
@@ -309,7 +309,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, CrossesAdjacentFlatChunks)
 	{
-		CrossesAdjacentFlatChunks<ChunkCollider>();
+		CrossesAdjacentFlatChunks<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, DownwardMovementStopsAtFloor)
@@ -319,7 +319,7 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, DownwardMovementStopsAtFloor)
 	{
-		DownwardMovementStopsAtFloor<ChunkCollider>();
+		DownwardMovementStopsAtFloor<MeshCollider>();
 	}
 
 	TEST(CapsuleVoxelIntegrationTest, SlopeAndStairAreNotTraversedAsAir)
@@ -329,6 +329,6 @@ namespace
 
 	TEST(ChunkColliderPhysicsIntegrationTest, SlopeAndStairAreNotTraversedAsAir)
 	{
-		SlopeAndStairAreNotTraversedAsAir<ChunkCollider>();
+		SlopeAndStairAreNotTraversedAsAir<MeshCollider>();
 	}
 }

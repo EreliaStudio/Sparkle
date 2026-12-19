@@ -218,9 +218,16 @@ namespace spk
 
 	void ScalableWidget::_setGeometryWithoutConstraints(const Rect2D &geometry)
 	{
-		_applyingConstraints = true;
-		Widget::setGeometry(geometry);
-		_applyingConstraints = false;
+		const bool previous = std::exchange(_applyingConstraints, true);
+		try
+		{
+			Widget::setGeometry(geometry);
+		} catch (...)
+		{
+			_applyingConstraints = previous;
+			throw;
+		}
+		_applyingConstraints = previous;
 	}
 
 	void ScalableWidget::_onGeometryChange()
@@ -232,9 +239,7 @@ namespace spk
 		const Rect2D constrained = _constrainedGeometry(geometry());
 		if (constrained != geometry())
 		{
-			_applyingConstraints = true;
-			Widget::setGeometry(constrained);
-			_applyingConstraints = false;
+			_setGeometryWithoutConstraints(constrained);
 		}
 	}
 

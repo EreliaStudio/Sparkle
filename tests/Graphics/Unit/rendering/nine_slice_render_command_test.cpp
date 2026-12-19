@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "engine/rendering/command/nine_slice_render_command.hpp"
 #include "render_command_test_utils.hpp"
-#include "rendering/command/nine_slice_render_command.hpp"
 #include "ui/widget.hpp"
 
 namespace test = render_command_test;

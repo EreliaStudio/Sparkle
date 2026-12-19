@@ -1,6 +1,7 @@
 #include "ui/widget/radio_button.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -19,10 +20,22 @@ namespace spk
 		auto *labelElement = _layout.addWidget(&_label, {Layout::SizePolicy::Extend, Layout::SizePolicy::Minimum});
 		labelElement->setVerticalAlignment(Alignment::Vertical::Center);
 		_indicatorContract = _indicator.subscribeToState([this](bool checked) {
-			_stateProvider.trigger(checked);
 			if (_group != nullptr)
 			{
+				if (_group->_restoringSelection && checked && _group->_selected == this)
+				{
+					_group->_restoringSelection = false;
+					return;
+				}
+				if (_group->_synchronizing)
+				{
+					return;
+				}
 				_group->_onButtonStateChanged(*this, checked);
+			}
+			if (isChecked() == checked)
+			{
+				_stateProvider.trigger(checked);
 			}
 		});
 		setIndicatorSize(_indicatorSize);
@@ -226,14 +239,64 @@ namespace spk
 		{
 			return;
 		}
+		std::vector<std::pair<RadioButton *, bool>> changed;
+		changed.reserve(_entries.size());
+		for (const auto &entry : _entries)
+		{
+			const bool checked = entry.button.get() == button;
+			if (entry.button->isChecked() != checked)
+			{
+				changed.emplace_back(entry.button.get(), checked);
+			}
+		}
 		_selected = button;
-		_synchronizing = true;
+		const bool wasSynchronizing = std::exchange(_synchronizing, true);
+		std::exception_ptr failure;
 		for (auto &entry : _entries)
 		{
-			entry.button->_setCheckedFromGroup(entry.button.get() == _selected);
+			try
+			{
+				entry.button->_setCheckedFromGroup(entry.button.get() == _selected);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
 		}
-		_synchronizing = false;
-		_selectionProvider.trigger(selection());
+		_synchronizing = wasSynchronizing;
+		for (const auto &[member, checked] : changed)
+		{
+			if (_entry(member) == nullptr || member->isChecked() != checked)
+			{
+				continue;
+			}
+			try
+			{
+				member->_stateProvider.triggerAll(checked);
+			} catch (...)
+			{
+				if (!failure)
+				{
+					failure = std::current_exception();
+				}
+			}
+		}
+		try
+		{
+			_selectionProvider.triggerAll(selection());
+		} catch (...)
+		{
+			if (!failure)
+			{
+				failure = std::current_exception();
+			}
+		}
+		if (failure)
+		{
+			std::rethrow_exception(failure);
+		}
 	}
 	void RadioButtonGroup::_onButtonStateChanged(RadioButton &button, bool checked)
 	{
@@ -253,9 +316,45 @@ namespace spk
 			}
 			else
 			{
-				_synchronizing = true;
-				button._setCheckedFromGroup(true);
-				_synchronizing = false;
+				std::exception_ptr failure;
+				try
+				{
+					button._stateProvider.triggerAll(false);
+				} catch (...)
+				{
+					failure = std::current_exception();
+				}
+
+				_restoringSelection = true;
+				const bool wasSynchronizing = std::exchange(_synchronizing, true);
+				try
+				{
+					button._setCheckedFromGroup(true);
+				} catch (...)
+				{
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
+				}
+				_synchronizing = wasSynchronizing;
+
+				try
+				{
+					button._stateProvider.triggerAll(true);
+				} catch (...)
+				{
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
+				}
+
+				if (failure)
+				{
+					_restoringSelection = false;
+					std::rethrow_exception(failure);
+				}
 			}
 		}
 	}

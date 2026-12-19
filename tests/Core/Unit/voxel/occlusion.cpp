@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "voxel/occlusion/cache.hpp"
+#include "engine/voxel/occlusion/cache.hpp"
 
 namespace
 {

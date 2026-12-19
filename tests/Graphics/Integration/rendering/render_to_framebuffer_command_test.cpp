@@ -9,13 +9,13 @@
 #include <vector>
 
 #include "core/window_surface_render_target.hpp"
+#include "engine/rendering/command/clear_render_command.hpp"
+#include "engine/rendering/command/render_to_framebuffer_command.hpp"
+#include "engine/rendering/command/scissor_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/render_snapshot.hpp"
 #include "exception.hpp"
 #include "graphics/opengl/framebuffer.hpp"
-#include "rendering/command/clear_render_command.hpp"
-#include "rendering/command/render_to_framebuffer_command.hpp"
-#include "rendering/command/scissor_render_command.hpp"
-#include "rendering/command/viewport_render_command.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

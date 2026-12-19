@@ -53,6 +53,28 @@ namespace
 			spk::Exception);
 	}
 
+	TEST(ProfilerStatisticTest, RollingWindowUsesSampleCountForDurationAndFloatingValues)
+	{
+		spk::Profiler::Statistic<std::chrono::milliseconds> duration;
+		EXPECT_EQ(duration.average(), 0ms);
+		const auto &rolling = duration.rollingStatistic(2);
+		duration.insert(2ms);
+		EXPECT_EQ(duration.average(), 2ms);
+		duration.insert(4ms);
+		duration.insert(6ms);
+		EXPECT_EQ(duration.average(), 4ms);
+		EXPECT_EQ(rolling.average(), 5ms);
+		EXPECT_EQ(&std::as_const(duration).rollingStatistic(2), &rolling);
+
+		spk::Profiler::Statistic<double> floating;
+		const auto &window = floating.rollingStatistic(2);
+		floating.insert(0.5);
+		floating.insert(1.5);
+		floating.insert(3.5);
+		EXPECT_DOUBLE_EQ(window.average(), 2.5);
+		EXPECT_EQ(&std::as_const(floating).rollingStatistic(2), &window);
+	}
+
 	TEST(ProfilerTest, MeasurementIdentifiersAreStableAndMeasurementsAreReused)
 	{
 		spk::Profiler profiler;

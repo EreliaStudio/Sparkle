@@ -35,7 +35,6 @@ namespace spk
 
 		private:
 			std::optional<Type> _type;
-			std::size_t _stride = 0;
 
 		protected:
 			[[nodiscard]] std::unique_ptr<GPUResource::State> _clone() const override
@@ -52,7 +51,7 @@ namespace spk
 			}
 			[[nodiscard]] std::size_t stride() const noexcept
 			{
-				return _stride;
+				return _type ? IndexBuffer::_typeSize(*_type) : 0;
 			}
 		};
 		using Handle = GPUResource::Handle<State>;
@@ -70,7 +69,7 @@ namespace spk
 			{
 				throw std::logic_error("IndexBuffer has no configured type");
 			}
-			if (sizeof(TIndex) != content._stride)
+			if (sizeof(TIndex) != content.stride())
 			{
 				throw std::logic_error("Index type size does not match the configured IndexBuffer stride");
 			}

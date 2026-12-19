@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "model3d/animator.hpp"
+#include "engine/model3d/animator.hpp"
 #include "sparkle_test/gif_comparison.hpp"
 
 #include <cmath>
@@ -11,6 +11,14 @@
 #include <utility>
 
 #include "engine/entity3d.hpp"
+#include "engine/model3d/object.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/command/clear_render_command.hpp"
+#include "engine/rendering/command/viewport_render_command.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "engine/rendering/render_snapshot.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/transform3d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "graphics/color.hpp"
@@ -18,14 +26,6 @@
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform.hpp"
-#include "model3d/object.hpp"
-#include "rendering/command/clear_render_command.hpp"
-#include "rendering/command/viewport_render_command.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/engine_view.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

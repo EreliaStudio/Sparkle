@@ -1,4 +1,4 @@
-#include "light/spot.hpp"
+#include "engine/light/spot.hpp"
 
 #include <algorithm>
 #include <cmath>

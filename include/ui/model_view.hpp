@@ -35,8 +35,13 @@ namespace spk
 	private:
 		Model *_model = nullptr;
 		Delegate *_delegate = nullptr;
-		std::vector<std::unique_ptr<Widget>> _items;
-		std::vector<std::optional<std::size_t>> _boundRows;
+		struct Item
+		{
+			std::unique_ptr<Widget> widget;
+			std::optional<std::size_t> boundRow;
+		};
+
+		std::vector<Item> _items;
 		std::optional<std::size_t> _selectedRow;
 		std::optional<RowID> _selectedRowID;
 		unsigned int _scrollOffset = 0;
@@ -67,7 +72,6 @@ namespace spk
 			const std::optional<RowID> previousID = _selectedRowID;
 
 			_items.clear();
-			_boundRows.clear();
 			_selectedRow.reset();
 			_selectedRowID.reset();
 
@@ -175,33 +179,32 @@ namespace spk
 					throw std::invalid_argument("ModelView delegate item must be a non-null child of the view");
 				}
 
-				_items.push_back(std::move(item));
-				_boundRows.push_back(std::nullopt);
+				_items.push_back({std::move(item), std::nullopt});
 			}
 			for (std::size_t index = 0; index < desired.size(); ++index)
 			{
-				const auto match = std::find(_boundRows.begin() + static_cast<std::ptrdiff_t>(index), _boundRows.end(), std::optional<std::size_t>{desired[index].first});
-				if (match != _boundRows.end())
+				const auto match = std::find_if(_items.begin() + static_cast<std::ptrdiff_t>(index), _items.end(), [&](const Item &item) {
+					return item.boundRow == desired[index].first;
+				});
+				if (match != _items.end())
 				{
-					const std::size_t source = static_cast<std::size_t>(std::distance(_boundRows.begin(), match));
-					std::swap(_boundRows[index], _boundRows[source]);
-					std::swap(_items[index], _items[source]);
+					std::iter_swap(_items.begin() + static_cast<std::ptrdiff_t>(index), match);
 				}
 			}
 			for (std::size_t index = 0; index < _items.size(); ++index)
 			{
 				if (index >= desired.size())
 				{
-					_boundRows[index].reset();
-					_items[index]->deactivate();
+					_items[index].boundRow.reset();
+					_items[index].widget->deactivate();
 					continue;
 				}
 
 				const auto [row, rowTop] = desired[index];
-				_boundRows[index] = row;
-				_items[index]->activate();
-				_delegate->bindItem(*_items[index], *_model, row, _selectedRow == row);
-				_items[index]->setGeometry(Rect2D{Vector2Int{0, static_cast<int>(rowTop) - static_cast<int>(_scrollOffset)}, Vector2UInt{geometry().width, _delegate->rowExtent(*_model, row)}});
+				_items[index].boundRow = row;
+				_items[index].widget->activate();
+				_delegate->bindItem(*_items[index].widget, *_model, row, _selectedRow == row);
+				_items[index].widget->setGeometry(Rect2D{Vector2Int{0, static_cast<int>(rowTop) - static_cast<int>(_scrollOffset)}, Vector2UInt{geometry().width, _delegate->rowExtent(*_model, row)}});
 			}
 		}
 
@@ -393,11 +396,11 @@ namespace spk
 				return nullptr;
 			}
 
-			for (std::size_t index = 0; index < _boundRows.size(); ++index)
+			for (std::size_t index = 0; index < _items.size(); ++index)
 			{
-				if (_boundRows[index] == _selectedRow)
+				if (_items[index].boundRow == _selectedRow)
 				{
-					return _items[index].get();
+					return _items[index].widget.get();
 				}
 			}
 
@@ -411,11 +414,11 @@ namespace spk
 				return nullptr;
 			}
 
-			for (std::size_t index = 0; index < _boundRows.size(); ++index)
+			for (std::size_t index = 0; index < _items.size(); ++index)
 			{
-				if (_boundRows[index] == _selectedRow)
+				if (_items[index].boundRow == _selectedRow)
 				{
-					return _items[index].get();
+					return _items[index].widget.get();
 				}
 			}
 

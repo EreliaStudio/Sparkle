@@ -63,13 +63,12 @@ namespace spk
 
 		private:
 			TType _total{};
-			TType _average{};
 			TType _min{};
 			TType _max{};
 			std::size_t _nbSample = 0;
 
 			std::map<TType, HistogramType> _histograms;
-			std::map<TType, RollingStatisticType> _rollingStatistics;
+			std::map<std::size_t, RollingStatisticType> _rollingStatistics;
 
 		public:
 			[[nodiscard]] const HistogramType &histogram(const TType &step)
@@ -102,7 +101,7 @@ namespace spk
 				return it->second;
 			}
 
-			[[nodiscard]] const RollingStatisticType &rollingStatistic(const TType &size) const
+			[[nodiscard]] const RollingStatisticType &rollingStatistic(std::size_t size) const
 			{
 				auto it = _rollingStatistics.find(size);
 
@@ -121,11 +120,10 @@ namespace spk
 
 				if (_nbSample == 1)
 				{
-					_average = _min = _max = value;
+					_min = _max = value;
 				}
 				else
 				{
-					_average = _total / _nbSample;
 					_min = std::min(_min, value);
 					_max = std::max(_max, value);
 				}
@@ -146,9 +144,17 @@ namespace spk
 				return _total;
 			}
 
-			[[nodiscard]] const TType &average() const
+			[[nodiscard]] TType average() const
 			{
-				return _average;
+				if (_nbSample == 0)
+				{
+					return TType{};
+				}
+				if (_nbSample == 1)
+				{
+					return _min;
+				}
+				return _total / _nbSample;
 			}
 
 			[[nodiscard]] const TType &min() const
@@ -207,7 +213,6 @@ namespace spk
 			std::atomic_size_t _activeScopes{0};
 			Statistics _stats;
 			Chronometer _chronometer;
-			bool _running = false;
 
 		public:
 			explicit TimeMeasurement(const Identifier &identifier);

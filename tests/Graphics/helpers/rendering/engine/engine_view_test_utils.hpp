@@ -8,10 +8,10 @@
 
 #include "core/context/render_context.hpp"
 #include "engine/entity3d.hpp"
-#include "rendering/engine/camera_component3d.hpp"
-#include "rendering/engine/engine.hpp"
-#include "rendering/engine/rendering_behaviour.hpp"
-#include "rendering/render_command.hpp"
+#include "engine/rendering/camera_component3d.hpp"
+#include "engine/rendering/engine.hpp"
+#include "engine/rendering/render_command.hpp"
+#include "engine/rendering/rendering_behaviour.hpp"
 
 namespace sparkle_test::engine_view
 {

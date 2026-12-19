@@ -5,10 +5,10 @@
 #include <stdexcept>
 
 #include "engine/entity3d.hpp"
+#include "engine/rendering/camera_component3d.hpp"
 #include "engine/transform3d.hpp"
 #include "math/camera_3d.hpp"
 #include "math/quaternion.hpp"
-#include "rendering/engine/camera_component3d.hpp"
 
 namespace
 {

@@ -5,10 +5,9 @@
 #include <string>
 #include <utility>
 
-#include "collision/chunk_collider.hpp"
-#include "collision/mesh_collider.hpp"
-#include "world/chunk_collection.hpp"
-#include "world/voxel/chunk_mesher.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk_mesher.hpp"
 
 namespace sparkle_test::capsule_terrain
 {

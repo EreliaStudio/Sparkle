@@ -8,14 +8,13 @@
 #include <random>
 #include <vector>
 
-#include "collision/chunk_collider.hpp"
-#include "collision/mesh_collider.hpp"
-#include "collision/model_3d_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
 #include "engine/engine_headless.hpp"
 #include "engine/entity3d.hpp"
+#include "engine/services.hpp"
+#include "engine/voxel/mesher.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "system/services.hpp"
-#include "voxel/mesher.hpp"
 
 TEST(RaycastIntegrationTest, FiltersTrackLiveCategoriesAndLifecycle)
 {
@@ -253,7 +252,7 @@ TEST(ChunkColliderRaycastIntegrationTest, VoxelMeshUsesGeometryRatherThanTranspa
 	ASSERT_GT(surface.indexCount(), 0u);
 	spk::EngineHeadless engine;
 	spk::Entity3D entity("voxel chunk");
-	auto &collider = entity.addComponent<spk::ChunkCollider>();
+	auto &collider = entity.addComponent<spk::MeshCollider>();
 	collider.bind(surface);
 	engine.addEntity(&entity);
 	const auto bounds = surface.bounds();

@@ -11,12 +11,12 @@
 #include <utility>
 
 #include "../../../Common/voxel/voxel_world_generation_fixture.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/voxel/palette.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/chunk.hpp"
 #include "graphics/opengl/texture.hpp"
 #include "math/perlin.hpp"
-#include "voxel/definition.hpp"
-#include "voxel/palette.hpp"
-#include "world/voxel/biome_generator.hpp"
-#include "world/voxel/chunk.hpp"
 
 namespace sparkle_test::voxel_world
 {

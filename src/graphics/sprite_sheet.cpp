@@ -21,10 +21,10 @@ namespace spk
 	SpriteSheet::SpriteSheet(std::span<const std::uint8_t> data, const Vector2UInt &spriteCount) :
 		Image(data)
 	{
-		_buildSprites(spriteCount);
+		_setSpriteCount(spriteCount);
 	}
 
-	void SpriteSheet::_buildSprites(const Vector2UInt &spriteCount)
+	void SpriteSheet::_setSpriteCount(const Vector2UInt &spriteCount)
 	{
 		if (spriteCount.x == 0 || spriteCount.y == 0)
 		{
@@ -32,25 +32,13 @@ namespace spk
 		}
 
 		_nbSprite = spriteCount;
-		_unit = Vector2(1.0f, 1.0f) / Vector2(static_cast<float>(_nbSprite.x), static_cast<float>(_nbSprite.y));
-		_sprites.clear();
-		_sprites.reserve(static_cast<std::size_t>(_nbSprite.x) * static_cast<std::size_t>(_nbSprite.y));
-
-		for (std::size_t y = 0; y < _nbSprite.y; ++y)
-		{
-			for (std::size_t x = 0; x < _nbSprite.x; ++x)
-			{
-				const Vector2 anchor(static_cast<float>(x) * _unit.x, static_cast<float>(y) * _unit.y);
-				_sprites.emplace_back(anchor, _unit);
-			}
-		}
 	}
 
 	SpriteSheet SpriteSheet::open(const std::filesystem::path &path, const Vector2UInt &spriteCount)
 	{
 		SpriteSheet result;
 		result._loadFromFile(path);
-		result._buildSprites(spriteCount);
+		result._setSpriteCount(spriteCount);
 		return result;
 	}
 
@@ -59,14 +47,29 @@ namespace spk
 		return _nbSprite;
 	}
 
-	const Vector2 &SpriteSheet::unit() const noexcept
+	Vector2 SpriteSheet::unit() const noexcept
 	{
-		return _unit;
+		if (spriteCount() == 0)
+		{
+			return {0.0f, 0.0f};
+		}
+		return Vector2(1.0f, 1.0f) / Vector2(static_cast<float>(_nbSprite.x), static_cast<float>(_nbSprite.y));
 	}
 
-	const std::vector<SpriteSheet::Sprite> &SpriteSheet::sprites() const noexcept
+	std::size_t SpriteSheet::spriteCount() const noexcept
 	{
-		return _sprites;
+		return static_cast<std::size_t>(_nbSprite.x) * static_cast<std::size_t>(_nbSprite.y);
+	}
+
+	std::vector<SpriteSheet::Sprite> SpriteSheet::sprites() const
+	{
+		std::vector<Sprite> result;
+		result.reserve(spriteCount());
+		for (std::size_t id = 0; id < spriteCount(); ++id)
+		{
+			result.push_back(sprite(id));
+		}
+		return result;
 	}
 
 	std::size_t SpriteSheet::spriteID(const Vector2UInt &coord) const
@@ -79,18 +82,20 @@ namespace spk
 		return static_cast<std::size_t>(_nbSprite.x) * static_cast<std::size_t>(coord.y) + static_cast<std::size_t>(coord.x);
 	}
 
-	const SpriteSheet::Sprite &SpriteSheet::sprite(const Vector2UInt &coord) const
+	SpriteSheet::Sprite SpriteSheet::sprite(const Vector2UInt &coord) const
 	{
 		return sprite(spriteID(coord));
 	}
 
-	const SpriteSheet::Sprite &SpriteSheet::sprite(std::size_t spriteID) const
+	SpriteSheet::Sprite SpriteSheet::sprite(std::size_t spriteID) const
 	{
-		if (spriteID >= _sprites.size())
+		if (spriteID >= spriteCount())
 		{
 			throw std::out_of_range("SpriteSheet: sprite ID out of range");
 		}
 
-		return _sprites[spriteID];
+		const Vector2 size = unit();
+		const Vector2 anchor(static_cast<float>(spriteID % _nbSprite.x) * size.x, static_cast<float>(spriteID / _nbSprite.x) * size.y);
+		return {anchor, size};
 	}
 }

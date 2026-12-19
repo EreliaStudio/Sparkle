@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "world/local_chunk_requester.hpp"
-#include "world/voxel/biome_generator.hpp"
-#include "world/voxel/chunk.hpp"
+#include "engine/world/local_chunk_requester.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/chunk.hpp"
 
 namespace
 {

@@ -2,6 +2,7 @@
 
 #include <container/polymorphic_container.hpp>
 
+#include <algorithm>
 #include <concepts>
 #include <memory>
 #include <regex>
@@ -67,7 +68,9 @@ namespace spk
 				Base::registerElement(std::move(attachment));
 			} catch (...)
 			{
-				if (attachment != nullptr)
+				if (std::ranges::none_of(Base::elements(), [observed](const auto &owned) {
+						return owned.get() == observed;
+					}))
 				{
 					_attachmentNameEditionContracts.erase(observed);
 				}
