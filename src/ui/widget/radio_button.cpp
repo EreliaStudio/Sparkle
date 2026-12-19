@@ -22,6 +22,11 @@ namespace spk
 		_indicatorContract = _indicator.subscribeToState([this](bool checked) {
 			if (_group != nullptr)
 			{
+				if (_group->_restoringSelection && checked && _group->_selected == this)
+				{
+					_group->_restoringSelection = false;
+					return;
+				}
 				if (_group->_synchronizing)
 				{
 					return;
@@ -311,16 +316,45 @@ namespace spk
 			}
 			else
 			{
-				_synchronizing = true;
+				std::exception_ptr failure;
+				try
+				{
+					button._stateProvider.triggerAll(false);
+				} catch (...)
+				{
+					failure = std::current_exception();
+				}
+
+				_restoringSelection = true;
+				const bool wasSynchronizing = std::exchange(_synchronizing, true);
 				try
 				{
 					button._setCheckedFromGroup(true);
 				} catch (...)
 				{
-					_synchronizing = false;
-					throw;
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
 				}
-				_synchronizing = false;
+				_synchronizing = wasSynchronizing;
+
+				try
+				{
+					button._stateProvider.triggerAll(true);
+				} catch (...)
+				{
+					if (!failure)
+					{
+						failure = std::current_exception();
+					}
+				}
+
+				if (failure)
+				{
+					_restoringSelection = false;
+					std::rethrow_exception(failure);
+				}
 			}
 		}
 	}
