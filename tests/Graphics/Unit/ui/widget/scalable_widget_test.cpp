@@ -149,8 +149,8 @@ TEST(ScalableWidgetTest, ThrowingGeometryHookDoesNotDisableConstraints)
 	class ThrowingWidget final : public spk::ScalableWidget
 	{
 	public:
-		using ScalableWidget::ScalableWidget;
 		using ScalableWidget::_setGeometryWithoutConstraints;
+		using ScalableWidget::ScalableWidget;
 		bool fail = false;
 
 	protected:

@@ -96,19 +96,25 @@ namespace spk
 
 	public:
 		ContainAttachment() :
-			_predicate([](Entity *entity) { return _contains(entity); })
+			_predicate([](Entity *entity) {
+				return _contains(entity);
+			})
 		{
 		}
 
 		explicit ContainAttachment(const std::regex &expression) :
-			_predicate([expression](Entity *entity) { return _contains(entity, expression); })
+			_predicate([expression](Entity *entity) {
+				return _contains(entity, expression);
+			})
 		{
 		}
 
 		template <typename TPredicate>
 			requires std::predicate<const TPredicate &, TAttachment *>
 		explicit ContainAttachment(const TPredicate &predicate) :
-			_predicate([predicate](Entity *entity) { return _contains(entity, predicate); })
+			_predicate([predicate](Entity *entity) {
+				return _contains(entity, predicate);
+			})
 		{
 		}
 
