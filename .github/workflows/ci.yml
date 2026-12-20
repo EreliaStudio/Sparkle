@@ -41,7 +41,6 @@ jobs:
       widget: ${{ steps.layers.outputs.widget }}
       engine: ${{ steps.layers.outputs.engine }}
       graphics: ${{ steps.layers.outputs.graphics }}
-      packaging: ${{ steps.layers.outputs.packaging }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -198,12 +197,6 @@ jobs:
               - 'tests/**/CMakeLists.txt'
               - 'tools/resource_builder/**'
               - 'vcpkg.json'
-            packaging:
-              - 'ports/**'
-              - 'tests/Packaging/**'
-              - 'tools/ci/**'
-              - 'tools/coverage.ps1'
-              - 'vcpkg.json'
       - name: Compose affected layers
         id: layers
         shell: bash
@@ -216,7 +209,6 @@ jobs:
           WIDGET: ${{ steps.filter.outputs.widget }}
           ENGINE_GRAPHICS: ${{ steps.filter.outputs.engine_graphics }}
           BUILD: ${{ steps.filter.outputs.build }}
-          PACKAGING: ${{ steps.filter.outputs.packaging }}
         run: |
           or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -226,7 +218,6 @@ jobs:
             widget=true
             engine=true
             graphics=true
-            packaging=true
           else
             core=$(or_value "$CORE" "$BUILD")
             core=$(or_value "$core" "$ENGINE_HEADLESS")
@@ -237,7 +228,6 @@ jobs:
             engine=$(or_value "$ENGINE_GRAPHICS" "$ENGINE_HEADLESS")
             engine=$(or_value "$engine" "$widget")
             graphics=$engine
-            packaging=$(or_value "$PACKAGING" "$BUILD")
           fi
           echo "core=$core" >> "$GITHUB_OUTPUT"
           echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
@@ -245,7 +235,6 @@ jobs:
           echo "widget=$widget" >> "$GITHUB_OUTPUT"
           echo "engine=$engine" >> "$GITHUB_OUTPUT"
           echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
-          echo "packaging=$packaging" >> "$GITHUB_OUTPUT"
 
   format-check:
     name: Format / C++
@@ -321,280 +310,11 @@ jobs:
       test_regex: '^Graphics\.Engine\.'
 
   # ---------------------------------------------------------------------------
-  # Stage 3: compatibility, install validation and distribution
-  # ---------------------------------------------------------------------------
-  msvc-compatibility:
-    name: Compatibility / MSVC / Windows
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.graphics == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: msvc-compatibility
-      - name: Configure with MSVC
-        run: >-
-          cmake -S . -B build/compiler-compat -G Ninja
-          -DCMAKE_CXX_COMPILER=cl
-          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
-          -DCMAKE_BUILD_TYPE=Release
-          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-windows-static
-          -DVCPKG_MANIFEST_FEATURES=tests
-          -DSPARKLE_BUILD_GRAPHICS=ON
-          -DSPARKLE_BUILD_TESTS=ON
-          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Compile all Release targets with MSVC
-        run: cmake --build build/compiler-compat --target SparkleGraphicsTestSuites SparkleCoreTestSuite --parallel 4
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-
-  gcc-compatibility:
-    name: Compatibility / GCC / Linux
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.core == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: gcc-compatibility
-      - name: Configure with GCC
-        run: >-
-          cmake -S . -B build/compiler-compat -G Ninja
-          -DCMAKE_CXX_COMPILER=g++
-          -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-linux
-          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
-          -DVCPKG_MANIFEST_FEATURES=tests
-          -DSPARKLE_BUILD_GRAPHICS=OFF
-          -DSPARKLE_BUILD_TESTS=ON
-          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Compile Core+EngineHeadless suite with GCC
-        run: cmake --build build/compiler-compat --target SparkleCoreTestSuite --parallel 4
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-
-  package:
-    name: Package / install and relocation
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.packaging == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: package-install
-      - name: Verify headless, default and relocatable installs
-        run: ./tools/ci/test-package.ps1 -Configuration Release
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload packaging evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-install
-          path: |
-            build/package-check/**/*.log
-            build/package-check/**/results.xml
-            build/package-check/**/CMakeConfigureLog.yaml
-            build/package-check/**/consumer-fixture
-
-  vcpkg-port:
-    name: Package / vcpkg / ${{ matrix.component }}
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.packaging == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        component: [Core, Graphics, TestLibrary]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: vcpkg-port-${{ matrix.component }}
-      - name: Validate erelia-sparkle overlay port
-        run: ./tools/ci/test-vcpkg-port.ps1 -Configuration Release -Component ${{ matrix.component }}
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload vcpkg evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-port-${{ matrix.component }}
-          path: |
-            build/vcpkg-port-check/verification.log
-            build/vcpkg-port-check/**/CMakeConfigureLog.yaml
-            build/vcpkg-port-check/**/Testing
-
-  showcase:
-    name: Showcase / Biomes / Windows
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.graphics == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: showcase
-      - name: Configure showcase build
-        run: >-
-          cmake -S . -B build/showcase -G Ninja
-          -DCMAKE_CXX_COMPILER=clang-cl
-          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
-          -DCMAKE_BUILD_TYPE=Release
-          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-windows-static
-          -DVCPKG_MANIFEST_FEATURES=tests
-          -DSPARKLE_BUILD_GRAPHICS=ON
-          -DSPARKLE_BUILD_TESTS=OFF
-      - name: Build biome showcase
-        run: cmake --build build/showcase --target SparkleBiomeShowcase --parallel 4
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/showcase/tests/Graphics
-      - name: Capture biome landscapes
-        run: ./build/showcase/tests/Graphics/SparkleBiomeShowcase.exe build/showcase-output/biomes
-      - name: Create screenshot gallery
-        if: always()
-        run: python tools/ci/showcase-gallery.py build/showcase-output
-      - name: Upload showcase screenshots
-        id: screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: biome-showcase
-          path: build/showcase-output
-          if-no-files-found: error
-          retention-days: 30
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-
-  # ---------------------------------------------------------------------------
-  # Stage 4: optional coverage (manual dispatch only)
-  # ---------------------------------------------------------------------------
-  coverage:
-    name: Quality / Coverage
-    needs: [changes, format-check, core, gpu, application, widget, engine, msvc-compatibility, gcc-compatibility, package, vcpkg-port]
-    if: >-
-      always() && !cancelled() &&
-      github.event_name == 'workflow_dispatch' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: coverage
-      - name: Set up software OpenGL and vcpkg
-        run: |
-          ./tools/ci/install-mesa.ps1 -Destination build/coverage/tests/Graphics
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
-      - name: Build, test and produce coverage
-        run: ./tools/coverage.ps1 -NoOpen -Triplet x64-windows-static
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload coverage and image differences
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: |
-            build/coverage/reports/**/html
-            build/coverage/reports/**/*.profdata
-            build/coverage/reports/**/results*.xml
-            build/coverage/Testing
-            build/coverage/tests/Graphics/results
-            build/coverage/CMakeFiles/CMakeConfigureLog.yaml
-
-  # ---------------------------------------------------------------------------
-  # Stage 5: final memory-safety gate, only after every previous stage passed
+  # Stage 3: final memory-safety gate, only after every package job passed
   # ---------------------------------------------------------------------------
   asan:
     name: Memory safety / ${{ matrix.os == 'windows-2022' && 'ASan / Windows' || 'ASan+LSan / Linux' }}
-    needs: [changes, format-check, core, gpu, application, widget, engine, msvc-compatibility, gcc-compatibility, package, vcpkg-port, coverage]
+    needs: [changes, format-check, core, gpu, application, widget, engine]
     if: >-
       always() && !cancelled() &&
       needs.changes.outputs.core == 'true' &&

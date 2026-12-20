@@ -1,0 +1,148 @@
+name: Release validation
+
+on:
+  push:
+    branches: [main]
+    tags: ['sparkle-v*']
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  SCCACHE_GHA_ENABLED: "true"
+  SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Distribution checks: run on main, release tags, manual dispatch, or PR label ci:full
+  # ---------------------------------------------------------------------------
+  package:
+    name: Package / install and relocation
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:full'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: package-install
+      - name: Verify headless, default and relocatable installs
+        run: ./tools/ci/test-package.ps1 -Configuration Release
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload packaging evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-install
+          path: |
+            build/package-check/**/*.log
+            build/package-check/**/results.xml
+            build/package-check/**/CMakeConfigureLog.yaml
+            build/package-check/**/consumer-fixture
+
+  vcpkg-port:
+    name: Package / vcpkg / ${{ matrix.component }}
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:full'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [Core, Graphics, TestLibrary]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: vcpkg-port-${{ matrix.component }}
+      - name: Validate erelia-sparkle overlay port
+        run: ./tools/ci/test-vcpkg-port.ps1 -Configuration Release -Component ${{ matrix.component }}
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload vcpkg evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-port-${{ matrix.component }}
+          path: |
+            build/vcpkg-port-check/verification.log
+            build/vcpkg-port-check/**/CMakeConfigureLog.yaml
+            build/vcpkg-port-check/**/Testing
+
+  showcase:
+    name: Showcase / Biomes / Windows
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:full'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: showcase
+      - name: Configure showcase build
+        run: >-
+          cmake -S . -B build/showcase -G Ninja
+          -DCMAKE_CXX_COMPILER=clang-cl
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=ON
+          -DSPARKLE_BUILD_TESTS=OFF
+      - name: Build biome showcase
+        run: cmake --build build/showcase --target SparkleBiomeShowcase --parallel 4
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/showcase/tests/Graphics
+      - name: Capture biome landscapes
+        run: ./build/showcase/tests/Graphics/SparkleBiomeShowcase.exe build/showcase-output/biomes
+      - name: Create screenshot gallery
+        if: always()
+        run: python tools/ci/showcase-gallery.py build/showcase-output
+      - name: Upload showcase screenshots
+        id: screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: biome-showcase
+          path: build/showcase-output
+          if-no-files-found: error
+          retention-days: 30
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
