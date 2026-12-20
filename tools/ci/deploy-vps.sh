@@ -14,6 +14,7 @@ PUBLIC_URL="${PUBLIC_URL%/}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-deploy/artifacts}"
 COVERAGE_DIR="${COVERAGE_DIR:-deploy/coverage}"
 VCPKG_CACHE_DIR="${VCPKG_CACHE_DIR:-deploy/vcpkg-cache}"
+VCPKG_EXPORTS_DIR="${VCPKG_EXPORTS_DIR:-deploy/vcpkg-exports}"
 STAGE_DIR="${STAGE_DIR:-$(pwd)/deploy/stage}"
 TMP_DIR="${RUNNER_TEMP:-/tmp}"
 KEY_FILE="${TMP_DIR}/sparkle-vps-key"
@@ -25,12 +26,12 @@ if [[ ! -d "$ARTIFACTS_DIR" ]]; then
 fi
 
 rm -rf "$STAGE_DIR"
-mkdir -p "$STAGE_DIR/artifacts/$GITHUB_SHA" "$STAGE_DIR/vcpkg"
+mkdir -p "$STAGE_DIR/artifacts/$GITHUB_SHA" "$STAGE_DIR/vcpkg/exports"
 
 umask 077
-printf '%s\n' "$VPS_SSH_KEY" > "$KEY_FILE"
+printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$KEY_FILE"
 chmod 600 "$KEY_FILE"
-printf '%s\n' "$VPS_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
+printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$KNOWN_HOSTS_FILE"
 chmod 644 "$KNOWN_HOSTS_FILE"
 
 SSH_OPTIONS=(
@@ -45,16 +46,9 @@ RSYNC_SSH="ssh -i ${KEY_FILE} -p ${VPS_PORT} -o UserKnownHostsFile=${KNOWN_HOSTS
 for artifact_dir in "$ARTIFACTS_DIR"/sparkle-*; do
   [[ -d "$artifact_dir" ]] || continue
   artifact_name="$(basename "$artifact_dir")"
-  variant="${artifact_name#sparkle-}"
-  configuration="${variant%%-*}"
-  tests="${variant##*-}"
+  configuration="${artifact_name#sparkle-}"
   configuration_lower="$(printf '%s' "$configuration" | tr '[:upper:]' '[:lower:]')"
-  if [[ "$tests" == "ON" ]]; then
-    suffix="with-tests"
-  else
-    suffix="without-tests"
-  fi
-  archive="$STAGE_DIR/artifacts/$GITHUB_SHA/sparkle-${configuration_lower}-${suffix}.zip"
+  archive="$STAGE_DIR/artifacts/$GITHUB_SHA/sparkle-${configuration_lower}.zip"
   (cd "$artifact_dir" && zip -q -r "$archive" .)
 done
 
@@ -70,6 +64,10 @@ if [[ -d "$VCPKG_CACHE_DIR" ]]; then
   while IFS= read -r -d '' archive; do
     cp "$archive" "$STAGE_DIR/vcpkg/$(basename "$archive")"
   done < <(find "$VCPKG_CACHE_DIR" -type f -name '*.zip' -print0)
+fi
+
+if [[ -d "$VCPKG_EXPORTS_DIR" ]]; then
+  cp -a "$VCPKG_EXPORTS_DIR/." "$STAGE_DIR/vcpkg/exports/"
 fi
 
 cat > "$STAGE_DIR/artifacts/$GITHUB_SHA/build-info.json" <<EOF
@@ -98,6 +96,7 @@ cat > "$STAGE_DIR/index.html" <<EOF
   </ul>
   <p>vcpkg binary cache:</p>
   <pre>VCPKG_BINARY_SOURCES=clear;http,$PUBLIC_URL/vcpkg/{sha}.zip,read</pre>
+  <p>vcpkg exported packages: <a href="./vcpkg/exports/">./vcpkg/exports/</a></p>
 </body>
 </html>
 EOF

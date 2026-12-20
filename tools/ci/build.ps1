@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Debug', 'Release')][string]$Configuration,
-    [Parameter(Mandatory)][ValidateSet('ON', 'OFF')][string]$Tests,
+    [Parameter(Mandatory)][ValidateSet('ON', 'OFF')][string]$Graphics,
     [string]$OutputDirectory = ''
 )
 
@@ -29,8 +29,9 @@ if (-not (Test-Path -LiteralPath $toolchain -PathType Leaf)) {
 }
 
 $build = Join-Path $repo 'build/standard-test'
+$suffix = if ($Graphics -eq 'ON') { '-Graphics' } else { '' }
 $output = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
-    Join-Path $repo "build/artifacts/$Configuration-$Tests"
+    Join-Path $repo "build/artifacts/$Configuration$suffix"
 }
 elseif ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
@@ -39,6 +40,12 @@ else {
     Join-Path $repo $OutputDirectory
 }
 $install = Join-Path $output 'install'
+$runtimeLibrary = if ($Configuration -eq 'Debug') {
+    'MultiThreaded$<$<CONFIG:Debug>:Debug>'
+}
+else {
+    'MultiThreaded'
+}
 
 Remove-Item -LiteralPath $build -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $output -Recurse -Force -ErrorAction SilentlyContinue
@@ -51,52 +58,31 @@ $configure = @(
     '-DCMAKE_CXX_COMPILER=clang-cl',
     '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded',
     "-DCMAKE_BUILD_TYPE=$Configuration",
-    '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded',
+    "-DCMAKE_MSVC_RUNTIME_LIBRARY=$runtimeLibrary",
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain",
     '-DVCPKG_TARGET_TRIPLET=x64-windows-static',
-    '-DSPARKLE_BUILD_GRAPHICS=ON',
-    "-DSPARKLE_BUILD_TESTS=$Tests",
+    "-DSPARKLE_BUILD_GRAPHICS=$Graphics",
+    '-DSPARKLE_BUILD_TESTS=OFF',
     "-DCMAKE_INSTALL_PREFIX=$install"
 )
-if ($Tests -eq 'ON') {
-    $configure += @(
-        '-DVCPKG_MANIFEST_FEATURES=tests',
-        '-DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST'
-    )
+if ($Graphics -eq 'OFF') {
+    $configure += '-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON'
 }
 if ($env:CMAKE_CXX_COMPILER_LAUNCHER) {
     $configure += "-DCMAKE_CXX_COMPILER_LAUNCHER=$env:CMAKE_CXX_COMPILER_LAUNCHER"
 }
 
 Invoke-Checked cmake $configure
-
-if ($Tests -eq 'ON') {
-    Invoke-Checked cmake @(
-        '--build', $build,
-        '--target', 'SparkleCoreTestSuite', 'SparkleGraphicsTestSuites',
-        '--parallel', '4'
-    )
-}
-else {
-    Invoke-Checked cmake @('--build', $build, '--parallel', '4')
-}
-
+Invoke-Checked cmake @('--build', $build, '--parallel', '4')
 Invoke-Checked cmake @('--install', $build, '--prefix', $install)
-
-if ($Tests -eq 'ON') {
-    & "$PSScriptRoot/export-standard-build.ps1" `
-        -Configuration $Configuration `
-        -BuildDirectory $build `
-        -OutputDirectory $output
-    if (-not $?) { throw 'Test bundle export failed' }
-}
 
 $info = [ordered]@{
     configuration = $Configuration
-    tests = ($Tests -eq 'ON')
+    graphics = ($Graphics -eq 'ON')
+    tests = $false
     commit = $env:GITHUB_SHA
     runner = $env:RUNNER_OS
     architecture = $env:RUNNER_ARCH
 }
 $info | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'build-info.json') -Encoding utf8
-Write-Host "Built $Configuration (tests $Tests) into $output"
+Write-Host "Built $Configuration (graphics $Graphics) artifacts into $output"

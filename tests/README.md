@@ -34,7 +34,7 @@ cmake --workflow --preset testDebug
 cmake --workflow --preset testRelease
 ```
 
-CI builds Debug and Release artifacts both with and without tests, then runs the exported Release Core and Graphics suites, including benchmarks, before producing Release coverage. The validated artifacts and vcpkg packages are published to the VPS only after coverage succeeds on `v0.1.6`; see [CI pipeline and VPS hosting](../docs/ci-vps-hosting.md).
+CI splits work into Static Analysis, Build, Test, Coverage and Packaging stages. An impact analysis job selects Core and/or Graphics validation from the changed paths; Debug and Release library artifacts and Release test bundles are built with and without graphics; tests run only in Release; and validated artifacts plus vcpkg packages are published to the VPS only after coverage succeeds on `v0.1.6`. See [CI pipeline and VPS hosting](../docs/ci-vps-hosting.md).
 
 Reusable graphical helpers remain available through:
 

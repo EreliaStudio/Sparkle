@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [Parameter(Mandatory)][ValidateSet('Core', 'Graphics')][string]$Suite,
     [string]$BuildDirectory = 'build/standard-test',
     [string]$ResultsDirectory = 'build/test-results'
 )
@@ -31,58 +32,59 @@ function Invoke-TestCommand([string]$Label, [string]$Program, [string[]]$Argumen
     }
 }
 
-$core = Join-Path $build 'tests/Core'
-$graphics = Join-Path $build 'tests/Graphics'
-
-Invoke-TestCommand 'Core fast tests' ctest @(
-    '--test-dir', $core, '-L', '^Fast$',
-    '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '2', '--output-junit', (Join-Path $results 'core-fast.xml')
-)
-Invoke-TestCommand 'Core stress tests' ctest @(
-    '--test-dir', $core, '-L', '^Stress$',
-    '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '1', '--output-junit', (Join-Path $results 'core-stress.xml')
-)
-Invoke-TestCommand 'Core concurrency repetitions' ctest @(
-    '--test-dir', $core, '-L', '^RepeatConcurrency$',
-    '--repeat', 'until-fail:20', '--output-on-failure', '--no-tests=error', '--timeout', '120'
-)
-Invoke-TestCommand 'Core randomized repetitions' ctest @(
-    '--test-dir', $core, '-L', '^RepeatRandomized$',
-    '--repeat', 'until-fail:5', '--output-on-failure', '--no-tests=error', '--timeout', '120'
-)
-Invoke-TestCommand 'Core benchmarks' ctest @(
-    '--test-dir', $core, '-L', '^Benchmark$',
-    '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '1', '--output-junit', (Join-Path $results 'core-benchmark.xml')
-)
-
-Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
-    '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
-    '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
-)
-Invoke-TestCommand 'Graphics Gpu tests' ctest @(
-    '--test-dir', $graphics, '-R', '^Graphics\.Gpu\.',
-    '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-gpu.xml')
-)
-Invoke-TestCommand 'Graphics Widget tests' ctest @(
-    '--test-dir', $graphics, '-R', '^Graphics\.Widget\.',
-    '--output-on-failure', '--no-tests=error', '--timeout', '120',
-    '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-widget.xml')
-)
-
-Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
-& "$PSScriptRoot/run-gtest-suites.ps1" `
-    -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
-    -ResultsDirectory (Join-Path $results 'graphics-engine')
-if ($LASTEXITCODE -ne 0) {
-    $failures.Add("Graphics Engine tests (exit $LASTEXITCODE)")
+if ($Suite -eq 'Core') {
+    $core = Join-Path $build 'tests/Core'
+    Invoke-TestCommand 'Core fast tests' ctest @(
+        '--test-dir', $core, '-L', '^Fast$',
+        '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '2', '--output-junit', (Join-Path $results 'core-fast.xml')
+    )
+    Invoke-TestCommand 'Core stress tests' ctest @(
+        '--test-dir', $core, '-L', '^Stress$',
+        '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '1', '--output-junit', (Join-Path $results 'core-stress.xml')
+    )
+    Invoke-TestCommand 'Core concurrency repetitions' ctest @(
+        '--test-dir', $core, '-L', '^RepeatConcurrency$',
+        '--repeat', 'until-fail:20', '--output-on-failure', '--no-tests=error', '--timeout', '120'
+    )
+    Invoke-TestCommand 'Core randomized repetitions' ctest @(
+        '--test-dir', $core, '-L', '^RepeatRandomized$',
+        '--repeat', 'until-fail:5', '--output-on-failure', '--no-tests=error', '--timeout', '120'
+    )
+    Invoke-TestCommand 'Core benchmarks' ctest @(
+        '--test-dir', $core, '-L', '^Benchmark$',
+        '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '1', '--output-junit', (Join-Path $results 'core-benchmark.xml')
+    )
+}
+else {
+    $graphics = Join-Path $build 'tests/Graphics'
+    Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
+        '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
+        '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
+    )
+    Invoke-TestCommand 'Graphics Gpu tests' ctest @(
+        '--test-dir', $graphics, '-R', '^Graphics\.Gpu\.',
+        '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-gpu.xml')
+    )
+    Invoke-TestCommand 'Graphics Widget tests' ctest @(
+        '--test-dir', $graphics, '-R', '^Graphics\.Widget\.',
+        '--output-on-failure', '--no-tests=error', '--timeout', '120',
+        '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-widget.xml')
+    )
+    Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
+    & "$PSScriptRoot/run-gtest-suites.ps1" `
+        -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
+        -ResultsDirectory (Join-Path $results 'graphics-engine')
+    if ($LASTEXITCODE -ne 0) {
+        $failures.Add("Graphics Engine tests (exit $LASTEXITCODE)")
+    }
 }
 
 if ($failures.Count -gt 0) {
-    throw "Release test failures: $($failures -join ', ')"
+    throw "$Suite test failures: $($failures -join ', ')"
 }
-Write-Host 'All Release unit tests passed.'
+Write-Host "All $Suite tests passed."

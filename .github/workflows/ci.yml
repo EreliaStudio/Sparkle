@@ -28,10 +28,10 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Stage 1: static checks
+  # Stage 1: Static Analysis
   # ---------------------------------------------------------------------------
-  static-checks:
-    name: Static checks
+  format:
+    name: Static Analysis / Clang format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,19 +59,214 @@ jobs:
         shell: bash
         run: python -m py_compile tools/ci/*.py
 
+  impact:
+    name: Static Analysis / Impact analysis
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.decide.outputs.core }}
+      graphics: ${{ steps.decide.outputs.graphics }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            core:
+              - 'include/asset/**'
+              - 'include/container/**'
+              - 'include/core/context/update_context.hpp'
+              - 'include/core/platform/chronometer.hpp'
+              - 'include/core/platform/controlled_timer.hpp'
+              - 'include/core/platform/system_timer.hpp'
+              - 'include/core/platform/timer.hpp'
+              - 'include/design_pattern/**'
+              - 'include/diagnostics/**'
+              - 'include/geometry/**'
+              - 'include/math/**'
+              - 'include/network/**'
+              - 'include/primitive3d/**'
+              - 'include/system/**'
+              - 'include/threading/**'
+              - 'include/type/**'
+              - 'include/exception.hpp'
+              - 'include/file_utils.hpp'
+              - 'include/concept.hpp'
+              - 'include/sparkle_core.hpp'
+              - 'src/asset/**'
+              - 'src/container/**'
+              - 'src/design_pattern/**'
+              - 'src/diagnostics/**'
+              - 'src/geometry/**'
+              - '!src/geometry/mesh_intersection.cpp'
+              - 'src/math/**'
+              - 'src/network/**'
+              - 'src/primitive3d/**'
+              - 'src/system/**'
+              - 'src/type/**'
+              - 'src/exception.cpp'
+              - 'src/file_utils.cpp'
+              - 'tests/Core/**'
+            engine_headless:
+              - 'include/engine/**'
+              - '!include/engine/rendering/**'
+              - '!include/engine/lighting/**'
+              - '!include/engine/shadow_map/**'
+              - '!include/engine/light/channel.hpp'
+              - '!include/engine/voxel/graphics.hpp'
+              - '!include/engine/voxel/model_3d.hpp'
+              - '!include/engine/voxel/palette.hpp'
+              - '!include/engine/voxel/renderer.hpp'
+              - '!include/engine/voxel/rendering_system.hpp'
+              - 'src/engine/**'
+              - '!src/engine/rendering/**'
+              - '!src/engine/lighting/**'
+              - '!src/engine/shadow_map/**'
+              - '!src/engine/light/channel.cpp'
+              - '!src/engine/voxel/graphics.cpp'
+              - '!src/engine/voxel/model_3d.cpp'
+              - '!src/engine/voxel/palette.cpp'
+              - '!src/engine/voxel/renderer.cpp'
+              - '!src/engine/voxel/rendering_system.cpp'
+              - 'src/geometry/mesh_intersection.cpp'
+            gpu:
+              - 'include/graphics/**'
+              - 'resources/shaders/**'
+              - 'include/core/context/render_context.hpp'
+              - 'include/core/window_surface_render_target.hpp'
+              - 'include/engine/rendering/render_snapshot.hpp'
+              - 'include/engine/rendering/render_pass.hpp'
+              - 'include/engine/rendering/render_command.hpp'
+              - 'include/engine/rendering/command/clear_render_command.hpp'
+              - 'include/engine/rendering/command/draw_color_mesh_render_command.hpp'
+              - 'include/engine/rendering/command/draw_font_render_command.hpp'
+              - 'include/engine/rendering/command/draw_texture_mesh_render_command.hpp'
+              - 'include/engine/rendering/command/image_render_command.hpp'
+              - 'include/engine/rendering/command/nine_slice_render_command.hpp'
+              - 'include/engine/rendering/command/render_to_framebuffer_command.hpp'
+              - 'include/engine/rendering/command/scissor_render_command.hpp'
+              - 'include/engine/rendering/command/sprite_render_command.hpp'
+              - 'include/engine/rendering/command/text_render_command.hpp'
+              - 'include/engine/rendering/command/viewport_render_command.hpp'
+              - 'include/engine/rendering/command/viewport_uniform_render_command.hpp'
+              - 'src/graphics/**'
+              - 'src/core/window_surface.cpp'
+              - 'src/core/window_surface_render_target.cpp'
+              - 'src/engine/rendering/render_snapshot.cpp'
+              - 'src/engine/rendering/render_pass.cpp'
+              - 'src/engine/rendering/command/clear_render_command.cpp'
+              - 'src/engine/rendering/command/draw_color_mesh_render_command.cpp'
+              - 'src/engine/rendering/command/draw_font_render_command.cpp'
+              - 'src/engine/rendering/command/draw_texture_mesh_render_command.cpp'
+              - 'src/engine/rendering/command/image_render_command.cpp'
+              - 'src/engine/rendering/command/nine_slice_render_command.cpp'
+              - 'src/engine/rendering/command/render_to_framebuffer_command.cpp'
+              - 'src/engine/rendering/command/scissor_render_command.cpp'
+              - 'src/engine/rendering/command/sprite_render_command.cpp'
+              - 'src/engine/rendering/command/text_render_command.cpp'
+              - 'src/engine/rendering/command/viewport_render_command.cpp'
+              - 'src/engine/rendering/command/viewport_uniform_render_command.cpp'
+            application:
+              - 'include/core/**'
+              - '!include/core/context/render_context.hpp'
+              - '!include/core/window_surface_render_target.hpp'
+              - 'include/input/**'
+              - 'include/ui/widget.hpp'
+              - 'src/core/**'
+              - '!src/core/window_surface.cpp'
+              - '!src/core/window_surface_render_target.cpp'
+              - 'src/input/**'
+              - 'src/ui/widget.cpp'
+            widget:
+              - 'include/ui/**'
+              - '!include/ui/widget.hpp'
+              - '!include/ui/widget/engine_widget.hpp'
+              - 'src/ui/**'
+              - '!src/ui/widget.cpp'
+              - '!src/ui/widget/engine_widget.cpp'
+              - 'resources/fonts/**'
+              - 'resources/textures/**'
+              - 'resources/examples/**'
+            engine_graphics:
+              - 'include/engine/rendering/**'
+              - 'include/engine/lighting/**'
+              - 'include/engine/shadow_map/**'
+              - 'include/engine/light/channel.hpp'
+              - 'include/engine/voxel/graphics.hpp'
+              - 'include/engine/voxel/model_3d.hpp'
+              - 'include/engine/voxel/palette.hpp'
+              - 'include/engine/voxel/renderer.hpp'
+              - 'include/engine/voxel/rendering_system.hpp'
+              - 'include/sparkle.hpp'
+              - 'include/sparkle_graphics.hpp'
+              - 'include/ui/widget/engine_widget.hpp'
+              - 'src/engine/rendering/**'
+              - 'src/engine/lighting/**'
+              - 'src/engine/shadow_map/**'
+              - 'src/engine/light/channel.cpp'
+              - 'src/engine/voxel/graphics.cpp'
+              - 'src/engine/voxel/model_3d.cpp'
+              - 'src/engine/voxel/palette.cpp'
+              - 'src/engine/voxel/renderer.cpp'
+              - 'src/engine/voxel/rendering_system.cpp'
+              - 'src/ui/widget/engine_widget.cpp'
+              - 'tests/Graphics/**'
+              - 'tests/SparkleTestLibrary/**'
+              - 'resources/**'
+            build:
+              - '.github/actions/**'
+              - '.github/workflows/**'
+              - 'CMakeLists.txt'
+              - 'CMakePresets.json'
+              - 'cmake/**'
+              - 'ports/**'
+              - 'tests/CMakeLists.txt'
+              - 'tests/**/CMakeLists.txt'
+              - 'tools/ci/**'
+              - 'tools/resource_builder/**'
+              - 'vcpkg.json'
+              - 'vcpkg-configuration.json'
+      - name: Compose affected test groups
+        id: decide
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CORE: ${{ steps.filter.outputs.core }}
+          ENGINE_HEADLESS: ${{ steps.filter.outputs.engine_headless }}
+          GPU: ${{ steps.filter.outputs.gpu }}
+          APPLICATION: ${{ steps.filter.outputs.application }}
+          WIDGET: ${{ steps.filter.outputs.widget }}
+          ENGINE_GRAPHICS: ${{ steps.filter.outputs.engine_graphics }}
+          BUILD: ${{ steps.filter.outputs.build }}
+        run: |
+          or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            core=true
+            graphics=true
+          else
+            core=$(or_value "$CORE" "$BUILD")
+            core=$(or_value "$core" "$ENGINE_HEADLESS")
+            graphics=$(or_value "$GPU" "$BUILD")
+            graphics=$(or_value "$graphics" "$APPLICATION")
+            graphics=$(or_value "$graphics" "$WIDGET")
+            graphics=$(or_value "$graphics" "$ENGINE_GRAPHICS")
+            # Graphics depends on Core, so any Core change also warrants Graphics validation.
+            graphics=$(or_value "$graphics" "$core")
+          fi
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
+
   # ---------------------------------------------------------------------------
-  # Stage 2: build Debug/Release artifacts with and without tests
+  # Stage 2: Build
   # ---------------------------------------------------------------------------
-  build:
-    name: Build / ${{ matrix.configuration }} / ${{ matrix.tests == 'ON' && 'with tests' || 'without tests' }}
-    needs: static-checks
+  build-debug:
+    name: Build / Debug
+    needs: [format, impact]
+    if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        configuration: [Debug, Release]
-        tests: ['OFF', 'ON']
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -81,32 +276,30 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: build-${{ matrix.configuration }}-${{ matrix.tests }}
-      - name: Build and package artifacts
+          scope: build-Debug
+      - name: Build and package Debug artifacts
         run: >-
           ./tools/ci/build.ps1
-          -Configuration ${{ matrix.configuration }}
-          -Tests ${{ matrix.tests }}
-          -OutputDirectory build/artifacts/${{ matrix.configuration }}-${{ matrix.tests }}
+          -Configuration Debug
+          -Graphics OFF
+          -OutputDirectory build/artifacts/sparkle-Debug
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload build artifacts
+      - name: Upload Debug artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sparkle-${{ matrix.configuration }}-${{ matrix.tests }}
-          path: build/artifacts/${{ matrix.configuration }}-${{ matrix.tests }}
+          name: sparkle-Debug
+          path: build/artifacts/sparkle-Debug
           if-no-files-found: error
           retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Stage 3: Release unit tests
-  # ---------------------------------------------------------------------------
-  tests:
-    name: Unit tests / Release
-    needs: build
+  build-debug-graphics:
+    name: Build / Debug Graphics
+    needs: [format, impact]
+    if: needs.impact.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -114,34 +307,249 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Download Release test build
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: build-Debug-Graphics
+      - name: Build and package Debug Graphics artifacts
+        run: >-
+          ./tools/ci/build.ps1
+          -Configuration Debug
+          -Graphics ON
+          -OutputDirectory build/artifacts/sparkle-Debug-Graphics
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Debug Graphics artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparkle-Debug-Graphics
+          path: build/artifacts/sparkle-Debug-Graphics
+          if-no-files-found: error
+          retention-days: 7
+
+  build-release:
+    name: Build / Release
+    needs: [format, impact]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: build-Release
+      - name: Build and package Release artifacts
+        run: >-
+          ./tools/ci/build.ps1
+          -Configuration Release
+          -Graphics OFF
+          -OutputDirectory build/artifacts/sparkle-Release
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparkle-Release
+          path: build/artifacts/sparkle-Release
+          if-no-files-found: error
+          retention-days: 7
+
+  build-release-graphics:
+    name: Build / Release Graphics
+    needs: [format, impact]
+    if: needs.impact.outputs.graphics == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: build-Release-Graphics
+      - name: Build and package Release Graphics artifacts
+        run: >-
+          ./tools/ci/build.ps1
+          -Configuration Release
+          -Graphics ON
+          -OutputDirectory build/artifacts/sparkle-Release-Graphics
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Release Graphics artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparkle-Release-Graphics
+          path: build/artifacts/sparkle-Release-Graphics
+          if-no-files-found: error
+          retention-days: 7
+
+  build-test-release:
+    name: Build / Test Release
+    needs: [format, impact]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: build-test-release
+      - name: Build Release Core tests
+        run: >-
+          ./tools/ci/build-tests.ps1
+          -Configuration Release
+          -Graphics OFF
+          -BundleOutput build/test-bundles/Core
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Core test bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/test-bundles/Core
+          if-no-files-found: error
+          retention-days: 7
+
+  build-test-release-graphics:
+    name: Build / Test Release Graphics
+    needs: [format, impact]
+    if: needs.impact.outputs.graphics == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: build-test-release-graphics
+      - name: Build Release Graphics tests
+        run: >-
+          ./tools/ci/build-tests.ps1
+          -Configuration Release
+          -Graphics ON
+          -BundleOutput build/test-bundles/Graphics
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Graphics test bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/test-bundles/Graphics
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: Test
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test / Core
+    needs: [impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
         uses: actions/download-artifact@v4
         with:
-          name: sparkle-Release-ON
+          name: test-bundle-core
           path: build/standard-test
-      - name: Verify Release test bundle
-        run: ./tools/ci/restore-standard-build.ps1 -Configuration Release -Suite Both
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Release unit tests
-        run: ./tools/ci/run-tests.ps1 -BuildDirectory build/standard-test -ResultsDirectory build/test-results
-      - name: Upload test evidence
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core tests
+        run: ./tools/ci/run-tests.ps1 -Suite Core -BuildDirectory build/standard-test -ResultsDirectory build/test-results/core
+      - name: Upload Core test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-core
           path: |
-            build/test-results
+            build/test-results/core
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-graphics:
+    name: Test / Graphics
+    needs: [impact, build-test-release-graphics]
+    if: needs.impact.outputs.graphics == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Graphics tests
+        run: ./tools/ci/run-tests.ps1 -Suite Graphics -BuildDirectory build/standard-test -ResultsDirectory build/test-results/graphics
+      - name: Upload Graphics test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-graphics
+          path: |
+            build/test-results/graphics
             build/standard-test/tests/Graphics/results
           if-no-files-found: ignore
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 4: Release coverage, only after the unit tests pass
+  # Stage 4: Coverage, only after the selected tests pass
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
-    needs: tests
+    needs: [impact, test, test-graphics]
+    if: >-
+      always() && !cancelled() &&
+      needs.impact.result == 'success' &&
+      (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
+      (needs.impact.outputs.core != 'true' || needs.test.result == 'success') &&
+      (needs.impact.outputs.graphics != 'true' || needs.test-graphics.result == 'success')
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -178,10 +586,10 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 5a: build the vcpkg packages for the validated revision
+  # Stage 5: Packaging
   # ---------------------------------------------------------------------------
-  vcpkg-package:
-    name: Vcpkg packages
+  vcpkg-packages:
+    name: Packaging / Vcpkg packages
     needs: coverage
     runs-on: windows-2022
     timeout-minutes: 60
@@ -194,34 +602,39 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: vcpkg-package
-      - name: Validate overlay port and populate vcpkg package cache
-        run: ./tools/ci/test-vcpkg-port.ps1 -Configuration Release -Component All
+          scope: vcpkg-packages
+      - name: Build Debug and Release vcpkg packages
+        run: ./tools/ci/build-vcpkg-packages.ps1 -OutputDirectory build/vcpkg-packages
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload vcpkg packages
+      - name: Upload exported vcpkg packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-exports
+          path: build/vcpkg-packages/exports
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload vcpkg binary cache
         uses: actions/upload-artifact@v4
         with:
           name: vcpkg-cache
           path: .vcpkg-cache
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Stage 5b: export validated artifacts and vcpkg packages to the VPS
-  # ---------------------------------------------------------------------------
   deploy:
-    name: Export to VPS
-    needs: [coverage, vcpkg-package]
+    name: Packaging / Deploy VPS
+    needs: [coverage, vcpkg-packages]
     if: >-
       always() &&
       needs.coverage.result == 'success' &&
-      needs.vcpkg-package.result == 'success' &&
-      github.ref == 'refs/heads/v0.1.6' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      needs.vcpkg-packages.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') ||
+       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -236,7 +649,12 @@ jobs:
         with:
           name: coverage
           path: deploy/coverage
-      - name: Download vcpkg packages
+      - name: Download exported vcpkg packages
+        uses: actions/download-artifact@v4
+        with:
+          name: vcpkg-exports
+          path: deploy/vcpkg-exports
+      - name: Download vcpkg binary cache
         uses: actions/download-artifact@v4
         with:
           name: vcpkg-cache

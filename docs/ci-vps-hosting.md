@@ -1,23 +1,25 @@
 # CI pipeline and VPS hosting
 
-`.github/workflows/ci.yml` is the Sparkle CI pipeline for the `v0.1.6` branch. It is deliberately linear:
+`.github/workflows/ci.yml` is the Sparkle CI pipeline for the `v0.1.6` branch. It is organised in stages:
 
-1. `Static checks` runs the pinned `clang-format` check, `git diff --check` and Python syntax validation.
-2. `Build` runs a Windows matrix that produces Debug and Release artifacts both with and without tests:
-   - `sparkle-Debug-OFF`
-   - `sparkle-Debug-ON`
-   - `sparkle-Release-OFF`
-   - `sparkle-Release-ON`
-3. `Unit tests / Release` downloads the Release-with-tests artifact, verifies its CTest inventory and runs the Core and Graphics suites, including the benchmarks.
-4. `Coverage / Release` runs only after `Unit tests / Release` succeeds and publishes the LLVM coverage report.
-5. `Vcpkg packages` builds and validates the `erelia-sparkle` overlay port and populates the vcpkg binary package cache.
-6. `Export to VPS` runs only for validated pushes or manual dispatches on `v0.1.6`. It downloads the validated build artifacts, coverage report and vcpkg packages, then publishes them over SSH.
+1. `Static Analysis`:
+   - `Clang format` checks the pinned formatting rules and Python helper syntax.
+   - `Impact analysis` inspects the changed paths and decides whether Core tests, Graphics tests, or both are needed. It is the single place to extend with additional static checks such as `clang-tidy`.
+2. `Build`:
+   - `Debug`, `Debug Graphics`, `Release`, `Release Graphics` build and publish CMake install artifacts.
+   - `Test Release` and `Test Release Graphics` build the Release test bundles. Tests are never built in Debug.
+3. `Test`:
+   - `Core` and `Graphics` restore the matching test bundles and run only the groups selected by `Impact analysis`.
+4. `Coverage / Release` runs only after the selected test jobs pass.
+5. `Packaging`:
+   - `Vcpkg packages` builds Debug and Release vcpkg packages, with and without the `graphics` feature, and populates the vcpkg binary cache.
+   - `Deploy VPS` publishes the validated artifacts, coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 
-Pull requests run stages 1-4 and the vcpkg validation job, but never publish to the VPS.
+Pull requests run the pipeline but never publish to the VPS. Pushes only publish from `refs/heads/v0.1.6`; manual dispatches publish the selected ref for maintainers.
 
 ## Published layout
 
-The VPS serves `/srv/sparkle` through nginx:
+The VPS is currently addressed by its IP address because the public hostname is not yet available. nginx serves `/srv/sparkle`:
 
 ```text
 /srv/sparkle/
@@ -26,32 +28,37 @@ The VPS serves `/srv/sparkle` through nginx:
   artifacts/
     <commit>/
       build-info.json
-      sparkle-debug-without-tests.zip
-      sparkle-debug-with-tests.zip
-      sparkle-release-without-tests.zip
-      sparkle-release-with-tests.zip
+      sparkle-debug.zip
+      sparkle-debug-graphics.zip
+      sparkle-release.zip
+      sparkle-release-graphics.zip
       coverage/index.html
   vcpkg/
     <abi-hash>.zip
+    exports/
+      erelia-sparkle-debug.zip
+      erelia-sparkle-debug-graphics.zip
+      erelia-sparkle-release.zip
+      erelia-sparkle-release-graphics.zip
 ```
 
-Each build zip contains the CMake install tree under `install/`. Builds with tests also contain the exported Release or Debug test bundle at the archive root (`tests/Core`, `tests/Graphics`, `CTestTestfile.cmake`, `build-origin.json`).
+Each build zip contains the CMake install tree under `install/` plus `build-info.json`. Test binaries are built and executed only in the Release test jobs and are not published.
 
 ## vcpkg binary cache
 
-The packages under `/vcpkg/<abi-hash>.zip` are vcpkg binary-cache entries produced while validating the `erelia-sparkle` overlay port. Consume the VPS as a read-only HTTP binary cache:
+The packages under `/vcpkg/<abi-hash>.zip` are vcpkg binary-cache entries produced for the four package variants. Consume the VPS as a read-only HTTP binary cache:
 
 ```powershell
-$env:VCPKG_BINARY_SOURCES = 'clear;http,http://<vps-host>/vcpkg/{sha}.zip,read'
+$env:VCPKG_BINARY_SOURCES = 'clear;http,http://<vps-ip>/vcpkg/{sha}.zip,read'
 ```
 
-The vcpkg `http` provider downloads a package with `GET` using the expanded `{sha}` URL template. nginx serves the files read-only with a long-lived immutable cache header.
+The vcpkg `http` provider downloads a package with `GET` using the expanded `{sha}` URL template. nginx serves the files read-only with a long-lived immutable cache header. Standalone `vcpkg export` archives are also available under `/vcpkg/exports/`.
 
 ## GitHub configuration
 
 The deployment job expects these repository secrets:
 
-- `VPS_HOST`: VPS address.
+- `VPS_HOST`: VPS address (currently the server IP, not a hostname).
 - `VPS_PORT`: SSH port; defaults to `22` when empty.
 - `VPS_USER`: unprivileged deployment user.
 - `VPS_SSH_KEY`: private OpenSSH key for that user.
@@ -59,7 +66,7 @@ The deployment job expects these repository secrets:
 - `VPS_ROOT`: remote root directory; defaults to `/srv/sparkle` when empty.
 - `VPS_PUBLIC_URL`: optional public base URL used in the generated index page.
 
-No secret may be exposed to pull requests. The workflow only publishes on `refs/heads/v0.1.6`.
+No secret may be exposed to pull requests. Pushes only publish from `refs/heads/v0.1.6`; manual dispatches publish the selected ref.
 
 ## Provisioning the VPS
 
