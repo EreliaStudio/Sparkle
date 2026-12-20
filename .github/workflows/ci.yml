@@ -476,15 +476,7 @@ jobs:
   # ---------------------------------------------------------------------------
   test:
     name: Test / Core
-    needs:
-      - format
-      - impact
-      - build-debug
-      - build-debug-graphics
-      - build-release
-      - build-release-graphics
-      - build-test-release
-      - build-test-release-graphics
+    needs: [format, impact, build-test-release, build-test-release-graphics]
     if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
@@ -515,15 +507,7 @@ jobs:
 
   test-graphics:
     name: Test / Graphics
-    needs:
-      - format
-      - impact
-      - build-debug
-      - build-debug-graphics
-      - build-release
-      - build-release-graphics
-      - build-test-release
-      - build-test-release-graphics
+    needs: [format, impact, build-test-release, build-test-release-graphics]
     if: >-
       always() && !cancelled() &&
       needs.impact.outputs.graphics == 'true' &&
@@ -612,7 +596,17 @@ jobs:
   # ---------------------------------------------------------------------------
   vcpkg-packages:
     name: Packaging / Vcpkg packages
-    needs: coverage
+    needs:
+      - coverage
+      - build-debug
+      - build-debug-graphics
+      - build-release
+      - build-release-graphics
+    if: >-
+      always() && !cancelled() &&
+      needs.coverage.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
