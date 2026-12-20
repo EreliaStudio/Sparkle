@@ -51,8 +51,9 @@ base package and the `test-library` feature from clean consumer manifests.
 
 The consumer checks executable-relative defaults, custom paths, preservation of
 both roots after invalid input, image match cleanup, mismatch output and reference
-preservation. LLVM coverage runs separately and uploads its HTML/profile report;
-test failures remain blocking, with no arbitrary coverage percentage gate yet.
+preservation. Release test jobs publish LLVM coverage profiles and the Coverage
+stage merges them into an HTML/profile report; test failures remain blocking, with
+no arbitrary coverage percentage gate yet.
 Software rendering validates the Windows OpenGL path, not vendor GPU drivers.
 There is no documentation generation, Pages deployment or release publishing.
 

@@ -43,6 +43,21 @@ else {
 }
 Remove-Item -LiteralPath $build -Recurse -Force -ErrorAction SilentlyContinue
 
+# Release test bundles are the single instrumented build: the Test stage runs
+# each suite once and publishes the raw profiles consumed by Coverage.
+$resourceDir = (& clang-cl -print-resource-dir).Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Cannot locate the LLVM profile runtime' }
+$runtimeDirectory = Join-Path $resourceDir 'lib/windows'
+if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory 'clang_rt.profile-x86_64.lib') -PathType Leaf)) {
+    throw "LLVM profile runtime not found in $runtimeDirectory"
+}
+$env:LIB = if ([string]::IsNullOrWhiteSpace($env:LIB)) {
+    $runtimeDirectory
+}
+else {
+    "$env:LIB;$runtimeDirectory"
+}
+
 $configure = @(
     '-S', $repo,
     '-B', $build,
@@ -56,7 +71,9 @@ $configure = @(
     '-DVCPKG_MANIFEST_FEATURES=tests',
     "-DSPARKLE_BUILD_GRAPHICS=$Graphics",
     '-DSPARKLE_BUILD_TESTS=ON',
-    '-DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST'
+    '-DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST',
+    '-DCMAKE_CXX_FLAGS=/EHsc -fprofile-instr-generate -fcoverage-mapping',
+    '-DCMAKE_EXE_LINKER_FLAGS=/DEFAULTLIB:clang_rt.profile-x86_64.lib'
 )
 if ($Graphics -eq 'OFF') {
     $configure += '-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON'

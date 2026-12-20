@@ -80,6 +80,7 @@ $origin = [ordered]@{
     image = $env:ImageVersion
     configuration = $Configuration
     suite = $Suite
+    coverage = 'llvm-source-based'
     compiler = 'clang-cl'
     compilerVersion = $compilerVersion
     triplet = 'x64-windows-static'

@@ -7,11 +7,11 @@
    - `Impact analysis` inspects the changed paths and decides whether Core tests, Graphics tests, or both are needed. It is the single place to extend with additional static checks such as `clang-tidy`.
 2. `Build` has two independent groups:
    - Standard build: `Debug`, `Debug Graphics`, `Release`, `Release Graphics` build and publish CMake install artifacts.
-   - Test build: `Test Release` and `Test Release Graphics` build the Release test bundles. Tests are never built in Debug.
+   - Test build: `Test Release` and `Test Release Graphics` build the Release test bundles with LLVM source-based coverage instrumentation. Tests are never built in Debug.
 3. `Test` runs after the Test build group:
-   - `Core` and `Graphics` restore the matching test bundles and run only the groups selected by `Impact analysis`.
-4. `Coverage / Release` runs only after the selected test jobs pass.
-5. `Packaging` runs after coverage (test execution) and the standard build group:
+   - `Core` and `Graphics` restore the matching test bundles, run only the groups selected by `Impact analysis`, and publish the raw LLVM coverage profiles produced by those runs.
+4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and raw profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
+5. `Packaging` runs after coverage and the standard build group:
    - `Vcpkg packages` builds Debug and Release vcpkg packages, with and without the `graphics` feature, and populates the vcpkg binary cache.
    - `Deploy VPS` publishes the validated artifacts, coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 

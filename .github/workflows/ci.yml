@@ -504,6 +504,14 @@ jobs:
             build/standard-test/tests/Core/results
           if-no-files-found: ignore
           retention-days: 7
+      - name: Upload Core coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core
+          path: build/coverage-profiles/core
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-graphics:
     name: Test / Graphics
@@ -542,9 +550,17 @@ jobs:
             build/standard-test/tests/Graphics/results
           if-no-files-found: ignore
           retention-days: 7
+      - name: Upload Graphics coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-graphics
+          path: build/coverage-profiles/graphics
+          if-no-files-found: ignore
+          retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 4: Coverage, only after the selected tests pass
+  # Stage 4: Coverage, processes the profiles emitted by the selected tests
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
@@ -557,37 +573,44 @@ jobs:
       (needs.impact.outputs.core != 'true' || needs.test.result == 'success') &&
       (needs.impact.outputs.graphics != 'true' || needs.test-graphics.result == 'success')
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
+      - name: Download Core test bundle
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
         with:
-          scope: coverage
-      - name: Set up software OpenGL and vcpkg
-        run: |
-          ./tools/ci/install-mesa.ps1 -Destination build/coverage/tests/Graphics
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
-      - name: Build, test and produce coverage
-        run: ./tools/coverage.ps1 -NoOpen -Triplet x64-windows-static
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+          name: test-bundle-core
+          path: build/coverage/bundles/core
+      - name: Download Graphics test bundle
+        if: needs.impact.outputs.graphics == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/coverage/bundles/graphics
+      - name: Download Core coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-core
+          path: build/coverage/profiles/core
+      - name: Download Graphics coverage profiles
+        if: needs.impact.outputs.graphics == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-graphics
+          path: build/coverage/profiles/graphics
+      - name: Generate coverage report
+        run: ./tools/ci/coverage-report.ps1 -NoOpen
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage
-          path: |
-            build/coverage/reports
-            build/coverage/tests/Graphics/results
-            build/coverage/CMakeFiles/CMakeConfigureLog.yaml
+          path: build/coverage/reports
           if-no-files-found: ignore
           retention-days: 7
 
