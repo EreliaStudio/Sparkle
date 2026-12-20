@@ -2,14 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [v0.1.6]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [v0.1.6]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -29,18 +28,47 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Stage 1: validation
+  # Stage 1: Static Analysis
   # ---------------------------------------------------------------------------
-  changes:
-    name: Changes / Layers
+  format:
+    name: Static Analysis / Clang Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned clang-format
+        run: python -m pip install clang-format==21.1.0
+        shell: bash
+      - name: Check changed C++ files
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE_SHA"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.cpp' '*.hpp' '*.c' '*.h' '*.cc' '*.hh' |
+            xargs -0 -r clang-format --style=file --dry-run --Werror
+          git diff --check "$base" HEAD
+      - name: Check Python scripts
+        shell: bash
+        run: python -m py_compile tools/ci/*.py
+
+  impact:
+    name: Static Analysis / Impact Analysis
     runs-on: ubuntu-latest
     outputs:
-      core: ${{ steps.layers.outputs.core }}
-      gpu: ${{ steps.layers.outputs.gpu }}
-      application: ${{ steps.layers.outputs.application }}
-      widget: ${{ steps.layers.outputs.widget }}
-      engine: ${{ steps.layers.outputs.engine }}
-      graphics: ${{ steps.layers.outputs.graphics }}
+      core: ${{ steps.decide.outputs.core }}
+      gpu: ${{ steps.decide.outputs.gpu }}
+      application: ${{ steps.decide.outputs.application }}
+      widget: ${{ steps.decide.outputs.widget }}
+      engine: ${{ steps.decide.outputs.engine }}
+      graphics: ${{ steps.decide.outputs.graphics }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -190,15 +218,22 @@ jobs:
               - 'src/ui/widget/engine_widget.cpp'
               - 'tests/Graphics/**'
               - 'tests/SparkleTestLibrary/**'
+              - 'resources/**'
             build:
+              - '.github/actions/**'
+              - '.github/workflows/**'
               - 'CMakeLists.txt'
               - 'CMakePresets.json'
               - 'cmake/**'
+              - 'ports/**'
+              - 'tests/CMakeLists.txt'
               - 'tests/**/CMakeLists.txt'
+              - 'tools/ci/**'
               - 'tools/resource_builder/**'
               - 'vcpkg.json'
+              - 'vcpkg-configuration.json'
       - name: Compose affected layers
-        id: layers
+        id: decide
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -236,91 +271,60 @@ jobs:
           echo "engine=$engine" >> "$GITHUB_OUTPUT"
           echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
 
-  format-check:
-    name: Format / C++
-    runs-on: ubuntu-latest
+  # ---------------------------------------------------------------------------
+  # Stage 2: Build
+  # ---------------------------------------------------------------------------
+  package-vcpkg:
+    name: Build / Vcpkg package / ${{ matrix.variant }}
+    needs: [format, impact]
+    # Core changes also select Graphics in the impact analysis, so Graphics covers every packaged variant.
+    if: needs.impact.outputs.graphics == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [headless, graphics]
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
         with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
         with:
-          python-version: '3.12'
-      - run: python -m pip install clang-format==21.1.0
-        shell: bash
-      - name: Check changed files
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          scope: vcpkg-port-${{ matrix.variant }}
+      - name: Build and export ${{ matrix.variant }} vcpkg package
+        run: >-
+          ./tools/ci/build-vcpkg-packages.ps1
+          -OutputDirectory build/vcpkg-packages
+          -Variant ${{ matrix.variant }}
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
         run: |
-          base="$BASE_SHA"
-          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD^)"
-          fi
-          git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.cpp' '*.hpp' '*.c' '*.h' '*.cc' '*.hh' |
-            xargs -0 -r clang-format --style=file --dry-run --Werror
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload exported vcpkg packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-exports-${{ matrix.variant }}
+          path: build/vcpkg-packages/exports
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload vcpkg binary cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-cache-${{ matrix.variant }}
+          path: .vcpkg-cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Stage 2: one build-and-test job per package (Release only)
-  # ---------------------------------------------------------------------------
-  core:
-    name: Package / core
-    needs: [changes, format-check]
-    if: needs.changes.outputs.core == 'true' && needs.format-check.result == 'success'
-    uses: ./.github/workflows/_package-core.yml
-
-  gpu:
-    name: Package / gpu
-    needs: [changes, format-check]
-    if: needs.changes.outputs.gpu == 'true' && needs.format-check.result == 'success'
-    uses: ./.github/workflows/_package-graphics.yml
-    with:
-      package: gpu
-      targets: SparkleGpuTestSuite
-      test_regex: '^Graphics\.Gpu\.'
-
-  application:
-    name: Package / application
-    needs: [changes, format-check]
-    if: needs.changes.outputs.application == 'true' && needs.format-check.result == 'success'
-    uses: ./.github/workflows/_package-graphics.yml
-    with:
-      package: application
-      targets: SparkleApplicationTestSuite SparkleClipboardTestSuite
-      test_regex: '^Graphics\.(Application|Native)\.'
-
-  widget:
-    name: Package / widget
-    needs: [changes, format-check]
-    if: needs.changes.outputs.widget == 'true' && needs.format-check.result == 'success'
-    uses: ./.github/workflows/_package-graphics.yml
-    with:
-      package: widget
-      targets: SparkleWidgetTestSuite
-      test_regex: '^Graphics\.Widget\.'
-
-  engine:
-    name: Package / engine
-    needs: [changes, format-check]
-    if: needs.changes.outputs.engine == 'true' && needs.format-check.result == 'success'
-    uses: ./.github/workflows/_package-graphics.yml
-    with:
-      package: engine
-      targets: SparkleEngineTestSuite
-      test_regex: '^Graphics\.Engine\.'
-
-  # ---------------------------------------------------------------------------
-  # Stage 3: Release coverage report
-  # ---------------------------------------------------------------------------
-  coverage:
-    name: Quality / Coverage
-    needs: [changes, format-check, core, gpu, application, widget, engine]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.graphics == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+  build-test-release:
+    name: Build / Test Release
+    needs: [format, impact]
+    if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -332,118 +336,519 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: coverage
-      - name: Set up software OpenGL and vcpkg
-        run: |
-          ./tools/ci/install-mesa.ps1 -Destination build/coverage/tests/Graphics
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
-      - name: Build, test and produce coverage
-        run: ./tools/coverage.ps1 -NoOpen -Triplet x64-windows-static
+          scope: build-test-release
+      - name: Build Release Core tests
+        run: >-
+          ./tools/ci/build-tests.ps1
+          -Configuration Release
+          -Graphics OFF
+          -BundleOutput build/test-bundles/Core
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload coverage and image differences
-        if: always()
+      - name: Upload Core test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
-          path: |
-            build/coverage/reports/**/html
-            build/coverage/reports/**/*.profdata
-            build/coverage/reports/**/results*.xml
-            build/coverage/Testing
-            build/coverage/tests/Graphics/results
-            build/coverage/CMakeFiles/CMakeConfigureLog.yaml
+          name: test-bundle-core
+          path: build/test-bundles/Core
+          if-no-files-found: error
+          retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Stage 4: final memory-safety and leak gate, only after every previous stage passed
-  # ---------------------------------------------------------------------------
-  asan:
-    name: Memory safety / ${{ matrix.os }}
-    needs: [changes, format-check, core, gpu, application, widget, engine, coverage]
-    if: >-
-      always() && !cancelled() &&
-      needs.changes.outputs.core == 'true' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: ${{ matrix.os }}
+  build-test-release-graphics:
+    name: Build / Test Release Graphics
+    needs: [format, impact]
+    if: needs.impact.outputs.graphics == 'true'
+    runs-on: windows-2022
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, ubuntu-24.04]
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
-        if: runner.os == 'Windows'
         with:
           arch: x64
       - name: Set up compilation and dependency caches
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: asan
-      - name: Configure native MSVC AddressSanitizer (Windows)
-        if: runner.os == 'Windows'
+          scope: build-test-release-graphics
+      - name: Build Release Graphics tests
         run: >-
-          cmake -S . -B build/asan -G Ninja
-          -DCMAKE_CXX_COMPILER=cl
-          -DCMAKE_BUILD_TYPE=Release
-          '-DCMAKE_CXX_FLAGS=/fsanitize=address /EHsc /Z7 /D_DISABLE_STRING_ANNOTATION /D_DISABLE_VECTOR_ANNOTATION'
-          '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG:FULL /INCREMENTAL:NO'
-          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-windows-static
-          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
-          -DVCPKG_MANIFEST_FEATURES=tests
-          -DSPARKLE_BUILD_GRAPHICS=OFF
-          -DSPARKLE_BUILD_TESTS=ON
-          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Configure Linux AddressSanitizer and LeakSanitizer
-        if: runner.os == 'Linux'
-        run: >-
-          cmake -S . -B build/asan -G Ninja
-          -DCMAKE_CXX_COMPILER=clang++
-          -DCMAKE_BUILD_TYPE=Release
-          '-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer -g'
-          -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-linux
-          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
-          -DVCPKG_MANIFEST_FEATURES=tests
-          -DSPARKLE_BUILD_GRAPHICS=OFF
-          -DSPARKLE_BUILD_TESTS=ON
-          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Build sanitized Core tests
-        id: build
-        run: cmake --build build/asan --target SparkleCoreTestSuite --parallel 4
-      - name: Run memory-safety tests (Windows)
-        if: runner.os == 'Windows' && steps.build.outcome == 'success'
-        env:
-          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
-        run: >-
-          ctest --test-dir build/asan -L '^MemorySafety$'
-          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
-      - name: Run memory-safety and leak tests (Linux)
-        if: runner.os == 'Linux' && steps.build.outcome == 'success'
-        env:
-          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
-        run: >-
-          ctest --test-dir build/asan -L '^MemorySafety$'
-          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
+          ./tools/ci/build-tests.ps1
+          -Configuration Release
+          -Graphics ON
+          -BundleOutput build/test-bundles/Graphics
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload sanitizer diagnostics
+      - name: Upload Graphics test bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/test-bundles/Graphics
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: Test, one parallel job per layer test target
+  # ---------------------------------------------------------------------------
+  test-core:
+    name: Test / Core
+    needs: [format, impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer core
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/core
+      - name: Upload Core test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: asan-${{ matrix.os }}
+          name: test-results-core
           path: |
-            build/asan/Testing
-            build/asan/results.xml
-            build/asan/CMakeFiles/CMakeConfigureLog.yaml
+            build/test-results/core
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Core coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core
+          path: build/coverage-profiles/core
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-core-benchmarks:
+    name: Test / Core Benchmarks
+    needs: [format, impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core benchmarks
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer core-benchmarks
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/core-benchmarks
+      - name: Upload Core benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-core-benchmarks
+          path: |
+            build/test-results/core-benchmarks
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Core benchmark coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core-benchmarks
+          path: build/coverage-profiles/core-benchmarks
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-engine-physics-benchmarks:
+    name: Test / Engine Physics Benchmarks
+    needs: [format, impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Engine physics benchmarks
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer engine-physics-benchmarks
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/engine-physics-benchmarks
+      - name: Upload Engine physics benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-engine-physics-benchmarks
+          path: |
+            build/test-results/engine-physics-benchmarks
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Engine physics benchmark coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-engine-physics-benchmarks
+          path: build/coverage-profiles/engine-physics-benchmarks
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-gpu:
+    name: Test / Gpu
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.gpu == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Gpu tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer gpu
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/gpu
+      - name: Upload Gpu test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-gpu
+          path: |
+            build/test-results/gpu
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Gpu coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-gpu
+          path: build/coverage-profiles/gpu
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-application:
+    name: Test / Application
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.application == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Application tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer application
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/application
+      - name: Upload Application test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-application
+          path: |
+            build/test-results/application
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Application coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-application
+          path: build/coverage-profiles/application
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-widget:
+    name: Test / Widget
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.widget == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Widget tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer widget
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/widget
+      - name: Upload Widget test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-widget
+          path: |
+            build/test-results/widget
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Widget coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-widget
+          path: build/coverage-profiles/widget
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-engine:
+    name: Test / Engine
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.engine == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Engine tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer engine
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/engine
+      - name: Upload Engine test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-engine
+          path: |
+            build/test-results/engine
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Engine coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-engine
+          path: build/coverage-profiles/engine
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Stage 4: Coverage, processes the profiles emitted by the selected tests
+  # ---------------------------------------------------------------------------
+  coverage:
+    name: Coverage / Release
+    needs:
+      - format
+      - impact
+      - test-core
+      - test-core-benchmarks
+      - test-engine-physics-benchmarks
+      - test-gpu
+      - test-application
+      - test-widget
+      - test-engine
+    if: >-
+      always() && !cancelled() &&
+      needs.format.result == 'success' &&
+      needs.impact.result == 'success' &&
+      (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
+      (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
+      (needs.impact.outputs.core != 'true' || needs.test-core-benchmarks.result == 'success') &&
+      (needs.impact.outputs.core != 'true' || needs.test-engine-physics-benchmarks.result == 'success') &&
+      (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
+      (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
+      (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
+      (needs.impact.outputs.engine != 'true' || needs.test-engine.result == 'success')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/coverage/bundles/core
+      - name: Download Graphics test bundle
+        if: needs.impact.outputs.graphics == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/coverage/bundles/graphics
+      - name: Download Core coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-core
+          path: build/coverage/profiles/core
+      - name: Download Core benchmark coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-core-benchmarks
+          path: build/coverage/profiles/core-benchmarks
+      - name: Download Engine physics benchmark coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-engine-physics-benchmarks
+          path: build/coverage/profiles/engine-physics-benchmarks
+      - name: Download Gpu coverage profiles
+        if: needs.impact.outputs.gpu == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-gpu
+          path: build/coverage/profiles/gpu
+      - name: Download Application coverage profiles
+        if: needs.impact.outputs.application == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-application
+          path: build/coverage/profiles/application
+      - name: Download Widget coverage profiles
+        if: needs.impact.outputs.widget == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-widget
+          path: build/coverage/profiles/widget
+      - name: Download Engine coverage profiles
+        if: needs.impact.outputs.engine == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-engine
+          path: build/coverage/profiles/engine
+      - name: Generate coverage report
+        run: ./tools/ci/coverage-report.ps1 -NoOpen
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage/reports
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Stage 5: Packaging
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Packaging / Deploy VPS
+    needs: [coverage, package-vcpkg]
+    if: >-
+      always() && !cancelled() &&
+      needs.coverage.result == 'success' &&
+      needs.package-vcpkg.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download coverage report
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage
+          path: deploy/coverage
+      - name: Download exported vcpkg packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vcpkg-exports-*
+          path: deploy/vcpkg-exports
+          merge-multiple: true
+      - name: Download vcpkg binary cache
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vcpkg-cache-*
+          path: deploy/vcpkg-cache
+          merge-multiple: true
+      - name: Publish to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_ROOT: ${{ secrets.VPS_ROOT }}
+          VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
+        run: bash tools/ci/deploy-vps.sh

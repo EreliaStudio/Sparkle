@@ -797,8 +797,9 @@ namespace
 		sparkle_test::ImageComparisonOptions tolerance;
 		tolerance.rgbTolerance = 8;
 		tolerance.alphaTolerance = 8;
+		// The difference is expected here: it proves the shadow affects the image.
 		const auto difference = sparkle_test::compareImages(
-			hard, unshadowed, sparkle_test::resultImagePath("rendering/biome-world", name + "_shadow_difference"), tolerance);
+			hard, unshadowed, sparkle_test::resultImagePath("rendering/biome-world", name + "_shadow_difference"), tolerance, false);
 		EXPECT_GT(difference.differentPixelCount, 0u);
 	}
 

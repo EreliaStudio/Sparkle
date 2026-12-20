@@ -34,7 +34,7 @@ cmake --workflow --preset testDebug
 cmake --workflow --preset testRelease
 ```
 
-CI compiles the standard Windows Core and Graphics suites together in Debug and Release, and builds the generic Core plus headless Engine suites on Linux with `SPARKLE_BUILD_GRAPHICS=OFF`. A layer-change filter skips unaffected Core, graphics and packaging jobs. Separate test jobs consume the matching executable artifacts. Independent sanitizer, coverage, compiler and packaging validations retain their own configurations.
+CI splits work into Static Analysis, Build, Test, Coverage and Packaging stages. An impact analysis job selects the affected layers from the changed paths; Release test bundles and vcpkg packages (Debug and Release libraries) are built with and without graphics; tests run only in Release, one parallel job per layer test target, and publish the LLVM coverage profiles consumed by the Coverage stage; and validated artifacts plus vcpkg packages are published to the VPS only after coverage succeeds on `v0.1.6`. See [CI pipeline and VPS hosting](../docs/ci-vps-hosting.md).
 
 Reusable graphical helpers remain available through:
 

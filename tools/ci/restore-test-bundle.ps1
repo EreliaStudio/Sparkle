@@ -1,19 +1,32 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Graphics')][string]$Suite,
-    [Parameter(Mandatory)][ValidateSet('Debug', 'Release')][string]$Configuration
+    [Parameter(Mandatory)][ValidateSet('Core', 'Graphics')][string]$Suite,
+    [Parameter(Mandatory)][ValidateSet('Release')][string]$Configuration,
+    [string]$BuildDirectory = 'build/standard-test'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$build = 'build/standard-test'
-$origin = Get-Content (Join-Path $build 'build-origin.json') -Raw | ConvertFrom-Json
+
+$build = if ([System.IO.Path]::IsPathRooted($BuildDirectory)) {
+    $BuildDirectory
+}
+else {
+    Join-Path (Resolve-Path .).Path $BuildDirectory
+}
+$originPath = Join-Path $build 'build-origin.json'
+if (-not (Test-Path -LiteralPath $originPath -PathType Leaf)) {
+    throw "The test bundle metadata was not found: $originPath"
+}
+$origin = Get-Content -LiteralPath $originPath -Raw | ConvertFrom-Json
+
 # Compiled resource paths and frozen CTest commands refer to the original workspace.
 if ($origin.workspace -ne (Resolve-Path .).Path -or
     $origin.commit -ne $env:GITHUB_SHA -or
     $origin.os -ne $env:RUNNER_OS -or
     $origin.architecture -ne $env:RUNNER_ARCH -or
-    $origin.configuration -ne $Configuration -or $origin.suite -ne $Suite) {
+    $origin.configuration -ne $Configuration -or
+    $origin.suite -ne $Suite) {
     throw 'The downloaded test bundle is incompatible with this checkout or configuration'
 }
 if ($origin.image -ne $env:ImageVersion) {
@@ -21,8 +34,11 @@ if ($origin.image -ne $env:ImageVersion) {
 }
 foreach ($name in $origin.executables) {
     $executable = Join-Path $build "tests/$Suite/$name"
-    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw "Missing $name" }
+    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+        throw "Missing $name"
+    }
 }
+
 $inventoryJson = & ctest --test-dir $build --show-only=json-v1
 if ($LASTEXITCODE -ne 0) { throw 'Downloaded CTest registration is invalid' }
 $inventory = ($inventoryJson -join [Environment]::NewLine) | ConvertFrom-Json
