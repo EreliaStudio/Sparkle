@@ -12,6 +12,16 @@ on:
       test_regex:
         required: true
         type: string
+      test_mode:
+        description: 'ctest launches one process per discovered test; gtest isolates each GTest suite in its own process'
+        required: false
+        type: string
+        default: ctest
+      test_executable:
+        description: 'Test executable under build/standard-test/tests/Graphics for gtest mode'
+        required: false
+        type: string
+        default: ''
 
 defaults:
   run:
@@ -62,10 +72,17 @@ jobs:
         if: steps.build.outcome == 'success'
         run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
       - name: Run package tests
-        if: steps.build.outcome == 'success'
+        if: steps.build.outcome == 'success' && inputs.test_mode == 'ctest'
         run: >-
           ctest --test-dir build/standard-test/tests/Graphics -R '${{ inputs.test_regex }}'
           --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
+      - name: Run package tests (per-suite processes)
+        if: steps.build.outcome == 'success' && inputs.test_mode == 'gtest'
+        shell: pwsh
+        run: |
+          ./tools/ci/run-gtest-suites.ps1 `
+            -Executable "build/standard-test/tests/Graphics/${{ inputs.test_executable }}" `
+            -ResultsDirectory "build/standard-test/tests/Graphics/gtest-results"
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
@@ -79,4 +96,5 @@ jobs:
           path: |
             build/standard-test/tests/Graphics/Testing
             build/standard-test/tests/Graphics/*results.xml
+            build/standard-test/tests/Graphics/gtest-results
             build/standard-test/CMakeFiles/CMakeConfigureLog.yaml

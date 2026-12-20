@@ -308,19 +308,22 @@ jobs:
       package: engine
       targets: SparkleEngineTestSuite
       test_regex: '^Graphics\.Engine\.'
+      # Isolate each test suite in its own process instead of paying the
+      # llvmpipe startup/shader cost in hundreds of short-lived processes.
+      test_mode: gtest
+      test_executable: SparkleEngineTestSuite.exe
 
   # ---------------------------------------------------------------------------
-  # Stage 3: Release coverage report
+  # Independent Release coverage validation; does not consume package artifacts.
+  # It runs concurrently with the package matrix and memory-safety jobs.
   # ---------------------------------------------------------------------------
   coverage:
     name: Quality / Coverage
-    needs: [changes, format-check, core, gpu, application, widget, engine]
+    needs: [changes, format-check]
     if: >-
       always() && !cancelled() &&
       needs.changes.outputs.graphics == 'true' &&
-      needs.format-check.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+      needs.format-check.result == 'success'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -358,16 +361,15 @@ jobs:
             build/coverage/CMakeFiles/CMakeConfigureLog.yaml
 
   # ---------------------------------------------------------------------------
-  # Stage 4: final memory-safety and leak gate, only after every previous stage passed
+  # Independent memory-safety and leak gate; builds its own sanitized Core suite.
   # ---------------------------------------------------------------------------
   asan:
     name: Memory safety / ${{ matrix.os }}
-    needs: [changes, format-check, core, gpu, application, widget, engine, coverage]
+    needs: [changes, format-check]
     if: >-
       always() && !cancelled() &&
       needs.changes.outputs.core == 'true' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+      needs.format-check.result == 'success'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
