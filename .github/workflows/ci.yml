@@ -476,7 +476,15 @@ jobs:
   # ---------------------------------------------------------------------------
   test:
     name: Test / Core
-    needs: [format, impact, build-test-release]
+    needs:
+      - format
+      - impact
+      - build-debug
+      - build-debug-graphics
+      - build-release
+      - build-release-graphics
+      - build-test-release
+      - build-test-release-graphics
     if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
@@ -507,8 +515,21 @@ jobs:
 
   test-graphics:
     name: Test / Graphics
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.graphics == 'true'
+    needs:
+      - format
+      - impact
+      - build-debug
+      - build-debug-graphics
+      - build-release
+      - build-release-graphics
+      - build-test-release
+      - build-test-release-graphics
+    if: >-
+      always() && !cancelled() &&
+      needs.impact.outputs.graphics == 'true' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      needs.build-test-release-graphics.result == 'success'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
