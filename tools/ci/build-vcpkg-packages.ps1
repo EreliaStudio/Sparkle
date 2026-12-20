@@ -106,10 +106,10 @@ else {
     Join-Path $repo $PrebuiltRoot
 }
 
-foreach ($variant in $variants) {
+foreach ($packageVariant in $variants) {
     if (-not [string]::IsNullOrWhiteSpace($prebuiltBase)) {
-        $prebuiltDebug = Join-Path $prebuiltBase "$($variant.Name)/Debug/install"
-        $prebuiltRelease = Join-Path $prebuiltBase "$($variant.Name)/Release/install"
+        $prebuiltDebug = Join-Path $prebuiltBase "$($packageVariant.Name)/Debug/install"
+        $prebuiltRelease = Join-Path $prebuiltBase "$($packageVariant.Name)/Release/install"
         foreach ($directory in @($prebuiltDebug, $prebuiltRelease)) {
             if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
                 throw "The prebuilt install tree was not found: $directory"
@@ -125,32 +125,32 @@ foreach ($variant in $variants) {
             'SPARKLE_PREBUILT_DEBUG_DIR',
             'SPARKLE_PREBUILT_RELEASE_DIR'
         )) | Select-Object -Unique) -join ';'
-        Write-Host "Reusing prebuilt artifacts for $($variant.Name): $prebuiltRelease / $prebuiltDebug"
+        Write-Host "Reusing prebuilt artifacts for $($packageVariant.Name): $prebuiltRelease / $prebuiltDebug"
     }
     else {
         Remove-Item Env:\SPARKLE_PREBUILT_DEBUG_DIR -ErrorAction SilentlyContinue
         Remove-Item Env:\SPARKLE_PREBUILT_RELEASE_DIR -ErrorAction SilentlyContinue
     }
 
-    $manifestDir = Join-Path $manifests $variant.Name
-    $installRoot = Join-Path $output "installed-$($variant.Name)"
+    $manifestDir = Join-Path $manifests $packageVariant.Name
+    $installRoot = Join-Path $output "installed-$($packageVariant.Name)"
     New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null
     $dependency = [ordered]@{
         name = 'erelia-sparkle'
         'default-features' = $false
     }
-    if ($variant.Graphics) {
+    if ($packageVariant.Graphics) {
         $dependency['features'] = @('graphics')
     }
     $manifest = [ordered]@{
-        name = "sparkle-$($variant.Name)"
+        name = "sparkle-$($packageVariant.Name)"
         'version-string' = '0'
         dependencies = @($dependency)
     }
     $manifest | ConvertTo-Json -Depth 6 |
         Set-Content -LiteralPath (Join-Path $manifestDir 'vcpkg.json') -Encoding utf8
 
-    Write-Host "=== Building vcpkg package variant: $($variant.Name) ==="
+    Write-Host "=== Building vcpkg package variant: $($packageVariant.Name) ==="
     Invoke-Checked $vcpkg @(
         'install',
         '--triplet=x64-windows-static',
@@ -170,7 +170,7 @@ foreach ($variant in $variants) {
         'debug/lib/sparkle_cored.lib',
         'debug/lib/sparkle_engined.lib'
     )
-    if ($variant.Graphics) {
+    if ($packageVariant.Graphics) {
         $expected += @(
             'include/sparkle.hpp',
             'lib/sparkle_gpu.lib',
@@ -183,11 +183,11 @@ foreach ($variant in $variants) {
     }
     foreach ($relative in $expected) {
         if (-not (Test-Path -LiteralPath (Join-Path $installedTriplet $relative))) {
-            throw "Variant $($variant.Name) is missing $relative"
+            throw "Variant $($packageVariant.Name) is missing $relative"
         }
     }
 
-    $combinedName = "erelia-sparkle-$($variant.Name)"
+    $combinedName = "erelia-sparkle-$($packageVariant.Name)"
     Invoke-Checked $vcpkg @(
         'export',
         '--zip',
@@ -204,8 +204,8 @@ foreach ($variant in $variants) {
     if (-not (Test-Path -LiteralPath $combinedZip -PathType Leaf)) {
         throw "Missing combined vcpkg export: $combinedZip"
     }
-    $debugZip = Join-Path $exports "erelia-sparkle-debug$($variant.Suffix).zip"
-    $releaseZip = Join-Path $exports "erelia-sparkle-release$($variant.Suffix).zip"
+    $debugZip = Join-Path $exports "erelia-sparkle-debug$($packageVariant.Suffix).zip"
+    $releaseZip = Join-Path $exports "erelia-sparkle-release$($packageVariant.Suffix).zip"
     Split-VcpkgExport -SourceZip $combinedZip -DebugZip $debugZip -ReleaseZip $releaseZip
     Remove-Item -LiteralPath $combinedZip -Force
 }
