@@ -398,56 +398,229 @@ jobs:
     name: Test / Core
     needs: [format, impact, build-test-release]
     if: needs.impact.outputs.core == 'true'
-    uses: ./.github/workflows/_test-layer.yml
-    with:
-      layer: core
-      suite: Core
-      bundle: test-bundle-core
-      graphics: false
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer core
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/core
+      - name: Upload Core test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-core
+          path: |
+            build/test-results/core
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Core coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core
+          path: build/coverage-profiles/core
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-gpu:
     name: Test / Gpu
     needs: [format, impact, build-test-release-graphics]
     if: needs.impact.outputs.gpu == 'true'
-    uses: ./.github/workflows/_test-layer.yml
-    with:
-      layer: gpu
-      suite: Graphics
-      bundle: test-bundle-graphics
-      graphics: true
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Gpu tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer gpu
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/gpu
+      - name: Upload Gpu test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-gpu
+          path: |
+            build/test-results/gpu
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Gpu coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-gpu
+          path: build/coverage-profiles/gpu
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-application:
     name: Test / Application
     needs: [format, impact, build-test-release-graphics]
     if: needs.impact.outputs.application == 'true'
-    uses: ./.github/workflows/_test-layer.yml
-    with:
-      layer: application
-      suite: Graphics
-      bundle: test-bundle-graphics
-      graphics: true
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Application tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer application
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/application
+      - name: Upload Application test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-application
+          path: |
+            build/test-results/application
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Application coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-application
+          path: build/coverage-profiles/application
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-widget:
     name: Test / Widget
     needs: [format, impact, build-test-release-graphics]
     if: needs.impact.outputs.widget == 'true'
-    uses: ./.github/workflows/_test-layer.yml
-    with:
-      layer: widget
-      suite: Graphics
-      bundle: test-bundle-graphics
-      graphics: true
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Widget tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer widget
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/widget
+      - name: Upload Widget test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-widget
+          path: |
+            build/test-results/widget
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Widget coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-widget
+          path: build/coverage-profiles/widget
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-engine:
     name: Test / Engine
     needs: [format, impact, build-test-release-graphics]
     if: needs.impact.outputs.engine == 'true'
-    uses: ./.github/workflows/_test-layer.yml
-    with:
-      layer: engine
-      suite: Graphics
-      bundle: test-bundle-graphics
-      graphics: true
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Graphics test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-graphics
+          path: build/standard-test
+      - name: Verify Graphics test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
+      - name: Install software OpenGL
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run Engine tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Graphics
+          -Layer engine
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/engine
+      - name: Upload Engine test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-engine
+          path: |
+            build/test-results/engine
+            build/standard-test/tests/Graphics/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Engine coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-engine
+          path: build/coverage-profiles/engine
+          if-no-files-found: ignore
+          retention-days: 7
 
   # ---------------------------------------------------------------------------
   # Stage 4: Coverage, processes the profiles emitted by the selected tests
