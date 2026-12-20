@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Core', 'Graphics')][string]$Suite,
+    [ValidateSet('All', 'Core', 'Application', 'Gpu', 'Widget', 'Engine')][string]$Layer = 'All',
     [string]$BuildDirectory = 'build/standard-test',
     [string]$ResultsDirectory = 'build/test-results',
     [string]$CoverageDirectory = 'build/coverage-profiles'
@@ -28,7 +29,11 @@ $coverageRoot = if ([System.IO.Path]::IsPathRooted($CoverageDirectory)) {
 else {
     Join-Path $repo $CoverageDirectory
 }
-$coverage = Join-Path $coverageRoot $Suite.ToLower()
+if ($Suite -eq 'Core' -and $Layer -notin @('All', 'Core')) {
+    throw "Layer $Layer is not valid for the Core suite."
+}
+$coverageGroup = if ($Layer -ne 'All') { $Layer.ToLower() } else { $Suite.ToLower() }
+$coverage = Join-Path $coverageRoot $coverageGroup
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 New-Item -ItemType Directory -Force -Path $coverage | Out-Null
 
@@ -78,27 +83,36 @@ try {
     }
     else {
         $graphics = Join-Path $build 'tests/Graphics'
-        Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
-            '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
-            '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
-        )
-        Invoke-TestCommand 'Graphics Gpu tests' ctest @(
-            '--test-dir', $graphics, '-R', '^Graphics\.Gpu\.',
-            '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-gpu.xml')
-        )
-        Invoke-TestCommand 'Graphics Widget tests' ctest @(
-            '--test-dir', $graphics, '-R', '^Graphics\.Widget\.',
-            '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-widget.xml')
-        )
-        Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
-        & "$PSScriptRoot/run-gtest-suites.ps1" `
-            -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
-            -ResultsDirectory (Join-Path $results 'graphics-engine')
-        if ($LASTEXITCODE -ne 0) {
-            $failures.Add("Graphics Engine tests (exit $LASTEXITCODE)")
+        $selectedLayers = if ($Layer -eq 'All') { @('Application', 'Gpu', 'Widget', 'Engine') } else { @($Layer) }
+        if ('Application' -in $selectedLayers) {
+            Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
+                '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
+            )
+        }
+        if ('Gpu' -in $selectedLayers) {
+            Invoke-TestCommand 'Graphics Gpu tests' ctest @(
+                '--test-dir', $graphics, '-R', '^Graphics\.Gpu\.',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-gpu.xml')
+            )
+        }
+        if ('Widget' -in $selectedLayers) {
+            Invoke-TestCommand 'Graphics Widget tests' ctest @(
+                '--test-dir', $graphics, '-R', '^Graphics\.Widget\.',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-widget.xml')
+            )
+        }
+        if ('Engine' -in $selectedLayers) {
+            Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
+            & "$PSScriptRoot/run-gtest-suites.ps1" `
+                -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
+                -ResultsDirectory (Join-Path $results 'graphics-engine')
+            if ($LASTEXITCODE -ne 0) {
+                $failures.Add("Graphics Engine tests (exit $LASTEXITCODE)")
+            }
         }
     }
 }

@@ -64,6 +64,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.decide.outputs.core }}
+      gpu: ${{ steps.decide.outputs.gpu }}
+      application: ${{ steps.decide.outputs.application }}
+      widget: ${{ steps.decide.outputs.widget }}
+      engine: ${{ steps.decide.outputs.engine }}
       graphics: ${{ steps.decide.outputs.graphics }}
     steps:
       - uses: actions/checkout@v4
@@ -228,7 +232,7 @@ jobs:
               - 'tools/resource_builder/**'
               - 'vcpkg.json'
               - 'vcpkg-configuration.json'
-      - name: Compose affected test groups
+      - name: Compose affected layers
         id: decide
         shell: bash
         env:
@@ -244,18 +248,27 @@ jobs:
           or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             core=true
+            gpu=true
+            application=true
+            widget=true
+            engine=true
             graphics=true
           else
             core=$(or_value "$CORE" "$BUILD")
             core=$(or_value "$core" "$ENGINE_HEADLESS")
-            graphics=$(or_value "$GPU" "$BUILD")
-            graphics=$(or_value "$graphics" "$APPLICATION")
-            graphics=$(or_value "$graphics" "$WIDGET")
-            graphics=$(or_value "$graphics" "$ENGINE_GRAPHICS")
-            # Graphics depends on Core, so any Core change also warrants Graphics validation.
-            graphics=$(or_value "$graphics" "$core")
+            gpu=$(or_value "$GPU" "$CORE")
+            gpu=$(or_value "$gpu" "$BUILD")
+            application=$(or_value "$APPLICATION" "$gpu")
+            widget=$(or_value "$WIDGET" "$application")
+            engine=$(or_value "$ENGINE_GRAPHICS" "$ENGINE_HEADLESS")
+            engine=$(or_value "$engine" "$widget")
+            graphics=$engine
           fi
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
+          echo "application=$application" >> "$GITHUB_OUTPUT"
+          echo "widget=$widget" >> "$GITHUB_OUTPUT"
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
           echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
@@ -379,106 +392,79 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 3: Test
+  # Stage 3: Test, one parallel job per layer test target
   # ---------------------------------------------------------------------------
-  test:
+  test-core:
     name: Test / Core
-    needs: [format, impact, build-test-release, build-test-release-graphics]
+    needs: [format, impact, build-test-release]
     if: needs.impact.outputs.core == 'true'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Core test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/standard-test
-      - name: Verify Core test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
-      - name: Run Core tests
-        run: ./tools/ci/run-tests.ps1 -Suite Core -BuildDirectory build/standard-test -ResultsDirectory build/test-results/core
-      - name: Upload Core test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-core
-          path: |
-            build/test-results/core
-            build/standard-test/tests/Core/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Core coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-core
-          path: build/coverage-profiles/core
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/_test-layer.yml
+    with:
+      layer: core
+      suite: Core
+      bundle: test-bundle-core
+      graphics: false
 
-  test-graphics:
-    name: Test / Graphics
-    needs: [format, impact, build-test-release, build-test-release-graphics]
-    if: >-
-      always() && !cancelled() &&
-      needs.impact.outputs.graphics == 'true' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') &&
-      needs.build-test-release-graphics.result == 'success'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/standard-test
-      - name: Verify Graphics test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Graphics tests
-        run: ./tools/ci/run-tests.ps1 -Suite Graphics -BuildDirectory build/standard-test -ResultsDirectory build/test-results/graphics
-      - name: Upload Graphics test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-graphics
-          path: |
-            build/test-results/graphics
-            build/standard-test/tests/Graphics/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Graphics coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-graphics
-          path: build/coverage-profiles/graphics
-          if-no-files-found: ignore
-          retention-days: 7
+  test-gpu:
+    name: Test / Gpu
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.gpu == 'true'
+    uses: ./.github/workflows/_test-layer.yml
+    with:
+      layer: gpu
+      suite: Graphics
+      bundle: test-bundle-graphics
+      graphics: true
+
+  test-application:
+    name: Test / Application
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.application == 'true'
+    uses: ./.github/workflows/_test-layer.yml
+    with:
+      layer: application
+      suite: Graphics
+      bundle: test-bundle-graphics
+      graphics: true
+
+  test-widget:
+    name: Test / Widget
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.widget == 'true'
+    uses: ./.github/workflows/_test-layer.yml
+    with:
+      layer: widget
+      suite: Graphics
+      bundle: test-bundle-graphics
+      graphics: true
+
+  test-engine:
+    name: Test / Engine
+    needs: [format, impact, build-test-release-graphics]
+    if: needs.impact.outputs.engine == 'true'
+    uses: ./.github/workflows/_test-layer.yml
+    with:
+      layer: engine
+      suite: Graphics
+      bundle: test-bundle-graphics
+      graphics: true
 
   # ---------------------------------------------------------------------------
   # Stage 4: Coverage, processes the profiles emitted by the selected tests
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
-    needs: [format, impact, test, test-graphics]
+    needs: [format, impact, test-core, test-gpu, test-application, test-widget, test-engine]
     if: >-
       always() && !cancelled() &&
       needs.format.result == 'success' &&
       needs.impact.result == 'success' &&
       (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
-      (needs.impact.outputs.core != 'true' || needs.test.result == 'success') &&
-      (needs.impact.outputs.graphics != 'true' || needs.test-graphics.result == 'success')
+      (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
+      (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
+      (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
+      (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
+      (needs.impact.outputs.engine != 'true' || needs.test-engine.result == 'success')
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -504,12 +490,30 @@ jobs:
         with:
           name: coverage-profiles-core
           path: build/coverage/profiles/core
-      - name: Download Graphics coverage profiles
-        if: needs.impact.outputs.graphics == 'true'
+      - name: Download Gpu coverage profiles
+        if: needs.impact.outputs.gpu == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: coverage-profiles-graphics
-          path: build/coverage/profiles/graphics
+          name: coverage-profiles-gpu
+          path: build/coverage/profiles/gpu
+      - name: Download Application coverage profiles
+        if: needs.impact.outputs.application == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-application
+          path: build/coverage/profiles/application
+      - name: Download Widget coverage profiles
+        if: needs.impact.outputs.widget == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-widget
+          path: build/coverage/profiles/widget
+      - name: Download Engine coverage profiles
+        if: needs.impact.outputs.engine == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-engine
+          path: build/coverage/profiles/engine
       - name: Generate coverage report
         run: ./tools/ci/coverage-report.ps1 -NoOpen
       - name: Upload coverage report

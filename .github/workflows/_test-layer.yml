@@ -1,0 +1,73 @@
+name: Test Layer
+
+on:
+  workflow_call:
+    inputs:
+      layer:
+        required: true
+        type: string
+      suite:
+        required: true
+        type: string
+      bundle:
+        required: true
+        type: string
+      graphics:
+        required: true
+        type: boolean
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  GALLIUM_DRIVER: llvmpipe
+  # Sparkle requests a 4.6 core context and compiles GLSL 460 shaders.
+  MESA_GL_VERSION_OVERRIDE: '4.6'
+  MESA_GLSL_VERSION_OVERRIDE: '460'
+
+jobs:
+  test:
+    name: Test / ${{ inputs.layer }}
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download ${{ inputs.suite }} test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.bundle }}
+          path: build/standard-test
+      - name: Verify ${{ inputs.suite }} test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite ${{ inputs.suite }} -Configuration Release
+      - name: Install software OpenGL
+        if: inputs.graphics
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run ${{ inputs.suite }} / ${{ inputs.layer }} tests
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite ${{ inputs.suite }}
+          -Layer ${{ inputs.layer }}
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/${{ inputs.layer }}
+      - name: Upload ${{ inputs.layer }} test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ inputs.layer }}
+          path: |
+            build/test-results/${{ inputs.layer }}
+            build/standard-test/tests/${{ inputs.suite }}/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload ${{ inputs.layer }} coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-${{ inputs.layer }}
+          path: build/coverage-profiles/${{ inputs.layer }}
+          if-no-files-found: ignore
+          retention-days: 7
