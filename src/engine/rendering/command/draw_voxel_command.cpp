@@ -13,6 +13,7 @@
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -23,7 +24,7 @@ namespace spk
 			throw spk::Exception("Voxel draw: invalid rendering mode");
 		}
 		const auto build = [](Mode variant) {
-			std::string fragment(resources::text("shaders/voxel_opaque.frag.glsl"));
+			std::string fragment(resources::gpu::text("shaders/voxel_opaque.frag.glsl"));
 			if (variant == Mode::Translucent)
 			{
 				const auto versionEnd = fragment.find('\n');
@@ -34,7 +35,7 @@ namespace spk
 				fragment.insert(versionEnd + 1, "#define SPK_VOXEL_TRANSLUCENT 1\n");
 			}
 			Program program(
-				std::string(resources::text("shaders/voxel_opaque.vert.glsl")),
+				std::string(resources::gpu::text("shaders/voxel_opaque.vert.glsl")),
 				std::move(fragment));
 			program.bindShaderStorageBlock("Instances", InstanceBinding);
 			program.bindShaderStorageBlock("Materials", MaterialBinding);

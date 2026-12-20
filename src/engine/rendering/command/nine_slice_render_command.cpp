@@ -12,6 +12,7 @@
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform_buffer.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -56,8 +57,8 @@ namespace spk
 	{
 		static auto program = [] {
 			auto result = std::make_unique<Program>(
-				std::string(resources::text("shaders/nine_slice.vert.glsl")),
-				std::string(resources::text("shaders/nine_slice.frag.glsl")));
+				std::string(resources::gpu::text("shaders/nine_slice.vert.glsl")),
+				std::string(resources::gpu::text("shaders/nine_slice.frag.glsl")));
 			result->bindUniformBlock("ViewportData", ViewportUniformRenderCommand::MatrixUBOBindingPoint);
 			result->bindUniformBlock("NineSliceRenderData", RenderDataUBOBindingPoint);
 			result->bindSampler("uTexture", TextureSamplerBindingPoint);

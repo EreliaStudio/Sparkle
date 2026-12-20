@@ -37,6 +37,7 @@
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
+#include "spk_gpu_resources.hpp"
 #include "math/vector4.hpp"
 
 namespace spk::ShadowMap
@@ -432,7 +433,7 @@ void main()
 	gl_Position = uMatrix * vec4(inPosition, 1.0);
 }
 )",
-					std::string(resources::text("shaders/shadow_depth.frag.glsl")));
+					std::string(resources::gpu::text("shaders/shadow_depth.frag.glsl")));
 				return value;
 			}
 

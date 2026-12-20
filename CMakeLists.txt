@@ -176,6 +176,19 @@ if(SPARKLE_BUILD_GRAPHICS)
         target_link_libraries(sparkle_gpu PRIVATE user32)
     endif()
 
+    file(GLOB_RECURSE SPARKLE_GPU_RESOURCES
+        CONFIGURE_DEPENDS
+        RELATIVE "${SPARKLE_RESOURCE_DIR}"
+        "${SPARKLE_RESOURCE_DIR}/shaders/*"
+    )
+    list(FILTER SPARKLE_GPU_RESOURCES EXCLUDE REGEX "(^|/)\\.")
+    sparkle_embed_resources(
+        TARGET sparkle_gpu
+        NAME gpu
+        ROOT "${SPARKLE_RESOURCE_DIR}"
+        FILES ${SPARKLE_GPU_RESOURCES}
+    )
+
     # Layer 3: application — application runtimes, windows, events, input
     # and the base Widget class used by Window::State.
     file(GLOB_RECURSE SPARKLE_APPLICATION_SOURCES
@@ -212,16 +225,19 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_configure_layer(sparkle_widget widget)
     target_link_libraries(sparkle_widget PUBLIC sparkle_application)
 
-    file(GLOB_RECURSE SPARKLE_RESOURCES
+    file(GLOB_RECURSE SPARKLE_WIDGET_RESOURCES
         CONFIGURE_DEPENDS
         RELATIVE "${SPARKLE_RESOURCE_DIR}"
-        "${SPARKLE_RESOURCE_DIR}/*"
+        "${SPARKLE_RESOURCE_DIR}/fonts/*"
+        "${SPARKLE_RESOURCE_DIR}/textures/*"
+        "${SPARKLE_RESOURCE_DIR}/examples/*"
     )
-    list(FILTER SPARKLE_RESOURCES EXCLUDE REGEX "(^|/)\\.")
+    list(FILTER SPARKLE_WIDGET_RESOURCES EXCLUDE REGEX "(^|/)\\.")
     sparkle_embed_resources(
         TARGET sparkle_widget
+        NAME widget
         ROOT "${SPARKLE_RESOURCE_DIR}"
-        FILES ${SPARKLE_RESOURCES}
+        FILES ${SPARKLE_WIDGET_RESOURCES}
     )
 
     # Add the graphical engine sources and EngineWidget to the engine layer.
@@ -231,6 +247,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "${SPARKLE_SOURCE_DIR}/ui/widget/engine_widget.cpp"
     )
     target_link_libraries(sparkle_engine PUBLIC sparkle_widget)
+    add_dependencies(sparkle_engine sparkle_gpu)
 
     # Legacy umbrella target for the complete graphical library.
     add_library(sparkle INTERFACE)

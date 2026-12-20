@@ -103,6 +103,7 @@ jobs:
               - 'src/geometry/mesh_intersection.cpp'
             gpu:
               - 'include/graphics/**'
+              - 'resources/shaders/**'
               - 'include/core/context/render_context.hpp'
               - 'include/core/window_surface_render_target.hpp'
               - 'include/engine/rendering/render_snapshot.hpp'
@@ -153,6 +154,9 @@ jobs:
               - 'src/ui/**'
               - '!src/ui/widget.cpp'
               - '!src/ui/widget/engine_widget.cpp'
+              - 'resources/fonts/**'
+              - 'resources/textures/**'
+              - 'resources/examples/**'
             engine_graphics:
               - 'include/engine/rendering/**'
               - 'include/engine/lighting/**'

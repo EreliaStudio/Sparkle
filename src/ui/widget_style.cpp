@@ -11,6 +11,7 @@
 #include "graphics/image.hpp"
 #include "graphics/internal/resource.hpp"
 #include "graphics/sprite_sheet.hpp"
+#include "spk_widget_resources.hpp"
 
 namespace spk
 {
@@ -21,11 +22,11 @@ namespace spk
 
 	CachedData<Widget::Style> Widget::defaultStyle([] {
 		const auto bytes = [](std::string_view path) {
-			const resources::Data data = resources::get(path);
+			const resources::Data data = resources::widget::get(path);
 			return std::span<const std::uint8_t>{reinterpret_cast<const std::uint8_t *>(data.data()), data.size()};
 		};
 		const auto font = [](std::string_view path) {
-			const resources::Data data = resources::get(path);
+			const resources::Data data = resources::widget::get(path);
 			Font::Data fontData(data.size());
 			std::memcpy(fontData.data(), data.data(), data.size());
 			return std::make_unique<Font>(Font::fromRawData(std::move(fontData)));
