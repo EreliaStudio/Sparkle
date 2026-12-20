@@ -6,14 +6,13 @@
    - `Clang format` checks the pinned formatting rules and Python helper syntax.
    - `Impact analysis` inspects the changed paths and decides whether Core tests, Graphics tests, or both are needed. It is the single place to extend with additional static checks such as `clang-tidy`.
 2. `Build` has two independent groups:
-   - Standard build: `Debug`, `Debug Graphics`, `Release`, `Release Graphics` build and publish CMake install artifacts.
+   - Vcpkg package build: `Vcpkg package / headless` and `Vcpkg package / graphics` build the library through the `erelia-sparkle` overlay port with vcpkg (`x64-windows-static`, clang-cl, static CRT, sccache launcher), export the vcpkg packages and populate the vcpkg binary cache. There is no separate standard build: the Debug and Release libraries are compiled once per variant, inside the packaging build itself.
    - Test build: `Test Release` and `Test Release Graphics` build the Release test bundles with LLVM source-based coverage instrumentation. Tests are never built in Debug.
 3. `Test` runs after the Test build group:
    - `Core` and `Graphics` restore the matching test bundles, run only the groups selected by `Impact analysis`, and publish the raw LLVM coverage profiles produced by those runs.
 4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and raw profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
-5. `Packaging` runs after coverage and the standard build group:
-   - `Vcpkg packages` runs the `headless` and `graphics` variants in parallel. Each variant reuses the matching Debug and Release CMake install artifacts from the standard build group inside the overlay port, then exports the vcpkg packages and populates the vcpkg binary cache. The overlay port still supports building from source with the configured compiler launcher when no prebuilt trees are supplied.
-   - `Deploy VPS` publishes the validated artifacts, coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
+5. `Packaging` runs after coverage and the Vcpkg package build group:
+   - `Deploy VPS` publishes the validated coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 
 Pull requests run the pipeline but never publish to the VPS. Pushes only publish from `refs/heads/v0.1.6`; manual dispatches publish the selected ref for maintainers.
 
@@ -28,10 +27,6 @@ The VPS is currently addressed by its IP address because the public hostname is 
   artifacts/
     <commit>/
       build-info.json
-      sparkle-debug.zip
-      sparkle-debug-graphics.zip
-      sparkle-release.zip
-      sparkle-release-graphics.zip
       coverage/index.html
   vcpkg/
     <abi-hash>.zip
@@ -42,7 +37,7 @@ The VPS is currently addressed by its IP address because the public hostname is 
       erelia-sparkle-release-graphics.zip
 ```
 
-Each build zip contains the CMake install tree under `install/` plus `build-info.json`. Test binaries are built and executed only in the Release test jobs and are not published.
+Each commit directory contains `build-info.json` and the HTML coverage report. The libraries, headers and CMake configs are published as the vcpkg export archives under `/vcpkg/exports/`. Test binaries are built and executed only in the Release test jobs and are not published.
 
 ## vcpkg binary cache
 

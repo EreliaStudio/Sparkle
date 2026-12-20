@@ -1,8 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = 'build/vcpkg-packages',
-    [ValidateSet('All', 'headless', 'graphics')][string]$Variant = 'All',
-    [string]$PrebuiltRoot = ''
+    [ValidateSet('All', 'headless', 'graphics')][string]$Variant = 'All'
 )
 
 Set-StrictMode -Version Latest
@@ -82,6 +81,18 @@ $manifests = Join-Path $output 'manifests'
 Remove-Item -LiteralPath $output -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $exports, $combined, $manifests | Out-Null
 
+# vcpkg scrubs PATH for port builds: hand the port the resolved clang-cl path.
+$clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
+if (-not $clangCl) {
+    throw 'clang-cl was not found in PATH; install LLVM or run from a developer environment.'
+}
+$env:SPARKLE_CLANG_CL = $clangCl.Source
+$existingKeep = @()
+if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_KEEP_ENV_VARS)) {
+    $existingKeep = @($env:VCPKG_KEEP_ENV_VARS -split ';' | Where-Object { $_ })
+}
+$env:VCPKG_KEEP_ENV_VARS = (@($existingKeep + @('SPARKLE_CLANG_CL')) | Select-Object -Unique) -join ';'
+
 # Keep the port ABI tied to the packaged C++ source, not just the port files.
 if ($env:GITHUB_ACTIONS -eq 'true') {
     $fingerprint = & "$PSScriptRoot/package-source-fingerprint.ps1"
@@ -96,42 +107,7 @@ if ($Variant -ne 'All') {
     $variants = @($variants | Where-Object { $_.Name -eq $Variant })
 }
 
-$prebuiltBase = if ([string]::IsNullOrWhiteSpace($PrebuiltRoot)) {
-    ''
-}
-elseif ([System.IO.Path]::IsPathRooted($PrebuiltRoot)) {
-    $PrebuiltRoot
-}
-else {
-    Join-Path $repo $PrebuiltRoot
-}
-
 foreach ($packageVariant in $variants) {
-    if (-not [string]::IsNullOrWhiteSpace($prebuiltBase)) {
-        $prebuiltDebug = Join-Path $prebuiltBase "$($packageVariant.Name)/Debug/install"
-        $prebuiltRelease = Join-Path $prebuiltBase "$($packageVariant.Name)/Release/install"
-        foreach ($directory in @($prebuiltDebug, $prebuiltRelease)) {
-            if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-                throw "The prebuilt install tree was not found: $directory"
-            }
-        }
-        $env:SPARKLE_PREBUILT_DEBUG_DIR = $prebuiltDebug
-        $env:SPARKLE_PREBUILT_RELEASE_DIR = $prebuiltRelease
-        $existingKeep = @()
-        if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_KEEP_ENV_VARS)) {
-            $existingKeep = @($env:VCPKG_KEEP_ENV_VARS -split ';' | Where-Object { $_ })
-        }
-        $env:VCPKG_KEEP_ENV_VARS = (@($existingKeep + @(
-            'SPARKLE_PREBUILT_DEBUG_DIR',
-            'SPARKLE_PREBUILT_RELEASE_DIR'
-        )) | Select-Object -Unique) -join ';'
-        Write-Host "Reusing prebuilt artifacts for $($packageVariant.Name): $prebuiltRelease / $prebuiltDebug"
-    }
-    else {
-        Remove-Item Env:\SPARKLE_PREBUILT_DEBUG_DIR -ErrorAction SilentlyContinue
-        Remove-Item Env:\SPARKLE_PREBUILT_RELEASE_DIR -ErrorAction SilentlyContinue
-    }
-
     $manifestDir = Join-Path $manifests $packageVariant.Name
     $installRoot = Join-Path $output "installed-$($packageVariant.Name)"
     New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null

@@ -7,7 +7,7 @@ $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 # All inputs to CMake, resource embedding, installed headers, optional
 # TestLibrary, vcpkg feature definitions and license installation.
 $inputs = @('src', 'include', 'resources', 'cmake', 'ports', 'tools/resource_builder',
-    'tools/ci/build.ps1', 'tools/ci/triplets', 'tests/SparkleTestLibrary', 'CMakeLists.txt',
+    'tools/ci/triplets', 'tests/SparkleTestLibrary', 'CMakeLists.txt',
     'CMakePresets.json', 'vcpkg.json', 'vcpkg-configuration.json',
     'LICENSE', 'THIRD_PARTY_NOTICES.md')
 

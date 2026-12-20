@@ -261,48 +261,17 @@ jobs:
   # ---------------------------------------------------------------------------
   # Stage 2: Build
   # ---------------------------------------------------------------------------
-  build-debug:
-    name: Build / Debug
+  package-vcpkg:
+    name: Build / Vcpkg package / ${{ matrix.variant }}
     needs: [format, impact]
-    # Packaging always consumes the headless artifacts, including Graphics-only changes.
-    if: needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: build-Debug
-      - name: Build and package Debug artifacts
-        run: >-
-          ./tools/ci/build.ps1
-          -Configuration Debug
-          -Graphics OFF
-          -OutputDirectory build/artifacts/sparkle-Debug
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Debug artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sparkle-Debug
-          path: build/artifacts/sparkle-Debug
-          if-no-files-found: error
-          retention-days: 7
-
-  build-debug-graphics:
-    name: Build / Debug Graphics
-    needs: [format, impact]
+    # Core changes also select Graphics in the impact analysis, so Graphics covers every packaged variant.
     if: needs.impact.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [headless, graphics]
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -312,94 +281,30 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: build-Debug-Graphics
-      - name: Build and package Debug Graphics artifacts
+          scope: vcpkg-port-${{ matrix.variant }}
+      - name: Build and export ${{ matrix.variant }} vcpkg package
         run: >-
-          ./tools/ci/build.ps1
-          -Configuration Debug
-          -Graphics ON
-          -OutputDirectory build/artifacts/sparkle-Debug-Graphics
+          ./tools/ci/build-vcpkg-packages.ps1
+          -OutputDirectory build/vcpkg-packages
+          -Variant ${{ matrix.variant }}
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Debug Graphics artifacts
+      - name: Upload exported vcpkg packages
         uses: actions/upload-artifact@v4
         with:
-          name: sparkle-Debug-Graphics
-          path: build/artifacts/sparkle-Debug-Graphics
+          name: vcpkg-exports-${{ matrix.variant }}
+          path: build/vcpkg-packages/exports
           if-no-files-found: error
           retention-days: 7
-
-  build-release:
-    name: Build / Release
-    needs: [format, impact]
-    # Packaging always consumes the headless artifacts, including Graphics-only changes.
-    if: needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: build-Release
-      - name: Build and package Release artifacts
-        run: >-
-          ./tools/ci/build.ps1
-          -Configuration Release
-          -Graphics OFF
-          -OutputDirectory build/artifacts/sparkle-Release
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Release artifacts
+      - name: Upload vcpkg binary cache
         uses: actions/upload-artifact@v4
         with:
-          name: sparkle-Release
-          path: build/artifacts/sparkle-Release
-          if-no-files-found: error
-          retention-days: 7
-
-  build-release-graphics:
-    name: Build / Release Graphics
-    needs: [format, impact]
-    if: needs.impact.outputs.graphics == 'true'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: build-Release-Graphics
-      - name: Build and package Release Graphics artifacts
-        run: >-
-          ./tools/ci/build.ps1
-          -Configuration Release
-          -Graphics ON
-          -OutputDirectory build/artifacts/sparkle-Release-Graphics
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Release Graphics artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sparkle-Release-Graphics
-          path: build/artifacts/sparkle-Release-Graphics
+          name: vcpkg-cache-${{ matrix.variant }}
+          path: .vcpkg-cache
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
@@ -619,96 +524,19 @@ jobs:
   # ---------------------------------------------------------------------------
   # Stage 5: Packaging
   # ---------------------------------------------------------------------------
-  vcpkg-packages:
-    name: Packaging / Vcpkg packages / ${{ matrix.variant }}
-    needs:
-      - coverage
-      - build-debug
-      - build-debug-graphics
-      - build-release
-      - build-release-graphics
+  deploy:
+    name: Packaging / Deploy VPS
+    needs: [coverage, package-vcpkg]
     if: >-
       always() && !cancelled() &&
       needs.coverage.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variant: headless
-            debug-artifact: sparkle-Debug
-            release-artifact: sparkle-Release
-          - variant: graphics
-            debug-artifact: sparkle-Debug-Graphics
-            release-artifact: sparkle-Release-Graphics
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: vcpkg-packages-${{ matrix.variant }}
-      - name: Download prebuilt Debug artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.debug-artifact }}
-          path: build/prebuilt/${{ matrix.variant }}/Debug
-      - name: Download prebuilt Release artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.release-artifact }}
-          path: build/prebuilt/${{ matrix.variant }}/Release
-      - name: Build ${{ matrix.variant }} vcpkg package
-        run: >-
-          ./tools/ci/build-vcpkg-packages.ps1
-          -OutputDirectory build/vcpkg-packages
-          -Variant ${{ matrix.variant }}
-          -PrebuiltRoot build/prebuilt
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload exported vcpkg packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-exports-${{ matrix.variant }}
-          path: build/vcpkg-packages/exports
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload vcpkg binary cache
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-cache-${{ matrix.variant }}
-          path: .vcpkg-cache
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
-  deploy:
-    name: Packaging / Deploy VPS
-    needs: [coverage, vcpkg-packages]
-    if: >-
-      always() &&
-      needs.coverage.result == 'success' &&
-      needs.vcpkg-packages.result == 'success' &&
+      needs.package-vcpkg.result == 'success' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') ||
        github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: sparkle-*
-          path: deploy/artifacts
       - name: Download coverage report
         uses: actions/download-artifact@v4
         with:

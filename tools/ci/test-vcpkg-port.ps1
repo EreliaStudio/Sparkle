@@ -21,6 +21,17 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     $fingerprint = & "$PSScriptRoot/package-source-fingerprint.ps1"
     Set-Content -LiteralPath (Join-Path $overlay 'erelia-sparkle/ci-source-tree.txt') -Value $fingerprint -Encoding ascii
 }
+# vcpkg scrubs PATH for port builds: hand the port the resolved clang-cl path.
+$clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
+if (-not $clangCl) {
+    throw 'clang-cl was not found in PATH; install LLVM or run from a developer environment.'
+}
+$env:SPARKLE_CLANG_CL = $clangCl.Source
+$existingKeep = @()
+if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_KEEP_ENV_VARS)) {
+    $existingKeep = @($env:VCPKG_KEEP_ENV_VARS -split ';' | Where-Object { $_ })
+}
+$env:VCPKG_KEEP_ENV_VARS = (@($existingKeep + @('SPARKLE_CLANG_CL')) | Select-Object -Unique) -join ';'
 $toolchain = "$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $root | Out-Null

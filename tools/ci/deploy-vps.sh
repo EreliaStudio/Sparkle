@@ -11,7 +11,6 @@ VPS_PORT="${VPS_PORT:-22}"
 VPS_ROOT="${VPS_ROOT:-/srv/sparkle}"
 PUBLIC_URL="${VPS_PUBLIC_URL:-http://${VPS_HOST}}"
 PUBLIC_URL="${PUBLIC_URL%/}"
-ARTIFACTS_DIR="${ARTIFACTS_DIR:-deploy/artifacts}"
 COVERAGE_DIR="${COVERAGE_DIR:-deploy/coverage}"
 VCPKG_CACHE_DIR="${VCPKG_CACHE_DIR:-deploy/vcpkg-cache}"
 VCPKG_EXPORTS_DIR="${VCPKG_EXPORTS_DIR:-deploy/vcpkg-exports}"
@@ -20,8 +19,8 @@ TMP_DIR="${RUNNER_TEMP:-/tmp}"
 KEY_FILE="${TMP_DIR}/sparkle-vps-key"
 KNOWN_HOSTS_FILE="${TMP_DIR}/sparkle-vps-known-hosts"
 
-if [[ ! -d "$ARTIFACTS_DIR" ]]; then
-  echo "Missing build artifacts directory: $ARTIFACTS_DIR" >&2
+if [[ ! -d "$VCPKG_EXPORTS_DIR" ]]; then
+  echo "Missing exported vcpkg packages directory: $VCPKG_EXPORTS_DIR" >&2
   exit 1
 fi
 
@@ -43,15 +42,6 @@ SSH_OPTIONS=(
 SSH_COMMAND=(ssh "${SSH_OPTIONS[@]}" "${VPS_USER}@${VPS_HOST}")
 RSYNC_SSH="ssh -i ${KEY_FILE} -p ${VPS_PORT} -o UserKnownHostsFile=${KNOWN_HOSTS_FILE} -o StrictHostKeyChecking=yes"
 
-for artifact_dir in "$ARTIFACTS_DIR"/sparkle-*; do
-  [[ -d "$artifact_dir" ]] || continue
-  artifact_name="$(basename "$artifact_dir")"
-  configuration="${artifact_name#sparkle-}"
-  configuration_lower="$(printf '%s' "$configuration" | tr '[:upper:]' '[:lower:]')"
-  archive="$STAGE_DIR/artifacts/$GITHUB_SHA/sparkle-${configuration_lower}.zip"
-  (cd "$artifact_dir" && zip -q -r "$archive" .)
-done
-
 if [[ -d "$COVERAGE_DIR" ]]; then
   index_file="$(find "$COVERAGE_DIR" -type f -name index.html | head -n 1 || true)"
   if [[ -n "$index_file" ]]; then
@@ -66,9 +56,7 @@ if [[ -d "$VCPKG_CACHE_DIR" ]]; then
   done < <(find "$VCPKG_CACHE_DIR" -type f -name '*.zip' -print0)
 fi
 
-if [[ -d "$VCPKG_EXPORTS_DIR" ]]; then
-  cp -a "$VCPKG_EXPORTS_DIR/." "$STAGE_DIR/vcpkg/exports/"
-fi
+cp -a "$VCPKG_EXPORTS_DIR/." "$STAGE_DIR/vcpkg/exports/"
 
 cat > "$STAGE_DIR/artifacts/$GITHUB_SHA/build-info.json" <<EOF
 {
@@ -90,9 +78,10 @@ cat > "$STAGE_DIR/index.html" <<EOF
   <h1>Sparkle CI artifacts</h1>
   <p>Latest validated commit: <code>$GITHUB_SHA</code></p>
   <ul>
-    <li><a href="./latest/">Latest build artifacts</a></li>
-    <li><a href="./artifacts/">All build artifacts</a></li>
+    <li><a href="./latest/">Latest validated artifacts (coverage report and build info)</a></li>
+    <li><a href="./artifacts/">All validated artifacts</a></li>
     <li><a href="./vcpkg/">vcpkg binary cache</a></li>
+    <li><a href="./vcpkg/exports/">vcpkg exported packages</a></li>
   </ul>
   <p>vcpkg binary cache:</p>
   <pre>VCPKG_BINARY_SOURCES=clear;http,$PUBLIC_URL/vcpkg/{sha}.zip,read</pre>
