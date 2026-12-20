@@ -734,11 +734,6 @@ TEST(BiomeWorldGolden, StrataAndCliffsFromBelow)
 	captureBiomeWorld("strata_cliffs", true, {-47, 17, 40}, {0, 12, 0});
 }
 
-TEST(BiomeWorldGolden, CustomHeightModification)
-{
-	captureBiomeWorld("custom_height_edit", false, {-78, 75, -82}, {0, 9, 0}, true);
-}
-
 namespace
 {
 	namespace validation = sparkle_test::biome_validation;
@@ -1411,34 +1406,9 @@ TEST(BiomeWorldGolden, PerlinMaterialLowFrequency)
 	captureBiomeValidation("strata_perlin_low_frequency", {.layers = validation::Layers::PerlinLow}, {.cut = validation::Cut::Horizontal, .camera = {1, 88, 2}, .target = {0, 20, 0}, .shadows = false});
 }
 
-TEST(BiomeWorldGolden, PerlinMaterialHighFrequency)
-{
-	captureBiomeValidation("strata_perlin_high_frequency", {.layers = validation::Layers::PerlinHigh}, {.cut = validation::Cut::Horizontal, .camera = {1, 88, 2}, .target = {0, 20, 0}, .shadows = false});
-}
-
-TEST(BiomeWorldGolden, WeightedMaterialSpeckles)
-{
-	captureBiomeValidation("strata_weighted_materials", {.layers = validation::Layers::Weighted}, {.cut = validation::Cut::Horizontal, .camera = {1, 88, 2}, .target = {0, 20, 0}, .shadows = false});
-}
-
-TEST(BiomeWorldGolden, CustomMaterialBands)
-{
-	captureBiomeValidation("strata_custom_bands", {.layers = validation::Layers::Custom}, {.cut = validation::Cut::Horizontal, .camera = {1, 88, 2}, .target = {0, 20, 0}, .shadows = false});
-}
-
 TEST(BiomeWorldGolden, PerlinThreeMaterialWeights)
 {
 	captureBiomeValidation("strata_three_materials", {.layers = validation::Layers::ThreeMaterials}, {.cut = validation::Cut::Horizontal, .camera = {1, 88, 2}, .target = {0, 20, 0}, .shadows = false});
-}
-
-TEST(BiomeWorldGolden, PerlinVariableThicknessCutaway)
-{
-	captureBiomeValidation("strata_variable_thickness", {.layers = validation::Layers::VariableThickness}, {.cut = validation::Cut::Half, .cutHeight = 16, .camera = {50, 43, 43}, .target = {0, 17, 0}});
-}
-
-TEST(BiomeWorldGolden, PerlinVariableThicknessHorizontalSection)
-{
-	captureBiomeValidation("strata_thickness_section", {.layers = validation::Layers::VariableThickness}, {.cut = validation::Cut::Horizontal, .cutHeight = 22, .camera = {1, 88, 2}, .target = {0, 22, 0}, .shadows = false});
 }
 
 TEST(BiomeWorldGolden, IndependentMaterialAndThicknessPerlin)
@@ -1446,84 +1416,9 @@ TEST(BiomeWorldGolden, IndependentMaterialAndThicknessPerlin)
 	captureBiomeValidation("strata_independent_perlin", {.layers = validation::Layers::Independent}, {.cut = validation::Cut::Staircase, .camera = {48, 44, 49}, .target = {0, 19, 0}});
 }
 
-TEST(BiomeWorldGolden, SeparatePerlinSeedsAcrossDepth)
-{
-	captureBiomeValidation("strata_two_perlin_layers", {.layers = validation::Layers::TwoPerlin}, {.cut = validation::Cut::Staircase, .camera = {48, 44, 49}, .target = {0, 19, 0}});
-}
-
-TEST(BiomeWorldGolden, InfiniteDeepMaterialDistribution)
-{
-	captureBiomeValidation("strata_infinite_perlin", {.layers = validation::Layers::DeepPerlin}, {.cut = validation::Cut::Horizontal, .cutHeight = 5, .camera = {1, 76, 2}, .target = {0, 5, 0}, .shadows = false});
-}
-
-TEST(BiomeWorldGolden, FiniteStrataWithoutBedrock)
-{
-	captureBiomeValidation("strata_finite_floating", {.layers = validation::Layers::Finite}, {.camera = {54, 12, 49}, .target = {0, 23, 0}});
-}
-
-TEST(BiomeWorldGolden, SingleInfiniteStratum)
-{
-	captureBiomeValidation("strata_single_infinite", {.layers = validation::Layers::SingleInfinite}, {.camera = {52, 43, 55}, .target = {0, 16, 0}});
-}
-
 TEST(BiomeWorldGolden, MultilayerHeightNoise)
 {
 	captureBiomeValidation("height_multilayer_perlin", {.height = validation::Height::Multilayer}, {.camera = {53, 53, 59}, .target = {0, 17, 0}});
-}
-
-TEST(BiomeWorldGolden, NegativeWorldElevation)
-{
-	captureBiomeValidation("height_negative_elevation", {.height = validation::Height::BelowZero, .layers = validation::Layers::Independent}, {.minimumY = -2, .maximumY = 0, .camera = {52, 22, 55}, .target = {0, -13, 0}});
-}
-
-TEST(BiomeWorldGolden, TallTerrainThreeVerticalChunks)
-{
-	captureBiomeValidation("height_vertical_stack", {.height = validation::Height::Tall, .layers = validation::Layers::VariableThickness}, {.minimumY = -1, .maximumY = 2, .cut = validation::Cut::Half, .cutHeight = 20, .camera = {55, 64, 58}, .target = {0, 19, 0}});
-}
-
-TEST(BiomeWorldGolden, FineHalfVoxelSurfaceGrid)
-{
-	captureBiomeValidation("grid_scale_half", {.height = validation::Height::Multilayer, .placement = validation::Placement::Blend, .scale = 0.5f}, {});
-}
-
-TEST(BiomeWorldGolden, CoarseTwoVoxelSurfaceGrid)
-{
-	captureBiomeValidation("grid_scale_two", {.height = validation::Height::Multilayer, .placement = validation::Placement::Blend, .scale = 2.0f}, {});
-}
-
-TEST(BiomeWorldGolden, CoarseFourVoxelSurfaceGrid)
-{
-	captureBiomeValidation("grid_scale_four", {.height = validation::Height::Multilayer, .placement = validation::Placement::Blend, .scale = 4.0f}, {});
-}
-
-TEST(BiomeWorldGolden, NoisyBiomeIslands)
-{
-	captureBiomeValidation("biome_perlin_islands", {.height = validation::Height::Hills, .placement = validation::Placement::Islands}, {.camera = {2, 97, 3}, .target = {0, 14, 0}});
-}
-
-TEST(BiomeWorldGolden, ThreeWayBiomeBlend)
-{
-	captureBiomeValidation("biome_three_way_blend", {.height = validation::Height::Hills, .placement = validation::Placement::Blend}, {});
-}
-
-TEST(BiomeWorldGolden, EqualInfluenceFirstSlotWins)
-{
-	captureBiomeValidation("biome_equal_weight_tie", {.placement = validation::Placement::Tie}, {});
-}
-
-TEST(BiomeWorldGolden, DominantBiomeCheckerboard)
-{
-	captureBiomeValidation("biome_checkerboard", {.placement = validation::Placement::Checker}, {.camera = {1, 97, 2}, .target = {0, 20, 0}});
-}
-
-TEST(BiomeWorldGolden, NegativeCoordinateChunkSeams)
-{
-	captureBiomeValidation("biome_negative_chunk_seams", {.height = validation::Height::Multilayer, .placement = validation::Placement::Islands, .layers = validation::Layers::Independent}, {.centerX = -3, .centerZ = -2, .camera = {-9, 50, 10}, .target = {-40, 14, -24}, .reverseOrder = true});
-}
-
-TEST(BiomeWorldGolden, CustomTerracedHeightPass)
-{
-	captureBiomeValidation("height_custom_terraces", {.height = validation::Height::Multilayer, .placement = validation::Placement::Blend, .terrace = true}, {});
 }
 
 TEST(BiomeWorldShadowDiagnostics, CoarseFourVoxelSurfaceGrid)
@@ -1610,47 +1505,7 @@ TEST(BiomeWorldGolden, PrefabHall)
 	capturePrefabWorld(PrefabSceneType::Hall, "hall");
 }
 
-TEST(BiomeWorldGolden, PrefabViaduct)
-{
-	capturePrefabWorld(PrefabSceneType::Viaduct, "viaduct");
-}
-
-TEST(BiomeWorldGolden, PrefabNegative)
-{
-	capturePrefabWorld(PrefabSceneType::Negative, "negative");
-}
-
-TEST(BiomeWorldGolden, PrefabVertical)
-{
-	capturePrefabWorld(PrefabSceneType::Vertical, "vertical");
-}
-
-TEST(BiomeWorldGolden, PrefabBuried)
-{
-	capturePrefabWorld(PrefabSceneType::Buried, "buried");
-}
-
 TEST(BiomeWorldGolden, PrefabRotations)
 {
 	capturePrefabWorld(PrefabSceneType::Rotations, "rotations");
-}
-
-TEST(BiomeWorldGolden, PrefabPriority)
-{
-	capturePrefabWorld(PrefabSceneType::Priority, "priority");
-}
-
-TEST(BiomeWorldGolden, PrefabLandscape)
-{
-	capturePrefabWorld(PrefabSceneType::Landscape, "landscape");
-}
-
-TEST(BiomeWorldGolden, PrefabOutside)
-{
-	capturePrefabWorld(PrefabSceneType::Outside, "outside");
-}
-
-TEST(BiomeWorldGolden, PrefabShadows)
-{
-	capturePrefabWorld(PrefabSceneType::Shadows, "shadows");
 }

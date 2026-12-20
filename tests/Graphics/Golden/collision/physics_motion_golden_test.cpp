@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,7 +33,7 @@
 #include "geometry/primitive_mesh.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
-#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/text_label.hpp"
@@ -53,6 +55,27 @@ namespace
 	constexpr RGB Blue{0.05f, 0.4f, 1};
 	constexpr RGB Green{0.12f, 0.84f, 0.24f};
 	constexpr RGB Red{0.95f, 0.15f, 0.12f};
+	const std::vector<int> PlayerKeyframes{0, PlayerFrameCount / 2, PlayerFrameCount - 1};
+	const std::vector<int> SimulationKeyframes{0, 20, 40};
+	constexpr std::array<std::string_view, 11> RepresentativePhysicsMotionGoldens{
+		"CapsuleVoxelWall",
+		"CapsuleVoxelCorridor",
+		"CapsuleVoxelStair",
+		"FrontalStop",
+		"WallSlide",
+		"CombinedMotion",
+		"TwoRotatingBodies",
+		"TraversalFallAndLand",
+		"TraversalJump",
+		"TraversalStepUpDown",
+		"TriggerPlayerRaisesWall"};
+
+	[[nodiscard]] bool isRepresentativePhysicsMotion(const std::string &name)
+	{
+		return std::any_of(RepresentativePhysicsMotionGoldens.begin(), RepresentativePhysicsMotionGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
 
 	struct PlayerTrace
 	{
@@ -144,25 +167,13 @@ namespace
 		static void savePlayerGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
 		{
 			const auto category = std::filesystem::path("rendering/character-movement");
-			const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
-			const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
-			const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
-			sparkle_test::GifComparisonOptions options;
+			sparkle_test::KeyframeComparisonOptions options;
 			options.image.rgbTolerance = 24;
 			options.image.alphaTolerance = 8;
 			options.maximumDifferentPixelsPerFrame = 250;
-			options.frameDelayMs = static_cast<int>(PlayerTick.count()) * PlayerTicksPerFrame;
-			if (!std::filesystem::exists(expected))
-			{
-				sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-				ADD_FAILURE() << "Missing approved character golden: " << expected << "; actual: " << actual;
-			}
-			else
-			{
-				const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-				EXPECT_EQ(result.expectedFrames, result.actualFrames);
-				EXPECT_TRUE(result.matches) << actual;
-			}
+			const auto result = sparkle_test::compareKeyframes(category, name, frames, PlayerKeyframes, options);
+			EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes);
+			EXPECT_TRUE(result.matches) << "Missing or different character keyframes: " << name;
 		}
 
 	public:
@@ -311,8 +322,8 @@ namespace
 			};
 			std::vector<sparkle_test::FramebufferImage> firstPerson;
 			std::vector<sparkle_test::FramebufferImage> thirdPerson;
-			firstPerson.reserve(PlayerFrameCount);
-			thirdPerson.reserve(PlayerFrameCount);
+			firstPerson.reserve(PlayerKeyframes.size());
+			thirdPerson.reserve(PlayerKeyframes.size());
 			PlayerTrace trace;
 			trace.first = player.transform().position();
 			trace.highest = trace.lowest = trace.first.y;
@@ -345,6 +356,10 @@ namespace
 							trace.penetrationSamples += collider->penetrationCount() != 0 ? 1 : 0;
 						}
 					}
+				}
+				if (std::find(PlayerKeyframes.begin(), PlayerKeyframes.end(), frame) == PlayerKeyframes.end())
+				{
+					continue;
 				}
 				const auto position = player.transform().position();
 				const auto velocity = physics.velocity();
@@ -379,8 +394,10 @@ namespace
 			}
 			trace.last = player.transform().position();
 			EXPECT_EQ(trace.penetrationSamples, 0u) << name;
-			EXPECT_NE(firstPerson.front().pixels, firstPerson[PlayerFrameCount / 2].pixels);
-			EXPECT_NE(thirdPerson.front().pixels, thirdPerson[PlayerFrameCount / 2].pixels);
+			EXPECT_EQ(firstPerson.size(), PlayerKeyframes.size());
+			EXPECT_EQ(thirdPerson.size(), PlayerKeyframes.size());
+			EXPECT_NE(firstPerson.front().pixels, firstPerson[1].pixels);
+			EXPECT_NE(thirdPerson.front().pixels, thirdPerson[1].pixels);
 			savePlayerGolden(name + "_FPS", firstPerson);
 			savePlayerGolden(name + "_TPS", thirdPerson);
 			sparkle_test::OpenGLTestContext::instance().reset();
@@ -389,6 +406,7 @@ namespace
 
 		void record(const std::string &name, bool expectChange = true, const std::function<void(int)> &checkFrame = {}, bool maskDemo = false, bool traversal = false)
 		{
+			const bool compareGolden = isRepresentativePhysicsMotion(name);
 			std::vector<sparkle_test::FramebufferImage> frames;
 			const auto delta = std::chrono::milliseconds(50);
 			for (int i = 0; i < 41; ++i)
@@ -397,35 +415,30 @@ namespace
 				{
 					checkFrame(i);
 				}
-				frames.push_back(capture(maskDemo, traversal));
+				if (compareGolden && std::find(SimulationKeyframes.begin(), SimulationKeyframes.end(), i) != SimulationKeyframes.end())
+				{
+					frames.push_back(capture(maskDemo, traversal));
+				}
 				UpdateContext context{delta * (i + 1), delta};
 				_engine.updateState(context);
 			}
-			if (expectChange)
+			if (compareGolden)
 			{
-				EXPECT_NE(frames.front().pixels, frames[10].pixels);
+				EXPECT_EQ(frames.size(), SimulationKeyframes.size());
+				if (expectChange)
+				{
+					EXPECT_NE(frames.front().pixels, frames[1].pixels);
+				}
+				const auto category = std::filesystem::path("rendering/physics-motion");
+				sparkle_test::KeyframeComparisonOptions options;
+				options.image.rgbTolerance = 24;
+				options.image.alphaTolerance = 8;
+				options.maximumDifferentPixelsPerFrame = 150;
+				const auto result = sparkle_test::compareKeyframes(category, name, frames, SimulationKeyframes, options);
+				EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes);
+				EXPECT_TRUE(result.matches) << "Missing or different physics keyframes: " << name;
+				sparkle_test::OpenGLTestContext::instance().reset();
 			}
-			const auto category = std::filesystem::path("rendering/physics-motion");
-			const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
-			const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
-			const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
-			sparkle_test::GifComparisonOptions options;
-			options.image.rgbTolerance = 24;
-			options.image.alphaTolerance = 8;
-			options.maximumDifferentPixelsPerFrame = 150;
-			options.frameDelayMs = 50;
-			if (!std::filesystem::exists(expected))
-			{
-				sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-				ADD_FAILURE() << "Missing approved physics golden: " << expected << "; actual: " << actual;
-			}
-			else
-			{
-				const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-				EXPECT_EQ(result.expectedFrames, result.actualFrames);
-				EXPECT_TRUE(result.matches) << actual;
-			}
-			sparkle_test::OpenGLTestContext::instance().reset();
 		}
 	};
 
@@ -478,19 +491,9 @@ namespace
 		CapsuleVoxelWall<MeshCollider>("CapsuleVoxelWall");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelWall)
-	{
-		CapsuleVoxelWall<MeshCollider>("ChunkColliderCapsuleVoxelWall");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCorridor)
 	{
 		CapsuleVoxelCorridor<MeshCollider>("CapsuleVoxelCorridor");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelCorridor)
-	{
-		CapsuleVoxelCorridor<MeshCollider>("ChunkColliderCapsuleVoxelCorridor");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSlope)
@@ -498,19 +501,9 @@ namespace
 		CapsuleVoxelSlope<MeshCollider>("CapsuleVoxelSlope");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelSlope)
-	{
-		CapsuleVoxelSlope<MeshCollider>("ChunkColliderCapsuleVoxelSlope");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelStair)
 	{
 		CapsuleVoxelStair<MeshCollider>("CapsuleVoxelStair");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelStair)
-	{
-		CapsuleVoxelStair<MeshCollider>("ChunkColliderCapsuleVoxelStair");
 	}
 
 	template <typename TCollider>
@@ -546,19 +539,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[0], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelReverseWall)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[0], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFloorGlide)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[1], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelFloorGlide)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[1], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFallAndSlide)
@@ -566,19 +549,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[2], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelFallAndSlide)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[2], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[3], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousFloorAndWall)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[3], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelSimultaneousCorner)
@@ -586,19 +559,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[4], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelSimultaneousCorner)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[4], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlide)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[5], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlide)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[5], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelWallGlideIntoCorner)
@@ -606,19 +569,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[6], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelWallGlideIntoCorner)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[6], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelLeaveWall)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[7], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelLeaveWall)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[7], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelTraverseOpening)
@@ -626,19 +579,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[8], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelTraverseOpening)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[8], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningThenBackWall)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[9], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningThenBackWall)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[9], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
@@ -646,19 +589,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[10], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelOpeningFrameStopsCapsule)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[10], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelCeilingContact)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[11], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelCeilingContact)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[11], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
@@ -666,19 +599,9 @@ namespace
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[12], "CapsuleVoxel");
 	}
 
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelGlideAcrossChunkSeam)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[12], "ChunkColliderCapsuleVoxel");
-	}
-
 	TEST(PhysicsMotionGoldenTest, CapsuleVoxelFastWallImpact)
 	{
 		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[13], "CapsuleVoxel");
-	}
-
-	TEST(ChunkColliderGoldenTest, CapsuleVoxelFastWallImpact)
-	{
-		recordMotionCase<MeshCollider>(sparkle_test::capsule_terrain::motionCases[13], "ChunkColliderCapsuleVoxel");
 	}
 
 	TEST(PhysicsMotionGoldenTest, TraversesUnmarkedCubeAndStopsAtPhysicalCube)

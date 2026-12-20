@@ -38,7 +38,8 @@ TEST(GifComparisonTest, OneExpectedGIFStoresAndChecksMultipleFrames)
 	EXPECT_TRUE(result.matches);
 	EXPECT_EQ(result.expectedFrames, 3u);
 	EXPECT_EQ(result.actualFrames, 3u);
-	EXPECT_TRUE(std::filesystem::exists(actual));
+	EXPECT_FALSE(std::filesystem::exists(actual));
+	EXPECT_FALSE(std::filesystem::exists(dir / "matching"));
 	EXPECT_EQ(result.differentPixels, (std::vector<std::size_t>{0, 0, 0}));
 }
 

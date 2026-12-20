@@ -33,15 +33,16 @@ A zero-length segment produces no draw.
   triangles; timing reported per query and correctness checked.
 - Graphics integration: widget-local picking, view layers, resizing,
   detached camera, actual ray draw, immutable snapshot and clear.
-- Golden GIF scenarios: primitive sweep and nearest/farther hits,
-  triangle-mesh gap, perspective and orthographic picking from a second camera.
+- Golden keyframe scenarios: primitive sweep and nearest/farther hits,
+  triangle-mesh gap, and voxel opening with background. Perspective and
+  orthographic picking from a second camera remain assertion-only.
   Gray = untouched, orange = farther hit, red = closest hit/ray,
   blue = miss, yellow = impact point. The floor is visual only.
 
-Run the regular CI categories. Missing GIF baselines deliberately fail
-after generating the actual animation, as in the collider golden suite.
-Review the CI-produced actual GIFs before importing byte-identical
-expected references; do not approve them automatically.
+The suite compares start, midpoint and end PNG keyframes in memory for the
+representative scenarios and writes actual/difference diagnostics only on
+failure. Missing references fail with the actual frame saved for review; do
+not approve references automatically.
 
 ## Remaining scope
 
@@ -51,6 +52,6 @@ Singular transforms, degenerate surface semantics, presented-frame
 provenance and voxel cell attribution are not silently claimed as
 supported by this validation. Broader overlap queries remain separate.
 
-## Approved reference GIFs
+## Approved reference history
 
-The maintainer approved all four Release raycast animations from [CI run 46975264363](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363) ([artifact 15658960840](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363/artifacts/15658960840)). The actual GIFs were copied byte-for-byte, with SHA-256 verification, into `tests/Graphics/resources/expectedImages/rendering/raycast/` in commit `75ee9b4`. Each animation contains 32 frames at 320 x 240 pixels. No existing baselines were modified.
+The maintainer previously approved four Release raycast animations from [CI run 46975264363](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363) ([artifact 15658960840](https://github.com/EreliaStudio/Sparkle/actions/runs/46975264363/artifacts/15658960840)). The original GIF references were imported in commit `75ee9b4`; the 2026-12-20 test-reduction pass replaced them with PNG keyframes extracted from the approved frames.

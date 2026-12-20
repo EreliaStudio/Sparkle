@@ -15,6 +15,10 @@ Build the Windows graphics-test configuration and target `SparkleCharacterMoveme
 
 An initial Linux Core Debug run of the expanded campaign passed 1945 of 1946 tests; the 45-degree ramp grounding assertion failed. The follow-up changes opt-in blocking casts to recover an initial-contact normal from a certified actual triangle plane and to continue past tangential contacts. The unchanged numerical ramp assertion must pass before delivery. No claim is made that the fix is validated yet.
 
+## Golden format after test reduction
+
+The paired player-view scenarios still run the same full 101-frame simulations with all numerical assertions, but each FPS/TPS view now compares three PNG keyframes (start, midpoint, end) instead of a 101-frame GIF. The approved GIF frames remain the source of those keyframes; see `tests/Graphics/resources/expectedImages/rendering/character-movement/`.
+
 ## Paired first/third-person graphical regression campaign
 
 28 additional PhysicsMotionGoldenTest.PlayerViews* scenarios (56 independent GIF candidates) run the same actual simulation once per scenario and render both perspectives after the same committed ticks. Each capture has 480x270 resolution, 101 frames at 40 ms intervals, two fixed 20 ms physics ticks per frame, a game-side scripted velocity controller, real grounded/penetration state, vertical position, velocity and support normal. First person disables only the player renderer for the capture; third person follows the capsule directly without visual smoothing. Includes walk/stop/strafe, diagonal walk, jump/ceiling, fall/ledge, ramp angles 15/30/45/50/60, descent and diagonal/lateral ramp traversal, actual stairs versus ramp-collider visual stairs, low/high/obstructed steps, walls, voxel seam, removed support, ladder trigger and combined traversal. Numerical assertions remain independent of missing references; no expected GIFs added. Outputs: rendering/character-movement/*_FPS_actual.gif and *_TPS_actual.gif. Review in the CI graphics artifact before approval. Camera clipping in confined spaces is intentionally visible; a gameplay camera collision solver is not part of this test campaign.

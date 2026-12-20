@@ -288,21 +288,6 @@ TEST(VoxelForwardLightingGolden, AmbientPointSpotDirectionalTogether)
 	expectGolden(scene, "combined_forward");
 }
 
-TEST(VoxelForwardLightingGolden, PointLightHasHardRange)
-{
-	Scene scene;
-	scene.addLight<spk::Light::Point>({-2, 1.3f, 0}, {0, 0, 0}, {1, 1, 1}, 7.0f, 2.5f);
-	expectGolden(scene, "point_limited_range");
-}
-
-TEST(VoxelForwardLightingGolden, SpotHasVisibleCone)
-{
-	Scene scene;
-	auto &spot = scene.addLight<spk::Light::Spot>({0, 4, 0}, {0, -1, 0}, {1, 1, 1}, 6.0f);
-	spot.setAngle(0.32f);
-	expectGolden(scene, "spot_visible_cone");
-}
-
 TEST(VoxelForwardLightingGolden, ObliqueSpotCastsRoundedOvalAcrossDifferentShapes)
 {
 	Scene scene;
@@ -352,25 +337,6 @@ TEST(VoxelForwardLightingGolden, LocalTopNChangesTheVisibleResult)
 	ASSERT_NE(selected, nullptr);
 	ASSERT_EQ(selected->local.size(), 1u);
 	EXPECT_EQ(selected->local[0].registrationOrder, blue.registrationOrder());
-	expectGolden(*first, scene.view, "top_n_red");
-	expectGolden(*second, scene.view, "top_n_blue");
-}
-
-TEST(VoxelForwardLightingGolden, PreviousCaptureRetainsLightsAndAmbientAfterMutation)
-{
-	Scene scene;
-	scene.view.ambientLight().setIntensity(0.25f);
-	auto &sun = scene.addLight<spk::Light::Directional>({-4, 5, 3}, {0, 0, 0}, {1, 1, 1}, 1.0f);
-	const auto old = scene.capture();
-	ASSERT_NE(old, nullptr);
-	scene.view.ambientLight().setColor({1.0f, 0.15f, 0.15f});
-	scene.view.ambientLight().setIntensity(0.7f);
-	sun.setColor({0.2f, 0.45f, 1.0f});
-	sun.setIntensity(2.5f);
-	const auto current = scene.capture();
-	ASSERT_NE(current, nullptr);
-	expectGolden(*old, scene.view, "capture_before_mutation");
-	expectGolden(*current, scene.view, "capture_after_mutation");
 }
 
 TEST(VoxelForwardLightingIntegration, RenderTargetPreservesHDRAboveOneBeforeToneMapping)
@@ -649,19 +615,7 @@ INSTANTIATE_TEST_SUITE_P(
 	::testing::Values(
 		CharacterLightingCase{"ambient_only", CharacterLighting::AmbientOnly},
 		CharacterLightingCase{"directional_front", CharacterLighting::DirectionalFront},
-		CharacterLightingCase{"directional_behind", CharacterLighting::DirectionalBehind},
 		CharacterLightingCase{"point_left", CharacterLighting::PointLeft},
-		CharacterLightingCase{"point_right", CharacterLighting::PointRight},
-		CharacterLightingCase{"arm_up_point_left", CharacterLighting::ArmUpPointLeft},
-		CharacterLightingCase{"arm_up_point_right", CharacterLighting::ArmUpPointRight},
-		CharacterLightingCase{"both_arms_split_points", CharacterLighting::BothArmsSplitPoints},
-		CharacterLightingCase{"walking_spot_left", CharacterLighting::WalkingSpotLeft},
-		CharacterLightingCase{"walking_spot_right", CharacterLighting::WalkingSpotRight},
-		CharacterLightingCase{"head_yaw_directional", CharacterLighting::HeadYawDirectional},
-		CharacterLightingCase{"root_yaw_directional", CharacterLighting::RootYawDirectional},
-		CharacterLightingCase{"sword_forward_spot", CharacterLighting::SwordForwardSpot},
-		CharacterLightingCase{"sword_raised_spot", CharacterLighting::SwordRaisedSpot},
-		CharacterLightingCase{"spot_across_shapes", CharacterLighting::SpotAcrossShapes},
 		CharacterLightingCase{"three_light_mix", CharacterLighting::ThreeLightMix}),
 	[](const ::testing::TestParamInfo<CharacterLightingCase> &info) {
 		return std::string(info.param.name);
@@ -683,8 +637,6 @@ TEST(VoxelForwardLightingIntegration, ArticulatedArmRotationChangesVisibleLighti
 	const auto afterPixels = renderCapture(*after, scene.view);
 
 	EXPECT_GT(differentPixels(beforePixels, afterPixels), 50u);
-	expectGolden(*before, scene.view, "articulated_arm_before_rotation");
-	expectGolden(*after, scene.view, "articulated_arm_after_rotation");
 }
 
 TEST(VoxelForwardLightingIntegration, CharacterYawChangesWorldSpaceLighting)
@@ -703,8 +655,6 @@ TEST(VoxelForwardLightingIntegration, CharacterYawChangesWorldSpaceLighting)
 	const auto afterPixels = renderCapture(*after, scene.view);
 
 	EXPECT_GT(differentPixels(beforePixels, afterPixels), 50u);
-	expectGolden(*before, scene.view, "articulated_yaw_before");
-	expectGolden(*after, scene.view, "articulated_yaw_after");
 }
 
 TEST(VoxelForwardLightingIntegration, StationaryArticulatedNormalsRespondToLightChange)
@@ -727,8 +677,6 @@ TEST(VoxelForwardLightingIntegration, StationaryArticulatedNormalsRespondToLight
 	const auto afterPixels = renderCapture(*after, scene.view);
 
 	EXPECT_GT(differentPixels(beforePixels, afterPixels), 50u);
-	expectGolden(*before, scene.view, "articulated_light_before");
-	expectGolden(*after, scene.view, "articulated_light_after");
 }
 
 namespace

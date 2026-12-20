@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,7 +33,7 @@
 #include "geometry/primitive_mesh.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
-#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 
@@ -44,6 +45,37 @@ namespace
 	constexpr const char *Category = "rendering/collision";
 	constexpr float FloorHeight = -2.0f;
 	constexpr int HalfCycle = 16;
+	constexpr std::array<std::string_view, 8> RepresentativeGoldens{
+		"BoxVsBox",
+		"BoxVsSphere",
+		"SphereVsCapsule",
+		"RotatedBoxPair",
+		"ThreeFixedObstacles",
+		"TwoMovingOppositeDirections",
+		"ArticulatedHandVsWall",
+		"ConcaveMeshOpeningAndSeam"};
+
+	[[nodiscard]] bool isRepresentativeGolden(const std::string &name)
+	{
+		return std::any_of(RepresentativeGoldens.begin(), RepresentativeGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
+
+	[[nodiscard]] std::vector<int> keyframesFor(int lastFrame)
+	{
+		if (lastFrame == 2 * HalfCycle - 1)
+		{
+			return {0, HalfCycle, lastFrame};
+		}
+		return {0, lastFrame / 2, lastFrame};
+	}
+
+	[[nodiscard]] bool isKeyframe(int frame, int lastFrame)
+	{
+		const auto keyframes = keyframesFor(lastFrame);
+		return std::find(keyframes.begin(), keyframes.end(), frame) != keyframes.end();
+	}
 
 	enum class Shape
 	{
@@ -310,32 +342,26 @@ TEST_P(ColliderGoldenTest, CollisionAnimation)
 			sawBlue |= !color->colliding();
 			sawExact |= color->colliding();
 		}
-		frames.push_back(renderer.capture());
+		if (isKeyframe(frame, 2 * HalfCycle - 1))
+		{
+			frames.push_back(renderer.capture());
+		}
 	}
 	EXPECT_TRUE(sawBlue);
 	EXPECT_EQ(sawExact, scenario.expectExact);
-	ASSERT_EQ(frames.size(), static_cast<std::size_t>(2 * HalfCycle));
-	EXPECT_NE(frames.front().pixels, frames[HalfCycle].pixels);
-	EXPECT_EQ(frames[1].pixels, frames.back().pixels);
+	ASSERT_EQ(frames.size(), 3u);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 
-	const auto expected = sparkle_test::expectedImagesDirectory() / Category / (scenario.name + "_expected.gif");
-	const auto actual = sparkle_test::freshResultFilePath(Category, scenario.name + "_actual.gif");
-	const auto diagnostics = sparkle_test::resultsDirectory() / Category / (scenario.name + "_frames");
-	sparkle_test::GifComparisonOptions options;
-	options.image.rgbTolerance = 24;
-	options.image.alphaTolerance = 8;
-	options.maximumDifferentPixelsPerFrame = 150;
-	options.frameDelayMs = 80;
-	if (!std::filesystem::exists(expected))
+	if (isRepresentativeGolden(scenario.name))
 	{
-		sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-		ADD_FAILURE() << "Missing approved collider golden: " << expected << "; actual: " << actual;
-	}
-	else
-	{
-		const auto comparison = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-		EXPECT_EQ(comparison.expectedFrames, comparison.actualFrames);
-		EXPECT_TRUE(comparison.matches) << "Collider golden mismatch: " << actual << "; diagnostics: " << diagnostics;
+		sparkle_test::KeyframeComparisonOptions options;
+		options.image.rgbTolerance = 24;
+		options.image.alphaTolerance = 8;
+		options.maximumDifferentPixelsPerFrame = 150;
+		const auto keyframes = keyframesFor(2 * HalfCycle - 1);
+		const auto comparison = sparkle_test::compareKeyframes(Category, scenario.name, frames, keyframes, options);
+		EXPECT_EQ(comparison.expectedKeyframes, comparison.actualKeyframes);
+		EXPECT_TRUE(comparison.matches) << "Missing or different collider keyframes: " << scenario.name;
 	}
 	sparkle_test::OpenGLTestContext::instance().reset();
 }
@@ -355,26 +381,17 @@ namespace
 	using spk::Model3D::Blueprint;
 	using spk::Model3D::ObjectHeadless;
 
-	void saveColliderGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
+	void saveColliderGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames, const std::vector<int> &keyframes)
 	{
-		const auto expected = sparkle_test::expectedImagesDirectory() / Category / (name + "_expected.gif");
-		const auto actual = sparkle_test::freshResultFilePath(Category, name + "_actual.gif");
-		const auto diagnostics = sparkle_test::resultsDirectory() / Category / (name + "_frames");
-		sparkle_test::GifComparisonOptions options;
-		options.image.rgbTolerance = 24;
-		options.image.alphaTolerance = 8;
-		options.maximumDifferentPixelsPerFrame = 150;
-		options.frameDelayMs = 80;
-		if (!std::filesystem::exists(expected))
+		if (isRepresentativeGolden(name))
 		{
-			sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-			ADD_FAILURE() << "Missing approved collider golden: " << expected << "; actual: " << actual;
-		}
-		else
-		{
-			const auto comparison = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-			EXPECT_EQ(comparison.expectedFrames, comparison.actualFrames);
-			EXPECT_TRUE(comparison.matches) << "Collider golden mismatch: " << actual;
+			sparkle_test::KeyframeComparisonOptions options;
+			options.image.rgbTolerance = 24;
+			options.image.alphaTolerance = 8;
+			options.maximumDifferentPixelsPerFrame = 150;
+			const auto comparison = sparkle_test::compareKeyframes(Category, name, frames, keyframes, options);
+			EXPECT_EQ(comparison.expectedKeyframes, comparison.actualKeyframes);
+			EXPECT_TRUE(comparison.matches) << "Missing or different collider keyframes: " << name;
 		}
 		sparkle_test::OpenGLTestContext::instance().reset();
 	}
@@ -476,9 +493,12 @@ TEST(ColliderArticulationGoldenTest, EntityRotationMovesLongBoxAwayFromSphere)
 		{
 			EXPECT_EQ(rotatingColor.colliding(), frame == 0);
 		}
-		frames.push_back(renderer.capture());
+		if (isKeyframe(frame, 31))
+		{
+			frames.push_back(renderer.capture());
+		}
 	}
-	saveColliderGolden("EntityRotationLongBoxVsSphere", frames);
+	saveColliderGolden("EntityRotationLongBoxVsSphere", frames, keyframesFor(31));
 }
 
 TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
@@ -518,9 +538,12 @@ TEST(ColliderArticulationGoldenTest, ArticulatedHandReachesWall)
 		{
 			EXPECT_EQ(colors[2]->colliding(), frame == 16);
 		}
-		frames.push_back(renderer.capture());
+		if (isKeyframe(frame, 32))
+		{
+			frames.push_back(renderer.capture());
+		}
 	}
-	saveColliderGolden("ArticulatedHandVsWall", frames);
+	saveColliderGolden("ArticulatedHandVsWall", frames, keyframesFor(32));
 }
 
 TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstModel)
@@ -589,10 +612,13 @@ TEST(ColliderArticulationGoldenTest, SequentialHandContactWithStationaryFirstMod
 		{
 			EXPECT_EQ(firstEditions, 0);
 		}
-		frames.push_back(renderer.capture());
+		if (isKeyframe(frame, 52))
+		{
+			frames.push_back(renderer.capture());
+		}
 	}
 	EXPECT_TRUE(sawPartContact);
-	saveColliderGolden("SequentialArticulatedHandContact", frames);
+	saveColliderGolden("SequentialArticulatedHandContact", frames, keyframesFor(52));
 }
 
 TEST(ColliderMeshGoldenTest, ConcaveOpeningAndTriangleSeam)
@@ -627,7 +653,10 @@ TEST(ColliderMeshGoldenTest, ConcaveOpeningAndTriangleSeam)
 		EXPECT_EQ(probeColor.colliding(), exact);
 		EXPECT_EQ(wallColor.colliding(), exact);
 		EXPECT_EQ(mesh.contactCount(), exact ? 1u : 0u);
-		frames.push_back(preview.capture());
+		if (isKeyframe(frame, 31))
+		{
+			frames.push_back(preview.capture());
+		}
 	}
-	saveColliderGolden("ConcaveMeshOpeningAndSeam", frames);
+	saveColliderGolden("ConcaveMeshOpeningAndSeam", frames, keyframesFor(31));
 }

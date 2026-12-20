@@ -33,9 +33,8 @@ namespace sparkle_test
 		std::uint32_t frameDelayMs = 100);
 
 	// Exactly one expected .gif is checked into the repository. Decoded frames
-	// are fed into the existing PNG comparator; temporary PNGs are test outputs,
-	// not references stored in Git. Actual GIF is always saved for visual review,
-	// even if the approved reference is missing or frames differ.
+	// are compared in memory; the actual GIF and per-frame diagnostics are only
+	// written when the reference is missing or the animation differs.
 	[[nodiscard]] GifComparisonResult compareAnimationGif(
 		const std::vector<FramebufferImage> &actualFrames,
 		const std::filesystem::path &expectedGif,

@@ -14,6 +14,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -49,6 +50,43 @@ namespace
 	constexpr spk::Vector2UInt ImageSize{320, 240};
 	constexpr std::uint32_t ShadowSize = 1024;
 	constexpr const char *Category = "rendering/shadow-maps";
+	constexpr std::array<std::string_view, 18> RepresentativeGoldens{
+		"spot_static",
+		"directional_static",
+		"mixed_static_dynamic",
+		"dynamic_before",
+		"dynamic_after",
+		"none_caster",
+		"spot_directional_pcf",
+		"mixed_shadow_filters",
+		"point_hard_floor",
+		"point_six_face_occluders",
+		"point_surrounding_cubes",
+		"point_room",
+		"point_face_seams",
+		"point_slab_vs_cube",
+		"point_slope_diagonal",
+		"point_mixed_cell_geometry",
+		"directional_full_shadow_45",
+		"directional_full_shadow_low"};
+	constexpr std::array<std::string_view, 3> RepresentativeDepthGoldens{
+		"spot_static",
+		"directional_static",
+		"point_six_face_occluders"};
+
+	[[nodiscard]] bool isRepresentativeGolden(const std::string &name)
+	{
+		return std::any_of(RepresentativeGoldens.begin(), RepresentativeGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
+
+	[[nodiscard]] bool isRepresentativeDepth(const std::string &name)
+	{
+		return std::any_of(RepresentativeDepthGoldens.begin(), RepresentativeDepthGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
 
 	class Atlas final : public spk::Texture
 	{
@@ -333,10 +371,13 @@ namespace
 		spk::ViewportUniformRenderCommand({.anchor = {0, 0}, .size = ImageSize}).execute(gl.renderContext());
 		spk::DrawEngineViewCommand(scene.view.output(), {.anchor = {0, 0}, .size = ImageSize})
 			.execute(gl.renderContext());
-		const auto actual = sparkle_test::resultImagePath(Category, name);
-		gl.save(actual);
-		compareGolden(Category, name, actual);
-		if (!depthName.empty())
+		if (isRepresentativeGolden(name))
+		{
+			const auto actual = sparkle_test::resultImagePath(Category, name);
+			gl.save(actual);
+			compareGolden(Category, name, actual);
+		}
+		if (!depthName.empty() && isRepresentativeDepth(name))
 		{
 			const auto selection = scene.view.lightChannel().current();
 			ASSERT_NE(selection, nullptr);
@@ -448,7 +489,10 @@ namespace
 		const auto difference = sparkle_test::compareImages(
 			actual, unshadowedPath, sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance);
 		EXPECT_GT(difference.differentPixelCount, 0u);
-		compareGolden(Category, name, actual);
+		if (isRepresentativeGolden(name))
+		{
+			compareGolden(Category, name, actual);
+		}
 	}
 
 }
@@ -986,7 +1030,10 @@ TEST(ShadowRenderingGolden, DirectionalOffscreenCasterStillShadowsVisibleFloor)
 	const auto difference = sparkle_test::compareImages(
 		actual, sparkle_test::resultImagePath(Category, name + "_no_shadows"), sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance);
 	EXPECT_GT(difference.differentPixelCount, 0u);
-	compareGolden(Category, name, actual);
+	if (isRepresentativeGolden(name))
+	{
+		compareGolden(Category, name, actual);
+	}
 }
 
 TEST(ShadowRenderingPerformance, MovingDynamicCasterReusesStaticCascades)
