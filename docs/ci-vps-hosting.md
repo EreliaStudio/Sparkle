@@ -10,7 +10,7 @@
    - Test build: `Test Release` and `Test Release Graphics` build the Release test bundles with LLVM source-based coverage instrumentation. Tests are never built in Debug.
 3. `Test` runs one job per layer test target, in parallel, after the matching Test build:
    - `Core` (fast, memory-safety, stress and repetition tests), `Core Benchmarks` (all benchmarks except the physics motion suite) and `Engine Physics Benchmarks` (`PhysicsMotionBenchmark`, an Engine physics suite that runs through the headless Core test bundle), plus `Gpu`, `Application` (with the native clipboard suite), `Widget` and `Engine`. Each job restores the matching test bundle, runs only its layer's tests (including golden image checks) when `Impact analysis` selected them, publishes its JUnit evidence (`test-results-<layer>`), and merges its raw LLVM profiles with `llvm-profdata merge` before uploading `coverage-profiles-<layer>`.
-4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and raw profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
+4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and indexed profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
 5. `Packaging` runs after coverage and the Vcpkg package build group:
    - `Deploy VPS` publishes the validated coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 

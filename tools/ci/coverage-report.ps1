@@ -3,7 +3,7 @@
 Generates an LLVM coverage HTML report from the artifacts emitted by the Test stage.
 
 .DESCRIPTION
-Merges the raw LLVM profiles published by the selected Release test jobs and
+Merges the LLVM profiles published by the selected Release test jobs and
 writes an HTML report using the matching instrumented test bundle executables
 downloaded from the Build stage. It never builds or runs tests itself.
 
@@ -11,7 +11,7 @@ downloaded from the Build stage. It never builds or runs tests itself.
 Directory containing the downloaded test bundle artifacts.
 
 .PARAMETER ProfilesRoot
-Directory containing the downloaded raw LLVM profile artifacts.
+Directory containing the downloaded LLVM profile artifacts.
 
 .PARAMETER OutputRoot
 Directory where timestamped reports are written.
