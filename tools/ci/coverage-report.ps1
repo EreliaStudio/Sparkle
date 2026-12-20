@@ -56,7 +56,10 @@ foreach ($command in @('llvm-profdata', 'llvm-cov')) {
     }
 }
 
-$profilePaths = @(Get-ChildItem -LiteralPath $profiles -Recurse -File -Filter '*.profraw')
+$profilePaths = @(
+    Get-ChildItem -LiteralPath $profiles -Recurse -File |
+        Where-Object { $_.Extension -in @('.profraw', '.profdata') }
+)
 if ($profilePaths.Count -eq 0) {
     throw "No LLVM coverage profiles were found under $profiles."
 }
@@ -126,7 +129,7 @@ New-Item -ItemType Directory -Force -Path $htmlDirectory | Out-Null
 try {
     $profileIndex = 0
     foreach ($profilePath in $profilePaths) {
-        $stagedProfile = Join-Path $profileStage ("profile-{0:D6}.profraw" -f $profileIndex)
+        $stagedProfile = Join-Path $profileStage ("profile-{0:D6}{1}" -f $profileIndex, $profilePath.Extension)
         Copy-Item -LiteralPath $profilePath.FullName -Destination $stagedProfile
         $profileIndex++
     }

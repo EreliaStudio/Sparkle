@@ -53,6 +53,29 @@ function Invoke-TestCommand([string]$Label, [string]$Program, [string[]]$Argumen
     }
 }
 
+function Merge-CoverageProfiles([string]$Directory, [string]$Group) {
+    $profiles = @(Get-ChildItem -LiteralPath $Directory -File -Filter '*.profraw' -ErrorAction SilentlyContinue)
+    if ($profiles.Count -eq 0) {
+        return
+    }
+    $llvmProfdata = Get-Command llvm-profdata -ErrorAction SilentlyContinue
+    if ($null -eq $llvmProfdata) {
+        throw 'Required command llvm-profdata was not found in PATH.'
+    }
+    $mergedPath = Join-Path $Directory "$Group.profdata"
+    $temporaryPath = Join-Path (Split-Path -Parent $Directory) "$Group.profdata.tmp"
+    Remove-Item -LiteralPath $mergedPath, $temporaryPath -Force -ErrorAction SilentlyContinue
+    & $llvmProfdata.Source merge -sparse $Directory "-o=$temporaryPath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "llvm-profdata merge failed with exit code $LASTEXITCODE."
+    }
+    foreach ($profile in $profiles) {
+        Remove-Item -LiteralPath $profile.FullName -Force
+    }
+    Move-Item -LiteralPath $temporaryPath -Destination $mergedPath
+    Write-Host "Merged $($profiles.Count) raw profile(s) into $mergedPath"
+}
+
 $previousProfilePattern = $env:LLVM_PROFILE_FILE
 try {
     $env:LLVM_PROFILE_FILE = Join-Path $coverage 'sparkle-%p-%m.profraw'
@@ -143,6 +166,8 @@ finally {
         $env:LLVM_PROFILE_FILE = $previousProfilePattern
     }
 }
+
+Merge-CoverageProfiles -Directory $coverage -Group $coverageGroup
 
 if ($failures.Count -gt 0) {
     throw "$Suite test failures: $($failures -join ', ')"

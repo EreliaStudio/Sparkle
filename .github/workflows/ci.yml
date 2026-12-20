@@ -306,6 +306,7 @@ jobs:
         run: |
           if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
       - name: Upload exported vcpkg packages
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
           name: vcpkg-exports-${{ matrix.variant }}
@@ -313,6 +314,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload vcpkg binary cache
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
           name: vcpkg-cache-${{ matrix.variant }}
