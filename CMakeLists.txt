@@ -19,6 +19,34 @@ set(SPARKLE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(SPARKLE_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
 set(SPARKLE_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 
+function(sparkle_configure_layer target export_name)
+    set_target_properties(${target} PROPERTIES
+        EXPORT_NAME ${export_name}
+        OUTPUT_NAME ${target}
+        CXX_EXTENSIONS OFF
+        DEBUG_POSTFIX d
+    )
+    target_compile_features(${target} PUBLIC cxx_std_23)
+    target_include_directories(${target}
+        PUBLIC
+            $<BUILD_INTERFACE:${SPARKLE_INCLUDE_DIR}>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        PRIVATE
+            ${SPARKLE_SOURCE_DIR}
+    )
+    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(${target} PRIVATE
+            $<$<CONFIG:RelWithDebInfo>:-gcodeview>
+            $<$<CONFIG:Release>:-gcodeview>
+        )
+    elseif(MSVC)
+        target_compile_options(${target} PRIVATE
+            $<$<CONFIG:RelWithDebInfo>:/Z7>
+            $<$<CONFIG:Release>:/Z7>
+        )
+    endif()
+endfunction()
+
 # Engine modules share the same directory layout in include/ and src/.
 # Select graphics-only implementations independently of that layout.
 file(GLOB_RECURSE SPARKLE_ENGINE_GRAPHICS_SOURCES
@@ -36,6 +64,7 @@ list(APPEND SPARKLE_ENGINE_GRAPHICS_SOURCES
     "${SPARKLE_SOURCE_DIR}/engine/voxel/rendering_system.cpp"
 )
 
+# Layer 1: core — generic utilities and the headless engine.
 file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     CONFIGURE_DEPENDS
     "${SPARKLE_SOURCE_DIR}/asset/*.cpp"
@@ -50,7 +79,6 @@ file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/system/*.cpp"
     "${SPARKLE_SOURCE_DIR}/type/*.cpp"
 )
-# Engine graphics implementations are built by the optional graphical target.
 list(REMOVE_ITEM SPARKLE_CORE_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
 list(APPEND SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/exception.cpp"
@@ -59,13 +87,7 @@ list(APPEND SPARKLE_CORE_SOURCES
 
 add_library(sparkle_core STATIC ${SPARKLE_CORE_SOURCES})
 add_library(sparkle::core ALIAS sparkle_core)
-set_target_properties(sparkle_core PROPERTIES
-    EXPORT_NAME core
-    OUTPUT_NAME sparkle_core
-    CXX_EXTENSIONS OFF
-    DEBUG_POSTFIX d
-)
-target_compile_features(sparkle_core PUBLIC cxx_std_23)
+sparkle_configure_layer(sparkle_core core)
 
 if(SPARKLE_BUILD_TESTS)
     target_compile_definitions(sparkle_core PUBLIC SPARKLE_ENABLE_GENERATION_PROFILING)
@@ -75,14 +97,6 @@ if(WIN32)
     target_link_libraries(sparkle_core PRIVATE ws2_32)
 endif()
 
-target_include_directories(sparkle_core
-    PUBLIC
-        $<BUILD_INTERFACE:${SPARKLE_INCLUDE_DIR}>
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-    PRIVATE
-        ${SPARKLE_SOURCE_DIR}
-)
-
 if(SPARKLE_BUILD_GRAPHICS)
     find_package(GLEW REQUIRED)
     find_package(OpenGL REQUIRED)
@@ -91,46 +105,73 @@ if(SPARKLE_BUILD_GRAPHICS)
     add_subdirectory(tools/resource_builder)
     include(cmake/EmbedResources.cmake)
 
-    file(GLOB_RECURSE SPARKLE_GRAPHICS_SOURCES
+    # Layer 2: gpu — OpenGL/GPU resources, Windows surfaces and the basic
+    # render snapshot/command infrastructure required by application and widgets.
+    file(GLOB_RECURSE SPARKLE_GPU_GRAPHICS_SOURCES
         CONFIGURE_DEPENDS
-        "${SPARKLE_SOURCE_DIR}/core/*.cpp"
         "${SPARKLE_SOURCE_DIR}/graphics/*.cpp"
-        "${SPARKLE_SOURCE_DIR}/input/*.cpp"
-        "${SPARKLE_SOURCE_DIR}/ui/*.cpp"
+    )
+    set(SPARKLE_GPU_SURFACE_SOURCES
+        "${SPARKLE_SOURCE_DIR}/core/window_surface.cpp"
+        "${SPARKLE_SOURCE_DIR}/core/window_surface_render_target.cpp"
+    )
+    set(SPARKLE_GPU_RENDERING_SOURCES
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/render_snapshot.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/render_pass.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/clear_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_color_mesh_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_font_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_texture_mesh_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/image_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/nine_slice_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/scissor_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/sprite_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/text_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/viewport_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/viewport_uniform_render_command.cpp"
     )
 
-    list(APPEND SPARKLE_GRAPHICS_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
-
-    add_library(sparkle STATIC ${SPARKLE_GRAPHICS_SOURCES})
-    add_library(sparkle::sparkle ALIAS sparkle)
-    set_target_properties(sparkle PROPERTIES
-        EXPORT_NAME sparkle
-        CXX_EXTENSIONS OFF
-        DEBUG_POSTFIX d
+    add_library(sparkle_gpu STATIC
+        ${SPARKLE_GPU_GRAPHICS_SOURCES}
+        ${SPARKLE_GPU_SURFACE_SOURCES}
+        ${SPARKLE_GPU_RENDERING_SOURCES}
     )
-    target_compile_features(sparkle PUBLIC cxx_std_23)
-    target_compile_definitions(sparkle PUBLIC
+    add_library(sparkle::gpu ALIAS sparkle_gpu)
+    sparkle_configure_layer(sparkle_gpu gpu)
+    target_compile_definitions(sparkle_gpu PUBLIC
         UNICODE
         _UNICODE
         NOMINMAX
     )
-    target_include_directories(sparkle
-        PUBLIC
-            $<BUILD_INTERFACE:${SPARKLE_INCLUDE_DIR}>
-            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-        PRIVATE
-            ${SPARKLE_SOURCE_DIR}
-            ${Stb_INCLUDE_DIR}
-    )
-    target_link_libraries(sparkle
+    target_include_directories(sparkle_gpu PRIVATE ${Stb_INCLUDE_DIR})
+    target_link_libraries(sparkle_gpu
         PUBLIC
             sparkle_core
             GLEW::GLEW
             OpenGL::GL
     )
-
     if(WIN32)
-        target_link_libraries(sparkle PRIVATE user32)
+        target_link_libraries(sparkle_gpu PRIVATE user32)
+    endif()
+
+    # Layer 3: application — application runtimes, windows, events, input
+    # and the base Widget class used by Window::State.
+    file(GLOB_RECURSE SPARKLE_APPLICATION_SOURCES
+        CONFIGURE_DEPENDS
+        "${SPARKLE_SOURCE_DIR}/core/*.cpp"
+        "${SPARKLE_SOURCE_DIR}/input/*.cpp"
+    )
+    list(REMOVE_ITEM SPARKLE_APPLICATION_SOURCES ${SPARKLE_GPU_SURFACE_SOURCES})
+    list(APPEND SPARKLE_APPLICATION_SOURCES
+        "${SPARKLE_SOURCE_DIR}/ui/widget.cpp"
+    )
+
+    add_library(sparkle_application STATIC ${SPARKLE_APPLICATION_SOURCES})
+    add_library(sparkle::application ALIAS sparkle_application)
+    sparkle_configure_layer(sparkle_application application)
+    target_link_libraries(sparkle_application PUBLIC sparkle_gpu)
+    if(WIN32)
+        target_link_libraries(sparkle_application PRIVATE user32)
     endif()
 
     file(GLOB_RECURSE SPARKLE_RESOURCES
@@ -140,29 +181,49 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
     list(FILTER SPARKLE_RESOURCES EXCLUDE REGEX "(^|/)\\.")
     sparkle_embed_resources(
-        TARGET sparkle
+        TARGET sparkle_application
         ROOT "${SPARKLE_RESOURCE_DIR}"
         FILES ${SPARKLE_RESOURCES}
     )
+
+    # Layer 4: widget — all UI widgets except EngineWidget.
+    file(GLOB_RECURSE SPARKLE_WIDGET_SOURCES
+        CONFIGURE_DEPENDS
+        "${SPARKLE_SOURCE_DIR}/ui/*.cpp"
+    )
+    list(REMOVE_ITEM SPARKLE_WIDGET_SOURCES
+        "${SPARKLE_SOURCE_DIR}/ui/widget.cpp"
+        "${SPARKLE_SOURCE_DIR}/ui/widget/engine_widget.cpp"
+    )
+
+    add_library(sparkle_widget STATIC ${SPARKLE_WIDGET_SOURCES})
+    add_library(sparkle::widget ALIAS sparkle_widget)
+    sparkle_configure_layer(sparkle_widget widget)
+    target_link_libraries(sparkle_widget PUBLIC sparkle_application)
+
+    # Layer 5: engine — graphical engine, rendering, lighting, shadows,
+    # voxel rendering and EngineWidget.
+    list(REMOVE_ITEM SPARKLE_ENGINE_GRAPHICS_SOURCES ${SPARKLE_GPU_RENDERING_SOURCES})
+    list(APPEND SPARKLE_ENGINE_GRAPHICS_SOURCES
+        "${SPARKLE_SOURCE_DIR}/ui/widget/engine_widget.cpp"
+    )
+
+    add_library(sparkle_engine STATIC ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
+    add_library(sparkle::engine ALIAS sparkle_engine)
+    sparkle_configure_layer(sparkle_engine engine)
+    target_link_libraries(sparkle_engine PUBLIC sparkle_widget)
+
+    # Umbrella targets: sparkle::all and the legacy sparkle::sparkle entry point.
+    add_library(sparkle_all INTERFACE)
+    add_library(sparkle::all ALIAS sparkle_all)
+    target_link_libraries(sparkle_all INTERFACE sparkle_engine)
+    set_target_properties(sparkle_all PROPERTIES EXPORT_NAME all)
+
+    add_library(sparkle INTERFACE)
+    add_library(sparkle::sparkle ALIAS sparkle)
+    target_link_libraries(sparkle INTERFACE sparkle_engine)
+    set_target_properties(sparkle PROPERTIES EXPORT_NAME sparkle)
 endif()
-
-foreach(SPARKLE_TARGET IN ITEMS sparkle_core sparkle)
-    if(NOT TARGET ${SPARKLE_TARGET})
-        continue()
-    endif()
-
-    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        target_compile_options(${SPARKLE_TARGET} PRIVATE
-            $<$<CONFIG:RelWithDebInfo>:-gcodeview>
-            $<$<CONFIG:Release>:-gcodeview>
-        )
-    elseif(MSVC)
-        target_compile_options(${SPARKLE_TARGET} PRIVATE
-            $<$<CONFIG:RelWithDebInfo>:/Z7>
-            $<$<CONFIG:Release>:/Z7>
-        )
-    endif()
-endforeach()
 
 if(SPARKLE_BUILD_TEST_LIBRARY AND NOT SPARKLE_BUILD_GRAPHICS)
     message(FATAL_ERROR "SPARKLE_BUILD_TEST_LIBRARY requires SPARKLE_BUILD_GRAPHICS=ON")
@@ -187,12 +248,20 @@ install(
 
 if(SPARKLE_BUILD_GRAPHICS)
     install(
-        TARGETS sparkle
+        TARGETS
+            sparkle_gpu
+            sparkle_application
+            sparkle_widget
+            sparkle_engine
         EXPORT sparkleTargets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    install(
+        TARGETS sparkle_all sparkle
+        EXPORT sparkleTargets
     )
 endif()
 

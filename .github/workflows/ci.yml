@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -27,6 +28,180 @@ env:
   MESA_GLSL_VERSION_OVERRIDE: '460'
 
 jobs:
+  changes:
+    name: Changes / Layers
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.layers.outputs.core }}
+      graphics: ${{ steps.layers.outputs.graphics }}
+      packaging: ${{ steps.layers.outputs.packaging }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            core:
+              - 'include/asset/**'
+              - 'include/container/**'
+              - 'include/core/context/update_context.hpp'
+              - 'include/core/platform/chronometer.hpp'
+              - 'include/core/platform/controlled_timer.hpp'
+              - 'include/core/platform/system_timer.hpp'
+              - 'include/core/platform/timer.hpp'
+              - 'include/design_pattern/**'
+              - 'include/diagnostics/**'
+              - 'include/geometry/**'
+              - 'include/math/**'
+              - 'include/network/**'
+              - 'include/primitive3d/**'
+              - 'include/system/**'
+              - 'include/threading/**'
+              - 'include/type/**'
+              - 'include/exception.hpp'
+              - 'include/file_utils.hpp'
+              - 'include/concept.hpp'
+              - 'include/sparkle_core.hpp'
+              - 'include/engine/**'
+              - '!include/engine/rendering/**'
+              - '!include/engine/lighting/**'
+              - '!include/engine/shadow_map/**'
+              - '!include/engine/light/channel.hpp'
+              - '!include/engine/voxel/graphics.hpp'
+              - '!include/engine/voxel/model_3d.hpp'
+              - '!include/engine/voxel/palette.hpp'
+              - '!include/engine/voxel/renderer.hpp'
+              - '!include/engine/voxel/rendering_system.hpp'
+              - 'src/asset/**'
+              - 'src/container/**'
+              - 'src/design_pattern/**'
+              - 'src/diagnostics/**'
+              - 'src/geometry/**'
+              - 'src/math/**'
+              - 'src/network/**'
+              - 'src/primitive3d/**'
+              - 'src/system/**'
+              - 'src/type/**'
+              - 'src/exception.cpp'
+              - 'src/file_utils.cpp'
+              - 'src/engine/**'
+              - '!src/engine/rendering/**'
+              - '!src/engine/lighting/**'
+              - '!src/engine/shadow_map/**'
+              - '!src/engine/light/channel.cpp'
+              - '!src/engine/voxel/graphics.cpp'
+              - '!src/engine/voxel/model_3d.cpp'
+              - '!src/engine/voxel/palette.cpp'
+              - '!src/engine/voxel/renderer.cpp'
+              - '!src/engine/voxel/rendering_system.cpp'
+              - 'tests/Core/**'
+            gpu:
+              - 'include/graphics/**'
+              - 'include/core/context/render_context.hpp'
+              - 'include/core/window_surface_render_target.hpp'
+              - 'include/engine/rendering/render_snapshot.hpp'
+              - 'include/engine/rendering/render_pass.hpp'
+              - 'include/engine/rendering/render_command.hpp'
+              - 'include/engine/rendering/command/clear_render_command.hpp'
+              - 'include/engine/rendering/command/draw_color_mesh_render_command.hpp'
+              - 'include/engine/rendering/command/draw_font_render_command.hpp'
+              - 'include/engine/rendering/command/draw_texture_mesh_render_command.hpp'
+              - 'include/engine/rendering/command/image_render_command.hpp'
+              - 'include/engine/rendering/command/nine_slice_render_command.hpp'
+              - 'include/engine/rendering/command/scissor_render_command.hpp'
+              - 'include/engine/rendering/command/sprite_render_command.hpp'
+              - 'include/engine/rendering/command/text_render_command.hpp'
+              - 'include/engine/rendering/command/viewport_render_command.hpp'
+              - 'include/engine/rendering/command/viewport_uniform_render_command.hpp'
+              - 'src/graphics/**'
+              - 'src/core/window_surface.cpp'
+              - 'src/core/window_surface_render_target.cpp'
+              - 'src/engine/rendering/render_snapshot.cpp'
+              - 'src/engine/rendering/render_pass.cpp'
+              - 'src/engine/rendering/command/clear_render_command.cpp'
+              - 'src/engine/rendering/command/draw_color_mesh_render_command.cpp'
+              - 'src/engine/rendering/command/draw_font_render_command.cpp'
+              - 'src/engine/rendering/command/draw_texture_mesh_render_command.cpp'
+              - 'src/engine/rendering/command/image_render_command.cpp'
+              - 'src/engine/rendering/command/nine_slice_render_command.cpp'
+              - 'src/engine/rendering/command/scissor_render_command.cpp'
+              - 'src/engine/rendering/command/sprite_render_command.cpp'
+              - 'src/engine/rendering/command/text_render_command.cpp'
+              - 'src/engine/rendering/command/viewport_render_command.cpp'
+              - 'src/engine/rendering/command/viewport_uniform_render_command.cpp'
+            application:
+              - 'include/core/**'
+              - '!include/core/context/render_context.hpp'
+              - '!include/core/window_surface_render_target.hpp'
+              - 'include/input/**'
+              - 'include/ui/widget.hpp'
+              - 'src/core/**'
+              - '!src/core/window_surface.cpp'
+              - '!src/core/window_surface_render_target.cpp'
+              - 'src/input/**'
+              - 'src/ui/widget.cpp'
+            widget:
+              - 'include/ui/**'
+              - '!include/ui/widget.hpp'
+              - '!include/ui/widget/engine_widget.hpp'
+              - 'src/ui/**'
+              - '!src/ui/widget.cpp'
+              - '!src/ui/widget/engine_widget.cpp'
+            engine:
+              - 'include/engine/**'
+              - 'include/sparkle.hpp'
+              - 'include/sparkle_graphics.hpp'
+              - 'include/ui/widget/engine_widget.hpp'
+              - 'src/engine/**'
+              - 'src/ui/widget/engine_widget.cpp'
+              - 'tests/Graphics/**'
+              - 'tests/SparkleTestLibrary/**'
+            build:
+              - 'CMakeLists.txt'
+              - 'CMakePresets.json'
+              - 'cmake/**'
+              - 'tests/**/CMakeLists.txt'
+              - 'tools/resource_builder/**'
+              - 'vcpkg.json'
+            packaging:
+              - 'ports/**'
+              - 'tests/Packaging/**'
+              - 'tools/ci/**'
+              - 'tools/coverage.ps1'
+              - 'vcpkg.json'
+      - name: Compose affected layers
+        id: layers
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CORE: ${{ steps.filter.outputs.core }}
+          GPU: ${{ steps.filter.outputs.gpu }}
+          APPLICATION: ${{ steps.filter.outputs.application }}
+          WIDGET: ${{ steps.filter.outputs.widget }}
+          ENGINE: ${{ steps.filter.outputs.engine }}
+          BUILD: ${{ steps.filter.outputs.build }}
+          PACKAGING: ${{ steps.filter.outputs.packaging }}
+        run: |
+          or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            core=true
+            graphics=true
+            packaging=true
+          else
+            core=$(or_value "$CORE" "$BUILD")
+            gpu=$(or_value "$GPU" "$core")
+            application=$(or_value "$APPLICATION" "$gpu")
+            widget=$(or_value "$WIDGET" "$application")
+            graphics=$(or_value "$ENGINE" "$widget")
+            packaging=$(or_value "$PACKAGING" "$BUILD")
+          fi
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
+          echo "packaging=$packaging" >> "$GITHUB_OUTPUT"
+
   format-check:
     name: Format / C++
     runs-on: ubuntu-latest
@@ -53,6 +228,8 @@ jobs:
 
   standard-build:
     name: Build+Test / ${{ matrix.os == 'windows-2022' && 'Core+Graphics / Windows' || 'Core / Linux' }} / ${{ matrix.configuration }}
+    needs: changes
+    if: needs.changes.outputs.graphics == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -86,7 +263,7 @@ jobs:
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Configure Core (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.changes.outputs.core == 'true'
         run: >-
           cmake -S . -B build/standard-test -G Ninja
           -DCMAKE_CXX_COMPILER=clang++
@@ -98,13 +275,18 @@ jobs:
           -DSPARKLE_BUILD_GRAPHICS=OFF
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Build Core and Graphics test executables (Windows)
+      - name: Build required test executables (Windows)
         id: build-windows
         if: runner.os == 'Windows'
-        run: cmake --build build/standard-test --target SparkleCoreTestSuite SparkleGraphicsTestSuite --parallel 4
+        run: |
+          $targets = @('SparkleGraphicsTestSuite')
+          if ('${{ needs.changes.outputs.core }}' -eq 'true') {
+            $targets = @('SparkleCoreTestSuite') + $targets
+          }
+          cmake --build build/standard-test --target @targets --parallel 4
       - name: Build Core test executable (Linux)
         id: build-linux
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.changes.outputs.core == 'true'
         run: cmake --build build/standard-test --target SparkleCoreTestSuite --parallel 4
       - name: Install software OpenGL for test discovery
         if: runner.os == 'Windows'
@@ -145,30 +327,30 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Run functional Core tests
-        if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success')
+        if: always() && !cancelled() && needs.changes.outputs.core == 'true' && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success')
         run: ctest --test-dir build/standard-test/tests/Core -L '^Fast$' --output-on-failure --no-tests=error --timeout 120 --parallel 2 --output-junit results.xml
       - name: Run Core stress suites
-        if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
+        if: always() && !cancelled() && needs.changes.outputs.core == 'true' && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^Stress$'
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit stress-results.xml
       - name: Repeat concurrent workloads
-        if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
+        if: always() && !cancelled() && needs.changes.outputs.core == 'true' && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatConcurrency$'
           --repeat until-fail:20 --output-on-failure --no-tests=error --timeout 120
       - name: Repeat deterministic randomized workloads
-        if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
+        if: always() && !cancelled() && needs.changes.outputs.core == 'true' && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^RepeatRandomized$'
           --repeat until-fail:5 --output-on-failure --no-tests=error --timeout 120
       - name: Run Core benchmark
-        if: always() && !cancelled() && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
+        if: always() && !cancelled() && needs.changes.outputs.core == 'true' && (steps.build-windows.outcome == 'success' || steps.build-linux.outcome == 'success') && matrix.configuration == 'Release'
         run: >-
           ctest --test-dir build/standard-test/tests/Core -L '^Benchmark$'
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit benchmark-results.xml
       - name: Upload Core test evidence
-        if: always()
+        if: always() && needs.changes.outputs.core == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: core-tests-${{ matrix.os }}-${{ matrix.configuration }}
@@ -178,6 +360,8 @@ jobs:
 
   address-sanitizer:
     name: Test / Core / ${{ matrix.os == 'windows-2022' && 'ASan / Windows' || 'ASan+LSan / Linux' }}
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -265,8 +449,8 @@ jobs:
 
   graphics-unit-tests:
     name: Test / Graphics / ${{ matrix.category }} / Windows / ${{ matrix.configuration }}
-    needs: standard-build
-    if: always() && !cancelled()
+    needs: [changes, standard-build]
+    if: always() && !cancelled() && needs.changes.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
@@ -361,8 +545,8 @@ jobs:
 
   showcase:
     name: Showcase / Biomes / Windows / Release
-    needs: standard-build
-    if: always() && !cancelled()
+    needs: [changes, standard-build]
+    if: always() && !cancelled() && needs.changes.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -399,6 +583,8 @@ jobs:
 
   package:
     name: Test / Package / Install+Relocation / Windows / ${{ matrix.configuration }}
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
@@ -435,6 +621,8 @@ jobs:
 
   vcpkg-port:
     name: Test / Package / vcpkg / ${{ matrix.component }} / Windows
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
@@ -471,6 +659,8 @@ jobs:
 
   compiler-compatibility:
     name: Build / ${{ matrix.compiler == 'cl' && 'Core+Graphics / MSVC / Windows' || 'Core / GCC / Linux' }} / ${{ matrix.configuration }}
+    needs: changes
+    if: needs.changes.outputs.graphics == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -509,7 +699,7 @@ jobs:
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Configure with GCC
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.changes.outputs.core == 'true'
         run: >-
           cmake -S . -B build/compiler-compat -G Ninja
           -DCMAKE_CXX_COMPILER=g++
@@ -521,11 +711,15 @@ jobs:
           -DSPARKLE_BUILD_GRAPHICS=OFF
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Compile Core and Graphics suites with MSVC
+      - name: Compile required suites with MSVC
         if: runner.os == 'Windows'
         run: |
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          cmake --build build/compiler-compat --target SparkleCoreTestSuite SparkleGraphicsTestSuite --parallel 4
+          $targets = @('SparkleGraphicsTestSuite')
+          if ('${{ needs.changes.outputs.core }}' -eq 'true') {
+            $targets = @('SparkleCoreTestSuite') + $targets
+          }
+          cmake --build build/compiler-compat --target @targets --parallel 4
           $buildExitCode = $LASTEXITCODE
           if ($buildExitCode -ne 0 -and $env:CMAKE_CXX_COMPILER_LAUNCHER)
           {
@@ -534,7 +728,7 @@ jobs:
             Write-Warning 'MSVC build failed; retrying without sccache'
             cmake -S . -B build/compiler-compat '-DCMAKE_CXX_COMPILER_LAUNCHER='
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            cmake --build build/compiler-compat --target SparkleCoreTestSuite SparkleGraphicsTestSuite --parallel 4
+            cmake --build build/compiler-compat --target @targets --parallel 4
             $buildExitCode = $LASTEXITCODE
           }
           $timer.Stop()
@@ -542,7 +736,7 @@ jobs:
           "MSVC ${{ matrix.configuration }} compile: $seconds seconds" >> $env:GITHUB_STEP_SUMMARY
           if ($buildExitCode -ne 0) { exit $buildExitCode }
       - name: Compile Core suite with GCC
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.changes.outputs.core == 'true'
         run: cmake --build build/compiler-compat --target SparkleCoreTestSuite --parallel 4
       - name: Report compiler cache statistics
         if: always()
@@ -553,6 +747,8 @@ jobs:
 
   coverage:
     name: Test / Core+Graphics / Coverage / LLVM / Windows
+    needs: changes
+    if: needs.changes.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:

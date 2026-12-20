@@ -43,6 +43,14 @@ function Assert-CoreOnlyInstall([string]$Installed) {
     foreach ($relative in @(
         'lib/sparkle.lib',
         'debug/lib/sparkled.lib',
+        'lib/sparkle_gpu.lib',
+        'debug/lib/sparkle_gpud.lib',
+        'lib/sparkle_application.lib',
+        'debug/lib/sparkle_applicationd.lib',
+        'lib/sparkle_widget.lib',
+        'debug/lib/sparkle_widgetd.lib',
+        'lib/sparkle_engine.lib',
+        'debug/lib/sparkle_engined.lib',
         'share/glew',
         'share/opengl',
         'share/stb'

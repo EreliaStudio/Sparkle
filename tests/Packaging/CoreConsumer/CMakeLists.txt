@@ -6,8 +6,10 @@ find_package(sparkle CONFIG REQUIRED COMPONENTS Core)
 if(NOT TARGET sparkle::core)
     message(FATAL_ERROR "The Core component did not expose sparkle::core")
 endif()
-if(TARGET sparkle::sparkle OR sparkle_Graphics_FOUND)
-    message(FATAL_ERROR "A Core-only installation unexpectedly exposes Graphics")
+if(TARGET sparkle::gpu OR TARGET sparkle::application OR TARGET sparkle::widget OR
+   TARGET sparkle::engine OR TARGET sparkle::all OR TARGET sparkle::sparkle OR
+   sparkle_Graphics_FOUND OR sparkle_Engine_FOUND)
+    message(FATAL_ERROR "A Core-only installation unexpectedly exposes graphical layers")
 endif()
 
 add_executable(core-consumer main.cpp)

@@ -246,11 +246,6 @@ namespace spk::WinAPI
 		return true;
 	}
 
-	HWND Window::handle() const noexcept
-	{
-		return _handle;
-	}
-
 	void Window::rethrowPendingException()
 	{
 		if (_pendingException == nullptr)
@@ -259,25 +254,5 @@ namespace spk::WinAPI
 		}
 		std::exception_ptr exception = std::exchange(_pendingException, nullptr);
 		std::rethrow_exception(exception);
-	}
-
-	spk::Rect2D Window::geometry() const
-	{
-		if (_handle == nullptr)
-		{
-			throw std::logic_error("Cannot retrieve the geometry of an uninitialized WinAPI frame");
-		}
-
-		RECT area{};
-		if (::GetClientRect(_handle, &area) == FALSE)
-		{
-			_throwLastError("GetClientRect");
-		}
-
-		return spk::Rect2D{
-			.anchor = {area.left, area.top},
-			.size = {
-				static_cast<std::uint32_t>(area.right - area.left),
-				static_cast<std::uint32_t>(area.bottom - area.top)}};
 	}
 }
