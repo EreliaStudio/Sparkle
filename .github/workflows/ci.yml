@@ -438,6 +438,94 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  test-core-benchmarks:
+    name: Test / Core Benchmarks
+    needs: [format, impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core benchmarks
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer core-benchmarks
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/core-benchmarks
+      - name: Upload Core benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-core-benchmarks
+          path: |
+            build/test-results/core-benchmarks
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Core benchmark coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core-benchmarks
+          path: build/coverage-profiles/core-benchmarks
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test-core-physics-benchmarks:
+    name: Test / Core Physics Benchmarks
+    needs: [format, impact, build-test-release]
+    if: needs.impact.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download Core test bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: test-bundle-core
+          path: build/standard-test
+      - name: Verify Core test bundle
+        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
+      - name: Run Core physics benchmarks
+        run: >-
+          ./tools/ci/run-tests.ps1
+          -Suite Core
+          -Layer core-physics-benchmarks
+          -BuildDirectory build/standard-test
+          -ResultsDirectory build/test-results/core-physics-benchmarks
+      - name: Upload Core physics benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-core-physics-benchmarks
+          path: |
+            build/test-results/core-physics-benchmarks
+            build/standard-test/tests/Core/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Core physics benchmark coverage profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-profiles-core-physics-benchmarks
+          path: build/coverage-profiles/core-physics-benchmarks
+          if-no-files-found: ignore
+          retention-days: 7
+
   test-gpu:
     name: Test / Gpu
     needs: [format, impact, build-test-release-graphics]
@@ -627,13 +715,24 @@ jobs:
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
-    needs: [format, impact, test-core, test-gpu, test-application, test-widget, test-engine]
+    needs:
+      - format
+      - impact
+      - test-core
+      - test-core-benchmarks
+      - test-core-physics-benchmarks
+      - test-gpu
+      - test-application
+      - test-widget
+      - test-engine
     if: >-
       always() && !cancelled() &&
       needs.format.result == 'success' &&
       needs.impact.result == 'success' &&
       (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
       (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
+      (needs.impact.outputs.core != 'true' || needs.test-core-benchmarks.result == 'success') &&
+      (needs.impact.outputs.core != 'true' || needs.test-core-physics-benchmarks.result == 'success') &&
       (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
       (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
       (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
@@ -663,6 +762,18 @@ jobs:
         with:
           name: coverage-profiles-core
           path: build/coverage/profiles/core
+      - name: Download Core benchmark coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-core-benchmarks
+          path: build/coverage/profiles/core-benchmarks
+      - name: Download Core physics benchmark coverage profiles
+        if: needs.impact.outputs.core == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-profiles-core-physics-benchmarks
+          path: build/coverage/profiles/core-physics-benchmarks
       - name: Download Gpu coverage profiles
         if: needs.impact.outputs.gpu == 'true'
         uses: actions/download-artifact@v4

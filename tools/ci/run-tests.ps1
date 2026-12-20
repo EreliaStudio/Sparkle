@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Core', 'Graphics')][string]$Suite,
-    [ValidateSet('All', 'Core', 'Application', 'Gpu', 'Widget', 'Engine')][string]$Layer = 'All',
+    [ValidateSet('All', 'core', 'core-benchmarks', 'core-physics-benchmarks', 'application', 'gpu', 'widget', 'engine')][string]$Layer = 'All',
     [string]$BuildDirectory = 'build/standard-test',
     [string]$ResultsDirectory = 'build/test-results',
     [string]$CoverageDirectory = 'build/coverage-profiles'
@@ -29,8 +29,15 @@ $coverageRoot = if ([System.IO.Path]::IsPathRooted($CoverageDirectory)) {
 else {
     Join-Path $repo $CoverageDirectory
 }
-if ($Suite -eq 'Core' -and $Layer -notin @('All', 'Core')) {
-    throw "Layer $Layer is not valid for the Core suite."
+$coreLayers = @('core', 'core-benchmarks', 'core-physics-benchmarks')
+$graphicsLayers = @('application', 'gpu', 'widget', 'engine')
+if ($Layer -ne 'All') {
+    if ($Suite -eq 'Core' -and $Layer -notin $coreLayers) {
+        throw "Layer $Layer is not valid for the Core suite."
+    }
+    if ($Suite -eq 'Graphics' -and $Layer -notin $graphicsLayers) {
+        throw "Layer $Layer is not valid for the Graphics suite."
+    }
 }
 $coverageGroup = if ($Layer -ne 'All') { $Layer.ToLower() } else { $Suite.ToLower() }
 $coverage = Join-Path $coverageRoot $coverageGroup
@@ -52,60 +59,72 @@ try {
 
     if ($Suite -eq 'Core') {
         $core = Join-Path $build 'tests/Core'
-        Invoke-TestCommand 'Core fast tests' ctest @(
-            '--test-dir', $core, '-L', '^Fast$',
-            '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '2', '--output-junit', (Join-Path $results 'core-fast.xml')
-        )
-        Invoke-TestCommand 'Core memory-safety tests' ctest @(
-            '--test-dir', $core, '-LE', '^(Fast|Golden|Benchmark|Performance|Stress)$',
-            '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'core-memory-safety.xml')
-        )
-        Invoke-TestCommand 'Core stress tests' ctest @(
-            '--test-dir', $core, '-L', '^Stress$',
-            '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'core-stress.xml')
-        )
-        Invoke-TestCommand 'Core concurrency repetitions' ctest @(
-            '--test-dir', $core, '-L', '^RepeatConcurrency$',
-            '--repeat', 'until-fail:20', '--output-on-failure', '--no-tests=error', '--timeout', '120'
-        )
-        Invoke-TestCommand 'Core randomized repetitions' ctest @(
-            '--test-dir', $core, '-L', '^RepeatRandomized$',
-            '--repeat', 'until-fail:5', '--output-on-failure', '--no-tests=error', '--timeout', '120'
-        )
-        Invoke-TestCommand 'Core benchmarks' ctest @(
-            '--test-dir', $core, '-L', '^Benchmark$',
-            '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
-            '--parallel', '1', '--output-junit', (Join-Path $results 'core-benchmark.xml')
-        )
+        $selectedLayers = if ($Layer -eq 'All') { @('core', 'core-benchmarks', 'core-physics-benchmarks') } else { @($Layer) }
+        if ('core' -in $selectedLayers) {
+            Invoke-TestCommand 'Core fast tests' ctest @(
+                '--test-dir', $core, '-L', '^Fast$',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '2', '--output-junit', (Join-Path $results 'core-fast.xml')
+            )
+            Invoke-TestCommand 'Core memory-safety tests' ctest @(
+                '--test-dir', $core, '-LE', '^(Fast|Golden|Benchmark|Performance|Stress)$',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'core-memory-safety.xml')
+            )
+            Invoke-TestCommand 'Core stress tests' ctest @(
+                '--test-dir', $core, '-L', '^Stress$',
+                '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'core-stress.xml')
+            )
+            Invoke-TestCommand 'Core concurrency repetitions' ctest @(
+                '--test-dir', $core, '-L', '^RepeatConcurrency$',
+                '--repeat', 'until-fail:20', '--output-on-failure', '--no-tests=error', '--timeout', '120'
+            )
+            Invoke-TestCommand 'Core randomized repetitions' ctest @(
+                '--test-dir', $core, '-L', '^RepeatRandomized$',
+                '--repeat', 'until-fail:5', '--output-on-failure', '--no-tests=error', '--timeout', '120'
+            )
+        }
+        if ('core-benchmarks' -in $selectedLayers) {
+            Invoke-TestCommand 'Core benchmarks' ctest @(
+                '--test-dir', $core, '-L', '^Benchmark$', '-E', 'PhysicsMotionBenchmark\.',
+                '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'core-benchmark.xml')
+            )
+        }
+        if ('core-physics-benchmarks' -in $selectedLayers) {
+            Invoke-TestCommand 'Core physics benchmarks' ctest @(
+                '--test-dir', $core, '-L', '^Benchmark$', '-R', 'PhysicsMotionBenchmark\.',
+                '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'core-physics-benchmark.xml')
+            )
+        }
     }
     else {
         $graphics = Join-Path $build 'tests/Graphics'
-        $selectedLayers = if ($Layer -eq 'All') { @('Application', 'Gpu', 'Widget', 'Engine') } else { @($Layer) }
-        if ('Application' -in $selectedLayers) {
+        $selectedLayers = if ($Layer -eq 'All') { @('application', 'gpu', 'widget', 'engine') } else { @($Layer) }
+        if ('application' -in $selectedLayers) {
             Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
                 '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
                 '--output-on-failure', '--no-tests=error', '--timeout', '120',
                 '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
             )
         }
-        if ('Gpu' -in $selectedLayers) {
+        if ('gpu' -in $selectedLayers) {
             Invoke-TestCommand 'Graphics Gpu tests' ctest @(
                 '--test-dir', $graphics, '-R', '^Graphics\.Gpu\.',
                 '--output-on-failure', '--no-tests=error', '--timeout', '120',
                 '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-gpu.xml')
             )
         }
-        if ('Widget' -in $selectedLayers) {
+        if ('widget' -in $selectedLayers) {
             Invoke-TestCommand 'Graphics Widget tests' ctest @(
                 '--test-dir', $graphics, '-R', '^Graphics\.Widget\.',
                 '--output-on-failure', '--no-tests=error', '--timeout', '120',
                 '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-widget.xml')
             )
         }
-        if ('Engine' -in $selectedLayers) {
+        if ('engine' -in $selectedLayers) {
             Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
             & "$PSScriptRoot/run-gtest-suites.ps1" `
                 -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
