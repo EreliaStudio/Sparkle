@@ -146,6 +146,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_texture_mesh_render_command.cpp"
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/image_render_command.cpp"
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/nine_slice_render_command.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/render_to_framebuffer_command.cpp"
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/scissor_render_command.cpp"
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/sprite_render_command.cpp"
         "${SPARKLE_SOURCE_DIR}/engine/rendering/command/text_render_command.cpp"

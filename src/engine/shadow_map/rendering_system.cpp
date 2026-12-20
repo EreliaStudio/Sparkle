@@ -37,8 +37,8 @@
 #include "graphics/opengl/mesh_buffer.hpp"
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
-#include "spk_gpu_resources.hpp"
 #include "math/vector4.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk::ShadowMap
 {

@@ -106,15 +106,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Building Core and Graphics test suites..."
-& cmake --build $coverageBuildDirectory --target SparkleCoreTestSuite SparkleGraphicsTestSuite --parallel 4
+& cmake --build $coverageBuildDirectory --target SparkleCoreTestSuite SparkleGraphicsTestSuites --parallel 4
 if ($LASTEXITCODE -ne 0) {
     throw "Coverage build failed with exit code $LASTEXITCODE."
 }
 
 $coreTestExecutable = Join-Path $coverageBuildDirectory "tests/Core/SparkleCoreTestSuite.exe"
-$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleGraphicsTestSuite.exe"
+$graphicsTestExecutables = @(
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleApplicationTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleGpuTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleWidgetTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe")
+)
+$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe"
 $clipboardTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleClipboardTestSuite.exe"
-foreach ($testExecutable in @($coreTestExecutable, $graphicsTestExecutable, $clipboardTestExecutable)) {
+foreach ($testExecutable in @($coreTestExecutable, $clipboardTestExecutable) + $graphicsTestExecutables) {
     if (-not (Test-Path -LiteralPath $testExecutable -PathType Leaf)) {
         throw "The test executable was not produced: $testExecutable"
     }
@@ -158,6 +164,11 @@ $coverageObjects = @(
     "-object=$coreTestExecutable",
     "-object=$clipboardTestExecutable"
 )
+foreach ($executable in $graphicsTestExecutables) {
+    if ($executable -ne $graphicsTestExecutable) {
+        $coverageObjects += "-object=$executable"
+    }
+}
 
 Write-Host "Coverage summary:"
 & llvm-cov report $graphicsTestExecutable @coverageObjects "-instr-profile=$profileDataPath" "-ignore-filename-regex=$ignorePattern"

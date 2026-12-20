@@ -4,8 +4,13 @@ The unit tests are split along the same boundary as the installed libraries.
 
 - `Core` builds `SparkleCoreTestSuite` and mirrors generic Core and headless Engine production folders inside `Core/Unit`, `Core/Integration`, `Core/Stress` and `Core/MemorySafety`.
   It links `sparkle::core`, `sparkle::engine` and GoogleTest and is expected to run on Windows and Linux.
-- `Graphics` builds `SparkleGraphicsTestSuite` and mirrors graphical production folders inside
-  `Graphics/Unit`, `Graphics/Integration`, `Graphics/Golden`, `Graphics/Performance` and `Graphics/Native`. It links `sparkle::sparkle`, `Sparkle::TestLibrary`, and GoogleTest.
+- `Graphics` builds layer test suites under `Graphics/Unit`, `Graphics/Integration`, `Graphics/Golden`, `Graphics/Performance` and `Graphics/Native`:
+  - `SparkleApplicationTestSuite` links `sparkle::application`
+  - `SparkleGpuTestSuite` links `sparkle::gpu` and `sparkle::application`
+  - `SparkleWidgetTestSuite` links `sparkle::widget`
+  - `SparkleEngineTestSuite` links `sparkle::engine`
+  - `SparkleClipboardTestSuite` links `sparkle::application`
+  - all graphical suites use `Sparkle::TestLibrary` and GoogleTest; `SparkleGraphicsTestSuites` is the aggregate build target.
 - On Windows, the native clipboard integration tests are extracted into
   `SparkleClipboardTestSuite`. Its custom main switches the process to a private window station
   and desktop before GoogleTest starts, so the tests use a real Win32 clipboard without reading,

@@ -33,6 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.layers.outputs.core }}
+      gpu: ${{ steps.layers.outputs.gpu }}
+      application: ${{ steps.layers.outputs.application }}
+      widget: ${{ steps.layers.outputs.widget }}
+      engine: ${{ steps.layers.outputs.engine }}
       graphics: ${{ steps.layers.outputs.graphics }}
       packaging: ${{ steps.layers.outputs.packaging }}
     steps:
@@ -115,6 +119,7 @@ jobs:
               - 'include/engine/rendering/command/draw_texture_mesh_render_command.hpp'
               - 'include/engine/rendering/command/image_render_command.hpp'
               - 'include/engine/rendering/command/nine_slice_render_command.hpp'
+              - 'include/engine/rendering/command/render_to_framebuffer_command.hpp'
               - 'include/engine/rendering/command/scissor_render_command.hpp'
               - 'include/engine/rendering/command/sprite_render_command.hpp'
               - 'include/engine/rendering/command/text_render_command.hpp'
@@ -131,6 +136,7 @@ jobs:
               - 'src/engine/rendering/command/draw_texture_mesh_render_command.cpp'
               - 'src/engine/rendering/command/image_render_command.cpp'
               - 'src/engine/rendering/command/nine_slice_render_command.cpp'
+              - 'src/engine/rendering/command/render_to_framebuffer_command.cpp'
               - 'src/engine/rendering/command/scissor_render_command.cpp'
               - 'src/engine/rendering/command/sprite_render_command.cpp'
               - 'src/engine/rendering/command/text_render_command.cpp'
@@ -212,18 +218,29 @@ jobs:
           or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             core=true
+            gpu=true
+            application=true
+            widget=true
+            engine=true
             graphics=true
             packaging=true
           else
             core=$(or_value "$CORE" "$BUILD")
             core=$(or_value "$core" "$ENGINE_HEADLESS")
-            graphics=$(or_value "$GPU" "$APPLICATION")
-            graphics=$(or_value "$graphics" "$WIDGET")
-            graphics=$(or_value "$graphics" "$ENGINE_GRAPHICS")
-            graphics=$(or_value "$graphics" "$core")
+            gpu=$(or_value "$GPU" "$CORE")
+            gpu=$(or_value "$gpu" "$BUILD")
+            application=$(or_value "$APPLICATION" "$gpu")
+            widget=$(or_value "$WIDGET" "$application")
+            engine=$(or_value "$ENGINE_GRAPHICS" "$ENGINE_HEADLESS")
+            engine=$(or_value "$engine" "$widget")
+            graphics=$engine
             packaging=$(or_value "$PACKAGING" "$BUILD")
           fi
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
+          echo "application=$application" >> "$GITHUB_OUTPUT"
+          echo "widget=$widget" >> "$GITHUB_OUTPUT"
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
           echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
           echo "packaging=$packaging" >> "$GITHUB_OUTPUT"
 
@@ -304,7 +321,7 @@ jobs:
         id: build-windows
         if: runner.os == 'Windows'
         run: |
-          $targets = @('SparkleGraphicsTestSuite')
+          $targets = @('SparkleGraphicsTestSuites')
           if ('${{ needs.changes.outputs.core }}' -eq 'true') {
             $targets = @('SparkleCoreTestSuite') + $targets
           }
@@ -494,6 +511,16 @@ jobs:
             configuration: Release
     steps:
       - uses: actions/checkout@v4
+      - name: Select affected graphics test suites
+        shell: pwsh
+        run: |
+          $prefixes = @('Graphics\.Engine\.')
+          if ('${{ needs.changes.outputs.widget }}' -eq 'true') { $prefixes += 'Graphics\.Widget\.' }
+          if ('${{ needs.changes.outputs.application }}' -eq 'true') { $prefixes += 'Graphics\.Application\.'; $prefixes += 'Graphics\.Native\.' }
+          if ('${{ needs.changes.outputs.gpu }}' -eq 'true') { $prefixes += 'Graphics\.Gpu\.' }
+          $regex = '^(' + ($prefixes -join '|') + ')'
+          "GRAPHICS_SUITE_REGEX=$regex" >> $env:GITHUB_ENV
+          Write-Host "Graphics test filter: $regex"
       - name: Download compiled Graphics tests
         uses: actions/download-artifact@v4
         with:
@@ -509,7 +536,7 @@ jobs:
         if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'Benchmark'
         id: performance
         run: >-
-          ctest --test-dir build/standard-test -L '^(Performance|Benchmark)$'
+          ctest --test-dir build/standard-test -L '^(Performance|Benchmark)$' -R "$env:GRAPHICS_SUITE_REGEX"
           --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit performance-results.xml
       - name: Publish measurements from the same execution
         if: always() && !cancelled() && matrix.category == 'Benchmark' && steps.performance.outcome != 'skipped'
@@ -519,17 +546,17 @@ jobs:
       - name: Run Graphics CPU correctness
         if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'Functional'
         run: >-
-          ctest --test-dir build/standard-test -L '^CPU$' -LE '^(Performance|Benchmark|Golden)$'
+          ctest --test-dir build/standard-test -L '^CPU$' -LE '^(Performance|Benchmark|Golden)$' -R "$env:GRAPHICS_SUITE_REGEX"
           --output-on-failure --no-tests=error --timeout 120 --parallel 2 --output-junit cpu-results.xml
       - name: Run Graphics functional and native tests
         if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'Functional'
         run: >-
-          ctest --test-dir build/standard-test -L '^Graphics$' -LE '^(CPU|Golden|Performance|Benchmark)$'
+          ctest --test-dir build/standard-test -L '^Graphics$' -LE '^(CPU|Golden|Performance|Benchmark)$' -R "$env:GRAPHICS_SUITE_REGEX"
           --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
       - name: Run golden-image regression tests
         if: always() && !cancelled() && steps.restore-graphics.outcome == 'success' && steps.mesa.outcome == 'success' && matrix.category == 'Golden'
         run: >-
-          ctest --test-dir build/standard-test -L '^Golden$'
+          ctest --test-dir build/standard-test -L '^Golden$' -R "$env:GRAPHICS_SUITE_REGEX"
           --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit golden-results.xml
       - name: Build visual comparison gallery
         if: always()
@@ -740,7 +767,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          $targets = @('SparkleGraphicsTestSuite')
+          $targets = @('SparkleGraphicsTestSuites')
           if ('${{ needs.changes.outputs.core }}' -eq 'true') {
             $targets = @('SparkleCoreTestSuite') + $targets
           }
