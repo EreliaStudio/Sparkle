@@ -31,7 +31,7 @@ jobs:
   # Stage 1: Static Analysis
   # ---------------------------------------------------------------------------
   format:
-    name: Static Analysis / Clang format
+    name: Static Analysis / Clang Format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
         run: python -m py_compile tools/ci/*.py
 
   impact:
-    name: Static Analysis / Impact analysis
+    name: Static Analysis / Impact Analysis
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.decide.outputs.core }}
@@ -476,7 +476,7 @@ jobs:
   # ---------------------------------------------------------------------------
   test:
     name: Test / Core
-    needs: [impact, build-test-release]
+    needs: [format, impact, build-test-release]
     if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
@@ -507,7 +507,7 @@ jobs:
 
   test-graphics:
     name: Test / Graphics
-    needs: [impact, build-test-release-graphics]
+    needs: [format, impact, build-test-release-graphics]
     if: needs.impact.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
@@ -543,9 +543,10 @@ jobs:
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
-    needs: [impact, test, test-graphics]
+    needs: [format, impact, test, test-graphics]
     if: >-
       always() && !cancelled() &&
+      needs.format.result == 'success' &&
       needs.impact.result == 'success' &&
       (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
       (needs.impact.outputs.core != 'true' || needs.test.result == 'success') &&
