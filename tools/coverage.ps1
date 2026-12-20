@@ -79,7 +79,7 @@ $configureArguments = @(
     "-S", $repositoryRoot,
     "-B", $coverageBuildDirectory,
     "-G", "Ninja",
-    "-DCMAKE_BUILD_TYPE=Debug",
+    "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded",
     "-DSPARKLE_BUILD_TESTS=ON",
     "-DVCPKG_MANIFEST_FEATURES=tests",
@@ -92,7 +92,7 @@ $configureArguments = @(
 )
 
 if ($Triplet.EndsWith("-static")) {
-    $configureArguments += '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
+    $configureArguments += '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
 }
 
 if ($env:CMAKE_CXX_COMPILER_LAUNCHER) {

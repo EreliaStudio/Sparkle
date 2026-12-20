@@ -310,11 +310,59 @@ jobs:
       test_regex: '^Graphics\.Engine\.'
 
   # ---------------------------------------------------------------------------
-  # Stage 3: final memory-safety gate, only after every package job passed
+  # Stage 3: Release coverage report
+  # ---------------------------------------------------------------------------
+  coverage:
+    name: Quality / Coverage
+    needs: [changes, format-check, core, gpu, application, widget, engine]
+    if: >-
+      always() && !cancelled() &&
+      needs.changes.outputs.graphics == 'true' &&
+      needs.format-check.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: coverage
+      - name: Set up software OpenGL and vcpkg
+        run: |
+          ./tools/ci/install-mesa.ps1 -Destination build/coverage/tests/Graphics
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+      - name: Build, test and produce coverage
+        run: ./tools/coverage.ps1 -NoOpen -Triplet x64-windows-static
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload coverage and image differences
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            build/coverage/reports/**/html
+            build/coverage/reports/**/*.profdata
+            build/coverage/reports/**/results*.xml
+            build/coverage/Testing
+            build/coverage/tests/Graphics/results
+            build/coverage/CMakeFiles/CMakeConfigureLog.yaml
+
+  # ---------------------------------------------------------------------------
+  # Stage 4: final memory-safety and leak gate, only after every previous stage passed
   # ---------------------------------------------------------------------------
   asan:
     name: Memory safety / ${{ matrix.os }}
-    needs: [changes, format-check, core, gpu, application, widget, engine]
+    needs: [changes, format-check, core, gpu, application, widget, engine, coverage]
     if: >-
       always() && !cancelled() &&
       needs.changes.outputs.core == 'true' &&
