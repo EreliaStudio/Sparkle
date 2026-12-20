@@ -1,12 +1,36 @@
+# Embeds a named set of resources into any existing CMake target.
+#
+#   sparkle_embed_resources(
+#       TARGET <target>
+#       NAME <unique-cpp-identifier>
+#       ROOT <resource-root>
+#       FILES <relative-resource>...
+#   )
+#
+# The generated API lives in namespace spk::resources::<NAME> with
+# find(), get(), contains() and text() functions. The generated header
+# spk_<NAME>_resources.hpp is exposed through the target's build include
+# directories; resource set names must be unique across the linked targets.
 function(sparkle_embed_resources)
-	set(options)
-	set(oneValueArgs TARGET ROOT)
+	set(oneValueArgs TARGET NAME ROOT)
 	set(multiValueArgs FILES)
-	cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+	cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
 	if(NOT ARG_TARGET OR NOT TARGET "${ARG_TARGET}")
 		message(FATAL_ERROR "sparkle_embed_resources requires an existing TARGET")
 	endif()
+	if(NOT ARG_NAME)
+		message(FATAL_ERROR "sparkle_embed_resources requires NAME (used as the resource namespace spk::resources::<NAME>)")
+	endif()
+	if(NOT ARG_NAME MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+		message(FATAL_ERROR "sparkle_embed_resources NAME must be a valid C++ identifier: ${ARG_NAME}")
+	endif()
+	get_property(used_names GLOBAL PROPERTY SPARKLE_EMBEDDED_RESOURCE_NAMES)
+	if(ARG_NAME IN_LIST used_names)
+		message(FATAL_ERROR "sparkle_embed_resources NAME '${ARG_NAME}' is already used by another resource set")
+	endif()
+	set_property(GLOBAL APPEND PROPERTY SPARKLE_EMBEDDED_RESOURCE_NAMES "${ARG_NAME}")
+
 	if(NOT ARG_ROOT OR NOT IS_DIRECTORY "${ARG_ROOT}")
 		message(FATAL_ERROR "sparkle_embed_resources ROOT must be an existing directory")
 	endif()
@@ -23,19 +47,30 @@ function(sparkle_embed_resources)
 		list(APPEND resource_dependencies "${ARG_ROOT}/${resource}")
 	endforeach()
 
-	set(generated_source "${CMAKE_CURRENT_BINARY_DIR}/generated/spk_generated_resources.cpp")
+	set(generated_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
+	set(generated_header "${generated_dir}/spk_${ARG_NAME}_resources.hpp")
+	set(generated_source "${generated_dir}/spk_${ARG_NAME}_resources.cpp")
 	add_custom_command(
-		OUTPUT "${generated_source}"
+		OUTPUT "${generated_header}" "${generated_source}"
 		COMMAND $<TARGET_FILE:sparkleResourceBuilder>
+			"${ARG_NAME}"
 			"${ARG_ROOT}"
 			"${generated_source}"
+			"${generated_header}"
 			${ARG_FILES}
 		DEPENDS sparkleResourceBuilder ${resource_dependencies}
-		COMMENT "Embedding Sparkle resources"
+		COMMENT "Embedding Sparkle resource set '${ARG_NAME}'"
 		VERBATIM
 	)
 
-	set_source_files_properties("${generated_source}" PROPERTIES GENERATED TRUE)
-	target_sources("${ARG_TARGET}" PRIVATE "${generated_source}" ${resource_dependencies})
+	set_source_files_properties("${generated_header}" "${generated_source}" PROPERTIES GENERATED TRUE)
+	target_sources("${ARG_TARGET}" PRIVATE
+		"${generated_header}"
+		"${generated_source}"
+		${resource_dependencies}
+	)
+	target_include_directories("${ARG_TARGET}" PUBLIC
+		$<BUILD_INTERFACE:${generated_dir}>
+	)
 	source_group("resources" FILES ${resource_dependencies})
 endfunction()

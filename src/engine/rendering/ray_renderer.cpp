@@ -15,6 +15,7 @@
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -56,7 +57,7 @@ namespace spk
 
 			void execute(RenderContext &context) const override
 			{
-				static Program program(std::string(resources::text("shaders/ray.vert.glsl")), std::string(resources::text("shaders/ray.frag.glsl")));
+				static Program program(std::string(resources::gpu::text("shaders/ray.vert.glsl")), std::string(resources::gpu::text("shaders/ray.frag.glsl")));
 				OpenGL::State::DepthTest{}.apply(context);
 				OpenGL::State::Blend::disabled(context).apply(context);
 				OpenGL::State::Rasterization{.cullEnabled = false}.apply(context);

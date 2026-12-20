@@ -9,6 +9,7 @@
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/state.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -51,8 +52,8 @@ namespace spk
 	{
 		static Program result = [] {
 			Program program(
-				std::string(resources::text("shaders/skybox.vert.glsl")),
-				std::string(resources::text("shaders/skybox.frag.glsl")));
+				std::string(resources::gpu::text("shaders/skybox.vert.glsl")),
+				std::string(resources::gpu::text("shaders/skybox.frag.glsl")));
 			program.bindSampler("uAlbedo", 0);
 			return program;
 		}();

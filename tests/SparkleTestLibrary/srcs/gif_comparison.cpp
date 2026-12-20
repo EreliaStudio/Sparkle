@@ -13,7 +13,6 @@
 #include <vector>
 
 #include <stb_image.h>
-#include <stb_image_write.h>
 
 namespace
 {
@@ -117,14 +116,6 @@ namespace
 			stream.push_back(static_cast<Byte>(bitBuffer & 255));
 		}
 		return stream;
-	}
-
-	void writePng(const std::filesystem::path &path, const sparkle_test::FramebufferImage &frame)
-	{
-		if (stbi_write_png(path.string().c_str(), static_cast<int>(frame.size.x), static_cast<int>(frame.size.y), 4, frame.pixels.data(), static_cast<int>(frame.size.x * 4)) == 0)
-		{
-			throw std::runtime_error("Cannot write GIF comparison frame: " + path.string());
-		}
 	}
 
 	struct DecodedGif
@@ -263,38 +254,85 @@ namespace sparkle_test
 		const std::filesystem::path &diagnosticDirectory,
 		GifComparisonOptions options)
 	{
-		saveAnimationGif(actualFrames, actualGif, options.frameDelayMs);
-		const auto expected = decodeGif(expectedGif);
+		std::filesystem::remove(actualGif);
+		DecodedGif expected;
+		try
+		{
+			expected = decodeGif(expectedGif);
+		} catch (...)
+		{
+			if (!actualFrames.empty())
+			{
+				saveAnimationGif(actualFrames, actualGif, options.frameDelayMs);
+			}
+			throw;
+		}
+
 		GifComparisonResult result;
 		result.expectedFrames = expected.frames.size();
 		result.actualFrames = actualFrames.size();
 		result.matches = result.expectedFrames == result.actualFrames;
-		std::filesystem::create_directories(diagnosticDirectory);
 
+		struct FailedFrame
+		{
+			std::size_t index = 0;
+		};
+		std::vector<FailedFrame> failedFrames;
 		const auto count = std::min(expected.frames.size(), actualFrames.size());
 		for (std::size_t index = 0; index < count; ++index)
 		{
-			const std::string name = "frame_" + std::to_string(index);
-			const auto referencePng = diagnosticDirectory / (name + "_expected.png");
-			const auto actualPng = diagnosticDirectory / (name + "_actual.png");
-			const auto differencePng = diagnosticDirectory / (name + "_difference.png");
-			writePng(referencePng, expected.frames[index]);
-			writePng(actualPng, actualFrames[index]);
-			const auto comparison = compareImages(actualPng, referencePng, differencePng, options.image, false);
+			const auto &actual = actualFrames[index];
+			const auto &reference = expected.frames[index];
+			const auto comparison = compareImages(
+				actual.pixels.data(),
+				static_cast<int>(actual.size.x),
+				static_cast<int>(actual.size.y),
+				reference.pixels.data(),
+				static_cast<int>(reference.size.x),
+				static_cast<int>(reference.size.y),
+				options.image);
 			result.differentPixels.push_back(comparison.differentPixelCount);
 			const bool valid = comparison.differentPixelCount <= options.maximumDifferentPixelsPerFrame &&
 							   comparison.actualWidth == comparison.expectedWidth &&
 							   comparison.actualHeight == comparison.expectedHeight &&
 							   expected.delays[index] == static_cast<int>(options.frameDelayMs);
-			if (valid)
-			{
-				std::filesystem::remove(actualPng);
-				std::filesystem::remove(differencePng);
-				std::filesystem::remove(referencePng);
-			}
-			else
+			if (!valid)
 			{
 				result.matches = false;
+				failedFrames.push_back({index});
+			}
+		}
+
+		if (!result.matches)
+		{
+			if (!actualFrames.empty())
+			{
+				saveAnimationGif(actualFrames, actualGif, options.frameDelayMs);
+			}
+			std::filesystem::create_directories(diagnosticDirectory);
+			for (const auto &failed : failedFrames)
+			{
+				const std::string name = "frame_" + std::to_string(failed.index);
+				const auto referencePng = diagnosticDirectory / (name + "_expected.png");
+				const auto actualPng = diagnosticDirectory / (name + "_actual.png");
+				const auto differencePng = diagnosticDirectory / (name + "_difference.png");
+				const auto &reference = expected.frames[failed.index];
+				const auto &actual = actualFrames[failed.index];
+				saveImagePng(referencePng, static_cast<int>(reference.size.x), static_cast<int>(reference.size.y), reference.pixels.data());
+				saveImagePng(actualPng, static_cast<int>(actual.size.x), static_cast<int>(actual.size.y), actual.pixels.data());
+				const auto comparison = compareFramebufferImage(
+					actual.pixels.data(),
+					static_cast<int>(actual.size.x),
+					static_cast<int>(actual.size.y),
+					referencePng,
+					actualPng,
+					differencePng,
+					options.image,
+					false);
+				if (comparison.matches)
+				{
+					saveImagePng(actualPng, static_cast<int>(actual.size.x), static_cast<int>(actual.size.y), actual.pixels.data());
+				}
 			}
 		}
 		return result;

@@ -66,7 +66,8 @@ namespace spk
 		{
 			for (const auto &existing : systems())
 			{
-				if (typeid(*existing) == typeid(TSystemType))
+				const System &existingSystem = *existing;
+				if (typeid(existingSystem) == typeid(TSystemType))
 				{
 					throw std::logic_error("An engine can only own one system of each concrete type");
 				}

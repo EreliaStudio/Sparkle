@@ -2,16 +2,21 @@
 
 The unit tests are split along the same boundary as the installed libraries.
 
-- `Core` builds `SparkleCoreTestSuite` and mirrors Core production folders inside `Core/Unit`, `Core/Integration`, `Core/Stress` and `Core/MemorySafety`.
-  It links only `sparkle::core` and GoogleTest and is expected to run on Windows and Linux.
-- `Graphics` builds `SparkleGraphicsTestSuite` and mirrors graphical production folders inside
-  `Graphics/Unit`, `Graphics/Integration`, `Graphics/Golden`, `Graphics/Performance` and `Graphics/Native`. It links `sparkle::sparkle`, `Sparkle::TestLibrary`, and GoogleTest.
+- `Core` builds `SparkleCoreTestSuite` and mirrors generic Core and headless Engine production folders inside `Core/Unit`, `Core/Integration`, `Core/Stress` and `Core/MemorySafety`.
+  It links `sparkle::core`, `sparkle::engine` and GoogleTest and is expected to run on Windows and Linux.
+- `Graphics` builds layer test suites under `Graphics/Unit`, `Graphics/Integration`, `Graphics/Golden`, `Graphics/Performance` and `Graphics/Native`:
+  - `SparkleApplicationTestSuite` links `sparkle::application`
+  - `SparkleGpuTestSuite` links `sparkle::gpu` and `sparkle::application`
+  - `SparkleWidgetTestSuite` links `sparkle::widget`
+  - `SparkleEngineTestSuite` links `sparkle::engine`
+  - `SparkleClipboardTestSuite` links `sparkle::application`
+  - all graphical suites use `Sparkle::TestLibrary` and GoogleTest; `SparkleGraphicsTestSuites` is the aggregate build target.
 - On Windows, the native clipboard integration tests are extracted into
   `SparkleClipboardTestSuite`. Its custom main switches the process to a private window station
   and desktop before GoogleTest starts, so the tests use a real Win32 clipboard without reading,
   replacing, or restoring the interactive user's clipboard. Open-failure behavior is injected
   deterministically through a test-only internal clipboard hook instead of process contention.
-- `SparkleTestLibrary` remains the reusable graphical test-support package.
+- `SparkleTestLibrary` remains the reusable graphical test-support package and links `sparkle::application`.
 
 Graphical fixtures, golden images, fonts and texture resources live under `Graphics/resources`.
 The Win32 clipboard test runner lives under `Graphics/helpers`. The `TextEdit` unit tests use
@@ -29,7 +34,7 @@ cmake --workflow --preset testDebug
 cmake --workflow --preset testRelease
 ```
 
-CI compiles the standard Windows Core and Graphics suites together in Debug and Release, and builds only Core on Linux with `SPARKLE_BUILD_GRAPHICS=OFF`. Separate test jobs consume the matching executable artifacts. Independent sanitizer, coverage, compiler and packaging validations retain their own configurations.
+CI compiles the standard Windows Core and Graphics suites together in Debug and Release, and builds the generic Core plus headless Engine suites on Linux with `SPARKLE_BUILD_GRAPHICS=OFF`. A layer-change filter skips unaffected Core, graphics and packaging jobs. Separate test jobs consume the matching executable artifacts. Independent sanitizer, coverage, compiler and packaging validations retain their own configurations.
 
 Reusable graphical helpers remain available through:
 

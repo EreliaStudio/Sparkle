@@ -61,9 +61,9 @@ TEST(RayTest, RejectsInvalidInputAndNormalizesExtremeDirections)
 	EXPECT_THROW((Ray({infinity, 0, 0}, {1, 0, 0})), std::invalid_argument);
 	EXPECT_THROW((Ray({}, {nan, 0, 0})), std::invalid_argument);
 	const Ray ray({}, {1, 0, 0});
-	EXPECT_THROW(ray.intersect(unit, -1), std::invalid_argument);
-	EXPECT_THROW(ray.intersect(unit, infinity), std::invalid_argument);
-	EXPECT_THROW(ray.intersect((Box{{1, 0, 0}, {0, 1, 1}}), 10), std::invalid_argument);
+	EXPECT_THROW((void)ray.intersect(unit, -1), std::invalid_argument);
+	EXPECT_THROW((void)ray.intersect(unit, infinity), std::invalid_argument);
+	EXPECT_THROW((void)ray.intersect((Box{{1, 0, 0}, {0, 1, 1}}), 10), std::invalid_argument);
 	const float large = (std::numeric_limits<float>::max)();
 	const Ray diagonal({}, {large, large, 0});
 	EXPECT_NEAR(diagonal.direction().length(), 1.0, 1e-14);

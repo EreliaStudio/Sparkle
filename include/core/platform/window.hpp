@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -83,9 +84,30 @@ namespace spk::WinAPI
 		void create(const Class &windowClass, const CreationInfo &info);
 		void destroy();
 		[[nodiscard]] bool consumeClosureRequest() noexcept;
-		[[nodiscard]] HWND handle() const noexcept;
+		[[nodiscard]] HWND handle() const noexcept
+		{
+			return _handle;
+		}
 		void rethrowPendingException();
 
-		[[nodiscard]] spk::Rect2D geometry() const;
+		[[nodiscard]] spk::Rect2D geometry() const
+		{
+			if (_handle == nullptr)
+			{
+				throw std::logic_error("Cannot retrieve the geometry of an uninitialized WinAPI frame");
+			}
+
+			RECT area{};
+			if (::GetClientRect(_handle, &area) == FALSE)
+			{
+				_throwLastError("GetClientRect");
+			}
+
+			return spk::Rect2D{
+				.anchor = {area.left, area.top},
+				.size = {
+					static_cast<std::uint32_t>(area.right - area.left),
+					static_cast<std::uint32_t>(area.bottom - area.top)}};
+		}
 	};
 }

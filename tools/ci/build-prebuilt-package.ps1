@@ -68,7 +68,11 @@ Invoke-Checked cmake @('--install', $build, '--config', 'Release')
 
 $required = @(
     "$installed/include",
-    "$installed/lib/sparkle.lib",
+    "$installed/lib/sparkle_core.lib",
+    "$installed/lib/sparkle_gpu.lib",
+    "$installed/lib/sparkle_application.lib",
+    "$installed/lib/sparkle_widget.lib",
+    "$installed/lib/sparkle_engine.lib",
     "$installed/lib/SparkleTestLibrary.lib",
     "$installed/lib/cmake/sparkle/sparkleConfig.cmake",
     "$installed/lib/cmake/sparkle/sparkleConfigVersion.cmake",
@@ -95,7 +99,7 @@ $metadata = [ordered]@{
     crt = 'static'
     linkage = 'static'
     configuration = 'Release'
-    components = @('TestLibrary')
+    components = @('Core', 'Gpu', 'Application', 'Widget', 'Engine', 'All', 'TestLibrary')
 }
 $metadata | ConvertTo-Json | Set-Content "$installed/package-metadata.json"
 

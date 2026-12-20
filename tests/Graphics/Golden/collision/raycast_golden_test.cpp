@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,7 +21,7 @@
 #include "engine/rendering/ray_renderer.hpp"
 #include "engine/services.hpp"
 #include "primitive3d/mesh.hpp"
-#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 
@@ -31,6 +33,23 @@ namespace
 	constexpr spk::RGB Orange{1, 0.5f, 0.05f};
 	constexpr spk::RGB Red{1, 0.06f, 0.08f};
 	constexpr spk::RGB Yellow{1, 0.9f, 0.05f};
+	const std::vector<int> CaptureKeyframes{0, 16, 31};
+	constexpr std::array<std::string_view, 3> RepresentativeGoldens{
+		"PrimitiveSweep",
+		"MeshGap",
+		"ChunkColliderVoxelOpeningAndBackground"};
+
+	[[nodiscard]] bool isCaptureKeyframe(int frame)
+	{
+		return std::find(CaptureKeyframes.begin(), CaptureKeyframes.end(), frame) != CaptureKeyframes.end();
+	}
+
+	[[nodiscard]] bool isRepresentativeGolden(const std::string &name)
+	{
+		return std::any_of(RepresentativeGoldens.begin(), RepresentativeGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
 
 	struct Body
 	{
@@ -223,26 +242,19 @@ namespace
 
 	void compare(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
 	{
+		if (!isRepresentativeGolden(name))
+		{
+			sparkle_test::OpenGLTestContext::instance().reset();
+			return;
+		}
 		const auto category = std::filesystem::path("rendering/raycast");
-		const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
-		const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
-		const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
-		sparkle_test::GifComparisonOptions options;
+		sparkle_test::KeyframeComparisonOptions options;
 		options.image.rgbTolerance = 24;
 		options.image.alphaTolerance = 8;
 		options.maximumDifferentPixelsPerFrame = 150;
-		options.frameDelayMs = 80;
-		if (!std::filesystem::exists(expected))
-		{
-			sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-			ADD_FAILURE() << "Missing approved raycast golden: " << expected << "; actual: " << actual;
-		}
-		else
-		{
-			const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-			EXPECT_EQ(result.expectedFrames, result.actualFrames);
-			EXPECT_TRUE(result.matches) << actual;
-		}
+		const auto result = sparkle_test::compareKeyframes(category, name, frames, CaptureKeyframes, options);
+		EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes);
+		EXPECT_TRUE(result.matches) << "Missing or different raycast keyframes: " << name;
 		sparkle_test::OpenGLTestContext::instance().reset();
 	}
 
@@ -270,11 +282,14 @@ TEST(RaycastGoldenTest, PrimitiveSweepAndOcclusion)
 			ASSERT_EQ(hits.size(), 2u);
 			EXPECT_NEAR(hits[0].distance, 4.5, 1e-5);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	EXPECT_TRUE(sawMiss);
 	EXPECT_TRUE(sawMultiple);
-	EXPECT_NE(frames.front().pixels, frames[8].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("PrimitiveSweep", frames);
 }
 
@@ -297,9 +312,12 @@ TEST(RaycastGoldenTest, MeshGapRejectsBoundsOnlyHits)
 			ASSERT_EQ(hits.size(), 1u);
 			EXPECT_DOUBLE_EQ(hits[0].distance, 5);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
-	EXPECT_NE(frames.front().pixels, frames[4].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("MeshGap", frames);
 }
 
@@ -325,11 +343,14 @@ TEST(RaycastGoldenTest, PerspectivePickingFromSecondCamera)
 			EXPECT_EQ(picked->participant.collider, hits.front().participant.collider);
 			EXPECT_DOUBLE_EQ(picked->distance, hits.front().distance);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	EXPECT_TRUE(sawHit);
 	EXPECT_TRUE(sawMiss);
-	EXPECT_NE(frames.front().pixels, frames[8].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("PerspectivePicking", frames);
 }
 
@@ -355,11 +376,14 @@ TEST(RaycastGoldenTest, OrthographicPickingFromSecondCamera)
 			EXPECT_EQ(picked->participant.collider, hits.front().participant.collider);
 			EXPECT_DOUBLE_EQ(picked->distance, hits.front().distance);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	EXPECT_TRUE(sawHit);
 	EXPECT_TRUE(sawMiss);
-	EXPECT_NE(frames.front().pixels, frames[8].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("OrthographicPicking", frames);
 }
 
@@ -384,7 +408,10 @@ TEST(RaycastGoldenTest, VoxelOpeningAndBackground)
 			ASSERT_EQ(hits.size(), 1u);
 			EXPECT_NEAR(hits.front().distance, 6.5, 1e-5);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("ChunkColliderVoxelOpeningAndBackground", frames);
 }

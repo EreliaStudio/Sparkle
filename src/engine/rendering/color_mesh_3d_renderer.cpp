@@ -14,6 +14,7 @@
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/state.hpp"
 #include "graphics/opengl/uniform.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -32,7 +33,7 @@ namespace spk
 			[[nodiscard]] static Program &_program()
 			{
 				static Program program = []() {
-					Program result(std::string(resources::text("shaders/color_mesh_3d.vert.glsl")), std::string(resources::text("shaders/color_mesh_3d.frag.glsl")));
+					Program result(std::string(resources::gpu::text("shaders/color_mesh_3d.vert.glsl")), std::string(resources::gpu::text("shaders/color_mesh_3d.frag.glsl")));
 					result.bindShaderStorageBlock("ForwardLighting", Lighting::System::BindingPoint);
 					result.bindShaderStorageBlock("ForwardShadows", Lighting::System::ShadowBindingPoint);
 					for (std::size_t i = 0; i < Lighting::System::MaxShadowSamplers; ++i)

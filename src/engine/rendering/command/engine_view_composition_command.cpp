@@ -10,6 +10,7 @@
 #include "graphics/internal/resource.hpp"
 #include "graphics/mesh/vertex_layouts.hpp"
 #include "graphics/opengl/program.hpp"
+#include "spk_gpu_resources.hpp"
 
 namespace spk
 {
@@ -17,8 +18,8 @@ namespace spk
 	{
 		static auto program = [] {
 			auto result = std::make_unique<Program>(
-				std::string(resources::text("shaders/draw_texture_mesh.vert.glsl")),
-				std::string(resources::text("shaders/engine_view_composition.frag.glsl")));
+				std::string(resources::gpu::text("shaders/draw_texture_mesh.vert.glsl")),
+				std::string(resources::gpu::text("shaders/engine_view_composition.frag.glsl")));
 			result->bindUniformBlock("ViewportData", ViewportUniformRenderCommand::MatrixUBOBindingPoint);
 			result->bindSampler("uOpaque", 0);
 			result->bindSampler("uAccumulation", 1);

@@ -17,14 +17,22 @@ The project is currently developed and validated with clang-cl using the MSVC AB
 
 ## CMake package
 
-Sparkle installs a standard CMake package.
+Sparkle installs a standard CMake package with one target per abstraction layer:
+
+- `sparkle::core` — generic utilities only
+- `sparkle::engine` — headless engine (always available), plus graphical engine, rendering, lighting, shadows, voxel rendering and `EngineWidget` when graphics is enabled
+- `sparkle::gpu` — OpenGL/GPU resources, surfaces and base render infrastructure
+- `sparkle::application` — application runtimes, windows, events, input and the base `Widget` class
+- `sparkle::widget` — UI widgets, custom default style and embedded widget resources, excluding `EngineWidget`
+
+Each layer links the lower layers it depends on. Use `sparkle::all` to link all available layers, or the legacy `sparkle::sparkle` target in a graphics-enabled installation to link the complete graphical library.
 
 ```cmake
 find_package(sparkle CONFIG REQUIRED)
 
 target_link_libraries(my_target
     PRIVATE
-        sparkle::sparkle
+        sparkle::engine
 )
 ```
 

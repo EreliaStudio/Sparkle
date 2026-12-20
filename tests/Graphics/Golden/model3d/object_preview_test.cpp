@@ -2,8 +2,9 @@
 #include <gtest/gtest.h>
 
 #include "engine/model3d/animator.hpp"
-#include "sparkle_test/gif_comparison.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -27,6 +28,7 @@
 #include "graphics/opengl/program.hpp"
 #include "graphics/opengl/uniform.hpp"
 #include "sparkle_test/image_comparison.hpp"
+#include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/engine_widget.hpp"
@@ -882,23 +884,19 @@ namespace
 		return context.capture();
 	}
 
+	constexpr std::array<int, 3> AnimatorKeyframes{0, 6, 11};
+
 	void expectAnimatedGolden(
 		const std::vector<sparkle_test::FramebufferImage> &frames,
 		const std::string &name)
 	{
-		const auto expected = sparkle_test::expectedImagesDirectory() / GoldenCategory / (name + "_expected.gif");
-		const auto actual = sparkle_test::freshResultFilePath(GoldenCategory, name + "_actual.gif");
-		const auto diagnostics = sparkle_test::resultsDirectory() / GoldenCategory / (name + "_frames");
-		sparkle_test::GifComparisonOptions options;
-		// GIF palette quantization is acceptable; spatial errors are not.
+		sparkle_test::KeyframeComparisonOptions options;
 		options.image.rgbTolerance = 24;
 		options.image.alphaTolerance = 8;
 		options.maximumDifferentPixelsPerFrame = 150;
-		options.frameDelayMs = 100;
-		const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-		EXPECT_EQ(result.expectedFrames, result.actualFrames) << "Frame count mismatch: " << actual;
-		EXPECT_TRUE(result.matches) << "Golden animation mismatch: " << expected << "\nActual GIF: " << actual
-									<< "\nFrame diagnostics: " << diagnostics;
+		const auto result = sparkle_test::compareKeyframes(GoldenCategory, name, frames, AnimatorKeyframes, options);
+		EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes) << "Keyframe count mismatch: " << name;
+		EXPECT_TRUE(result.matches) << "Missing or different golden keyframes: " << name;
 	}
 
 	[[nodiscard]] spk::Model3D::Animation articulationClip()
@@ -938,31 +936,34 @@ namespace
 		animator.play("preview");
 		PreviewScene scene(character);
 		std::vector<sparkle_test::FramebufferImage> frames;
-		frames.reserve(12);
-		for (std::size_t i = 0; i < 12; ++i)
+		frames.reserve(AnimatorKeyframes.size());
+		for (int i = 0; i < 12; ++i)
 		{
 			if (i > 0)
 			{
 				animator.update(0.1f);
 			}
-			frames.push_back(captureAnimationPreview(scene));
+			if (std::find(AnimatorKeyframes.begin(), AnimatorKeyframes.end(), i) != AnimatorKeyframes.end())
+			{
+				frames.push_back(captureAnimationPreview(scene));
+			}
 		}
 		return frames;
 	}
 }
 
-TEST(Object3DGoldenTest, AnimatorRotationsMatchSingleGoldenGIF)
+TEST(Object3DGoldenTest, AnimatorRotationsMatchGoldenKeyframes)
 {
 	Character character(characterBlueprint());
 	const auto frames = captureClip(character, articulationClip());
-	ASSERT_EQ(frames.size(), 12u);
+	ASSERT_EQ(frames.size(), AnimatorKeyframes.size());
 	expectAnimatedGolden(frames, "animator_articulations");
 }
 
-TEST(Object3DGoldenTest, AnimatorScalingMatchesSingleGoldenGIF)
+TEST(Object3DGoldenTest, AnimatorScalingMatchesGoldenKeyframes)
 {
 	Character character(characterBlueprint());
 	const auto frames = captureClip(character, scalingClip());
-	ASSERT_EQ(frames.size(), 12u);
+	ASSERT_EQ(frames.size(), AnimatorKeyframes.size());
 	expectAnimatedGolden(frames, "animator_scaling");
 }

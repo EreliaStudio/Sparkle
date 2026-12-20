@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <memory>
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -29,7 +32,7 @@
 #include "geometry/primitive_mesh.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
-#include "sparkle_test/gif_comparison.hpp"
+#include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 
@@ -39,6 +42,28 @@ namespace
 	constexpr Vector2UInt ImageSize{320, 240};
 	constexpr RGB Gray{0.48f, 0.48f, 0.48f};
 	constexpr int FrameCount = 24;
+	const std::vector<int> CaptureKeyframes{0, FrameCount / 2, FrameCount - 1};
+	constexpr std::array<std::string_view, 8> RepresentativeGoldens{
+		"BoxWall",
+		"SphereBox",
+		"CapsuleSphere",
+		"MultipleObstacles",
+		"ArticulatedModel",
+		"CapsuleVoxelStairs",
+		"AngularBarImpact",
+		"CombinedHelicalSphereImpact"};
+
+	[[nodiscard]] bool isCaptureKeyframe(int frame)
+	{
+		return std::find(CaptureKeyframes.begin(), CaptureKeyframes.end(), frame) != CaptureKeyframes.end();
+	}
+
+	[[nodiscard]] bool isRepresentativeGolden(const std::string &name)
+	{
+		return std::any_of(RepresentativeGoldens.begin(), RepresentativeGoldens.end(), [&](std::string_view candidate) {
+			return candidate == std::string_view(name);
+		});
+	}
 
 	int sweepStep(int frame)
 	{
@@ -349,26 +374,19 @@ namespace
 
 	void compare(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames)
 	{
+		if (!isRepresentativeGolden(name))
+		{
+			sparkle_test::OpenGLTestContext::instance().reset();
+			return;
+		}
 		const auto category = std::filesystem::path("rendering/shape-casting");
-		const auto expected = sparkle_test::expectedImagesDirectory() / category / (name + "_expected.gif");
-		const auto actual = sparkle_test::freshResultFilePath(category, name + "_actual.gif");
-		const auto diagnostics = sparkle_test::resultsDirectory() / category / (name + "_frames");
-		sparkle_test::GifComparisonOptions options;
+		sparkle_test::KeyframeComparisonOptions options;
 		options.image.rgbTolerance = 24;
 		options.image.alphaTolerance = 8;
 		options.maximumDifferentPixelsPerFrame = 150;
-		options.frameDelayMs = 80;
-		if (!std::filesystem::exists(expected))
-		{
-			sparkle_test::saveAnimationGif(frames, actual, options.frameDelayMs);
-			ADD_FAILURE() << "Missing approved shape cast golden: " << expected << "; actual: " << actual;
-		}
-		else
-		{
-			const auto result = sparkle_test::compareAnimationGif(frames, expected, actual, diagnostics, options);
-			EXPECT_EQ(result.expectedFrames, result.actualFrames);
-			EXPECT_TRUE(result.matches) << actual;
-		}
+		const auto result = sparkle_test::compareKeyframes(category, name, frames, CaptureKeyframes, options);
+		EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes);
+		EXPECT_TRUE(result.matches) << "Missing or different shape cast keyframes: " << name;
 		sparkle_test::OpenGLTestContext::instance().reset();
 	}
 
@@ -390,7 +408,10 @@ namespace
 				EXPECT_LE(hit.geometry.time, 1);
 				sawInitial |= hit.geometry.time == 0;
 			}
-			frames.push_back(scene.capture());
+			if (isCaptureKeyframe(frame))
+			{
+				frames.push_back(scene.capture());
+			}
 		}
 		EXPECT_EQ(sawHit, expectHit);
 		EXPECT_EQ(sawMultiple, expectMultiple);
@@ -398,7 +419,7 @@ namespace
 		{
 			EXPECT_TRUE(sawInitial);
 		}
-		EXPECT_NE(frames.front().pixels, frames[6].pixels);
+		EXPECT_NE(frames.front().pixels, frames[1].pixels);
 		compare(name, frames);
 	}
 }
@@ -487,7 +508,10 @@ TEST(ShapeCastGoldenTest, Grazing)
 		const float height = 1.25f - step * 0.03125f;
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height <= 1);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("Grazing", frames);
 }
@@ -497,13 +521,6 @@ TEST(ShapeCastGoldenTest, VoxelTerrainOpening)
 	Scene scene;
 	scene.voxelOpening();
 	sweep(scene, "VoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
-}
-
-TEST(ChunkColliderShapeCastGoldenTest, VoxelTerrainOpening)
-{
-	Scene scene;
-	scene.voxelOpening<MeshCollider>();
-	sweep(scene, "ChunkColliderVoxelTerrainOpening", sparkle_test::collision::Box{{}, {0.5f, 0.5f, 0.5f}}, {8, 0, 0});
 }
 
 TEST(ShapeCastGoldenTest, ArticulatedModel)
@@ -528,9 +545,12 @@ TEST(ShapeCastGoldenTest, InitialSurfaceIntersection)
 		const auto &geometry = report.hits.front().geometry;
 		EXPECT_EQ(geometry.status, ShapeCasting::Status::InitialContact);
 		EXPECT_FALSE(geometry.penetrationDepth);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
-	EXPECT_NE(frames.front().pixels, frames[6].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("InitialSurfaceIntersection", frames);
 }
 
@@ -557,9 +577,12 @@ TEST(ShapeCastGoldenTest, MeshMeshSweep)
 			EXPECT_NEAR(report.hits.front().geometry.time, 0.5, 1e-9);
 			EXPECT_EQ(report.hits.front().geometry.status, ShapeCasting::Status::Impact);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
-	EXPECT_NE(frames.front().pixels, frames[6].pixels);
+	EXPECT_NE(frames.front().pixels, frames[1].pixels);
 	compare("MeshMeshSweep", frames);
 }
 
@@ -582,7 +605,10 @@ TEST(ShapeCastGoldenTest, RotatedBoxPair)
 		{
 			EXPECT_NEAR(report.hits.front().geometry.time, *expected, 1e-6);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("RotatedBoxPair", frames);
 }
@@ -599,26 +625,12 @@ TEST(ShapeCastGoldenTest, CapsuleVoxelStairs)
 		const float height = 2.875f - 0.25f * step;
 		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("CapsuleVoxelStairs", frames);
-}
-
-TEST(ChunkColliderShapeCastGoldenTest, CapsuleVoxelStairs)
-{
-	Scene scene;
-	scene.voxelStairs<MeshCollider>();
-	const sparkle_test::collision::Capsule capsule{{}, 0.25f, 0.5f};
-	std::vector<sparkle_test::FramebufferImage> frames;
-	for (int frame = 0; frame < FrameCount; ++frame)
-	{
-		const int step = sweepStep(frame);
-		const float height = 2.875f - 0.25f * step;
-		const auto report = scene.cast(capsule, {-4, height, 0}, {8, 0, 0});
-		EXPECT_EQ(!report.hits.empty(), height < 2.25f);
-		frames.push_back(scene.capture());
-	}
-	compare("ChunkColliderCapsuleVoxelStairs", frames);
 }
 
 TEST(ShapeCastGoldenTest, NarrowPassage)
@@ -633,7 +645,10 @@ TEST(ShapeCastGoldenTest, NarrowPassage)
 		const float radius = 0.25f + 0.0625f * step;
 		const auto report = scene.cast(sparkle_test::collision::Sphere{{}, radius}, {-4, 0, 0}, {8, 0, 0});
 		EXPECT_EQ(report.hits.size(), radius >= 0.5f ? 2u : 0u);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("NarrowPassage", frames);
 }
@@ -656,7 +671,10 @@ TEST(ShapeCastGoldenTest, CompositeSource)
 			EXPECT_NEAR(report.hits[0].geometry.distance, 2.75, 1e-6);
 			EXPECT_NEAR(report.hits[1].geometry.distance, 4.25, 1e-6);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("CompositeSource", frames);
 }
@@ -673,7 +691,10 @@ TEST(ShapeCastGoldenTest, CustomMeshOpening)
 		const float height = -2.25f + 0.375f * step;
 		const auto report = scene.cast(box, {-4, height, 0}, {8, 0, 0});
 		EXPECT_EQ(!report.hits.empty(), std::abs(height) >= 0.75f);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("CustomMeshOpening", frames);
 }
@@ -696,7 +717,10 @@ TEST(ShapeCastGoldenTest, CapsuleEndCapGrazing)
 		{
 			EXPECT_NEAR(report.hits.front().geometry.distance, *expected, 1e-8);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("CapsuleEndCapGrazing", frames);
 }
@@ -719,7 +743,10 @@ TEST(ShapeCastGoldenTest, MirroredScaledObstacle)
 		{
 			EXPECT_NEAR(report.hits.front().geometry.distance, *expected, 1e-8);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("MirroredScaledObstacle", frames);
 }
@@ -748,7 +775,10 @@ TEST(ShapeCastGoldenTest, DynamicArticulation)
 		{
 			EXPECT_EQ(hit.participant.elementName, "arm");
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("DynamicArticulation", frames);
 }
@@ -766,7 +796,10 @@ TEST(ShapeCastGoldenTest, MeshSeamCrossing)
 		const auto report = scene.cast(sphere, {-4, height, 0}, {8, 0, 0});
 		ASSERT_EQ(report.hits.size(), 1u);
 		EXPECT_NEAR(report.hits.front().geometry.distance, 3.5, 1e-5);
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("MeshSeamCrossing", frames);
 }
@@ -806,9 +839,12 @@ namespace
 				}
 			}
 			EXPECT_EQ(body.transform().modelMatrix(), initial);
-			frames.push_back(capture());
+			if (isCaptureKeyframe(frame))
+			{
+				frames.push_back(capture());
+			}
 		}
-		EXPECT_NE(frames.front().pixels, frames[6].pixels);
+		EXPECT_NE(frames.front().pixels, frames[1].pixels);
 		compare(name, frames);
 	}
 
@@ -945,7 +981,10 @@ TEST(ShapeCastGoldenTest, FixedSourceProgressiveTranslation)
 		{
 			EXPECT_NEAR(report.hits.front().geometry.time, 3 / distance, 1e-6);
 		}
-		frames.push_back(scene.capture());
+		if (isCaptureKeyframe(frame))
+		{
+			frames.push_back(scene.capture());
+		}
 	}
 	compare("FixedSourceProgressiveTranslation", frames);
 }

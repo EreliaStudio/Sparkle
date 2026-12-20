@@ -1,0 +1,99 @@
+name: Package Core
+
+on:
+  workflow_call:
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  test:
+    name: Core / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: package-core
+      - name: Configure headless core and engine (Windows)
+        if: runner.os == 'Windows'
+        run: >-
+          cmake -S . -B build/core-test -G Ninja
+          -DCMAKE_CXX_COMPILER=clang-cl
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Configure headless core and engine (Linux)
+        if: runner.os == 'Linux'
+        run: >-
+          cmake -S . -B build/core-test -G Ninja
+          -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-linux
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=OFF
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build Core test suite
+        id: build
+        run: cmake --build build/core-test --target SparkleCoreTestSuite --parallel 4
+      - name: Run functional Core tests
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/core-test/tests/Core -L '^Fast$'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 2 --output-junit results.xml
+      - name: Run Core stress suites
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/core-test/tests/Core -L '^Stress$'
+          --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit stress-results.xml
+      - name: Repeat concurrent workloads
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/core-test/tests/Core -L '^RepeatConcurrency$'
+          --repeat until-fail:20 --output-on-failure --no-tests=error --timeout 120
+      - name: Repeat deterministic randomized workloads
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/core-test/tests/Core -L '^RepeatRandomized$'
+          --repeat until-fail:5 --output-on-failure --no-tests=error --timeout 120
+      - name: Run Core benchmarks
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/core-test/tests/Core -L '^Benchmark$'
+          --verbose --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit benchmark-results.xml
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload Core test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-core-${{ matrix.os }}
+          path: |
+            build/core-test/tests/Core/Testing
+            build/core-test/tests/Core/*results.xml
+            build/core-test/CMakeFiles/CMakeConfigureLog.yaml

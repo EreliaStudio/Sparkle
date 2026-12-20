@@ -1,0 +1,82 @@
+name: Package Graphics Layer
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      targets:
+        required: true
+        type: string
+      test_regex:
+        required: true
+        type: string
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  GALLIUM_DRIVER: llvmpipe
+  # Sparkle requests a 4.6 core context and compiles GLSL 460 shaders.
+  MESA_GL_VERSION_OVERRIDE: '4.6'
+  MESA_GLSL_VERSION_OVERRIDE: '460'
+
+jobs:
+  test:
+    name: ${{ inputs.package }}
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: package-${{ inputs.package }}
+      - name: Configure Graphics layers
+        run: >-
+          cmake -S . -B build/standard-test -G Ninja
+          -DCMAKE_CXX_COMPILER=clang-cl
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+          -DCMAKE_BUILD_TYPE=Release
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_MANIFEST_FEATURES=tests
+          -DSPARKLE_BUILD_GRAPHICS=ON
+          -DSPARKLE_BUILD_TESTS=ON
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build package test targets
+        id: build
+        run: |
+          $targets = '${{ inputs.targets }}'.Split(' ', [System.StringSplitOptions]::RemoveEmptyEntries)
+          $arguments = @('--build', 'build/standard-test', '--target') + $targets + @('--parallel', '4')
+          & cmake @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install software OpenGL
+        if: steps.build.outcome == 'success'
+        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
+      - name: Run package tests
+        if: steps.build.outcome == 'success'
+        run: >-
+          ctest --test-dir build/standard-test/tests/Graphics -R '${{ inputs.test_regex }}'
+          --output-on-failure --no-tests=error --timeout 120 --parallel 1 --output-junit results.xml
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload package test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ inputs.package }}
+          path: |
+            build/standard-test/tests/Graphics/Testing
+            build/standard-test/tests/Graphics/*results.xml
+            build/standard-test/CMakeFiles/CMakeConfigureLog.yaml

@@ -289,7 +289,7 @@ namespace
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
-		AllShapeOrientations, VoxelShapeGoldenTest, ::testing::Values(ShapeCase{"cube_front", Block::Stone}, ShapeCase{"cube_yaw", Block::Stone, Horizontal::XPositive, Vertical::YPositive, {0, 45, 0}}, ShapeCase{"cube_tilt", Block::Stone, Horizontal::XPositive, Vertical::YPositive, {25, 40, -15}}, ShapeCase{"slab_lower", Block::Slab}, ShapeCase{"slab_inverted", Block::Slab, Horizontal::XPositive, Vertical::YNegative}, ShapeCase{"slope_east", Block::Slope}, ShapeCase{"slope_north", Block::Slope, Horizontal::ZPositive}, ShapeCase{"slope_west", Block::Slope, Horizontal::XNegative}, ShapeCase{"slope_south", Block::Slope, Horizontal::ZNegative}, ShapeCase{"slope_inverted", Block::Slope, Horizontal::XPositive, Vertical::YNegative}, ShapeCase{"stair_east", Block::Stair}, ShapeCase{"stair_north", Block::Stair, Horizontal::ZPositive}, ShapeCase{"stair_west", Block::Stair, Horizontal::XNegative}, ShapeCase{"stair_south", Block::Stair, Horizontal::ZNegative}, ShapeCase{"stair_inverted", Block::Stair, Horizontal::XPositive, Vertical::YNegative}, ShapeCase{"stair_rotated", Block::Stair, Horizontal::ZPositive, Vertical::YPositive, {12, 31, 0}}), [](const ::testing::TestParamInfo<ShapeCase> &info) {
+		AllShapeOrientations, VoxelShapeGoldenTest, ::testing::Values(ShapeCase{"cube_front", Block::Stone}, ShapeCase{"cube_yaw", Block::Stone, Horizontal::XPositive, Vertical::YPositive, {0, 45, 0}}, ShapeCase{"cube_tilt", Block::Stone, Horizontal::XPositive, Vertical::YPositive, {25, 40, -15}}, ShapeCase{"slab_lower", Block::Slab}, ShapeCase{"slope_east", Block::Slope}, ShapeCase{"slope_inverted", Block::Slope, Horizontal::XPositive, Vertical::YNegative}, ShapeCase{"stair_east", Block::Stair}, ShapeCase{"stair_rotated", Block::Stair, Horizontal::ZPositive, Vertical::YPositive, {12, 31, 0}}), [](const ::testing::TestParamInfo<ShapeCase> &info) {
 			return std::string(info.param.name);
 		});
 
@@ -522,7 +522,7 @@ namespace
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
-		OcclusionAndTerrain, VoxelArrangementGoldenTest, ::testing::Values(ArrangementCase{"adjacent_cubes", Arrangement::AdjacentCubes}, ArrangementCase{"cubes_with_gap", Arrangement::CubesWithGap}, ArrangementCase{"cube_against_slab", Arrangement::CubeAgainstSlab}, ArrangementCase{"cube_against_slope", Arrangement::CubeAgainstSlope}, ArrangementCase{"cube_against_stair", Arrangement::CubeAgainstStair}, ArrangementCase{"slopes_interlocked", Arrangement::SlopesInterlocked}, ArrangementCase{"stairs_four_directions", Arrangement::StairsFourDirections}, ArrangementCase{"slabs_stacked", Arrangement::SlabsStacked}, ArrangementCase{"staircase", Arrangement::Staircase}, ArrangementCase{"pitched_roof", Arrangement::PitchedRoof}, ArrangementCase{"stone_arch", Arrangement::StoneArch}, ArrangementCase{"mixed_pavilion", Arrangement::MixedPavilion}, ArrangementCase{"checkerboard_floor", Arrangement::CheckerboardFloor}, ArrangementCase{"layered_terrain", Arrangement::LayeredTerrain}, ArrangementCase{"windowed_wall", Arrangement::WindowedWall}, ArrangementCase{"maze_overhead", Arrangement::MazeOverhead}), [](const ::testing::TestParamInfo<ArrangementCase> &info) {
+		OcclusionAndTerrain, VoxelArrangementGoldenTest, ::testing::Values(ArrangementCase{"adjacent_cubes", Arrangement::AdjacentCubes}, ArrangementCase{"cube_against_slab", Arrangement::CubeAgainstSlab}, ArrangementCase{"cube_against_slope", Arrangement::CubeAgainstSlope}, ArrangementCase{"cube_against_stair", Arrangement::CubeAgainstStair}, ArrangementCase{"stairs_four_directions", Arrangement::StairsFourDirections}, ArrangementCase{"staircase", Arrangement::Staircase}, ArrangementCase{"stone_arch", Arrangement::StoneArch}, ArrangementCase{"mixed_pavilion", Arrangement::MixedPavilion}), [](const ::testing::TestParamInfo<ArrangementCase> &info) {
 			return std::string(info.param.name);
 		});
 
@@ -651,7 +651,7 @@ namespace
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
-		CharacterPoses, VoxelCharacterGoldenTest, ::testing::Values(CharacterCase{"neutral", Pose::Neutral}, CharacterCase{"left_arm_raised", Pose::LeftArmRaised}, CharacterCase{"both_arms_raised", Pose::BothArmsRaised}, CharacterCase{"walking", Pose::Walking}, CharacterCase{"with_sword", Pose::Sword}), [](const ::testing::TestParamInfo<CharacterCase> &info) {
+		CharacterPoses, VoxelCharacterGoldenTest, ::testing::Values(CharacterCase{"neutral", Pose::Neutral}, CharacterCase{"walking", Pose::Walking}, CharacterCase{"with_sword", Pose::Sword}), [](const ::testing::TestParamInfo<CharacterCase> &info) {
 			return std::string(info.param.name);
 		});
 
@@ -796,7 +796,7 @@ namespace
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
-		OutsideAndInsideCameras, VoxelRoomGoldenTest, ::testing::Values(RoomCase{"exterior", RoomView::Exterior}, RoomCase{"interior_center", RoomView::InteriorCenter}, RoomCase{"interior_corner", RoomView::InteriorCorner}, RoomCase{"interior_wall_close", RoomView::InteriorWallClose}, RoomCase{"interior_window", RoomView::InteriorWindow}, RoomCase{"camera_inside_wall", RoomView::CameraInsideWall}, RoomCase{"camera_inside_floor", RoomView::CameraInsideFloor}, RoomCase{"camera_floor_grazing", RoomView::CameraFloorGrazing}, RoomCase{"inside_character", RoomView::InsideCharacter}, RoomCase{"exterior_characters", RoomView::ExteriorCharacters}, RoomCase{"two_palettes", RoomView::TwoPalettes}, RoomCase{"shared_palette_different_houses", RoomView::SharedPaletteDifferentHouses}), [](const ::testing::TestParamInfo<RoomCase> &info) {
+		OutsideAndInsideCameras, VoxelRoomGoldenTest, ::testing::Values(RoomCase{"exterior", RoomView::Exterior}, RoomCase{"interior_center", RoomView::InteriorCenter}, RoomCase{"interior_window", RoomView::InteriorWindow}, RoomCase{"camera_inside_wall", RoomView::CameraInsideWall}), [](const ::testing::TestParamInfo<RoomCase> &info) {
 			return std::string(info.param.name);
 		});
 

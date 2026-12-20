@@ -101,7 +101,7 @@
       "configurePreset": "testDebug",
       "targets": [
         "SparkleCoreTestSuite",
-        "SparkleGraphicsTestSuite"
+        "SparkleGraphicsTestSuites"
       ]
     },
     {
@@ -109,7 +109,7 @@
       "configurePreset": "testRelease",
       "targets": [
         "SparkleCoreTestSuite",
-        "SparkleGraphicsTestSuite"
+        "SparkleGraphicsTestSuites"
       ]
     },
     {

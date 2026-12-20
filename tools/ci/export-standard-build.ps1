@@ -59,4 +59,10 @@ function Export-TestSuite([string]$Suite, [string[]]$Executables) {
     Write-Host "Exported $Suite ($($names.Count) tests)"
 }
 
-Export-TestSuite -Suite Graphics -Executables @('SparkleGraphicsTestSuite.exe', 'SparkleClipboardTestSuite.exe')
+Export-TestSuite -Suite Graphics -Executables @(
+    'SparkleApplicationTestSuite.exe',
+    'SparkleGpuTestSuite.exe',
+    'SparkleWidgetTestSuite.exe',
+    'SparkleEngineTestSuite.exe',
+    'SparkleClipboardTestSuite.exe'
+)

@@ -3,7 +3,7 @@ project(SparkleTestConsumer LANGUAGES CXX)
 
 find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
 
-if(NOT TARGET sparkle::core OR NOT TARGET sparkle::sparkle)
+if(NOT TARGET sparkle::core OR NOT TARGET sparkle::application OR NOT TARGET sparkle::sparkle)
     message(FATAL_ERROR "The graphical package consumer is missing Sparkle targets")
 endif()
 

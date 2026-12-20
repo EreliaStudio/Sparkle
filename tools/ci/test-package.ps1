@@ -40,7 +40,7 @@ function Assert-LicenseFiles([string]$Prefix) {
     }
 }
 
-# Validate the independently installable headless Core package first.
+# Validate the independently installable headless Core+Engine package first.
 $core = Join-Path $root 'core-install'
 Invoke-Checked cmake (@('-S', $source, '-B', "$root/core-build", '-DSPARKLE_BUILD_GRAPHICS=OFF',
     '-DSPARKLE_BUILD_TESTS=OFF', '-DSPARKLE_BUILD_TEST_LIBRARY=OFF',
@@ -49,8 +49,14 @@ Invoke-Checked cmake @('--build', "$root/core-build", '--parallel', '4')
 Invoke-Checked cmake @('--install', "$root/core-build")
 Assert-LicenseFiles $core
 Test-Consumer "$root/core-consumer" "$root/core-consumer-build" $core
-if ((Test-Path "$core/lib/sparkle.lib") -or (Test-Path "$core/lib/sparkled.lib")) {
-    throw 'Core-only installation unexpectedly contains the graphical Sparkle library'
+foreach ($graphicalLibrary in @(
+    'lib/sparkle.lib', 'lib/sparkled.lib',
+    'lib/sparkle_gpu.lib', 'lib/sparkle_gpud.lib',
+    'lib/sparkle_application.lib', 'lib/sparkle_applicationd.lib',
+    'lib/sparkle_widget.lib', 'lib/sparkle_widgetd.lib')) {
+    if (Test-Path (Join-Path $core $graphicalLibrary)) {
+        throw "Headless installation unexpectedly contains $graphicalLibrary"
+    }
 }
 
 # Leave SPARKLE_BUILD_TEST_LIBRARY unspecified: verify its actual default.

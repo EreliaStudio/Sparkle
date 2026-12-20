@@ -1,14 +1,29 @@
-erelia-sparkle installs Sparkle Core by default:
+erelia-sparkle installs Sparkle Core and the headless Engine by default:
 
-    find_package(sparkle CONFIG REQUIRED COMPONENTS Core)
-    target_link_libraries(main PRIVATE sparkle::core)
+    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)
+    target_link_libraries(main PRIVATE sparkle::engine)
 
-Enable the graphics feature for the full graphical Sparkle library:
+Enable the graphics feature to install the remaining graphical layers:
 
-    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
-    target_link_libraries(main PRIVATE sparkle::sparkle)
+    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine Gpu Application Widget)
+    target_link_libraries(main PRIVATE sparkle::engine)
+
+Each layer is available as its own target:
+
+- sparkle::core         generic utilities only
+- sparkle::engine       headless engine always; also graphical engine, rendering,
+                        lighting, shadows, voxel rendering and EngineWidget when graphics is enabled
+- sparkle::gpu          OpenGL/GPU resources, surfaces and base render commands
+- sparkle::application  application runtimes, windows, events, input and Widget base
+- sparkle::widget       UI widgets, custom default style and embedded widget resources
+
+For all available layers, use either umbrella target:
+
+    find_package(sparkle CONFIG REQUIRED COMPONENTS All)
+    target_link_libraries(main PRIVATE sparkle::all)
+    # or, in a graphics-enabled installation, the legacy sparkle::sparkle target
 
 The optional test-library feature also enables graphics and provides reusable test utilities:
 
-    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
+    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Application TestLibrary)
     target_link_libraries(tests PRIVATE Sparkle::TestLibrary)
