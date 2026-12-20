@@ -123,10 +123,14 @@ function(sparkle_add_graphics_test_suite target)
         ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
     )
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
-    set(SPARKLE_GRAPHICS_TEST_TARGETS "${SPARKLE_GRAPHICS_TEST_TARGETS};${target}" PARENT_SCOPE)
 endfunction()
 
-set(SPARKLE_GRAPHICS_TEST_TARGETS)
+set(SPARKLE_GRAPHICS_TEST_TARGETS
+    SparkleApplicationTestSuite
+    SparkleGpuTestSuite
+    SparkleWidgetTestSuite
+    SparkleEngineTestSuite
+)
 
 sparkle_add_graphics_test_suite(SparkleApplicationTestSuite
     LINKS sparkle::application
