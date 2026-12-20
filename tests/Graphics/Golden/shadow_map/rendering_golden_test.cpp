@@ -486,8 +486,9 @@ namespace
 		const auto unshadowedPath = sparkle_test::resultImagePath(Category, name + "_no_shadows");
 		sparkle_test::ImageComparisonOptions tolerance;
 		tolerance.rgbTolerance = 8;
+		// The difference is expected here: it proves the shadow affects the image.
 		const auto difference = sparkle_test::compareImages(
-			actual, unshadowedPath, sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance);
+			actual, unshadowedPath, sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance, false);
 		EXPECT_GT(difference.differentPixelCount, 0u);
 		if (isRepresentativeGolden(name))
 		{
@@ -1027,8 +1028,9 @@ TEST(ShadowRenderingGolden, DirectionalOffscreenCasterStillShadowsVisibleFloor)
 	const auto actual = sparkle_test::resultImagePath(Category, name);
 	sparkle_test::ImageComparisonOptions tolerance;
 	tolerance.rgbTolerance = 8;
+	// The difference is expected here: it proves the offscreen caster affects the image.
 	const auto difference = sparkle_test::compareImages(
-		actual, sparkle_test::resultImagePath(Category, name + "_no_shadows"), sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance);
+		actual, sparkle_test::resultImagePath(Category, name + "_no_shadows"), sparkle_test::resultImagePath(Category, name + "_shadow_difference"), tolerance, false);
 	EXPECT_GT(difference.differentPixelCount, 0u);
 	if (isRepresentativeGolden(name))
 	{
