@@ -313,7 +313,7 @@ jobs:
   # Stage 3: final memory-safety gate, only after every package job passed
   # ---------------------------------------------------------------------------
   asan:
-    name: Memory safety / ${{ matrix.os == 'windows-2022' && 'ASan / Windows' || 'ASan+LSan / Linux' }}
+    name: Memory safety / ${{ matrix.os }}
     needs: [changes, format-check, core, gpu, application, widget, engine]
     if: >-
       always() && !cancelled() &&
