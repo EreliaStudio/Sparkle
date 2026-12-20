@@ -12,7 +12,7 @@
    - `Core` and `Graphics` restore the matching test bundles, run only the groups selected by `Impact analysis`, and publish the raw LLVM coverage profiles produced by those runs.
 4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and raw profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
 5. `Packaging` runs after coverage and the standard build group:
-   - `Vcpkg packages` builds Debug and Release vcpkg packages, with and without the `graphics` feature, and populates the vcpkg binary cache.
+   - `Vcpkg packages` runs the `headless` and `graphics` variants in parallel. Each variant reuses the matching Debug and Release CMake install artifacts from the standard build group inside the overlay port, then exports the vcpkg packages and populates the vcpkg binary cache. The overlay port still supports building from source with the configured compiler launcher when no prebuilt trees are supplied.
    - `Deploy VPS` publishes the validated artifacts, coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 
 Pull requests run the pipeline but never publish to the VPS. Pushes only publish from `refs/heads/v0.1.6`; manual dispatches publish the selected ref for maintainers.

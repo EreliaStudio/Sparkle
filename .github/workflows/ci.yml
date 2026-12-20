@@ -264,7 +264,8 @@ jobs:
   build-debug:
     name: Build / Debug
     needs: [format, impact]
-    if: needs.impact.outputs.core == 'true'
+    # Packaging always consumes the headless artifacts, including Graphics-only changes.
+    if: needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -334,7 +335,8 @@ jobs:
   build-release:
     name: Build / Release
     needs: [format, impact]
-    if: needs.impact.outputs.core == 'true'
+    # Packaging always consumes the headless artifacts, including Graphics-only changes.
+    if: needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -618,7 +620,7 @@ jobs:
   # Stage 5: Packaging
   # ---------------------------------------------------------------------------
   vcpkg-packages:
-    name: Packaging / Vcpkg packages
+    name: Packaging / Vcpkg packages / ${{ matrix.variant }}
     needs:
       - coverage
       - build-debug
@@ -632,6 +634,16 @@ jobs:
       !contains(needs.*.result, 'cancelled')
     runs-on: windows-2022
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: headless
+            debug-artifact: sparkle-Debug
+            release-artifact: sparkle-Release
+          - variant: graphics
+            debug-artifact: sparkle-Debug-Graphics
+            release-artifact: sparkle-Release-Graphics
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -641,9 +653,23 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: vcpkg-packages
-      - name: Build Debug and Release vcpkg packages
-        run: ./tools/ci/build-vcpkg-packages.ps1 -OutputDirectory build/vcpkg-packages
+          scope: vcpkg-packages-${{ matrix.variant }}
+      - name: Download prebuilt Debug artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.debug-artifact }}
+          path: build/prebuilt/${{ matrix.variant }}/Debug
+      - name: Download prebuilt Release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.release-artifact }}
+          path: build/prebuilt/${{ matrix.variant }}/Release
+      - name: Build ${{ matrix.variant }} vcpkg package
+        run: >-
+          ./tools/ci/build-vcpkg-packages.ps1
+          -OutputDirectory build/vcpkg-packages
+          -Variant ${{ matrix.variant }}
+          -PrebuiltRoot build/prebuilt
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
@@ -652,14 +678,14 @@ jobs:
       - name: Upload exported vcpkg packages
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-exports
+          name: vcpkg-exports-${{ matrix.variant }}
           path: build/vcpkg-packages/exports
           if-no-files-found: error
           retention-days: 7
       - name: Upload vcpkg binary cache
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-cache
+          name: vcpkg-cache-${{ matrix.variant }}
           path: .vcpkg-cache
           include-hidden-files: true
           if-no-files-found: error
@@ -691,13 +717,15 @@ jobs:
       - name: Download exported vcpkg packages
         uses: actions/download-artifact@v4
         with:
-          name: vcpkg-exports
+          pattern: vcpkg-exports-*
           path: deploy/vcpkg-exports
+          merge-multiple: true
       - name: Download vcpkg binary cache
         uses: actions/download-artifact@v4
         with:
-          name: vcpkg-cache
+          pattern: vcpkg-cache-*
           path: deploy/vcpkg-cache
+          merge-multiple: true
       - name: Publish to VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}

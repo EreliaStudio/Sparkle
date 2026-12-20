@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = 'build/vcpkg-packages'
+    [string]$OutputDirectory = 'build/vcpkg-packages',
+    [ValidateSet('All', 'headless', 'graphics')][string]$Variant = 'All',
+    [string]$PrebuiltRoot = ''
 )
 
 Set-StrictMode -Version Latest
@@ -90,8 +92,46 @@ $variants = @(
     [pscustomobject]@{ Name = 'headless'; Graphics = $false; Suffix = '' },
     [pscustomobject]@{ Name = 'graphics'; Graphics = $true; Suffix = '-graphics' }
 )
+if ($Variant -ne 'All') {
+    $variants = @($variants | Where-Object { $_.Name -eq $Variant })
+}
+
+$prebuiltBase = if ([string]::IsNullOrWhiteSpace($PrebuiltRoot)) {
+    ''
+}
+elseif ([System.IO.Path]::IsPathRooted($PrebuiltRoot)) {
+    $PrebuiltRoot
+}
+else {
+    Join-Path $repo $PrebuiltRoot
+}
 
 foreach ($variant in $variants) {
+    if (-not [string]::IsNullOrWhiteSpace($prebuiltBase)) {
+        $prebuiltDebug = Join-Path $prebuiltBase "$($variant.Name)/Debug/install"
+        $prebuiltRelease = Join-Path $prebuiltBase "$($variant.Name)/Release/install"
+        foreach ($directory in @($prebuiltDebug, $prebuiltRelease)) {
+            if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
+                throw "The prebuilt install tree was not found: $directory"
+            }
+        }
+        $env:SPARKLE_PREBUILT_DEBUG_DIR = $prebuiltDebug
+        $env:SPARKLE_PREBUILT_RELEASE_DIR = $prebuiltRelease
+        $existingKeep = @()
+        if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_KEEP_ENV_VARS)) {
+            $existingKeep = @($env:VCPKG_KEEP_ENV_VARS -split ';' | Where-Object { $_ })
+        }
+        $env:VCPKG_KEEP_ENV_VARS = (@($existingKeep + @(
+            'SPARKLE_PREBUILT_DEBUG_DIR',
+            'SPARKLE_PREBUILT_RELEASE_DIR'
+        )) | Select-Object -Unique) -join ';'
+        Write-Host "Reusing prebuilt artifacts for $($variant.Name): $prebuiltRelease / $prebuiltDebug"
+    }
+    else {
+        Remove-Item Env:\SPARKLE_PREBUILT_DEBUG_DIR -ErrorAction SilentlyContinue
+        Remove-Item Env:\SPARKLE_PREBUILT_RELEASE_DIR -ErrorAction SilentlyContinue
+    }
+
     $manifestDir = Join-Path $manifests $variant.Name
     $installRoot = Join-Path $output "installed-$($variant.Name)"
     New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null
