@@ -27,6 +27,7 @@ target_include_directories(SparkleCoreTestSuite PRIVATE
 target_link_libraries(SparkleCoreTestSuite
     PRIVATE
         sparkle::core
+        sparkle::engine
         GTest::gtest_main
 )
 set_target_properties(SparkleCoreTestSuite PROPERTIES CXX_EXTENSIONS OFF)
@@ -115,7 +116,7 @@ add_executable(SparkleBVHMemoryBenchmark
     BenchmarkInstrumentation/bvh_memory_benchmark.cpp
 )
 target_compile_features(SparkleBVHMemoryBenchmark PRIVATE cxx_std_23)
-target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::core GTest::gtest_main)
+target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::core sparkle::engine GTest::gtest_main)
 set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 # Existing CI explicitly builds SparkleCoreTestSuite.
 add_dependencies(SparkleCoreTestSuite SparkleBVHMemoryBenchmark)

@@ -65,6 +65,21 @@ jobs:
               - 'include/file_utils.hpp'
               - 'include/concept.hpp'
               - 'include/sparkle_core.hpp'
+              - 'src/asset/**'
+              - 'src/container/**'
+              - 'src/design_pattern/**'
+              - 'src/diagnostics/**'
+              - 'src/geometry/**'
+              - '!src/geometry/mesh_intersection.cpp'
+              - 'src/math/**'
+              - 'src/network/**'
+              - 'src/primitive3d/**'
+              - 'src/system/**'
+              - 'src/type/**'
+              - 'src/exception.cpp'
+              - 'src/file_utils.cpp'
+              - 'tests/Core/**'
+            engine_headless:
               - 'include/engine/**'
               - '!include/engine/rendering/**'
               - '!include/engine/lighting/**'
@@ -75,18 +90,6 @@ jobs:
               - '!include/engine/voxel/palette.hpp'
               - '!include/engine/voxel/renderer.hpp'
               - '!include/engine/voxel/rendering_system.hpp'
-              - 'src/asset/**'
-              - 'src/container/**'
-              - 'src/design_pattern/**'
-              - 'src/diagnostics/**'
-              - 'src/geometry/**'
-              - 'src/math/**'
-              - 'src/network/**'
-              - 'src/primitive3d/**'
-              - 'src/system/**'
-              - 'src/type/**'
-              - 'src/exception.cpp'
-              - 'src/file_utils.cpp'
               - 'src/engine/**'
               - '!src/engine/rendering/**'
               - '!src/engine/lighting/**'
@@ -97,7 +100,7 @@ jobs:
               - '!src/engine/voxel/palette.cpp'
               - '!src/engine/voxel/renderer.cpp'
               - '!src/engine/voxel/rendering_system.cpp'
-              - 'tests/Core/**'
+              - 'src/geometry/mesh_intersection.cpp'
             gpu:
               - 'include/graphics/**'
               - 'include/core/context/render_context.hpp'
@@ -150,12 +153,28 @@ jobs:
               - 'src/ui/**'
               - '!src/ui/widget.cpp'
               - '!src/ui/widget/engine_widget.cpp'
-            engine:
-              - 'include/engine/**'
+            engine_graphics:
+              - 'include/engine/rendering/**'
+              - 'include/engine/lighting/**'
+              - 'include/engine/shadow_map/**'
+              - 'include/engine/light/channel.hpp'
+              - 'include/engine/voxel/graphics.hpp'
+              - 'include/engine/voxel/model_3d.hpp'
+              - 'include/engine/voxel/palette.hpp'
+              - 'include/engine/voxel/renderer.hpp'
+              - 'include/engine/voxel/rendering_system.hpp'
               - 'include/sparkle.hpp'
               - 'include/sparkle_graphics.hpp'
               - 'include/ui/widget/engine_widget.hpp'
-              - 'src/engine/**'
+              - 'src/engine/rendering/**'
+              - 'src/engine/lighting/**'
+              - 'src/engine/shadow_map/**'
+              - 'src/engine/light/channel.cpp'
+              - 'src/engine/voxel/graphics.cpp'
+              - 'src/engine/voxel/model_3d.cpp'
+              - 'src/engine/voxel/palette.cpp'
+              - 'src/engine/voxel/renderer.cpp'
+              - 'src/engine/voxel/rendering_system.cpp'
               - 'src/ui/widget/engine_widget.cpp'
               - 'tests/Graphics/**'
               - 'tests/SparkleTestLibrary/**'
@@ -178,10 +197,11 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           CORE: ${{ steps.filter.outputs.core }}
+          ENGINE_HEADLESS: ${{ steps.filter.outputs.engine_headless }}
           GPU: ${{ steps.filter.outputs.gpu }}
           APPLICATION: ${{ steps.filter.outputs.application }}
           WIDGET: ${{ steps.filter.outputs.widget }}
-          ENGINE: ${{ steps.filter.outputs.engine }}
+          ENGINE_GRAPHICS: ${{ steps.filter.outputs.engine_graphics }}
           BUILD: ${{ steps.filter.outputs.build }}
           PACKAGING: ${{ steps.filter.outputs.packaging }}
         run: |
@@ -192,10 +212,11 @@ jobs:
             packaging=true
           else
             core=$(or_value "$CORE" "$BUILD")
-            gpu=$(or_value "$GPU" "$core")
-            application=$(or_value "$APPLICATION" "$gpu")
-            widget=$(or_value "$WIDGET" "$application")
-            graphics=$(or_value "$ENGINE" "$widget")
+            core=$(or_value "$core" "$ENGINE_HEADLESS")
+            graphics=$(or_value "$GPU" "$APPLICATION")
+            graphics=$(or_value "$graphics" "$WIDGET")
+            graphics=$(or_value "$graphics" "$ENGINE_GRAPHICS")
+            graphics=$(or_value "$graphics" "$core")
             packaging=$(or_value "$PACKAGING" "$BUILD")
           fi
           echo "core=$core" >> "$GITHUB_OUTPUT"

@@ -64,14 +64,13 @@ list(APPEND SPARKLE_ENGINE_GRAPHICS_SOURCES
     "${SPARKLE_SOURCE_DIR}/engine/voxel/rendering_system.cpp"
 )
 
-# Layer 1: core — generic utilities and the headless engine.
+# Layer 1: core — generic utilities only.
 file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     CONFIGURE_DEPENDS
     "${SPARKLE_SOURCE_DIR}/asset/*.cpp"
     "${SPARKLE_SOURCE_DIR}/container/*.cpp"
     "${SPARKLE_SOURCE_DIR}/design_pattern/*.cpp"
     "${SPARKLE_SOURCE_DIR}/diagnostics/*.cpp"
-    "${SPARKLE_SOURCE_DIR}/engine/*.cpp"
     "${SPARKLE_SOURCE_DIR}/geometry/*.cpp"
     "${SPARKLE_SOURCE_DIR}/math/*.cpp"
     "${SPARKLE_SOURCE_DIR}/network/*.cpp"
@@ -79,7 +78,9 @@ file(GLOB_RECURSE SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/system/*.cpp"
     "${SPARKLE_SOURCE_DIR}/type/*.cpp"
 )
-list(REMOVE_ITEM SPARKLE_CORE_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
+list(REMOVE_ITEM SPARKLE_CORE_SOURCES
+    "${SPARKLE_SOURCE_DIR}/geometry/mesh_intersection.cpp"
+)
 list(APPEND SPARKLE_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/exception.cpp"
     "${SPARKLE_SOURCE_DIR}/file_utils.cpp"
@@ -96,6 +97,27 @@ endif()
 if(WIN32)
     target_link_libraries(sparkle_core PRIVATE ws2_32)
 endif()
+
+# Layer 5: engine — headless engine is always available; graphical engine
+# sources and EngineWidget are added when SPARKLE_BUILD_GRAPHICS is enabled.
+file(GLOB_RECURSE SPARKLE_ENGINE_HEADLESS_SOURCES
+    CONFIGURE_DEPENDS
+    "${SPARKLE_SOURCE_DIR}/engine/*.cpp"
+)
+list(REMOVE_ITEM SPARKLE_ENGINE_HEADLESS_SOURCES ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
+list(APPEND SPARKLE_ENGINE_HEADLESS_SOURCES
+    "${SPARKLE_SOURCE_DIR}/geometry/mesh_intersection.cpp"
+)
+
+add_library(sparkle_engine STATIC ${SPARKLE_ENGINE_HEADLESS_SOURCES})
+add_library(sparkle::engine ALIAS sparkle_engine)
+sparkle_configure_layer(sparkle_engine engine)
+target_link_libraries(sparkle_engine PUBLIC sparkle_core)
+
+add_library(sparkle_all INTERFACE)
+add_library(sparkle::all ALIAS sparkle_all)
+target_link_libraries(sparkle_all INTERFACE sparkle_engine)
+set_target_properties(sparkle_all PROPERTIES EXPORT_NAME all)
 
 if(SPARKLE_BUILD_GRAPHICS)
     find_package(GLEW REQUIRED)
@@ -174,19 +196,8 @@ if(SPARKLE_BUILD_GRAPHICS)
         target_link_libraries(sparkle_application PRIVATE user32)
     endif()
 
-    file(GLOB_RECURSE SPARKLE_RESOURCES
-        CONFIGURE_DEPENDS
-        RELATIVE "${SPARKLE_RESOURCE_DIR}"
-        "${SPARKLE_RESOURCE_DIR}/*"
-    )
-    list(FILTER SPARKLE_RESOURCES EXCLUDE REGEX "(^|/)\\.")
-    sparkle_embed_resources(
-        TARGET sparkle_application
-        ROOT "${SPARKLE_RESOURCE_DIR}"
-        FILES ${SPARKLE_RESOURCES}
-    )
-
-    # Layer 4: widget — all UI widgets except EngineWidget.
+    # Layer 4: widget — all UI widgets except EngineWidget, plus the custom
+    # default style and its embedded resources.
     file(GLOB_RECURSE SPARKLE_WIDGET_SOURCES
         CONFIGURE_DEPENDS
         "${SPARKLE_SOURCE_DIR}/ui/*.cpp"
@@ -201,24 +212,27 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_configure_layer(sparkle_widget widget)
     target_link_libraries(sparkle_widget PUBLIC sparkle_application)
 
-    # Layer 5: engine — graphical engine, rendering, lighting, shadows,
-    # voxel rendering and EngineWidget.
-    list(REMOVE_ITEM SPARKLE_ENGINE_GRAPHICS_SOURCES ${SPARKLE_GPU_RENDERING_SOURCES})
-    list(APPEND SPARKLE_ENGINE_GRAPHICS_SOURCES
-        "${SPARKLE_SOURCE_DIR}/ui/widget/engine_widget.cpp"
+    file(GLOB_RECURSE SPARKLE_RESOURCES
+        CONFIGURE_DEPENDS
+        RELATIVE "${SPARKLE_RESOURCE_DIR}"
+        "${SPARKLE_RESOURCE_DIR}/*"
+    )
+    list(FILTER SPARKLE_RESOURCES EXCLUDE REGEX "(^|/)\\.")
+    sparkle_embed_resources(
+        TARGET sparkle_widget
+        ROOT "${SPARKLE_RESOURCE_DIR}"
+        FILES ${SPARKLE_RESOURCES}
     )
 
-    add_library(sparkle_engine STATIC ${SPARKLE_ENGINE_GRAPHICS_SOURCES})
-    add_library(sparkle::engine ALIAS sparkle_engine)
-    sparkle_configure_layer(sparkle_engine engine)
+    # Add the graphical engine sources and EngineWidget to the engine layer.
+    list(REMOVE_ITEM SPARKLE_ENGINE_GRAPHICS_SOURCES ${SPARKLE_GPU_RENDERING_SOURCES})
+    target_sources(sparkle_engine PRIVATE
+        ${SPARKLE_ENGINE_GRAPHICS_SOURCES}
+        "${SPARKLE_SOURCE_DIR}/ui/widget/engine_widget.cpp"
+    )
     target_link_libraries(sparkle_engine PUBLIC sparkle_widget)
 
-    # Umbrella targets: sparkle::all and the legacy sparkle::sparkle entry point.
-    add_library(sparkle_all INTERFACE)
-    add_library(sparkle::all ALIAS sparkle_all)
-    target_link_libraries(sparkle_all INTERFACE sparkle_engine)
-    set_target_properties(sparkle_all PROPERTIES EXPORT_NAME all)
-
+    # Legacy umbrella target for the complete graphical library.
     add_library(sparkle INTERFACE)
     add_library(sparkle::sparkle ALIAS sparkle)
     target_link_libraries(sparkle INTERFACE sparkle_engine)
@@ -238,12 +252,17 @@ if(SPARKLE_BUILD_TESTS)
 endif()
 
 install(
-    TARGETS sparkle_core
+    TARGETS sparkle_core sparkle_engine
     EXPORT sparkleTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+install(
+    TARGETS sparkle_all
+    EXPORT sparkleTargets
 )
 
 if(SPARKLE_BUILD_GRAPHICS)
@@ -252,7 +271,6 @@ if(SPARKLE_BUILD_GRAPHICS)
             sparkle_gpu
             sparkle_application
             sparkle_widget
-            sparkle_engine
         EXPORT sparkleTargets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -260,7 +278,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
     install(
-        TARGETS sparkle_all sparkle
+        TARGETS sparkle
         EXPORT sparkleTargets
     )
 endif()

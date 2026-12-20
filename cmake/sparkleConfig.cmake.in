@@ -3,13 +3,13 @@
 include(CMakeFindDependencyMacro)
 
 set(sparkle_Core_FOUND TRUE)
+set(sparkle_Engine_FOUND TRUE)
+set(sparkle_All_FOUND TRUE)
 set(sparkle_Graphics_FOUND @SPARKLE_BUILD_GRAPHICS@)
 set(sparkle_Gpu_FOUND @SPARKLE_BUILD_GRAPHICS@)
 set(sparkle_GPU_FOUND @SPARKLE_BUILD_GRAPHICS@)
 set(sparkle_Application_FOUND @SPARKLE_BUILD_GRAPHICS@)
 set(sparkle_Widget_FOUND @SPARKLE_BUILD_GRAPHICS@)
-set(sparkle_Engine_FOUND @SPARKLE_BUILD_GRAPHICS@)
-set(sparkle_All_FOUND @SPARKLE_BUILD_GRAPHICS@)
 set(sparkle_Sparkle_FOUND @SPARKLE_BUILD_GRAPHICS@)
 
 if(sparkle_Graphics_FOUND)

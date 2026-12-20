@@ -49,8 +49,6 @@ function Assert-CoreOnlyInstall([string]$Installed) {
         'debug/lib/sparkle_applicationd.lib',
         'lib/sparkle_widget.lib',
         'debug/lib/sparkle_widgetd.lib',
-        'lib/sparkle_engine.lib',
-        'debug/lib/sparkle_engined.lib',
         'share/glew',
         'share/opengl',
         'share/stb'
