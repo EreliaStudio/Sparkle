@@ -5,13 +5,14 @@
 1. `Static Analysis`:
    - `Clang format` checks the pinned formatting rules and Python helper syntax.
    - `Impact analysis` inspects the changed paths and decides whether Core tests, Graphics tests, or both are needed. It is the single place to extend with additional static checks such as `clang-tidy`.
-2. `Build`: `Test Release` and `Test Release Graphics` build the Release test bundles with LLVM source-based coverage instrumentation. Tests are never built in Debug.
+2. `Build` has two independent groups:
+   - Vcpkg package build: `Vcpkg package / headless` and `Vcpkg package / graphics` build the library through the `erelia-sparkle` overlay port with vcpkg (`x64-windows-static`, clang-cl, static CRT, sccache launcher), export the vcpkg packages and populate the vcpkg binary cache. There is no separate standard build: the Debug and Release libraries are compiled once per variant, inside the packaging build itself.
+   - Test build: `Test Release` and `Test Release Graphics` build the Release test bundles with LLVM source-based coverage instrumentation. Tests are never built in Debug.
 3. `Test` runs after the Test build group:
    - `Core` and `Graphics` restore the matching test bundles, run only the groups selected by `Impact analysis`, and publish the raw LLVM coverage profiles produced by those runs.
 4. `Coverage / Release` runs only after the selected test jobs pass. It downloads the matching instrumented test bundles and raw profiles, merges the profiles, and generates the HTML report without rebuilding or re-running tests.
-5. `Packaging` runs after coverage succeeds:
-   - `Vcpkg package / headless` and `Vcpkg package / graphics` build the library through the `erelia-sparkle` overlay port with vcpkg (`x64-windows-static`, clang-cl, static CRT, sccache launcher), export the vcpkg packages and populate the vcpkg binary cache. There is no separate standard build: the Debug and Release libraries are compiled once per variant, inside the packaging build itself.
-   - `Deploy VPS` runs after the vcpkg packages succeed and publishes the validated coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
+5. `Packaging` runs after coverage and the Vcpkg package build group:
+   - `Deploy VPS` publishes the validated coverage report, exported vcpkg packages and vcpkg binary cache over SSH.
 
 Pull requests run the pipeline but never publish to the VPS. Pushes only publish from `refs/heads/v0.1.6`; manual dispatches publish the selected ref for maintainers.
 
