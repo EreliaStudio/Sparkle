@@ -107,53 +107,65 @@ $objectArgs = @(
 
 $runIdentifier = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $runDirectory = Join-Path $output $runIdentifier
-$profileStage = Join-Path $runDirectory 'profiles'
 $htmlDirectory = Join-Path $runDirectory 'html'
 $profileDataPath = Join-Path $runDirectory 'sparkle.profdata'
 $summaryPath = Join-Path $runDirectory 'summary.txt'
 $indexPath = Join-Path $htmlDirectory 'index.html'
 
+$tempRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) {
+    [System.IO.Path]::GetTempPath()
+}
+else {
+    $env:RUNNER_TEMP
+}
+$profileStage = Join-Path $tempRoot "sparkle-coverage-$runIdentifier"
+
 New-Item -ItemType Directory -Force -Path $profileStage | Out-Null
 New-Item -ItemType Directory -Force -Path $htmlDirectory | Out-Null
 
-$profileIndex = 0
-foreach ($profilePath in $profilePaths) {
-    $stagedProfile = Join-Path $profileStage ("profile-{0:D6}.profraw" -f $profileIndex)
-    Copy-Item -LiteralPath $profilePath.FullName -Destination $stagedProfile
-    $profileIndex++
+try {
+    $profileIndex = 0
+    foreach ($profilePath in $profilePaths) {
+        $stagedProfile = Join-Path $profileStage ("profile-{0:D6}.profraw" -f $profileIndex)
+        Copy-Item -LiteralPath $profilePath.FullName -Destination $stagedProfile
+        $profileIndex++
+    }
+
+    Write-Host "Merging $($profilePaths.Count) coverage profile(s)..."
+    & llvm-profdata merge -sparse $profileStage "-o=$profileDataPath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Coverage profile merge failed with exit code $LASTEXITCODE."
+    }
+
+    $ignorePattern = "(tests|build|vcpkg_installed)[\\/]"
+
+    Write-Host "Coverage summary:"
+    $summary = & llvm-cov report $primary.FullName @objectArgs "-instr-profile=$profileDataPath" "-ignore-filename-regex=$ignorePattern"
+    $summaryExitCode = $LASTEXITCODE
+    $summary | Tee-Object -FilePath $summaryPath | Out-Host
+    if ($summaryExitCode -ne 0) {
+        throw "Coverage summary generation failed with exit code $summaryExitCode."
+    }
+
+    Write-Host "Generating HTML report..."
+    & llvm-cov show $primary.FullName `
+        @objectArgs `
+        "-instr-profile=$profileDataPath" `
+        -format=html `
+        "-output-dir=$htmlDirectory" `
+        -show-line-counts-or-regions `
+        -show-branches=count `
+        "-ignore-filename-regex=$ignorePattern"
+    if ($LASTEXITCODE -ne 0) {
+        throw "HTML coverage generation failed with exit code $LASTEXITCODE."
+    }
+
+    if (-not (Test-Path -LiteralPath $indexPath -PathType Leaf)) {
+        throw "llvm-cov completed without producing the expected report: $indexPath"
+    }
 }
-
-Write-Host "Merging $($profilePaths.Count) coverage profile(s)..."
-& llvm-profdata merge -sparse $profileStage "-o=$profileDataPath"
-if ($LASTEXITCODE -ne 0) {
-    throw "Coverage profile merge failed with exit code $LASTEXITCODE."
-}
-
-$ignorePattern = "(tests|build|vcpkg_installed)[\\/]"
-
-Write-Host "Coverage summary:"
-$summary = & llvm-cov report $primary.FullName @objectArgs "-instr-profile=$profileDataPath" "-ignore-filename-regex=$ignorePattern"
-$summaryExitCode = $LASTEXITCODE
-$summary | Tee-Object -FilePath $summaryPath | Out-Host
-if ($summaryExitCode -ne 0) {
-    throw "Coverage summary generation failed with exit code $summaryExitCode."
-}
-
-Write-Host "Generating HTML report..."
-& llvm-cov show $primary.FullName `
-    @objectArgs `
-    "-instr-profile=$profileDataPath" `
-    -format=html `
-    "-output-dir=$htmlDirectory" `
-    -show-line-counts-or-regions `
-    -show-branches=count `
-    "-ignore-filename-regex=$ignorePattern"
-if ($LASTEXITCODE -ne 0) {
-    throw "HTML coverage generation failed with exit code $LASTEXITCODE."
-}
-
-if (-not (Test-Path -LiteralPath $indexPath -PathType Leaf)) {
-    throw "llvm-cov completed without producing the expected report: $indexPath"
+finally {
+    Remove-Item -LiteralPath $profileStage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "Coverage report: $indexPath"
