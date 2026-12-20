@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Core', 'Graphics')][string]$Suite,
-    [ValidateSet('All', 'core', 'core-benchmarks', 'core-physics-benchmarks', 'application', 'gpu', 'widget', 'engine')][string]$Layer = 'All',
+    [ValidateSet('All', 'core', 'core-benchmarks', 'engine-physics-benchmarks', 'application', 'gpu', 'widget', 'engine')][string]$Layer = 'All',
     [string]$BuildDirectory = 'build/standard-test',
     [string]$ResultsDirectory = 'build/test-results',
     [string]$CoverageDirectory = 'build/coverage-profiles'
@@ -29,7 +29,7 @@ $coverageRoot = if ([System.IO.Path]::IsPathRooted($CoverageDirectory)) {
 else {
     Join-Path $repo $CoverageDirectory
 }
-$coreLayers = @('core', 'core-benchmarks', 'core-physics-benchmarks')
+$coreLayers = @('core', 'core-benchmarks', 'engine-physics-benchmarks')
 $graphicsLayers = @('application', 'gpu', 'widget', 'engine')
 if ($Layer -ne 'All') {
     if ($Suite -eq 'Core' -and $Layer -notin $coreLayers) {
@@ -59,7 +59,7 @@ try {
 
     if ($Suite -eq 'Core') {
         $core = Join-Path $build 'tests/Core'
-        $selectedLayers = if ($Layer -eq 'All') { @('core', 'core-benchmarks', 'core-physics-benchmarks') } else { @($Layer) }
+        $selectedLayers = if ($Layer -eq 'All') { @('core', 'core-benchmarks', 'engine-physics-benchmarks') } else { @($Layer) }
         if ('core' -in $selectedLayers) {
             Invoke-TestCommand 'Core fast tests' ctest @(
                 '--test-dir', $core, '-L', '^Fast$',
@@ -92,11 +92,11 @@ try {
                 '--parallel', '1', '--output-junit', (Join-Path $results 'core-benchmark.xml')
             )
         }
-        if ('core-physics-benchmarks' -in $selectedLayers) {
-            Invoke-TestCommand 'Core physics benchmarks' ctest @(
+        if ('engine-physics-benchmarks' -in $selectedLayers) {
+            Invoke-TestCommand 'Engine physics benchmarks' ctest @(
                 '--test-dir', $core, '-L', '^Benchmark$', '-R', 'PhysicsMotionBenchmark\.',
                 '--verbose', '--output-on-failure', '--no-tests=error', '--timeout', '120',
-                '--parallel', '1', '--output-junit', (Join-Path $results 'core-physics-benchmark.xml')
+                '--parallel', '1', '--output-junit', (Join-Path $results 'engine-physics-benchmark.xml')
             )
         }
     }

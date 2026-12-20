@@ -482,8 +482,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  test-core-physics-benchmarks:
-    name: Test / Core Physics Benchmarks
+  test-engine-physics-benchmarks:
+    name: Test / Engine Physics Benchmarks
     needs: [format, impact, build-test-release]
     if: needs.impact.outputs.core == 'true'
     runs-on: windows-2022
@@ -500,29 +500,29 @@ jobs:
           path: build/standard-test
       - name: Verify Core test bundle
         run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
-      - name: Run Core physics benchmarks
+      - name: Run Engine physics benchmarks
         run: >-
           ./tools/ci/run-tests.ps1
           -Suite Core
-          -Layer core-physics-benchmarks
+          -Layer engine-physics-benchmarks
           -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/core-physics-benchmarks
-      - name: Upload Core physics benchmark evidence
+          -ResultsDirectory build/test-results/engine-physics-benchmarks
+      - name: Upload Engine physics benchmark evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-core-physics-benchmarks
+          name: test-results-engine-physics-benchmarks
           path: |
-            build/test-results/core-physics-benchmarks
+            build/test-results/engine-physics-benchmarks
             build/standard-test/tests/Core/results
           if-no-files-found: ignore
           retention-days: 7
-      - name: Upload Core physics benchmark coverage profiles
+      - name: Upload Engine physics benchmark coverage profiles
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-profiles-core-physics-benchmarks
-          path: build/coverage-profiles/core-physics-benchmarks
+          name: coverage-profiles-engine-physics-benchmarks
+          path: build/coverage-profiles/engine-physics-benchmarks
           if-no-files-found: ignore
           retention-days: 7
 
@@ -720,7 +720,7 @@ jobs:
       - impact
       - test-core
       - test-core-benchmarks
-      - test-core-physics-benchmarks
+      - test-engine-physics-benchmarks
       - test-gpu
       - test-application
       - test-widget
@@ -732,7 +732,7 @@ jobs:
       (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
       (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
       (needs.impact.outputs.core != 'true' || needs.test-core-benchmarks.result == 'success') &&
-      (needs.impact.outputs.core != 'true' || needs.test-core-physics-benchmarks.result == 'success') &&
+      (needs.impact.outputs.core != 'true' || needs.test-engine-physics-benchmarks.result == 'success') &&
       (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
       (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
       (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
@@ -768,12 +768,12 @@ jobs:
         with:
           name: coverage-profiles-core-benchmarks
           path: build/coverage/profiles/core-benchmarks
-      - name: Download Core physics benchmark coverage profiles
+      - name: Download Engine physics benchmark coverage profiles
         if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: coverage-profiles-core-physics-benchmarks
-          path: build/coverage/profiles/core-physics-benchmarks
+          name: coverage-profiles-engine-physics-benchmarks
+          path: build/coverage/profiles/engine-physics-benchmarks
       - name: Download Gpu coverage profiles
         if: needs.impact.outputs.gpu == 'true'
         uses: actions/download-artifact@v4
