@@ -3,8 +3,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -17,6 +17,7 @@
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"
 #include "engine/world/chunk_collection.hpp"
+#include "engine/world/voxel/chunk_geometry_cache.hpp"
 #include "engine/world/voxel/chunk_mesher.hpp"
 #include "exception.hpp"
 
@@ -29,6 +30,7 @@ namespace spk::World::Voxel
 		using ChunkType = Chunk<SX, SY, SZ>;
 		using Collection = World::ChunkCollection<ChunkType>;
 		using Coordinate = World::ChunkCoordinate;
+		using GeometryCache = typename ChunkType::GeometryCache;
 
 		struct Statistics
 		{
@@ -69,36 +71,11 @@ namespace spk::World::Voxel
 		std::set<Coordinate> _dirty;
 		Statistics _lastStatistics;
 		spk::Voxel::Occlusion::Cache _occlusionCache;
+		std::shared_ptr<GeometryCache> _geometryCache;
 
 		void _mark(const Coordinate &coordinate)
 		{
-			_dirty.insert(coordinate);
-			constexpr auto Min = std::numeric_limits<std::int32_t>::min();
-			constexpr auto Max = std::numeric_limits<std::int32_t>::max();
-			if (coordinate.x > Min)
-			{
-				_dirty.insert({coordinate.x - 1, coordinate.y, coordinate.z});
-			}
-			if (coordinate.x < Max)
-			{
-				_dirty.insert({coordinate.x + 1, coordinate.y, coordinate.z});
-			}
-			if (coordinate.y > Min)
-			{
-				_dirty.insert({coordinate.x, coordinate.y - 1, coordinate.z});
-			}
-			if (coordinate.y < Max)
-			{
-				_dirty.insert({coordinate.x, coordinate.y + 1, coordinate.z});
-			}
-			if (coordinate.z > Min)
-			{
-				_dirty.insert({coordinate.x, coordinate.y, coordinate.z - 1});
-			}
-			if (coordinate.z < Max)
-			{
-				_dirty.insert({coordinate.x, coordinate.y, coordinate.z + 1});
-			}
+			markChunkNeighborhoodDirty(_dirty, coordinate);
 		}
 
 		void _track()
@@ -144,7 +121,15 @@ namespace spk::World::Voxel
 		RenderingSystem(const RenderingSystem &) = delete;
 		RenderingSystem &operator=(const RenderingSystem &) = delete;
 
-		void bind(Collection &collection, spk::Palette palette, const spk::Voxel::Definition::Registry &definitions)
+		// When a geometry cache is supplied, dirty chunks are baked once by the
+		// cache and shared with other consumers such as chunk collision. The
+		// cache must be bound to the same collection and outlive this binding
+		// through shared ownership.
+		void bind(
+			Collection &collection,
+			spk::Palette palette,
+			const spk::Voxel::Definition::Registry &definitions,
+			std::shared_ptr<GeometryCache> geometryCache = {})
 		{
 			if (_collection != nullptr)
 			{
@@ -154,9 +139,14 @@ namespace spk::World::Voxel
 			{
 				throw spk::Exception("Voxel chunk rendering requires a collection attached to the same Graphics Engine");
 			}
+			if (geometryCache && (!geometryCache->isBound() || geometryCache->collection() != &collection))
+			{
+				throw spk::Exception("Voxel chunk rendering geometry cache must be bound to the same collection");
+			}
 			_collection = &collection;
 			_definitions = definitions;
 			_palette.emplace(std::move(palette));
+			_geometryCache = std::move(geometryCache);
 			_edition = collection.subscribeToChunkEdition([this](const Coordinate &coordinate) {
 				_mark(coordinate);
 			});
@@ -197,6 +187,7 @@ namespace spk::World::Voxel
 			_palette.reset();
 			_definitions.reset();
 			_occlusionCache.clear();
+			_geometryCache.reset();
 			_collection = nullptr;
 		}
 
@@ -222,6 +213,13 @@ namespace spk::World::Voxel
 			_track();
 			Statistics next;
 			const auto work = std::exchange(_dirty, {});
+			if (_geometryCache != nullptr)
+			{
+				const auto start = std::chrono::steady_clock::now();
+				_geometryCache->synchronize();
+				next.meshingTime += std::chrono::duration_cast<std::chrono::nanoseconds>(
+					std::chrono::steady_clock::now() - start);
+			}
 			for (const Coordinate &coordinate : work)
 			{
 				auto found = _tracked.find(coordinate);
@@ -230,13 +228,29 @@ namespace spk::World::Voxel
 					continue;
 				}
 
-				ChunkType &chunk = _collection->at(coordinate);
-				Mesher mesher(*_collection, coordinate);
-				mesher.attachCache(_occlusionCache);
-				const auto start = std::chrono::steady_clock::now();
-				spk::Voxel::Geometry geometry = mesher.bake(chunk.volume(), *_definitions);
-				next.meshingTime += std::chrono::duration_cast<std::chrono::nanoseconds>(
-					std::chrono::steady_clock::now() - start);
+				std::optional<spk::Voxel::Geometry> baked;
+				if (_geometryCache != nullptr)
+				{
+					if (const spk::Voxel::Geometry *cached = _geometryCache->find(coordinate); cached != nullptr)
+					{
+						baked.emplace(*cached);
+					}
+				}
+				else
+				{
+					ChunkType &chunk = _collection->at(coordinate);
+					Mesher mesher(*_collection, coordinate);
+					mesher.attachCache(_occlusionCache);
+					const auto start = std::chrono::steady_clock::now();
+					baked.emplace(mesher.bake(chunk.volume(), *_definitions));
+					next.meshingTime += std::chrono::duration_cast<std::chrono::nanoseconds>(
+						std::chrono::steady_clock::now() - start);
+				}
+				if (!baked)
+				{
+					continue;
+				}
+				const spk::Voxel::Geometry &geometry = *baked;
 				++next.chunks;
 				next.voxels += static_cast<std::size_t>(SX) * SY * SZ;
 				next.opaqueVertices += geometry.opaqueMesh().vertexCount();
@@ -251,7 +265,7 @@ namespace spk::World::Voxel
 					renderer = &entity.addComponent<spk::Voxel::Renderer>();
 				}
 				renderer->bind(*_palette);
-				renderer->bind(std::move(geometry));
+				renderer->bind(std::move(*baked));
 
 				auto *caster = entity.getComponent<spk::ShadowMap::Contributor>();
 				if (caster == nullptr)

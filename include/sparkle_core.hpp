@@ -100,6 +100,8 @@
 #include "engine/world/chunk_requester.hpp"
 #include "engine/world/generator.hpp"
 #include "engine/world/local_chunk_requester.hpp"
+#include "engine/world/voxel/chunk_collision_system.hpp"
+#include "engine/world/voxel/chunk_geometry_cache.hpp"
 #include "engine/world/world_observer.hpp"
 #include "engine/world/world_streaming_system.hpp"
 #include "exception.hpp"
