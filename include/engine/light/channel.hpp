@@ -60,7 +60,7 @@ namespace spk::Light
 		template <typename THost>
 			requires std::derived_from<THost, ChannelHost>
 		explicit Channel(THost &host) noexcept :
-			_host(static_cast<ChannelHost &>(host))
+			_host(std::addressof(static_cast<ChannelHost &>(host)))
 		{
 		}
 		~Channel() = default;
