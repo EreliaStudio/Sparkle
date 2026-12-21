@@ -140,7 +140,9 @@ namespace spk::World::Voxel
 		spk::Task<void>::Routine _applyColumn(const Vector2Int &source, Context &context) override
 		{
 			auto &data = context.data();
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Prefab distribution"));
+#endif
 			const auto &world = data.world();
 			typename TData::Column::PlacementContainer placements;
 			const auto &distribution = world.distribution;
@@ -167,9 +169,13 @@ namespace spk::World::Voxel
 				{
 					const ColumnContainer anchors(anchorCollection.begin(), anchorCollection.end());
 					auto biomeDependencies = context.request(anchors, 1);
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 					scope.pause();
+#endif
 					(void)co_await biomeDependencies;
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 					scope.resume();
+#endif
 					std::set<Vector2Int> terrainCollection;
 					for (auto &candidate : candidates)
 					{
@@ -183,9 +189,13 @@ namespace spk::World::Voxel
 					{
 						const ColumnContainer terrain(terrainCollection.begin(), terrainCollection.end());
 						auto dependencies = context.request(terrain, 2);
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 						scope.pause();
+#endif
 						(void)co_await dependencies;
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 						scope.resume();
+#endif
 						auto *strata = context.template findPass<StrataPass>(4);
 						if (strata == nullptr)
 						{
@@ -224,14 +234,20 @@ namespace spk::World::Voxel
 	protected:
 		spk::Task<void>::Routine _applyColumn(const Vector2Int &target, Context &context) override
 		{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Prefab neighborhood"));
+#endif
 			const Vector2Int size{TChunk::Size.x, TChunk::Size.z};
 			const auto &world = context.data().world();
 			auto sources = world.distribution.sources(target, size);
 			auto sourceDependencies = context.request(sources, 16);
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			scope.pause();
+#endif
 			(void)co_await sourceDependencies;
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			scope.resume();
+#endif
 			context.data().column(target).prefabSources = std::move(sources);
 			co_return;
 		}
@@ -253,7 +269,9 @@ namespace spk::World::Voxel
 		}
 		spk::Task<void>::Routine apply(const ChunkCoordinate &coordinate, Context &context) override
 		{
+#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Prefab application"));
+#endif
 			auto &builder = context.data().chunk(coordinate).builder;
 			const auto &data = std::as_const(context.data());
 			const auto origin = TChunk::chunkCoordinateToWorld(coordinate);

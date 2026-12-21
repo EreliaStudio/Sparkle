@@ -2,6 +2,10 @@
 # Keep the original test names and individual test processes.
 include(GoogleTest)
 
+# Generation profiling is test-only instrumentation; keep it out of the public
+# target interface so installed packages do not inherit a test build definition.
+add_compile_definitions(SPARKLE_ENABLE_GENERATION_PROFILING)
+
 function(sparkle_discover_category target prefix filter labels)
     string(REPLACE ";" "\\;" escapedLabels "${labels}")
     gtest_discover_tests(${target}
