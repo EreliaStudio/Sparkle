@@ -57,51 +57,239 @@ jobs:
           git diff --check "$base" HEAD
       - name: Check Python scripts
         shell: bash
-        run: python -m py_compile tools/ci/*.py tools/ci/tests/*.py
-      - name: Test CI helper scripts
-        shell: bash
-        run: python -m unittest discover -s tools/ci/tests -p 'test_*.py' -v
+        run: python -m py_compile tools/ci/*.py
 
   impact:
     name: Static Analysis / Impact Analysis
     runs-on: ubuntu-latest
     outputs:
-      packages: ${{ steps.decide.outputs.packages }}
-      core: ${{ steps.decide.outputs.core }}
-      gpu: ${{ steps.decide.outputs.gpu }}
-      application: ${{ steps.decide.outputs.application }}
-      widget: ${{ steps.decide.outputs.widget }}
-      engine: ${{ steps.decide.outputs.engine }}
-      graphics: ${{ steps.decide.outputs.graphics }}
+      packages: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.network == 'true' ||
+          steps.filter.outputs.simulation == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.application == 'true' ||
+          steps.filter.outputs.widget == 'true' ||
+          steps.filter.outputs.engine_graphics == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
+      core: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.network == 'true' ||
+          steps.filter.outputs.simulation == 'true' ||
+          steps.filter.outputs.test_core == 'true'
+        }}
+      gpu: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.test_gpu == 'true' ||
+          steps.filter.outputs.test_graphics_shared == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
+      application: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.application == 'true' ||
+          steps.filter.outputs.test_application == 'true' ||
+          steps.filter.outputs.test_graphics_shared == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
+      widget: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.application == 'true' ||
+          steps.filter.outputs.widget == 'true' ||
+          steps.filter.outputs.test_widget == 'true' ||
+          steps.filter.outputs.test_graphics_shared == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
+      engine: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.simulation == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.application == 'true' ||
+          steps.filter.outputs.widget == 'true' ||
+          steps.filter.outputs.engine_graphics == 'true' ||
+          steps.filter.outputs.test_engine == 'true' ||
+          steps.filter.outputs.test_graphics_shared == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
+      graphics: >-
+        ${{
+          github.event_name == 'workflow_dispatch' ||
+          steps.filter.outputs.build == 'true' ||
+          steps.filter.outputs.core == 'true' ||
+          steps.filter.outputs.simulation == 'true' ||
+          steps.filter.outputs.platform == 'true' ||
+          steps.filter.outputs.gpu == 'true' ||
+          steps.filter.outputs.application == 'true' ||
+          steps.filter.outputs.widget == 'true' ||
+          steps.filter.outputs.engine_graphics == 'true' ||
+          steps.filter.outputs.test_gpu == 'true' ||
+          steps.filter.outputs.test_application == 'true' ||
+          steps.filter.outputs.test_widget == 'true' ||
+          steps.filter.outputs.test_engine == 'true' ||
+          steps.filter.outputs.test_graphics_shared == 'true' ||
+          steps.filter.outputs.test_library_sources == 'true'
+        }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Collect changed paths
+      - uses: dorny/paths-filter@v3
+        id: filter
         if: github.event_name != 'workflow_dispatch'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CHANGED_FILES: ${{ runner.temp }}/sparkle-changed-files.txt
-        run: |
-          base="$BASE_SHA"
-          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD^)"
-          fi
-          git diff --name-only --no-renames "$base...HEAD" > "$CHANGED_FILES"
-      - name: Decide affected jobs
-        id: decide
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          CHANGED_FILES: ${{ runner.temp }}/sparkle-changed-files.txt
-        run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            python3 tools/ci/impact_analysis.py --event workflow_dispatch >> "$GITHUB_OUTPUT"
-          else
-            python3 tools/ci/impact_analysis.py \
-              --changed-files "$CHANGED_FILES" >> "$GITHUB_OUTPUT"
-          fi
+        with:
+          filters: |
+            core:
+              - 'include/asset/**'
+              - 'include/base/**'
+              - 'include/container/**'
+              - 'include/contract/**'
+              - 'include/design_pattern/**'
+              - 'include/geometry/**'
+              - 'include/math/**'
+              - 'include/primitive3d/**'
+              - 'include/runtime/**'
+              - 'include/system/**'
+              - 'include/threading/**'
+              - 'include/type/**'
+              - 'include/sparkle_core.hpp'
+              - 'src/asset/**'
+              - 'src/base/**'
+              - 'src/container/**'
+              - 'src/design_pattern/**'
+              - 'src/geometry/**'
+              - 'src/math/**'
+              - 'src/runtime/**'
+              - 'src/primitive3d/**'
+              - 'src/system/**'
+              - 'src/type/**'
+            network:
+              - 'include/network/**'
+              - 'src/network/**'
+            simulation:
+              - 'include/simulation/**'
+              - 'include/sparkle_simulation.hpp'
+              - 'src/simulation/**'
+            platform:
+              - 'include/platform/**'
+              - 'src/platform/**'
+            gpu:
+              - 'include/gpu/**'
+              - 'src/gpu/**'
+              - 'resources/shaders/**'
+            application:
+              - 'include/application/**'
+              - 'src/application/**'
+            widget:
+              - 'include/widget/**'
+              - 'src/widget/**'
+              - 'resources/fonts/**'
+              - 'resources/textures/**'
+              - 'resources/examples/**'
+            engine_graphics:
+              - 'include/engine/**'
+              - 'include/sparkle.hpp'
+              - 'include/sparkle_graphics.hpp'
+              - 'src/engine/**'
+              - 'resources/**'
+            build:
+              - '.github/actions/**'
+              - '.github/workflows/**'
+              - 'CMakeLists.txt'
+              - 'CMakePresets.json'
+              - 'cmake/**'
+              - 'ports/**'
+              - 'tests/CMakeLists.txt'
+              - 'tests/**/CMakeLists.txt'
+              - 'tools/ci/**'
+              - 'tools/resource_builder/**'
+              - 'vcpkg.json'
+              - 'vcpkg-configuration.json'
+            test_core:
+              - 'tests/Core/**'
+            test_application:
+              - 'tests/Graphics/Unit/core/**'
+              - 'tests/Graphics/Unit/input/**'
+              - 'tests/Graphics/Unit/design_pattern/**'
+              - 'tests/Graphics/Unit/type/focus_mode_test.cpp'
+              - 'tests/Graphics/Integration/core/application/**'
+              - 'tests/Graphics/Integration/graphics/opengl/open_gl_test_context_test.cpp'
+              - 'tests/Graphics/Native/core/**'
+              - 'tests/SparkleTestLibrary/tests/**'
+            test_widget:
+              - 'tests/Graphics/Unit/ui/**'
+              - '!tests/Graphics/Unit/ui/widget/engine_widget_type_test.cpp'
+              - 'tests/Graphics/Unit/type/public_types_test.cpp'
+              - 'tests/Graphics/Unit/graphics/texture_resolution_test.cpp'
+              - 'tests/Graphics/Unit/rendering/draw_font_render_command_test.cpp'
+              - 'tests/Graphics/Unit/rendering/nine_slice_render_command_test.cpp'
+              - 'tests/Graphics/Unit/rendering/sprite_render_command_test.cpp'
+              - 'tests/Graphics/Unit/rendering/text_render_command_test.cpp'
+              - 'tests/Graphics/Integration/rendering/render_command_integration_test.cpp'
+              - 'tests/Graphics/Integration/ui/widget/widget_render_integration_test.cpp'
+              - 'tests/Graphics/Golden/ui/widget/widget_golden_render_test.cpp'
+            test_gpu:
+              - 'tests/Graphics/Unit/graphics/**'
+              - '!tests/Graphics/Unit/graphics/texture_resolution_test.cpp'
+              - 'tests/Graphics/Unit/geometry/**'
+              - '!tests/Graphics/Unit/geometry/mesh_buffer_binding_test.cpp'
+              - 'tests/Graphics/Integration/graphics/opengl/**'
+              - '!tests/Graphics/Integration/graphics/opengl/open_gl_test_context_test.cpp'
+              - 'tests/Graphics/Unit/rendering/*.cpp'
+              - '!tests/Graphics/Unit/rendering/camera_uniform_render_command_test.cpp'
+              - '!tests/Graphics/Unit/rendering/draw_font_render_command_test.cpp'
+              - '!tests/Graphics/Unit/rendering/nine_slice_render_command_test.cpp'
+              - '!tests/Graphics/Unit/rendering/sprite_render_command_test.cpp'
+              - '!tests/Graphics/Unit/rendering/text_render_command_test.cpp'
+              - 'tests/Graphics/Integration/rendering/render_to_framebuffer_command_test.cpp'
+            test_engine:
+              - 'tests/Graphics/Unit/shadow_map/**'
+              - 'tests/Graphics/Unit/rendering/engine/**'
+              - 'tests/Graphics/Unit/rendering/camera_uniform_render_command_test.cpp'
+              - 'tests/Graphics/Unit/geometry/mesh_buffer_binding_test.cpp'
+              - 'tests/Graphics/Unit/ui/widget/engine_widget_type_test.cpp'
+              - 'tests/Graphics/Unit/voxel/**'
+              - 'tests/Graphics/Integration/rendering/engine/**'
+              - 'tests/Graphics/Integration/model3d/**'
+              - 'tests/Graphics/Integration/ui/widget/engine_widget_*.cpp'
+              - 'tests/Graphics/Golden/collision/**'
+              - 'tests/Graphics/Golden/model3d/**'
+              - 'tests/Graphics/Golden/rendering/**'
+              - 'tests/Graphics/Golden/shadow_map/**'
+              - 'tests/Graphics/Golden/voxel/**'
+              - 'tests/Graphics/Performance/shadow_map/**'
+              - 'tests/Graphics/Showcase/**'
+            test_graphics_shared:
+              - 'tests/Graphics/helpers/**'
+              - 'tests/Graphics/resources/**'
+            test_library_sources:
+              - 'tests/SparkleTestLibrary/includes/**'
+              - 'tests/SparkleTestLibrary/srcs/**'
 
   # ---------------------------------------------------------------------------
   # Stage 2: Build
