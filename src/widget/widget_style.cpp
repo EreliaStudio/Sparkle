@@ -9,7 +9,7 @@
 
 #include "gpu/font.hpp"
 #include "gpu/image.hpp"
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/sprite_sheet.hpp"
 #include "spk_widget_resources.hpp"
 
@@ -22,8 +22,7 @@ namespace spk
 
 	CachedData<Widget::Style> Widget::defaultStyle([] {
 		const auto bytes = [](std::string_view path) {
-			const resources::Data data = resources::widget::get(path);
-			return std::span<const std::uint8_t>{reinterpret_cast<const std::uint8_t *>(data.data()), data.size()};
+			return resources::widget::get(path);
 		};
 		const auto font = [](std::string_view path) {
 			const resources::Data data = resources::widget::get(path);

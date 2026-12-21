@@ -6,10 +6,10 @@
 #include <string>
 #include <utility>
 
-#include "gpu/internal/resource.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/render_context.hpp"
+#include "gpu/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

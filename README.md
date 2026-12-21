@@ -41,6 +41,24 @@ target_link_libraries(my_target
 
 Consumers should use the installed package rather than add Sparkle's source tree as a subdirectory.
 
+Public umbrella headers follow the package layers: `sparkle_core.hpp` covers the Core families, `sparkle_simulation.hpp` adds networking and simulation, `sparkle_graphics.hpp` adds platform, GPU, application, widget and graphical engine headers, and `sparkle.hpp` includes the graphical package. The extensionless headers `sparkle`, `sparkle_core`, `sparkle_graphics` and `sparkle_simulation` are compatibility forwarding headers for their `.hpp` counterparts.
+
+## Embedded resources
+
+Graphical installations expose Sparkle's embedded resources to consumers through the generated `spk_widget_resources.hpp` and `spk_gpu_resources.hpp` headers:
+
+```cpp
+#include <spk_gpu_resources.hpp>
+#include <spk_widget_resources.hpp>
+
+auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");
+bool hasFont = spk::resources::widget::contains("fonts/liberation_sans_regular.ttf");
+auto example = spk::resources::widget::text("examples/hello.txt");
+auto shader = spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl");
+```
+
+`get` returns `std::span<const std::uint8_t>` and throws on an unknown path, `find` returns `std::optional<Data>`, `contains` checks availability, and `text` returns a `std::string_view`.
+
 ## vcpkg
 
 The vcpkg port name is `erelia-sparkle`. The distinct port name avoids ambiguity with other projects named Sparkle while preserving Sparkle's existing CMake package and target names.
@@ -88,17 +106,18 @@ See [docs/prebuilt-windows-package.md](docs/prebuilt-windows-package.md).
 
 ## Building Sparkle
 
-With vcpkg available through `VCPKG_ROOT`:
+With vcpkg available through `VCPKG_ROOT` and clang-cl on Windows:
 
 ```powershell
-cmake -S . -B build -G Ninja `
-    -DCMAKE_CXX_COMPILER=clang-cl `
-    -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-
-cmake --build build
+cmake --preset release -DCMAKE_CXX_COMPILER=clang-cl
+cmake --build --preset release
 ```
 
-To build the unit-test suite, enable `SPARKLE_BUILD_TESTS` and the root manifest's `tests` feature.
+To build and run the unit-test suite with the root manifest's `tests` feature:
+
+```powershell
+cmake --workflow --preset testRelease
+```
 
 ## Contributing
 

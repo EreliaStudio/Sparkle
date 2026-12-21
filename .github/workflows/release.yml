@@ -126,7 +126,7 @@ jobs:
           -DVCPKG_TARGET_TRIPLET=x64-windows-static
           -DVCPKG_MANIFEST_FEATURES=tests
           -DSPARKLE_BUILD_GRAPHICS=ON
-          -DSPARKLE_BUILD_TESTS=OFF
+          -DBUILD_TESTING=OFF
       - name: Build biome showcase
         run: cmake --build build/showcase --target SparkleBiomeShowcase --parallel 4
       - name: Install software OpenGL

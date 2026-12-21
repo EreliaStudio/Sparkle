@@ -119,7 +119,7 @@ int main(int argc, char **argv)
 			   << "#pragma once\n\n"
 			   << "#include <optional>\n"
 			   << "#include <string_view>\n\n"
-			   << "#include \"gpu/internal/resource.hpp\"\n\n"
+			   << "#include \"gpu/resources.hpp\"\n\n"
 			   << "namespace spk::resources::" << name << "\n{\n"
 			   << "\t[[nodiscard]] std::optional<::spk::resources::Data> find(std::string_view path) noexcept;\n"
 			   << "\t[[nodiscard]] ::spk::resources::Data get(std::string_view path);\n"
@@ -132,6 +132,7 @@ int main(int argc, char **argv)
 			   << "#include \"spk_" << name << "_resources.hpp\"\n\n"
 			   << "#include <algorithm>\n"
 			   << "#include <array>\n"
+			   << "#include <cstdint>\n"
 			   << "#include <stdexcept>\n"
 			   << "#include <string>\n\n"
 			   << "namespace\n{\n";
@@ -139,14 +140,14 @@ int main(int argc, char **argv)
 		for (int index = 5; index < argc; ++index)
 		{
 			const auto data = readFile(root / std::filesystem::path(argv[index]));
-			output << "\tconstexpr std::array<std::byte, " << data.size() << "> resource" << (index - 5) << " = {";
+			output << "\tconstexpr std::array<std::uint8_t, " << data.size() << "> resource" << (index - 5) << " = {";
 			for (std::size_t byteIndex = 0; byteIndex < data.size(); ++byteIndex)
 			{
 				if (byteIndex % 16 == 0)
 				{
 					output << "\n\t\t";
 				}
-				output << "std::byte{0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<unsigned int>(data[byteIndex]) << "}, ";
+				output << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<unsigned int>(data[byteIndex]) << ", ";
 			}
 			output << std::dec << "\n\t};\n\n";
 		}

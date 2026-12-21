@@ -1,6 +1,6 @@
 # Reusable test utilities
 
-Build with `-DSPARKLE_BUILD_TEST_LIBRARY=ON -DSPARKLE_BUILD_TESTS=OFF`, then install Sparkle normally. This installs headers and the static library without requiring GTest or building SparkleTestSuite. The `erelia-sparkle` vcpkg port offers the `test-library` feature. Enabling Sparkle's own tests also builds/installs the utilities.
+Build with `-DSPARKLE_BUILD_TEST_LIBRARY=ON -DBUILD_TESTING=OFF`, then install Sparkle normally. This installs headers and the static library without requiring GTest or building SparkleTestSuite. The `erelia-sparkle` vcpkg port offers the `test-library` feature. Enabling Sparkle's own tests also builds/installs the utilities.
 
 ```cmake
 find_package(sparkle CONFIG REQUIRED COMPONENTS TestLibrary)

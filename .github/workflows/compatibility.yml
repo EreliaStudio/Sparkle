@@ -52,7 +52,7 @@ jobs:
           -DVCPKG_TARGET_TRIPLET=x64-windows-static
           -DVCPKG_MANIFEST_FEATURES=tests
           -DSPARKLE_BUILD_GRAPHICS=ON
-          -DSPARKLE_BUILD_TESTS=ON
+          -DBUILD_TESTING=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Compile all Release targets with MSVC
         run: cmake --build build/compiler-compat --target SparkleGraphicsTestSuites SparkleSimulationTestSuites --parallel 4
@@ -84,7 +84,7 @@ jobs:
           -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
           -DVCPKG_MANIFEST_FEATURES=tests
           -DSPARKLE_BUILD_GRAPHICS=OFF
-          -DSPARKLE_BUILD_TESTS=ON
+          -DBUILD_TESTING=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Compile Core+Simulation suite with GCC
         run: cmake --build build/compiler-compat --target SparkleSimulationTestSuites --parallel 4

@@ -27,3 +27,9 @@ The optional test-library feature also enables graphics and provides reusable te
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Application TestLibrary)
     target_link_libraries(tests PRIVATE Sparkle::TestLibrary)
+
+Graphical installations also provide embedded widget and shader resources through
+<spk_widget_resources.hpp> and <spk_gpu_resources.hpp>:
+
+    auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");
+    auto shader = spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl");

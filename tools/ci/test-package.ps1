@@ -43,7 +43,7 @@ function Assert-LicenseFiles([string]$Prefix) {
 # Validate the independently installable simulation Core+Engine package first.
 $core = Join-Path $root 'core-install'
 Invoke-Checked cmake (@('-S', $source, '-B', "$root/core-build", '-DSPARKLE_BUILD_GRAPHICS=OFF',
-    '-DSPARKLE_BUILD_TESTS=OFF', '-DSPARKLE_BUILD_TEST_LIBRARY=OFF',
+    '-DBUILD_TESTING=OFF', '-DSPARKLE_BUILD_TEST_LIBRARY=OFF',
     '-DVCPKG_MANIFEST_MODE=OFF', "-DCMAKE_INSTALL_PREFIX=$core") + $common)
 Invoke-Checked cmake @('--build', "$root/core-build", '--parallel', '4')
 Invoke-Checked cmake @('--install', "$root/core-build")
@@ -61,13 +61,15 @@ foreach ($graphicalLibrary in @(
 
 # Leave SPARKLE_BUILD_TEST_LIBRARY unspecified: verify its actual default.
 $normal = Join-Path $root 'normal-install'
-Invoke-Checked cmake (@('-S', $source, '-B', "$root/normal-build", '-DSPARKLE_BUILD_TESTS=OFF',
+Invoke-Checked cmake (@('-S', $source, '-B', "$root/normal-build", '-DBUILD_TESTING=OFF',
     "-DCMAKE_INSTALL_PREFIX=$normal") + $common)
 Invoke-Checked cmake @('--build', "$root/normal-build", '--parallel', '4')
 Invoke-Checked cmake @('--install', "$root/normal-build")
 Assert-LicenseFiles $normal
 Test-Consumer "$root/default-consumer" "$root/default-build" $normal
 if (Test-Path "$normal/include/sparkle_test.hpp") { throw 'Optional headers installed by default' }
+if (-not (Test-Path "$normal/include/spk_widget_resources.hpp")) { throw 'Public widget resource header was not installed' }
+if (-not (Test-Path "$normal/include/spk_gpu_resources.hpp")) { throw 'Public GPU resource header was not installed' }
 if (@(Get-ChildItem "$normal/lib" -Recurse -Filter '*TestLibrary*').Count -gt 0) { throw 'Optional library installed by default' }
 & cmake -S "$root/consumer" -B "$root/missing-component" "-DCMAKE_PREFIX_PATH=$normal" @consumerOptions *> "$root/missing-component.log"
 $missingExit = $LASTEXITCODE
@@ -78,7 +80,7 @@ if (-not (Select-String -Path "$root/missing-component.log" -Pattern 'sparkle_FO
 }
 
 $installed = Join-Path $root 'install'
-Invoke-Checked cmake (@('-S', $source, '-B', "$root/library-build", '-DSPARKLE_BUILD_TESTS=OFF',
+Invoke-Checked cmake (@('-S', $source, '-B', "$root/library-build", '-DBUILD_TESTING=OFF',
     '-DSPARKLE_BUILD_TEST_LIBRARY=ON',
     "-DCMAKE_INSTALL_PREFIX=$installed") + $common)
 Invoke-Checked cmake @('--build', "$root/library-build", '--parallel', '4')
