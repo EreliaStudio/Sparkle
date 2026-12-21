@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "application/window.hpp"
+#include "gpu/window_surface.hpp"
 
 namespace
 {

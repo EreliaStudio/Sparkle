@@ -3,10 +3,11 @@
 #include <utility>
 
 #include "application/widget.hpp"
+#include "gpu/window_surface.hpp"
 
 namespace spk
 {
-	Window::Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<Surface> surface) :
+	Window::Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<WindowSurface> surface) :
 		_native(std::move(native)),
 		_state(std::move(state)),
 		_surface(std::move(surface))
