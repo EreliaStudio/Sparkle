@@ -41,6 +41,8 @@ target_link_libraries(my_target
 
 Consumers should use the installed package rather than add Sparkle's source tree as a subdirectory.
 
+Public umbrella headers follow the package layers: `sparkle_core.hpp` covers the Core families, `sparkle_simulation.hpp` adds networking and simulation, `sparkle_graphics.hpp` adds platform, GPU, application, widget and graphical engine headers, and `sparkle.hpp` includes the graphical package. The extensionless headers `sparkle`, `sparkle_core`, `sparkle_graphics` and `sparkle_simulation` are compatibility forwarding headers for their `.hpp` counterparts.
+
 ## Embedded widget resources
 
 Graphical installations expose Sparkle's default fonts, textures and example files to consumers through the installed `spk_widget_resources.hpp` header:

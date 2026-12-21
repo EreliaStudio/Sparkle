@@ -251,7 +251,19 @@ sparkle_add_static_module(sparkle_simulation_core simulation_core
     "src/simulation/simulation.cpp"
     "src/simulation/system.cpp"
 )
-target_link_libraries(sparkle_simulation_core PUBLIC sparkle_core sparkle_network)
+target_link_libraries(sparkle_simulation_core
+    PUBLIC
+        sparkle_network
+        sparkle_base
+        sparkle_container
+        sparkle_contract
+        sparkle_design_pattern
+        sparkle_geometry
+        sparkle_math
+        sparkle_runtime
+        sparkle_threading
+        sparkle_type
+)
 
 sparkle_add_static_module(sparkle_simulation2d simulation2d
     "src/simulation/behaviour2d.cpp"
@@ -279,7 +291,15 @@ sparkle_add_static_module(sparkle_model3d model3d
     "src/simulation/model3d/object_attachment_node.cpp"
     "src/simulation/model3d/object_base.cpp"
 )
-target_link_libraries(sparkle_model3d PUBLIC sparkle_core)
+target_link_libraries(sparkle_model3d
+    PUBLIC
+        sparkle_base
+        sparkle_container
+        sparkle_contract
+        sparkle_design_pattern
+        sparkle_geometry
+        sparkle_math
+)
 
 sparkle_add_static_module(sparkle_light light
     "src/simulation/light/contributor.cpp"
@@ -331,7 +351,15 @@ sparkle_add_static_module(sparkle_voxel voxel
     "src/simulation/voxel/volume.cpp"
     "src/simulation/voxel/volume_packed_cell.cpp"
 )
-target_link_libraries(sparkle_voxel PUBLIC sparkle_core sparkle_network)
+target_link_libraries(sparkle_voxel
+    PUBLIC
+        sparkle_network
+        sparkle_base
+        sparkle_container
+        sparkle_geometry
+        sparkle_math
+        sparkle_runtime
+)
 
 sparkle_add_static_module(sparkle_world world
     "src/simulation/world/chunk_interest.cpp"
@@ -347,6 +375,7 @@ target_link_libraries(sparkle_simulation_runtime PUBLIC sparkle_network sparkle_
 
 sparkle_add_interface_module(sparkle_simulation simulation)
 target_link_libraries(sparkle_simulation INTERFACE
+    sparkle_core
     sparkle_network
     sparkle_simulation_core
     sparkle_simulation2d
@@ -426,7 +455,15 @@ if(SPARKLE_BUILD_GRAPHICS)
     target_include_directories(sparkle_gpu PRIVATE ${Stb_INCLUDE_DIR})
     target_link_libraries(sparkle_gpu
         PUBLIC
-            sparkle_core
+            sparkle_asset
+            sparkle_base
+            sparkle_container
+            sparkle_contract
+            sparkle_design_pattern
+            sparkle_geometry
+            sparkle_math
+            sparkle_runtime
+            sparkle_type
             sparkle_platform
             GLEW::GLEW
             OpenGL::GL
@@ -478,7 +515,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/application/window_native.cpp"
         "src/application/window_state.cpp"
     )
-    target_link_libraries(sparkle_application PUBLIC sparkle_gpu sparkle_platform)
+    target_link_libraries(sparkle_application PUBLIC sparkle_gpu sparkle_platform sparkle_threading)
     if(WIN32)
         target_link_libraries(sparkle_application PRIVATE user32)
     endif()
@@ -689,11 +726,11 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_interface_module(sparkle_graphics graphics)
-    target_link_libraries(sparkle_graphics INTERFACE sparkle_engine)
+    target_link_libraries(sparkle_graphics INTERFACE sparkle_engine sparkle_simulation)
     target_link_libraries(sparkle_all INTERFACE sparkle_graphics)
 
     sparkle_add_interface_module(sparkle sparkle)
-    target_link_libraries(sparkle INTERFACE sparkle_graphics)
+    target_link_libraries(sparkle INTERFACE sparkle_graphics sparkle_simulation)
 endif()
 
 if(SPARKLE_BUILD_TEST_LIBRARY AND NOT SPARKLE_BUILD_GRAPHICS)

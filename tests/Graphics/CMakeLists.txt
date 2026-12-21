@@ -291,10 +291,11 @@ sparkle_add_graphics_test_suite(SparkleEngineRuntimeTestSuite
         sparkle::widget
         sparkle::physics
         sparkle::world
+        sparkle::primitive3d
     SOURCES ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineWidgetTestSuite
-    LINKS sparkle::engine_widget
+    LINKS sparkle::engine_widget sparkle::primitive3d
     SOURCES ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
 )
 

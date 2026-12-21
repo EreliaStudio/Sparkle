@@ -69,6 +69,8 @@ Graphical fixtures, golden images, fonts and texture resources live under `Graph
 
 Place new tests in the appropriate family and category, add them to the owning suite's explicit source list, put shared fixtures in `helpers`, and update case-level CTest labels when special routing is required. Mixed-category fixtures may remain together to avoid duplicating setup and helpers. External consumer fixtures live in `Packaging/CoreConsumer`, `Packaging/GraphicsConsumer` and `Packaging/TestLibraryConsumer`.
 
+`PublicHeaders/CMakeLists.txt` builds `SparklePublicHeaderChecks`, which compiles every public header in its own translation unit so each header must include its own dependencies. The target is attached to the test-suite aggregates and applies the selected graphics configuration.
+
 The [CI workflow](../.github/workflows/ci.yml) defines test selection and shared build artifacts.
 
 The regular test presets build and execute the suites on Windows:

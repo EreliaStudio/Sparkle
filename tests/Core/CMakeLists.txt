@@ -317,11 +317,11 @@ sparkle_add_core_test_suite(SparkleSimulation2DTestSuite SOURCES ${SPARKLE_SIMUL
 sparkle_add_core_test_suite(SparkleSimulation3DTestSuite SOURCES ${SPARKLE_SIMULATION3D_TEST_SOURCES} LINKS sparkle::simulation3d sparkle::simulation2d sparkle::simulation_runtime)
 sparkle_add_core_test_suite(SparkleModel3DTestSuite SOURCES ${SPARKLE_MODEL3D_TEST_SOURCES} LINKS sparkle::model3d)
 sparkle_add_core_test_suite(SparkleLightTestSuite SOURCES ${SPARKLE_LIGHT_TEST_SOURCES} LINKS sparkle::light sparkle::simulation_runtime)
-sparkle_add_core_test_suite(SparkleCollisionTestSuite SOURCES ${SPARKLE_COLLISION_TEST_SOURCES} LINKS sparkle::collision sparkle::voxel sparkle::simulation_runtime)
-sparkle_add_core_test_suite(SparklePhysicsTestSuite SOURCES ${SPARKLE_PHYSICS_TEST_SOURCES} LINKS sparkle::physics sparkle::world sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleCollisionTestSuite SOURCES ${SPARKLE_COLLISION_TEST_SOURCES} LINKS sparkle::collision sparkle::voxel sparkle::primitive3d sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparklePhysicsTestSuite SOURCES ${SPARKLE_PHYSICS_TEST_SOURCES} LINKS sparkle::physics sparkle::world sparkle::primitive3d sparkle::simulation_runtime)
 sparkle_add_core_test_suite(SparkleVoxelTestSuite SOURCES ${SPARKLE_VOXEL_TEST_SOURCES} LINKS sparkle::voxel)
 sparkle_add_core_test_suite(SparkleWorldTestSuite SOURCES ${SPARKLE_WORLD_TEST_SOURCES} LINKS sparkle::world sparkle::simulation_runtime)
-sparkle_add_core_test_suite(SparkleSimulationRuntimeTestSuite SOURCES ${SPARKLE_SIMULATION_RUNTIME_TEST_SOURCES} LINKS sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleSimulationRuntimeTestSuite SOURCES ${SPARKLE_SIMULATION_RUNTIME_TEST_SOURCES} LINKS sparkle::simulation_runtime sparkle::primitive3d)
 
 set(SPARKLE_CORE_FAMILY_TEST_TARGETS
     SparkleBaseTestSuite
@@ -447,7 +447,7 @@ add_executable(SparkleBVHMemoryBenchmark
     BenchmarkInstrumentation/bvh_memory_benchmark.cpp
 )
 target_compile_features(SparkleBVHMemoryBenchmark PRIVATE cxx_std_23)
-target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::collision sparkle::simulation_runtime GTest::gtest_main)
+target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::collision sparkle::simulation_runtime sparkle::primitive3d GTest::gtest_main)
 set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 if(WIN32)
     target_compile_definitions(SparkleBVHMemoryBenchmark PRIVATE NOMINMAX)
