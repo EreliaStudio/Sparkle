@@ -7,7 +7,7 @@
 #include <numeric>
 #include <vector>
 
-#include "context/update_context.hpp"
+#include "runtime/update_context.hpp"
 #include "simulation/collision/mesh_collider.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/physics/physics_component3d.hpp"

@@ -15,11 +15,11 @@
 #include "application/application.hpp"
 #include "application/widget.hpp"
 #include "base/exception.hpp"
-#include "context/update_context.hpp"
-#include "diagnostics/logger.hpp"
 #include "gpu/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
+#include "runtime/logger.hpp"
+#include "runtime/update_context.hpp"
 #include "sparkle_test.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::Application>);

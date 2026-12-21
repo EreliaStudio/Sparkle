@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "base/exception.hpp"
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 #include "simulation/voxel/cell.hpp"
 
 namespace

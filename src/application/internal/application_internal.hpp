@@ -27,12 +27,12 @@
 #include "application/window.hpp"
 #include "container/thread_safe_fifo.hpp"
 #include "container/thread_safe_slot.hpp"
-#include "context/update_context.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "gpu/window_surface.hpp"
 #include "platform/message_queue.hpp"
 #include "platform/wake_event.hpp"
 #include "platform/window.hpp"
+#include "runtime/update_context.hpp"
 
 namespace spk
 {

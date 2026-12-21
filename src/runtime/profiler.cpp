@@ -1,4 +1,4 @@
-#include "diagnostics/profiler.hpp"
+#include "runtime/profiler.hpp"
 
 #include <exception>
 #include <utility>

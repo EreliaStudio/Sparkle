@@ -6,7 +6,7 @@
 #include "engine/rendering/command/draw_engine_view_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 
-#include "context/update_context.hpp"
+#include "runtime/update_context.hpp"
 
 namespace spk
 {

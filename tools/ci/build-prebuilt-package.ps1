@@ -72,7 +72,7 @@ $required = @(
     "$installed/lib/sparkle_base.lib",
     "$installed/lib/sparkle_container.lib",
     "$installed/lib/sparkle_design_pattern.lib",
-    "$installed/lib/sparkle_diagnostics.lib",
+    "$installed/lib/sparkle_runtime.lib",
     "$installed/lib/sparkle_geometry.lib",
     "$installed/lib/sparkle_math.lib",
     "$installed/lib/sparkle_network.lib",

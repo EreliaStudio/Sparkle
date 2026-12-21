@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
-#include "context/update_context.hpp"
 #include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/collider_renderer.hpp"
@@ -28,6 +27,7 @@
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
+#include "runtime/update_context.hpp"
 #include "simulation/collision/mesh_collider.hpp"
 #include "simulation/light/directional.hpp"
 #include "simulation/physics/physics_component3d.hpp"

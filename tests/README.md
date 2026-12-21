@@ -12,14 +12,12 @@ Test executables follow the production family boundaries. Aggregate targets buil
 - `SparkleContainerTestSuite`;
 - `SparkleMathTestSuite`;
 - `SparkleDesignPatternTestSuite`;
-- `SparkleTimingTestSuite`;
-- `SparkleDiagnosticsTestSuite`;
+- `SparkleRuntimeTestSuite`;
 - `SparkleGeometryTestSuite`;
 - `SparklePrimitive3DTestSuite`;
 - `SparkleAssetTestSuite`;
 - `SparkleSystemTestSuite`;
 - `SparkleThreadingTestSuite`;
-- `SparkleContextTestSuite`.
 
 Their sources live under the matching directories in `Core/Unit`, `Core/Stress` and `Core/Performance`. Each suite links its production family directly. `Core/CMakeLists.txt` fails configuration if an existing test is unassigned or assigned to multiple families.
 

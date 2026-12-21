@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "base/exception.hpp"
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 namespace
 {

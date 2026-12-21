@@ -18,8 +18,7 @@ file(GLOB_RECURSE SPARKLE_CONTRACT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRE
 file(GLOB_RECURSE SPARKLE_CONTAINER_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/container/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Stress/container/*.cpp")
 file(GLOB_RECURSE SPARKLE_MATH_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/math/*.cpp")
 file(GLOB_RECURSE SPARKLE_DESIGN_PATTERN_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/design_pattern/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Stress/design_pattern/*.cpp")
-file(GLOB_RECURSE SPARKLE_TIMING_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/timing/*.cpp")
-file(GLOB_RECURSE SPARKLE_DIAGNOSTICS_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/diagnostics/*.cpp")
+file(GLOB_RECURSE SPARKLE_RUNTIME_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/runtime/*.cpp")
 file(GLOB_RECURSE SPARKLE_GEOMETRY_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Performance/geometry/*.cpp")
 set(SPARKLE_PRIMITIVE3D_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/primitive3d_mesh_test.cpp"
@@ -29,7 +28,6 @@ list(REMOVE_ITEM SPARKLE_GEOMETRY_TEST_SOURCES ${SPARKLE_PRIMITIVE3D_TEST_SOURCE
 file(GLOB_RECURSE SPARKLE_ASSET_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/asset/*.cpp")
 file(GLOB_RECURSE SPARKLE_SYSTEM_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/system/*.cpp")
 file(GLOB_RECURSE SPARKLE_THREADING_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/threading/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Stress/threading/*.cpp")
-file(GLOB_RECURSE SPARKLE_CONTEXT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/context/*.cpp")
 file(GLOB_RECURSE SPARKLE_NETWORK_TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/network/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Integration/network/*.cpp"
@@ -65,15 +63,13 @@ sparkle_add_core_test_suite(SparkleTypeTestSuite SOURCES ${SPARKLE_TYPE_TEST_SOU
 sparkle_add_core_test_suite(SparkleContractTestSuite SOURCES ${SPARKLE_CONTRACT_TEST_SOURCES} LINKS sparkle::container)
 sparkle_add_core_test_suite(SparkleContainerTestSuite SOURCES ${SPARKLE_CONTAINER_TEST_SOURCES} LINKS sparkle::container sparkle::type)
 sparkle_add_core_test_suite(SparkleMathTestSuite SOURCES ${SPARKLE_MATH_TEST_SOURCES} LINKS sparkle::math)
-sparkle_add_core_test_suite(SparkleDesignPatternTestSuite SOURCES ${SPARKLE_DESIGN_PATTERN_TEST_SOURCES} LINKS sparkle::design_pattern sparkle::context)
-sparkle_add_core_test_suite(SparkleTimingTestSuite SOURCES ${SPARKLE_TIMING_TEST_SOURCES} LINKS sparkle::timing)
-sparkle_add_core_test_suite(SparkleDiagnosticsTestSuite SOURCES ${SPARKLE_DIAGNOSTICS_TEST_SOURCES} LINKS sparkle::diagnostics)
+sparkle_add_core_test_suite(SparkleDesignPatternTestSuite SOURCES ${SPARKLE_DESIGN_PATTERN_TEST_SOURCES} LINKS sparkle::design_pattern sparkle::runtime)
+sparkle_add_core_test_suite(SparkleRuntimeTestSuite SOURCES ${SPARKLE_RUNTIME_TEST_SOURCES} LINKS sparkle::runtime)
 sparkle_add_core_test_suite(SparkleGeometryTestSuite SOURCES ${SPARKLE_GEOMETRY_TEST_SOURCES} LINKS sparkle::geometry)
 sparkle_add_core_test_suite(SparklePrimitive3DTestSuite SOURCES ${SPARKLE_PRIMITIVE3D_TEST_SOURCES} LINKS sparkle::primitive3d)
 sparkle_add_core_test_suite(SparkleAssetTestSuite SOURCES ${SPARKLE_ASSET_TEST_SOURCES} LINKS sparkle::asset)
 sparkle_add_core_test_suite(SparkleSystemTestSuite SOURCES ${SPARKLE_SYSTEM_TEST_SOURCES} LINKS sparkle::system sparkle::type)
 sparkle_add_core_test_suite(SparkleThreadingTestSuite SOURCES ${SPARKLE_THREADING_TEST_SOURCES} LINKS sparkle::threading)
-sparkle_add_core_test_suite(SparkleContextTestSuite SOURCES ${SPARKLE_CONTEXT_TEST_SOURCES} LINKS sparkle::context)
 sparkle_add_core_test_suite(SparkleNetworkTestSuite SOURCES ${SPARKLE_NETWORK_TEST_SOURCES} LINKS sparkle::network)
 sparkle_add_core_test_suite(SparkleSimulationTestSuite SOURCES ${SPARKLE_SIMULATION_TEST_SOURCES} LINKS sparkle::simulation)
 
@@ -84,14 +80,12 @@ set(SPARKLE_CORE_FAMILY_TEST_TARGETS
     SparkleContainerTestSuite
     SparkleMathTestSuite
     SparkleDesignPatternTestSuite
-    SparkleTimingTestSuite
-    SparkleDiagnosticsTestSuite
+    SparkleRuntimeTestSuite
     SparkleGeometryTestSuite
     SparklePrimitive3DTestSuite
     SparkleAssetTestSuite
     SparkleSystemTestSuite
     SparkleThreadingTestSuite
-    SparkleContextTestSuite
 )
 set(SPARKLE_RUNTIME_TEST_TARGETS
     ${SPARKLE_CORE_FAMILY_TEST_TARGETS}
@@ -106,14 +100,12 @@ set(SPARKLE_ASSIGNED_TEST_SOURCES
     ${SPARKLE_CONTAINER_TEST_SOURCES}
     ${SPARKLE_MATH_TEST_SOURCES}
     ${SPARKLE_DESIGN_PATTERN_TEST_SOURCES}
-    ${SPARKLE_TIMING_TEST_SOURCES}
-    ${SPARKLE_DIAGNOSTICS_TEST_SOURCES}
+    ${SPARKLE_RUNTIME_TEST_SOURCES}
     ${SPARKLE_GEOMETRY_TEST_SOURCES}
     ${SPARKLE_PRIMITIVE3D_TEST_SOURCES}
     ${SPARKLE_ASSET_TEST_SOURCES}
     ${SPARKLE_SYSTEM_TEST_SOURCES}
     ${SPARKLE_THREADING_TEST_SOURCES}
-    ${SPARKLE_CONTEXT_TEST_SOURCES}
     ${SPARKLE_NETWORK_TEST_SOURCES}
     ${SPARKLE_SIMULATION_TEST_SOURCES}
 )

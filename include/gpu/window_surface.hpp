@@ -4,12 +4,12 @@
 #include <memory>
 
 #include "contract/contract_provider.hpp"
-#include "diagnostics/profiler.hpp"
 #include "gpu/opengl/gpu_resource.hpp"
 #include "gpu/opengl/gpu_resource_collection.hpp"
 #include "math/rect2d.hpp"
 #include "platform/window.hpp"
 #include "platform/window_types.hpp"
+#include "runtime/profiler.hpp"
 #include "type/uuid.hpp"
 
 namespace spk

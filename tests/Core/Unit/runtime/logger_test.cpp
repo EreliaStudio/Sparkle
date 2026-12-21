@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 TEST(LoggerTest, EntrySubscriptionReceivesLevelAndRawMessage)
 {

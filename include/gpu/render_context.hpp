@@ -6,8 +6,8 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "diagnostics/profiler.hpp"
 #include "gpu/window_surface_render_target.hpp"
+#include "runtime/profiler.hpp"
 
 namespace spk
 {

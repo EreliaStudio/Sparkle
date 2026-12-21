@@ -23,26 +23,24 @@ Split Sparkle into the smallest cohesive family targets supported by the real in
 | `sparkle_contract` | ContractProvider and LifeCycle | None |
 | `sparkle_container` | Containers and JSON | contract, base |
 | `sparkle_math` | Vectors, matrices, quaternions and their JSON conversion | container, base |
-| `sparkle_design_pattern` | Publishable and general traits | container, contract, base, math, type |
-| `sparkle_timing` | Chronometer and timers | base |
-| `sparkle_diagnostics` | Logger, profiler and exception logging | container, contract, base, timing |
+| `sparkle_design_pattern` | Publishable and general traits | container, contract, base, math, type, runtime |
 | `sparkle_geometry` | Meshes, BVH, rays, Camera3D and Grid2D | container, contract, base, math, type |
 | `sparkle_primitive3d` | Primitive mesh factories | geometry |
 | `sparkle_asset` | Asset factories and manager | container, base |
-| `sparkle_system` | Argument/command parsers and translator | container, base, diagnostics |
+| `sparkle_runtime` | Logger, profiler, exception logging, timers and UpdateContext | container, contract, base |
+| `sparkle_system` | Argument/command parsers and translator | container, base, runtime |
 | `sparkle_threading` | Tasks and worker pool | contract, base |
-| `sparkle_context` | UpdateContext | diagnostics |
 
 The JSON direction is intentionally `math -> container/json`: math owns how its vectors are encoded and decoded. `object.hpp` remains the JSON umbrella. `Grid2D` lives in geometry because its public API and storage depend on `Vector2UInt`, keeping it out of container without a standalone single-header target.
 
-`Camera3D` belongs to geometry because it consumes `Geometry::Ray` and `CachedData`. Timing is a lower-level family so diagnostics no longer cycles with Core platform headers. ContractProvider and LifeCycle form a lower-level contract family, removing the container/design-pattern cycle.
+`Camera3D` belongs to geometry because it consumes `Geometry::Ray` and `CachedData`. Runtime groups timing, tick context, logging and profiling as a lower-level family, so diagnostics and context no longer add cycles through Core platform headers and system only depends on runtime for logging. ContractProvider and LifeCycle form a lower-level contract family, removing the container/design-pattern cycle.
 
 ## Runtime and graphics
 
 The first runtime targets are:
 
 ```text
-sparkle_network       -> container + contract + diagnostics + base
+sparkle_network       -> container + contract + runtime + base
 sparkle_simulation    -> sparkle_network + sparkle_core
 sparkle_platform      -> sparkle_math + sparkle_base
 sparkle_gpu           -> sparkle_core + sparkle_platform + GLEW + OpenGL
@@ -71,13 +69,13 @@ The directory tree mirrors the target tree. Former paths are removed completely;
 - `mesh_intersection` declaration and implementation live in `simulation/collision`. `spk::Geometry` and the function signature are unchanged.
 - `Light::Constants::DefaultShadowResolution` replaces the CPU lighting dependency on `ShadowMap::Constants`. The old constant remains as an alias.
 - `Services` uses forward declarations for borrowed service pointers; its source includes complete types directly.
-- Core-only files live in `base/`, `contract/`, `context/` and `timing/` when they do not belong to an existing family directory.
+- Core-only files live in `base/` and `contract/` when they do not belong to an existing family directory.
 - Simulation sources live in `simulation/`; graphical Engine sources live in `engine/`. GPU, Application and Widget sources are being moved to their own corresponding directories as well.
 - `sparkle_core.hpp` contains Core families only. `sparkle_simulation.hpp` composes Core, Network and Simulation; `sparkle_graphics.hpp` adds graphics; `sparkle.hpp` remains the generic umbrella.
 
 ## Tests
 
-Test targets follow the same family boundaries wherever the existing tests permit it. Core becomes an aggregate of small suites such as `SparkleMathTestSuite`, `SparkleContainerTestSuite`, `SparkleDesignPatternTestSuite`, `SparkleGeometryTestSuite` and `SparkleDiagnosticsTestSuite`, rather than one monolithic executable. Header-only families still receive real behavioral tests; umbrellas receive aggregate build targets, not empty test executables.
+Test targets follow the same family boundaries wherever the existing tests permit it. Core becomes an aggregate of small suites such as `SparkleMathTestSuite`, `SparkleContainerTestSuite`, `SparkleDesignPatternTestSuite`, `SparkleGeometryTestSuite` and `SparkleRuntimeTestSuite`, rather than one monolithic executable. Header-only families still receive real behavioral tests; umbrellas receive aggregate build targets, not empty test executables.
 
 Other module suites include `SparkleNetworkTestSuite`, `SparkleSimulationTestSuite`, `SparkleGpuTestSuite`, `SparkleApplicationTestSuite`, `SparkleWidgetTestSuite`, `SparkleEngineTestSuite` and `SparkleTestLibraryTestSuite`. Native clipboard and allocation-interception suites remain separate when they require a distinct process.
 
@@ -85,7 +83,7 @@ Mixed test files are assigned to the lowest target that satisfies all their link
 
 ## vcpkg packages
 
-Each compiled or header-only family has a corresponding leaf overlay port, including `erelia-sparkle-base`, `erelia-sparkle-type`, `erelia-sparkle-contract`, `erelia-sparkle-container`, `erelia-sparkle-math`, `erelia-sparkle-design-pattern`, `erelia-sparkle-timing`, `erelia-sparkle-diagnostics`, `erelia-sparkle-geometry`, `erelia-sparkle-primitive3d`, `erelia-sparkle-asset`, `erelia-sparkle-system`, `erelia-sparkle-threading` and `erelia-sparkle-context`.
+Each compiled or header-only family has a corresponding leaf overlay port, including `erelia-sparkle-base`, `erelia-sparkle-type`, `erelia-sparkle-contract`, `erelia-sparkle-container`, `erelia-sparkle-math`, `erelia-sparkle-design-pattern`, `erelia-sparkle-runtime`, `erelia-sparkle-geometry`, `erelia-sparkle-primitive3d`, `erelia-sparkle-asset`, `erelia-sparkle-system` and `erelia-sparkle-threading`.
 
 Runtime ports follow the same names as their CMake targets: `erelia-sparkle-network`, `erelia-sparkle-simulation`, `erelia-sparkle-gpu`, `erelia-sparkle-application`, `erelia-sparkle-widget` and `erelia-sparkle-engine`. `erelia-sparkle-test-library` remains optional.
 

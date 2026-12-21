@@ -1,6 +1,6 @@
 #pragma once
 
-#include "timing/timer.hpp"
+#include "runtime/timer.hpp"
 
 namespace spk
 {

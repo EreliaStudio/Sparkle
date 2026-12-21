@@ -148,7 +148,7 @@ foreach ($packageVariant in $variants) {
         'sparkle_base',
         'sparkle_container',
         'sparkle_design_pattern',
-        'sparkle_diagnostics',
+        'sparkle_runtime',
         'sparkle_geometry',
         'sparkle_math',
         'sparkle_network',

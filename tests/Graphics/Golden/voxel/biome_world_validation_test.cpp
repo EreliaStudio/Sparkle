@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 
-#include "context/update_context.hpp"
 #include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
@@ -37,6 +36,7 @@
 #include "gpu/opengl/uniform_buffer.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
+#include "runtime/update_context.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/light/directional.hpp"
 #include "simulation/transform3d.hpp"

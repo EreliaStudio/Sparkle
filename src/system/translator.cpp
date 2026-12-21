@@ -2,7 +2,7 @@
 
 #include <base/exception.hpp>
 #include <container/json/reader.hpp>
-#include <diagnostics/logger.hpp>
+#include <runtime/logger.hpp>
 
 #include <exception>
 #include <format>

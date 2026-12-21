@@ -4,7 +4,7 @@
 #include <functional>
 #include <vector>
 
-#include "context/update_context.hpp"
+#include "runtime/update_context.hpp"
 
 namespace spk
 {

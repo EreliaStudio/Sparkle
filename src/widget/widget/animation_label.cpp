@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "context/update_context.hpp"
 #include "gpu/rendering/command/sprite_render_command.hpp"
+#include "runtime/update_context.hpp"
 
 namespace spk
 {

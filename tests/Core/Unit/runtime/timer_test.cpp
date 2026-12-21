@@ -1,4 +1,4 @@
-#include "timing/chronometer.hpp"
+#include "runtime/chronometer.hpp"
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -6,9 +6,9 @@
 #include <type_traits>
 
 #include "base/exception.hpp"
-#include "timing/controlled_timer.hpp"
-#include "timing/system_timer.hpp"
-#include "timing/timer.hpp"
+#include "runtime/controlled_timer.hpp"
+#include "runtime/system_timer.hpp"
+#include "runtime/timer.hpp"
 
 namespace
 {

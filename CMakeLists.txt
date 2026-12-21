@@ -90,6 +90,15 @@ file(GLOB_RECURSE SPARKLE_MATH_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/
 sparkle_add_static_module(sparkle_math math ${SPARKLE_MATH_SOURCES})
 target_link_libraries(sparkle_math PUBLIC sparkle_container sparkle_base)
 
+file(GLOB_RECURSE SPARKLE_RUNTIME_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/runtime/*.cpp")
+sparkle_add_static_module(sparkle_runtime runtime ${SPARKLE_RUNTIME_SOURCES})
+target_link_libraries(sparkle_runtime
+    PUBLIC
+        sparkle_container
+        sparkle_contract
+        sparkle_base
+)
+
 file(GLOB_RECURSE SPARKLE_DESIGN_PATTERN_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/design_pattern/*.cpp")
 sparkle_add_static_module(sparkle_design_pattern design_pattern ${SPARKLE_DESIGN_PATTERN_SOURCES})
 target_link_libraries(sparkle_design_pattern
@@ -99,20 +108,7 @@ target_link_libraries(sparkle_design_pattern
         sparkle_base
         sparkle_math
         sparkle_type
-        sparkle_diagnostics
-)
-
-sparkle_add_interface_module(sparkle_timing timing)
-target_link_libraries(sparkle_timing INTERFACE sparkle_base)
-
-file(GLOB_RECURSE SPARKLE_DIAGNOSTICS_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/diagnostics/*.cpp")
-sparkle_add_static_module(sparkle_diagnostics diagnostics ${SPARKLE_DIAGNOSTICS_SOURCES})
-target_link_libraries(sparkle_diagnostics
-    PUBLIC
-        sparkle_container
-        sparkle_contract
-        sparkle_base
-        sparkle_timing
+        sparkle_runtime
 )
 
 file(GLOB_RECURSE SPARKLE_GEOMETRY_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/geometry/*.cpp")
@@ -136,28 +132,23 @@ target_link_libraries(sparkle_asset PUBLIC sparkle_container sparkle_base)
 
 file(GLOB_RECURSE SPARKLE_SYSTEM_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/system/*.cpp")
 sparkle_add_static_module(sparkle_system system ${SPARKLE_SYSTEM_SOURCES})
-target_link_libraries(sparkle_system PUBLIC sparkle_container sparkle_base sparkle_diagnostics)
+target_link_libraries(sparkle_system PUBLIC sparkle_container sparkle_base sparkle_runtime)
 
 sparkle_add_interface_module(sparkle_threading threading)
 target_link_libraries(sparkle_threading INTERFACE sparkle_contract sparkle_base)
 
-sparkle_add_interface_module(sparkle_context context)
-target_link_libraries(sparkle_context INTERFACE sparkle_diagnostics)
-
 set(SPARKLE_CORE_LEAF_TARGETS
     sparkle_asset
     sparkle_container
-    sparkle_context
     sparkle_contract
     sparkle_base
     sparkle_design_pattern
-    sparkle_diagnostics
     sparkle_geometry
     sparkle_math
     sparkle_primitive3d
+    sparkle_runtime
     sparkle_system
     sparkle_threading
-    sparkle_timing
     sparkle_type
 )
 sparkle_add_interface_module(sparkle_core core)
@@ -173,7 +164,7 @@ target_link_libraries(sparkle_network
     PUBLIC
         sparkle_container
         sparkle_contract
-        sparkle_diagnostics
+        sparkle_runtime
         sparkle_base
 )
 if(WIN32)
@@ -309,18 +300,16 @@ set(SPARKLE_CORE_COMPILED_TARGETS
     sparkle_container
     sparkle_base
     sparkle_design_pattern
-    sparkle_diagnostics
     sparkle_geometry
     sparkle_math
     sparkle_primitive3d
+    sparkle_runtime
     sparkle_system
     sparkle_type
 )
 set(SPARKLE_CORE_INTERFACE_TARGETS
-    sparkle_context
     sparkle_contract
     sparkle_threading
-    sparkle_timing
     sparkle_core
 )
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "diagnostics/profiler.hpp"
+#include "runtime/profiler.hpp"
 #include "simulation/services.hpp"
 #include "simulation/world/chunk_coordinate.hpp"
 #include "simulation/world/generation_state.hpp"

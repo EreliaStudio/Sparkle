@@ -3,7 +3,7 @@
 #include <cmath>
 #include <utility>
 
-#include "context/update_context.hpp"
+#include "runtime/update_context.hpp"
 
 #include "base/exception.hpp"
 #include "gpu/rendering/command/scissor_render_command.hpp"

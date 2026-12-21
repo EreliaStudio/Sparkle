@@ -6,11 +6,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "context/update_context.hpp"
 #include "gpu/rendering/command/image_render_command.hpp"
 #include "gpu/rendering/command/nine_slice_render_command.hpp"
 #include "gpu/rendering/command/scissor_render_command.hpp"
 #include "gpu/sprite_sheet.hpp"
+#include "runtime/update_context.hpp"
 
 namespace spk
 {

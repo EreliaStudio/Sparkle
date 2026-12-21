@@ -5,11 +5,11 @@
 #include <string>
 #include <vector>
 
-#include "context/update_context.hpp"
 #include "engine/engine.hpp"
 #include "engine/engine_widget.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
+#include "runtime/update_context.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

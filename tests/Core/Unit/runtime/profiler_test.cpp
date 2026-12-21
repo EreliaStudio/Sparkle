@@ -7,7 +7,7 @@
 
 #include "threading/worker_pool.hpp"
 
-#include "diagnostics/profiler.hpp"
+#include "runtime/profiler.hpp"
 
 namespace
 {

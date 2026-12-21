@@ -1,4 +1,4 @@
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 #include "base/exception.hpp"
 

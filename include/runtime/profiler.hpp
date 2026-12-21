@@ -18,8 +18,8 @@
 #include "container/histogram.hpp"
 #include "container/polymorphic_container.hpp"
 #include "container/rolling_statistic.hpp"
-#include "timing/chronometer.hpp"
-#include "timing/system_timer.hpp"
+#include "runtime/chronometer.hpp"
+#include "runtime/system_timer.hpp"
 
 namespace spk
 {

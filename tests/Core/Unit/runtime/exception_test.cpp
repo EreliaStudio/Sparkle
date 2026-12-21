@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "base/exception.hpp"
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 #include <exception>
 #include <source_location>

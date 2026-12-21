@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "context/update_context.hpp"
+#include "runtime/update_context.hpp"
 #include "simulation/component3d.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/simulation.hpp"

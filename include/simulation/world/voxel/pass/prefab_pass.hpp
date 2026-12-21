@@ -1,6 +1,6 @@
 #pragma once
 
-#include "diagnostics/profiler.hpp"
+#include "runtime/profiler.hpp"
 #include "simulation/world/generator.hpp"
 #include "simulation/world/voxel/pass/strata_generation_pass.hpp"
 #include "simulation/world/voxel/prefab_distribution.hpp"

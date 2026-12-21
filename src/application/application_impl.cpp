@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "application/widget.hpp"
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 namespace
 {

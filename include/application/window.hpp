@@ -4,9 +4,9 @@
 #include <memory>
 #include <string>
 
-#include "diagnostics/profiler.hpp"
 #include "math/rect2d.hpp"
 #include "platform/window_types.hpp"
+#include "runtime/profiler.hpp"
 #include "type/color.hpp"
 #include "type/focus_mode.hpp"
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "base/exception.hpp"
-#include "timing/chronometer.hpp"
+#include "runtime/chronometer.hpp"
 
 namespace spk
 {

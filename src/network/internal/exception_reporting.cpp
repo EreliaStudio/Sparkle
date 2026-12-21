@@ -1,7 +1,7 @@
 #include "network/internal/exception_reporting.hpp"
 
 #include "base/exception.hpp"
-#include "diagnostics/logger.hpp"
+#include "runtime/logger.hpp"
 
 #include <exception>
 #include <string>

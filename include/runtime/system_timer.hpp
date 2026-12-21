@@ -1,7 +1,7 @@
 #pragma once
 
-#include "timing/chronometer.hpp"
-#include "timing/timer.hpp"
+#include "runtime/chronometer.hpp"
+#include "runtime/timer.hpp"
 
 namespace spk
 {
