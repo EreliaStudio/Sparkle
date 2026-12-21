@@ -22,6 +22,7 @@
 #include "gpu/window_surface.hpp"
 #include "math/matrix.hpp"
 #include "math/vector2.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/constants.hpp"
 #include "simulation/simulation.hpp"
 #include "type/color.hpp"
