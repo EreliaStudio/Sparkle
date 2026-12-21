@@ -49,7 +49,7 @@ sparkle_light                 -> sparkle_simulation3d
 sparkle_collision             -> sparkle_simulation3d + sparkle_model3d
 sparkle_physics               -> sparkle_collision + sparkle_simulation3d
 sparkle_voxel                 -> sparkle_core + sparkle_network
-sparkle_world                 -> sparkle_simulation3d + sparkle_voxel
+sparkle_world                 -> sparkle_simulation3d + sparkle_voxel + sparkle_collision + sparkle_physics
 sparkle_simulation_runtime    -> sparkle_network + sparkle_simulation_core + sparkle_collision + sparkle_light
 sparkle_simulation            -> umbrella of the headless modules above
 ```

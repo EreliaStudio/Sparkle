@@ -310,6 +310,8 @@ set(SPARKLE_PUBLIC_HEADERS
     "simulation/world/voxel/biome_generation_data.hpp"
     "simulation/world/voxel/biome_generator.hpp"
     "simulation/world/voxel/chunk.hpp"
+    "simulation/world/voxel/chunk_collision_system.hpp"
+    "simulation/world/voxel/chunk_geometry_cache.hpp"
     "simulation/world/voxel/chunk_mesher.hpp"
     "simulation/world/voxel/pass/prefab_pass.hpp"
     "simulation/world/voxel/pass/strata_application_pass.hpp"

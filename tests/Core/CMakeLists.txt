@@ -237,6 +237,7 @@ set(SPARKLE_PHYSICS_TEST_SOURCES
     "Integration/simulation/collider_trigger_test.cpp"
     "Integration/simulation/penetration_integration_test.cpp"
     "Integration/simulation/physics_motion_test.cpp"
+    "Integration/simulation/world/chunk_collision_system_test.cpp"
     "Performance/simulation/collision/capsule_voxel_benchmark.cpp"
     "Performance/simulation/collision/collider_trigger_benchmark.cpp"
     "Performance/simulation/collision/mesh_pair_benchmark.cpp"

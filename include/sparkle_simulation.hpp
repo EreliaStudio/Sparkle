@@ -87,6 +87,8 @@
 #include "simulation/world/voxel/biome.hpp"
 #include "simulation/world/voxel/biome_generation_data.hpp"
 #include "simulation/world/voxel/biome_generator.hpp"
+#include "simulation/world/voxel/chunk_collision_system.hpp"
+#include "simulation/world/voxel/chunk_geometry_cache.hpp"
 #include "simulation/world/voxel/pass/prefab_pass.hpp"
 #include "simulation/world/voxel/pass/strata_application_pass.hpp"
 #include "simulation/world/voxel/pass/strata_generation_pass.hpp"

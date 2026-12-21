@@ -366,7 +366,13 @@ sparkle_add_static_module(sparkle_world world
     "src/simulation/world/prefab_distribution.cpp"
     "src/simulation/world/world_observer.cpp"
 )
-target_link_libraries(sparkle_world PUBLIC sparkle_simulation3d sparkle_voxel)
+target_link_libraries(sparkle_world
+    PUBLIC
+        sparkle_collision
+        sparkle_physics
+        sparkle_simulation3d
+        sparkle_voxel
+)
 
 sparkle_add_static_module(sparkle_simulation_runtime simulation_runtime
     "src/simulation/runtime/simulation_runtime.cpp"
