@@ -1,7 +1,7 @@
 #include "simulation/collision/collider.hpp"
 
 #include "base/exception.hpp"
-#include "simulation/simulation.hpp"
+#include "simulation/services.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -46,7 +46,7 @@ namespace spk
 		}
 		if (newContext != nullptr && Component::owner() != nullptr && hasGeometry())
 		{
-			newContext->_collisionBVH.insert(*this);
+			services(newContext)->bvh->insert(*this);
 		}
 		_watchActivation();
 		_refreshContacts();
@@ -275,10 +275,10 @@ namespace spk
 			{
 				detachFromBVH();
 			}
-			else if (context() != nullptr && !context()->_collisionBVH.contains(*this))
+			else if (context() != nullptr && !services(context())->bvh->contains(*this))
 			{
 				detachFromBVH();
-				context()->_collisionBVH.insert(*this);
+				services(context())->bvh->insert(*this);
 			}
 			else
 			{

@@ -11,6 +11,11 @@
 #include "simulation/registry.hpp"
 #include "type/color.hpp"
 
+namespace spk
+{
+	struct SimulationRuntime;
+}
+
 namespace spk::Light
 {
 	class Contributor : public Component3D,
@@ -23,6 +28,7 @@ namespace spk::Light
 
 	private:
 		friend class spk::Simulation;
+		friend struct spk::SimulationRuntime;
 
 		RGB _color{1.0f, 1.0f, 1.0f};
 		float _intensity = 1.0f;

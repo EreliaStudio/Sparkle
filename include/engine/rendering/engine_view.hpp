@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -27,7 +28,22 @@
 
 namespace spk
 {
-	class Engine;
+	class EngineView;
+
+	class EngineViewProvider
+	{
+	protected:
+		EngineViewProvider() = default;
+
+	public:
+		virtual ~EngineViewProvider() = default;
+		EngineViewProvider(const EngineViewProvider &) = delete;
+		EngineViewProvider &operator=(const EngineViewProvider &) = delete;
+
+		[[nodiscard]] virtual EngineView &view(const std::string &name) = 0;
+		[[nodiscard]] virtual const EngineView &view(const std::string &name) const = 0;
+	};
+
 	namespace ShadowMap
 	{
 		class PointBudget;
@@ -170,7 +186,7 @@ namespace spk
 	private:
 		friend class Engine;
 
-		Engine *_engine;
+		Simulation *_simulation;
 		const std::string _name;
 		const std::uint64_t _identity;
 		CameraComponent3D *_camera;
@@ -188,8 +204,17 @@ namespace spk
 		Texture _texture{_output};
 		float _exposure = SimulationConstants::DefaultViewExposure;
 		float _targetFPS = SimulationConstants::DefaultViewTargetFPS;
+		std::function<void(EngineView &, std::optional<Order>)> _setViewOrder;
 
-		EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order);
+		EngineView(
+			Simulation &simulation,
+			Light::ChannelHost &channelHost,
+			std::function<void(EngineView &, std::optional<Order>)> setViewOrder,
+			std::string name,
+			std::uint64_t identity,
+			CameraComponent3D *camera,
+			Vector2UInt resolution,
+			std::optional<Order> order);
 		[[nodiscard]] CaptureContext _capture() const;
 
 	public:

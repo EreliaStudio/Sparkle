@@ -12,8 +12,8 @@
 #include "simulation/entity3d.hpp"
 #include "simulation/simulation.hpp"
 #include "simulation/transform3d.hpp"
+#include "simulation/voxel/chunk_coordinate.hpp"
 #include "simulation/world/chunk.hpp"
-#include "simulation/world/chunk_coordinate.hpp"
 #include "simulation/world/chunk_filter.hpp"
 
 namespace spk::World

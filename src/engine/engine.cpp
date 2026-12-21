@@ -294,7 +294,17 @@ namespace spk
 			throw spk::Exception("EngineView identity range exhausted");
 		}
 		auto result = std::unique_ptr<EngineView>(
-			new EngineView(*this, std::move(name), _nextViewIdentity, camera, resolution, order));
+			new EngineView(
+				*this,
+				*this,
+				[this](EngineView &view, std::optional<EngineView::Order> order) {
+					setViewOrder(view, order);
+				},
+				std::move(name),
+				_nextViewIdentity,
+				camera,
+				resolution,
+				order));
 		_views.push_back(std::move(result));
 		++_nextViewIdentity;
 		return *_views.back();

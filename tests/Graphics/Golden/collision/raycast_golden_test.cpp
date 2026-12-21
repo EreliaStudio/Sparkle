@@ -19,6 +19,7 @@
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "primitive3d/mesh.hpp"
 #include "simulation/collision/mesh_collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/services.hpp"
 #include "sparkle_test/keyframe_comparison.hpp"

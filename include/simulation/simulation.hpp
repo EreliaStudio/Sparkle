@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <typeinfo>
@@ -14,8 +13,6 @@
 
 #include "geometry/ray.hpp"
 #include "math/rect2d.hpp"
-#include "simulation/collision/collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/constants.hpp"
 #include "simulation/entity.hpp"
 #include "simulation/services.hpp"
@@ -23,11 +20,8 @@
 
 namespace spk
 {
-	namespace Light
-	{
-		class Contributor;
-	}
 	struct UpdateContext;
+	struct SimulationRuntime;
 
 	class Simulation : public SystemCollection
 	{
@@ -35,21 +29,13 @@ namespace spk
 		using SystemCollection::registerSystem;
 		using SystemCollection::unregisterSystem;
 
-		friend class Collider;
-		friend class ShapeCastService;
+		friend struct SimulationRuntime;
 		friend Services services(const Simulation *engine);
 
-		Geometry::BVH _collisionBVH;
-		ColliderQueryService _colliderQueryService;
-		IntersectionService _intersectionService;
-		RaycastService _raycastService;
-		ShapeCastService _shapeCastService;
-		const Services _services;
+		Services _services;
 		Entity _root;
 		spk::Rect2D _geometry{};
-		std::mutex _lightRegistrationMutex;
-		std::uint64_t _lastLightRegistrationOrder = 0;
-		Registry<Light::Contributor, Simulation *>::OnEditionContract _lightAdditionContract;
+		std::unique_ptr<SimulationRuntime> _runtime;
 
 	public:
 		using Constants = SimulationConstants;

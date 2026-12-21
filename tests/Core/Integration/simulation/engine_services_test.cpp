@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/services.hpp"
 #include "simulation/simulation.hpp"

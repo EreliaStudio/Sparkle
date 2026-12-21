@@ -6,9 +6,10 @@
 #include "simulation/collision/collider.hpp"
 #include "simulation/collision/constants.hpp"
 #include "simulation/collision/penetration_solver.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/physics/physics_component3d.hpp"
 #include "simulation/physics/physics_constants.hpp"
-#include "simulation/simulation.hpp"
+#include "simulation/services.hpp"
 #include "simulation/transform3d.hpp"
 
 #include <algorithm>
@@ -225,6 +226,10 @@ namespace spk
 		{
 			return;
 		}
+		if (engine() != nullptr)
+		{
+			services(engine()).setContactTracker(nullptr);
+		}
 		_addition.resign();
 		_removal.resign();
 		_surfaceContacts.clear();
@@ -237,6 +242,7 @@ namespace spk
 		{
 			return;
 		}
+		services(next).setContactTracker(this);
 		auto &registry = ColliderRegistry::instance();
 		_addition = registry.subscribeToAddition(next, [this](Simulation *const &, Component3D *component) {
 			_watch(component);
@@ -318,6 +324,11 @@ namespace spk
 		std::erase_if(_surfaceContacts, [id](const PenetrationKey &key) {
 			return std::get<0>(key) == id || std::get<3>(key) == id;
 		});
+	}
+
+	void PhysicsSystem3D::track(const CollisionHit &hit, bool entering)
+	{
+		_track(hit, entering);
 	}
 
 	void PhysicsSystem3D::_track(const CollisionHit &hit, bool entering)

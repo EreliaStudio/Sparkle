@@ -171,12 +171,82 @@ if(WIN32)
     target_link_libraries(sparkle_network PRIVATE ws2_32)
 endif()
 
-file(GLOB_RECURSE SPARKLE_SIMULATION_SOURCES
-    CONFIGURE_DEPENDS
-    "${SPARKLE_SOURCE_DIR}/simulation/*.cpp"
+file(GLOB SPARKLE_SIMULATION_CORE_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/*.cpp")
+list(REMOVE_ITEM SPARKLE_SIMULATION_CORE_SOURCES
+    "${SPARKLE_SOURCE_DIR}/simulation/behaviour2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/behaviour3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/component2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/component3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/entity2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/entity3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/publishable_entity2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/publishable_entity3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/transform2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/transform3d.cpp"
 )
-sparkle_add_static_module(sparkle_simulation simulation ${SPARKLE_SIMULATION_SOURCES})
-target_link_libraries(sparkle_simulation PUBLIC sparkle_network sparkle_core)
+sparkle_add_static_module(sparkle_simulation_core simulation_core ${SPARKLE_SIMULATION_CORE_SOURCES})
+target_link_libraries(sparkle_simulation_core PUBLIC sparkle_core)
+
+sparkle_add_static_module(sparkle_simulation2d simulation2d
+    "${SPARKLE_SOURCE_DIR}/simulation/behaviour2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/component2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/entity2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/publishable_entity2d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/transform2d.cpp"
+)
+target_link_libraries(sparkle_simulation2d PUBLIC sparkle_simulation_core)
+
+sparkle_add_static_module(sparkle_simulation3d simulation3d
+    "${SPARKLE_SOURCE_DIR}/simulation/behaviour3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/component3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/entity3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/publishable_entity3d.cpp"
+    "${SPARKLE_SOURCE_DIR}/simulation/transform3d.cpp"
+)
+target_link_libraries(sparkle_simulation3d PUBLIC sparkle_simulation_core)
+
+file(GLOB_RECURSE SPARKLE_MODEL3D_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/model3d/*.cpp")
+sparkle_add_static_module(sparkle_model3d model3d ${SPARKLE_MODEL3D_SOURCES})
+target_link_libraries(sparkle_model3d PUBLIC sparkle_core)
+
+file(GLOB SPARKLE_LIGHT_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/light/*.cpp")
+sparkle_add_static_module(sparkle_light light ${SPARKLE_LIGHT_SOURCES})
+target_link_libraries(sparkle_light PUBLIC sparkle_simulation3d)
+
+file(GLOB SPARKLE_COLLISION_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/collision/*.cpp")
+sparkle_add_static_module(sparkle_collision collision ${SPARKLE_COLLISION_SOURCES})
+target_link_libraries(sparkle_collision PUBLIC sparkle_simulation3d sparkle_model3d)
+
+file(GLOB SPARKLE_PHYSICS_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/physics/*.cpp")
+sparkle_add_static_module(sparkle_physics physics ${SPARKLE_PHYSICS_SOURCES})
+target_link_libraries(sparkle_physics PUBLIC sparkle_collision sparkle_simulation3d)
+
+file(GLOB_RECURSE SPARKLE_VOXEL_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/voxel/*.cpp")
+sparkle_add_static_module(sparkle_voxel voxel ${SPARKLE_VOXEL_SOURCES})
+target_link_libraries(sparkle_voxel PUBLIC sparkle_core)
+
+file(GLOB_RECURSE SPARKLE_WORLD_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/world/*.cpp")
+sparkle_add_static_module(sparkle_world world ${SPARKLE_WORLD_SOURCES})
+target_link_libraries(sparkle_world PUBLIC sparkle_simulation3d sparkle_voxel)
+
+file(GLOB SPARKLE_SIMULATION_RUNTIME_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/runtime/*.cpp")
+sparkle_add_static_module(sparkle_simulation_runtime simulation_runtime ${SPARKLE_SIMULATION_RUNTIME_SOURCES})
+target_link_libraries(sparkle_simulation_runtime PUBLIC sparkle_network sparkle_simulation_core sparkle_collision sparkle_light)
+
+sparkle_add_interface_module(sparkle_simulation simulation)
+target_link_libraries(sparkle_simulation INTERFACE
+    sparkle_network
+    sparkle_simulation_core
+    sparkle_simulation2d
+    sparkle_simulation3d
+    sparkle_model3d
+    sparkle_light
+    sparkle_collision
+    sparkle_physics
+    sparkle_voxel
+    sparkle_world
+    sparkle_simulation_runtime
+)
 
 sparkle_add_interface_module(sparkle_all all)
 target_link_libraries(sparkle_all INTERFACE sparkle_simulation)
@@ -263,16 +333,125 @@ if(SPARKLE_BUILD_GRAPHICS)
         FILES ${SPARKLE_WIDGET_RESOURCES}
     )
 
-    file(GLOB_RECURSE SPARKLE_ENGINE_SOURCES
-        CONFIGURE_DEPENDS
-        "${SPARKLE_SOURCE_DIR}/engine/*.cpp"
+    file(GLOB SPARKLE_ENGINE_LIGHTING_SOURCES CONFIGURE_DEPENDS
+        "${SPARKLE_SOURCE_DIR}/engine/light/*.cpp"
+        "${SPARKLE_SOURCE_DIR}/engine/lighting/*.cpp"
     )
-    sparkle_add_static_module(sparkle_engine engine ${SPARKLE_ENGINE_SOURCES})
-    target_link_libraries(sparkle_engine
+    sparkle_add_static_module(sparkle_engine_lighting engine_lighting ${SPARKLE_ENGINE_LIGHTING_SOURCES})
+    target_link_libraries(sparkle_engine_lighting
         PUBLIC
-            sparkle_simulation
             sparkle_gpu
+            sparkle_light
+    )
+
+    file(GLOB_RECURSE SPARKLE_RENDERING_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/engine/rendering/*.cpp")
+    list(REMOVE_ITEM SPARKLE_RENDERING_SOURCES
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_voxel_command.cpp"
+    )
+    sparkle_add_static_module(sparkle_rendering rendering ${SPARKLE_RENDERING_SOURCES})
+    target_link_libraries(sparkle_rendering
+        PUBLIC
+            sparkle_application
+            sparkle_engine_lighting
+            sparkle_gpu
+            sparkle_simulation_core
+            sparkle_simulation3d
+            sparkle_light
+            sparkle_collision
+    )
+
+    file(GLOB SPARKLE_ENGINE_SHADOW_MAP_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/engine/shadow_map/*.cpp")
+    sparkle_add_static_module(sparkle_engine_shadow_map engine_shadow_map ${SPARKLE_ENGINE_SHADOW_MAP_SOURCES})
+    target_link_libraries(sparkle_engine_shadow_map
+        PUBLIC
+            sparkle_engine_lighting
+            sparkle_rendering
+    )
+
+    sparkle_add_interface_module(sparkle_model3d_rendering model3d_rendering)
+    target_link_libraries(sparkle_model3d_rendering INTERFACE
+        sparkle_model3d
+        sparkle_rendering
+        sparkle_simulation3d
+    )
+
+    file(GLOB SPARKLE_VOXEL_RENDERING_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/engine/voxel/*.cpp")
+    list(APPEND SPARKLE_VOXEL_RENDERING_SOURCES
+        "${SPARKLE_SOURCE_DIR}/engine/rendering/command/draw_voxel_command.cpp"
+    )
+    sparkle_add_static_module(sparkle_voxel_rendering voxel_rendering ${SPARKLE_VOXEL_RENDERING_SOURCES})
+    target_link_libraries(sparkle_voxel_rendering
+        PUBLIC
+            sparkle_engine_lighting
+            sparkle_engine_runtime
+            sparkle_engine_shadow_map
+            sparkle_model3d_rendering
+            sparkle_rendering
+            sparkle_simulation3d
+            sparkle_voxel
+            sparkle_world
+    )
+
+    sparkle_add_static_module(sparkle_engine_runtime engine_runtime
+        "${SPARKLE_SOURCE_DIR}/engine/engine.cpp"
+    )
+    target_link_libraries(sparkle_engine_runtime
+        PUBLIC
+            sparkle_engine_lighting
+            sparkle_engine_shadow_map
+            sparkle_rendering
+            sparkle_simulation_core
+            sparkle_simulation3d
+            sparkle_simulation_runtime
+            sparkle_light
+    )
+
+    sparkle_add_static_module(sparkle_engine_widget engine_widget
+        "${SPARKLE_SOURCE_DIR}/engine/engine_widget.cpp"
+    )
+    target_link_libraries(sparkle_engine_widget
+        PUBLIC
+            sparkle_engine_runtime
             sparkle_widget
+    )
+
+    sparkle_add_interface_module(sparkle_rendering2d rendering2d)
+    target_link_libraries(sparkle_rendering2d INTERFACE
+        sparkle_rendering
+        sparkle_simulation2d
+    )
+
+    sparkle_add_interface_module(sparkle_engine2d engine2d)
+    target_link_libraries(sparkle_engine2d INTERFACE
+        sparkle_rendering2d
+        sparkle_simulation2d
+        sparkle_simulation_core
+    )
+
+    sparkle_add_interface_module(sparkle_engine3d engine3d)
+    target_link_libraries(sparkle_engine3d INTERFACE
+        sparkle_collision
+        sparkle_engine_lighting
+        sparkle_engine_runtime
+        sparkle_engine_shadow_map
+        sparkle_engine_widget
+        sparkle_light
+        sparkle_model3d
+        sparkle_model3d_rendering
+        sparkle_physics
+        sparkle_rendering
+        sparkle_simulation3d
+        sparkle_simulation_core
+        sparkle_simulation_runtime
+        sparkle_voxel
+        sparkle_voxel_rendering
+        sparkle_world
+    )
+
+    sparkle_add_interface_module(sparkle_engine engine)
+    target_link_libraries(sparkle_engine INTERFACE
+        sparkle_engine2d
+        sparkle_engine3d
     )
 
     sparkle_add_interface_module(sparkle_graphics graphics)
@@ -306,15 +485,28 @@ set(SPARKLE_CORE_COMPILED_TARGETS
     sparkle_runtime
     sparkle_system
     sparkle_type
+    sparkle_network
+    sparkle_simulation_core
+    sparkle_simulation2d
+    sparkle_simulation3d
+    sparkle_model3d
+    sparkle_light
+    sparkle_collision
+    sparkle_physics
+    sparkle_voxel
+    sparkle_world
+    sparkle_simulation_runtime
 )
 set(SPARKLE_CORE_INTERFACE_TARGETS
     sparkle_contract
     sparkle_threading
     sparkle_core
+    sparkle_simulation
+    sparkle_all
 )
 
 install(
-    TARGETS ${SPARKLE_CORE_COMPILED_TARGETS} sparkle_network sparkle_simulation
+    TARGETS ${SPARKLE_CORE_COMPILED_TARGETS}
     EXPORT sparkleTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -322,13 +514,23 @@ install(
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 install(
-    TARGETS ${SPARKLE_CORE_INTERFACE_TARGETS} sparkle_all
+    TARGETS ${SPARKLE_CORE_INTERFACE_TARGETS}
     EXPORT sparkleTargets
 )
 
 if(SPARKLE_BUILD_GRAPHICS)
     install(
-        TARGETS sparkle_platform sparkle_gpu sparkle_application sparkle_widget sparkle_engine
+        TARGETS
+            sparkle_platform
+            sparkle_gpu
+            sparkle_application
+            sparkle_widget
+            sparkle_rendering
+            sparkle_engine_lighting
+            sparkle_engine_shadow_map
+            sparkle_voxel_rendering
+            sparkle_engine_runtime
+            sparkle_engine_widget
         EXPORT sparkleTargets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -336,7 +538,14 @@ if(SPARKLE_BUILD_GRAPHICS)
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
     install(
-        TARGETS sparkle_graphics sparkle
+        TARGETS
+            sparkle_model3d_rendering
+            sparkle_rendering2d
+            sparkle_engine2d
+            sparkle_engine3d
+            sparkle_engine
+            sparkle_graphics
+            sparkle
         EXPORT sparkleTargets
     )
 endif()

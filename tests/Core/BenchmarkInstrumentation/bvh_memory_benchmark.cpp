@@ -20,6 +20,7 @@
 #include "simulation/collision/collider.hpp"
 #include "simulation/collision/mesh_collider.hpp"
 #include "simulation/collision/mesh_intersection.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/services.hpp"
 #include "simulation/simulation.hpp"
 
@@ -251,7 +252,7 @@ void operator delete[](void *address, std::align_val_t, const std::nothrow_t &) 
 
 namespace
 {
-	using Tree = spk::Geometry::BVH;
+	using Tree = spk::Geometry::BVH::Instance;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Mask = spk::CategoryMask;
 

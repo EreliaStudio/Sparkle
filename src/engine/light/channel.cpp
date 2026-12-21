@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/exception.hpp"
-#include "engine/engine.hpp"
 
 namespace spk::Light
 {
@@ -112,11 +111,6 @@ namespace spk::Light
 				}
 			}
 		}
-	}
-
-	Channel::Channel(Engine &engine) noexcept :
-		_engine(&engine)
-	{
 	}
 
 	void Channel::_invalidateLocked()
@@ -356,8 +350,8 @@ namespace spk::Light
 				{
 					// Protect the registry/camera copy against Engine's view registration.
 					// Source setters retain the project's existing modify-then-notify policy.
-					std::lock_guard engineLock(_engine->_viewMutex);
-					candidates = _engine->_captureLightCandidates(camera);
+					std::lock_guard engineLock(_host->viewMutex());
+					candidates = _host->captureLightCandidates(camera);
 				}
 
 				auto fresh = std::make_shared<Selection>();
@@ -382,7 +376,7 @@ namespace spk::Light
 
 				{
 					// Publication uses the order Engine -> Channel.
-					std::lock_guard engineLock(_engine->_viewMutex);
+					std::lock_guard engineLock(_host->viewMutex());
 					std::lock_guard channelLock(_mutex);
 					if (_closed)
 					{

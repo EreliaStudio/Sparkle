@@ -37,27 +37,38 @@ The JSON direction is intentionally `math -> container/json`: math owns how its 
 
 ## Runtime and graphics
 
-The first runtime targets are:
+The headless modules are:
 
 ```text
-sparkle_network       -> container + contract + runtime + base
-sparkle_simulation    -> sparkle_network + sparkle_core
-sparkle_platform      -> sparkle_math + sparkle_base
-sparkle_gpu           -> sparkle_core + sparkle_platform + GLEW + OpenGL
-sparkle_application   -> sparkle_gpu + sparkle_platform
-sparkle_widget        -> sparkle_application
-sparkle_engine        -> sparkle_simulation + sparkle_gpu + sparkle_widget
+sparkle_network               -> container + contract + runtime + base
+sparkle_simulation_core       -> sparkle_core
+sparkle_simulation2d          -> sparkle_simulation_core
+sparkle_simulation3d          -> sparkle_simulation_core
+sparkle_model3d               -> sparkle_core
+sparkle_light                 -> sparkle_simulation3d
+sparkle_collision             -> sparkle_simulation3d + sparkle_model3d
+sparkle_physics               -> sparkle_collision + sparkle_simulation3d
+sparkle_voxel                 -> sparkle_core
+sparkle_world                 -> sparkle_simulation3d + sparkle_voxel
+sparkle_simulation_runtime    -> sparkle_network + sparkle_simulation_core + sparkle_collision + sparkle_light
+sparkle_simulation            -> umbrella of the headless modules above
 ```
 
-Simulation base, collision and physics currently form real cycles through value members and cross-calls. Model3D and collision also call each other, and voxel and world are mutually dependent. These groups are not split fictitiously. Further Simulation splits require a composition-root or ownership redesign and will be considered only after the Core family split is validated.
+The graphical modules are split around the rendering core and feature layers:
 
-Rendering, lighting, channel and shadow-map code remains in one graphical Engine target for the same reason. `widget.cpp` stays in Application because Window depends on the base Widget. Window surfaces stay in GPU pending a GPU-only link test.
+```text
+sparkle_engine_lighting       -> sparkle_gpu + sparkle_light
+sparkle_rendering             -> sparkle_application + sparkle_gpu + sparkle_engine_lighting + simulation modules
+sparkle_engine_shadow_map     -> sparkle_rendering + sparkle_engine_lighting
+sparkle_model3d_rendering     -> sparkle_rendering + sparkle_model3d + sparkle_simulation3d
+sparkle_voxel_rendering       -> sparkle_rendering + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_model3d_rendering + sparkle_voxel + sparkle_world + sparkle_engine_runtime
+sparkle_engine_runtime        -> sparkle_rendering + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_simulation_runtime + sparkle_light
+sparkle_engine_widget         -> sparkle_engine_runtime + sparkle_widget
+```
 
-Interface umbrellas compose modules without owning implementation files:
+`sparkle_engine2d` is the umbrella for the 2D stack (`simulation2d` and the 2D rendering layer), `sparkle_engine3d` composes the 3D simulation and graphical modules, and `sparkle_engine` is the umbrella over both. `sparkle_graphics` composes `sparkle_engine`; `sparkle_all` composes all production modules; `sparkle` remains the legacy graphical umbrella.
 
-- `sparkle_graphics` / `sparkle::graphics`: Simulation plus all graphical modules;
-- `sparkle_all` / `sparkle::all`: every production module available in the configuration;
-- `sparkle` / `sparkle::sparkle`: legacy graphical umbrella.
+`Geometry::BVH` is a namespace whose tree implementation is `Geometry::BVH::Instance`. An instance is owned by simulation `Services`, so collision queries no longer keep a private BVH inside `Simulation`. Collision contact notifications are forwarded through a `CollisionContactTracker` service port, keeping collision independent from physics. Light registration is owned by the runtime module. `widget.cpp` stays in Application because Window depends on the base Widget. Window surfaces stay in GPU pending a GPU-only link test.
 
 ## Include and source ownership
 

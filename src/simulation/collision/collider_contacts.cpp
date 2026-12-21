@@ -11,8 +11,9 @@
 
 #include "base/exception.hpp"
 #include "mesh_contact.hpp"
-#include "simulation/physics/physics_system3d.hpp"
-#include "simulation/simulation.hpp"
+#include "simulation/collision/contact_tracker.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
+#include "simulation/services.hpp"
 
 namespace spk
 {
@@ -220,7 +221,7 @@ namespace spk
 			});
 			return match != next.end() && std::get<0>(match->first) == id;
 		};
-		auto *physics = context() == nullptr ? nullptr : context()->getSystem<PhysicsSystem3D>();
+		auto *physics = context() == nullptr ? nullptr : services(context())->contactTracker;
 		std::optional<std::uint64_t> lastExit, lastEntry;
 		auto found = next.begin();
 		for (auto it = _contacts.begin(); it != _contacts.end();)
@@ -237,7 +238,7 @@ namespace spk
 			}
 			if (physics != nullptr)
 			{
-				physics->_track(old.hit, false);
+				physics->track(old.hit, false);
 			}
 			const auto id = std::get<0>(key);
 			if (lastExit != id && !hasNext(id))
@@ -262,7 +263,7 @@ namespace spk
 			{
 				if (physics != nullptr)
 				{
-					physics->_track(contact.hit, true);
+					physics->track(contact.hit, true);
 				}
 				const auto id = std::get<0>(key);
 				if (lastEntry != id && !std::binary_search(previous.begin(), previous.end(), id))
@@ -294,7 +295,7 @@ namespace spk
 	void Collider::_refreshContacts()
 	{
 		auto *engine = context();
-		if (engine == nullptr || !engine->_collisionBVH.contains(*this) || !isEffectivelyActive() || !hasGeometry())
+		if (engine == nullptr || !services(engine)->bvh->contains(*this) || !isEffectivelyActive() || !hasGeometry())
 		{
 			_clearContacts();
 			return;
@@ -336,7 +337,7 @@ namespace spk
 			auto &otherShapes = scratch.otherShapes;
 			bool collected = false;
 			const auto queryBounds = _isTrigger ? boundingBox() : MeshContact::contactBounds(boundingBox());
-			engine->_colliderQueryService.query(queryBounds, _contactFilter, [&](const Collider &other) {
+			services(engine)->colliders->query(queryBounds, _contactFilter, [&](const Collider &other) {
 				if (&other == this || !other._acceptsContact(*this) ||
 					((_isTrigger || other._isTrigger) && owner() == other.owner()))
 				{

@@ -13,123 +13,120 @@
 #include "geometry/constants.hpp"
 #include "geometry/ray.hpp"
 
-namespace spk::Geometry
+namespace spk::Geometry::BVH
 {
-	// Intrusive dynamic hierarchy. Leaves are externally owned and may
-	// belong to at most one BVH. Mutation and traversal require external
-	// synchronization; visitors must not mutate the tree.
-	class BVH
+	class Branch;
+	class BranchPack;
+	class Instance;
+
+	class Leaf;
+
+	struct Filter
+	{
+		std::optional<CategoryMask> layers;
+		std::optional<CategoryMask> tags;
+		std::optional<CategoryMask> groups;
+	};
+
+	class Object
 	{
 	private:
-		class Branch;
-		class BranchPack;
+		friend class Instance;
+		friend class Branch;
+		friend class Leaf;
+
+		Branch *_parent = nullptr;
+		AxisAlignedBox _indexedBounds;
+		CategoryMask _layerMask;
+		CategoryMask _tagMask;
+		CategoryMask _groupMask;
+		std::size_t _height = 0;
+
+	protected:
+		Object();
 
 	public:
-		class Leaf;
+		virtual ~Object() = default;
 
-		struct Filter
-		{
-			std::optional<CategoryMask> layers;
-			std::optional<CategoryMask> tags;
-			std::optional<CategoryMask> groups;
-		};
+		Object(const Object &) = delete;
+		Object &operator=(const Object &) = delete;
+		Object(Object &&) = delete;
+		Object &operator=(Object &&) = delete;
 
-		class Object
-		{
-		private:
-			friend class BVH;
-			friend class Branch;
-			friend class Leaf;
+		// Live geometry; traversal uses the last indexed snapshot instead.
+		[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
+		[[nodiscard]] const CategoryMask &layerMask() const noexcept;
+		[[nodiscard]] const CategoryMask &tagMask() const noexcept;
+		[[nodiscard]] const CategoryMask &groupMask() const noexcept;
+	};
 
-			Branch *_parent = nullptr;
-			AxisAlignedBox _indexedBounds;
-			CategoryMask _layerMask;
-			CategoryMask _tagMask;
-			CategoryMask _groupMask;
-			std::size_t _height = 0;
-
-		protected:
-			Object();
-
-		public:
-			virtual ~Object() = default;
-
-			Object(const Object &) = delete;
-			Object &operator=(const Object &) = delete;
-			Object(Object &&) = delete;
-			Object &operator=(Object &&) = delete;
-
-			// Live geometry; traversal uses the last indexed snapshot instead.
-			[[nodiscard]] virtual const AxisAlignedBox &boundingBox() const = 0;
-			[[nodiscard]] const CategoryMask &layerMask() const noexcept;
-			[[nodiscard]] const CategoryMask &tagMask() const noexcept;
-			[[nodiscard]] const CategoryMask &groupMask() const noexcept;
-		};
-
-		class Leaf : public Object
-		{
-		private:
-			friend class BVH;
-
-			BVH *_tree = nullptr;
-
-		protected:
-			Leaf() = default;
-
-			[[nodiscard]] virtual CategoryMask getLayerMask() const noexcept = 0;
-			[[nodiscard]] virtual CategoryMask getTagMask() const noexcept = 0;
-			[[nodiscard]] virtual CategoryMask getGroupMask() const noexcept
-			{
-				return {};
-			}
-
-			// Call after changing the source categories, even when detached.
-			void refreshCategoryMasks() noexcept;
-
-			// Call after a geometry edition. Detached leaves need no update.
-			void refreshBoundingBox();
-
-			// Release intrusive membership without sampling virtual geometry.
-			void detachFromBVH() noexcept;
-
-		public:
-			~Leaf() override;
-		};
-
+	class Leaf : public Object
+	{
 	private:
-		class Branch final : public Object
+		friend class Instance;
+
+		Instance *_tree = nullptr;
+
+	protected:
+		Leaf() = default;
+
+		[[nodiscard]] virtual CategoryMask getLayerMask() const noexcept = 0;
+		[[nodiscard]] virtual CategoryMask getTagMask() const noexcept = 0;
+		[[nodiscard]] virtual CategoryMask getGroupMask() const noexcept
 		{
-		private:
-			friend class BVH;
-			friend class Leaf;
-			friend class BranchPack;
+			return {};
+		}
 
-			Object *_left = nullptr;
-			Object *_right = nullptr;
-			BranchPack *_pack = nullptr;
+		// Call after changing the source categories, even when detached.
+		void refreshCategoryMasks() noexcept;
 
-		public:
-			Branch();
-			[[nodiscard]] const AxisAlignedBox &boundingBox() const override;
+		// Call after a geometry edition. Detached leaves need no update.
+		void refreshBoundingBox();
 
-			void refresh() noexcept;
-		};
+		// Release intrusive membership without sampling virtual geometry.
+		void detachFromBVH() noexcept;
 
-		class BranchPack
-		{
-		private:
-			static constexpr std::size_t Capacity = ::spk::Geometry::Constants::BVHBranchPackCapacity;
-			std::array<Branch, Capacity> _branchContainer;
-			std::array<Branch *, Capacity> _availableBranchContainer;
-			std::size_t _availableCount = Capacity;
+	public:
+		~Leaf() override;
+	};
 
-		public:
-			BranchPack();
+	class Branch final : public Object
+	{
+	private:
+		friend class Instance;
+		friend class Leaf;
+		friend class BranchPack;
 
-			[[nodiscard]] bool full() const noexcept;
-			[[nodiscard]] Branch *obtain() noexcept;
-			void release(Branch &branch) noexcept;
-		};
+		Object *_left = nullptr;
+		Object *_right = nullptr;
+		BranchPack *_pack = nullptr;
+
+	public:
+		Branch();
+		[[nodiscard]] const AxisAlignedBox &boundingBox() const override;
+
+		void refresh() noexcept;
+	};
+
+	class BranchPack
+	{
+	private:
+		static constexpr std::size_t Capacity = ::spk::Geometry::Constants::BVHBranchPackCapacity;
+		std::array<Branch, Capacity> _branchContainer;
+		std::array<Branch *, Capacity> _availableBranchContainer;
+		std::size_t _availableCount = Capacity;
+
+	public:
+		BranchPack();
+
+		[[nodiscard]] bool full() const noexcept;
+		[[nodiscard]] Branch *obtain() noexcept;
+		void release(Branch &branch) noexcept;
+	};
+
+	class Instance
+	{
+		friend class Leaf;
 
 		Object *_root = nullptr;
 		std::vector<std::unique_ptr<BranchPack>> _branchPackContainer;
@@ -150,13 +147,17 @@ namespace spk::Geometry
 		static void _clearMembership(Object *object) noexcept;
 
 	public:
-		BVH();
-		~BVH();
+		using Filter = ::spk::Geometry::BVH::Filter;
+		using Leaf = ::spk::Geometry::BVH::Leaf;
+		using Object = ::spk::Geometry::BVH::Object;
 
-		BVH(const BVH &) = delete;
-		BVH &operator=(const BVH &) = delete;
-		BVH(BVH &&) = delete;
-		BVH &operator=(BVH &&) = delete;
+		Instance();
+		~Instance();
+
+		Instance(const Instance &) = delete;
+		Instance &operator=(const Instance &) = delete;
+		Instance(Instance &&) = delete;
+		Instance &operator=(Instance &&) = delete;
 
 		[[nodiscard]] bool empty() const noexcept;
 		[[nodiscard]] std::size_t size() const noexcept;

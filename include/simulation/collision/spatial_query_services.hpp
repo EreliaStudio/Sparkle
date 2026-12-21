@@ -13,6 +13,7 @@
 namespace spk
 {
 	class Simulation;
+	struct SimulationRuntime;
 
 	struct RaycastHit
 	{
@@ -48,8 +49,9 @@ namespace spk
 	{
 	private:
 		friend class Simulation;
-		const Geometry::BVH &_index;
-		explicit ColliderQueryService(const Geometry::BVH &index) noexcept :
+		friend struct SimulationRuntime;
+		const Geometry::BVH::Instance &_index;
+		explicit ColliderQueryService(const Geometry::BVH::Instance &index) noexcept :
 			_index(index)
 		{
 		}
@@ -79,6 +81,7 @@ namespace spk
 	{
 	private:
 		friend class Simulation;
+		friend struct SimulationRuntime;
 		const ColliderQueryService &_colliders;
 		explicit IntersectionService(const ColliderQueryService &colliders) noexcept :
 			_colliders(colliders)
@@ -98,8 +101,9 @@ namespace spk
 	{
 	private:
 		friend class Simulation;
-		const Geometry::BVH &_index;
-		explicit RaycastService(const Geometry::BVH &index) noexcept :
+		friend struct SimulationRuntime;
+		const Geometry::BVH::Instance &_index;
+		explicit RaycastService(const Geometry::BVH::Instance &index) noexcept :
 			_index(index)
 		{
 		}
@@ -119,6 +123,7 @@ namespace spk
 	{
 	private:
 		friend class Simulation;
+		friend struct SimulationRuntime;
 		Simulation &_engine;
 		explicit ShapeCastService(Simulation &engine) noexcept :
 			_engine(engine)

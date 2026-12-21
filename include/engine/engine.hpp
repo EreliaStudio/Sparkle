@@ -20,7 +20,12 @@ namespace spk
 {
 	class RenderCommand;
 
-	class Engine final : public Simulation, public EventDispatcher, public UpdatableByDeviceTrait, public RenderSnapshotContributorTrait
+	class Engine final : public Simulation,
+						 public EventDispatcher,
+						 public UpdatableByDeviceTrait,
+						 public RenderSnapshotContributorTrait,
+						 public Light::ChannelHost,
+						 public EngineViewProvider
 	{
 	public:
 		static inline const RenderPass::Key SceneRenderPassKey{"engine.Scene", -100};
@@ -90,9 +95,18 @@ namespace spk
 		Engine();
 		~Engine() override;
 
+		[[nodiscard]] std::mutex &viewMutex() noexcept override
+		{
+			return _viewMutex;
+		}
+		[[nodiscard]] std::vector<Light::Selection::Entry> captureLightCandidates(const Camera3D &camera) override
+		{
+			return _captureLightCandidates(camera);
+		}
+
 		EngineView &addView(std::string name, CameraComponent3D *camera, Vector2UInt resolution, std::optional<EngineView::Order> order = std::nullopt);
-		[[nodiscard]] EngineView &view(const std::string &name);
-		[[nodiscard]] const EngineView &view(const std::string &name) const;
+		[[nodiscard]] EngineView &view(const std::string &name) override;
+		[[nodiscard]] const EngineView &view(const std::string &name) const override;
 		[[nodiscard]] std::shared_ptr<EngineView::Output> viewOutput(const std::string &name) const;
 		void removeView(const std::string &name);
 		void setViewOrder(EngineView &view, std::optional<EngineView::Order> order);

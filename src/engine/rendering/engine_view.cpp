@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "base/exception.hpp"
-#include "engine/engine.hpp"
 #include "gpu/render_context.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity.hpp"
 #include "simulation/entity_attachment.hpp"
 #include "simulation/services.hpp"
@@ -184,14 +184,23 @@ namespace spk
 		return _canContribute();
 	}
 
-	EngineView::EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order) :
-		_engine(&engine),
+	EngineView::EngineView(
+		Simulation &simulation,
+		Light::ChannelHost &channelHost,
+		std::function<void(EngineView &, std::optional<Order>)> setViewOrder,
+		std::string name,
+		std::uint64_t identity,
+		CameraComponent3D *camera,
+		Vector2UInt resolution,
+		std::optional<Order> order) :
+		_simulation(&simulation),
 		_name(std::move(name)),
 		_identity(identity),
 		_camera(camera),
 		_resolution(resolution),
 		_order(order),
-		_lightChannel(std::make_shared<Light::Channel>(engine))
+		_lightChannel(std::make_shared<Light::Channel>(channelHost)),
+		_setViewOrder(std::move(setViewOrder))
 	{
 		if (_camera != nullptr)
 		{
@@ -278,7 +287,7 @@ namespace spk
 		{
 			effective.layers = _layerMask;
 		}
-		return spk::services(_engine)->raycast->cast(*ray, effective);
+		return spk::services(_simulation)->raycast->cast(*ray, effective);
 	}
 
 	void EngineView::setCamera(CameraComponent3D *camera)
@@ -328,7 +337,7 @@ namespace spk
 
 	void EngineView::setOrder(std::optional<Order> order)
 	{
-		_engine->setViewOrder(*this, order);
+		_setViewOrder(*this, order);
 	}
 
 	void EngineView::setLayers(Layers layers)

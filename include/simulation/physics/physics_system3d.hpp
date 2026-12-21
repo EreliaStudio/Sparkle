@@ -12,6 +12,7 @@
 
 #include "container/named_mask.hpp"
 #include "contract/contract_provider.hpp"
+#include "simulation/collision/contact_tracker.hpp"
 #include "simulation/collision/hit.hpp"
 #include "simulation/component3d.hpp"
 #include "simulation/system.hpp"
@@ -21,7 +22,8 @@ namespace spk
 	class Collider;
 	class PhysicsComponent3D;
 
-	class PhysicsSystem3D final : public System
+	class PhysicsSystem3D final : public System,
+								  public CollisionContactTracker
 	{
 	public:
 		struct Statistics
@@ -98,6 +100,7 @@ namespace spk
 		void setGravityForce(const Vector3 &gravity);
 		[[nodiscard]] const Vector3 &gravityForce() const noexcept;
 		void attach(Simulation *engine) override;
+		void track(const CollisionHit &hit, bool entering) override;
 		[[nodiscard]] const Statistics &statistics() const noexcept;
 	};
 }

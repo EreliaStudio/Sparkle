@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "simulation/collision/collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/services.hpp"
 #include "simulation/simulation.hpp"
 

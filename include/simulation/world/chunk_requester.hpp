@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "simulation/world/chunk_coordinate.hpp"
+#include "simulation/voxel/chunk_coordinate.hpp"
 #include "threading/task.hpp"
 
 namespace spk::World

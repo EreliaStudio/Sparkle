@@ -24,7 +24,7 @@
 
 namespace
 {
-	using Tree = spk::Geometry::BVH;
+	using Tree = spk::Geometry::BVH::Instance;
 	using Box = spk::Geometry::AxisAlignedBox;
 	using Mask = spk::CategoryMask;
 	using Clock = std::chrono::steady_clock;

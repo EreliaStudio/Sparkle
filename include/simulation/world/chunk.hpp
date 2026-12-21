@@ -8,7 +8,7 @@
 
 #include "base/exception.hpp"
 #include "contract/contract_provider.hpp"
-#include "simulation/world/chunk_coordinate.hpp"
+#include "simulation/voxel/chunk_coordinate.hpp"
 
 namespace spk::World
 {

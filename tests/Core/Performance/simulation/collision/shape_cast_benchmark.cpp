@@ -12,6 +12,7 @@
 #include "geometry/primitive_mesh.hpp"
 #include "simulation/collision/mesh_collider.hpp"
 #include "simulation/collision/model_3d_collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/services.hpp"
 #include "simulation/simulation.hpp"

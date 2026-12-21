@@ -146,16 +146,25 @@ foreach ($packageVariant in $variants) {
     $coreLibraries = @(
         'sparkle_asset',
         'sparkle_base',
+        'sparkle_collision',
         'sparkle_container',
         'sparkle_design_pattern',
-        'sparkle_runtime',
         'sparkle_geometry',
+        'sparkle_light',
         'sparkle_math',
+        'sparkle_model3d',
         'sparkle_network',
+        'sparkle_physics',
         'sparkle_primitive3d',
-        'sparkle_simulation',
+        'sparkle_runtime',
+        'sparkle_simulation2d',
+        'sparkle_simulation3d',
+        'sparkle_simulation_core',
+        'sparkle_simulation_runtime',
         'sparkle_system',
-        'sparkle_type'
+        'sparkle_type',
+        'sparkle_voxel',
+        'sparkle_world'
     )
     foreach ($library in $coreLibraries) {
         $expected += @(
@@ -170,9 +179,14 @@ foreach ($packageVariant in $variants) {
         )
         $graphicsLibraries = @(
             'sparkle_application',
-            'sparkle_engine',
+            'sparkle_engine_lighting',
+            'sparkle_engine_runtime',
+            'sparkle_engine_shadow_map',
+            'sparkle_engine_widget',
             'sparkle_gpu',
             'sparkle_platform',
+            'sparkle_rendering',
+            'sparkle_voxel_rendering',
             'sparkle_widget'
         )
         foreach ($library in $graphicsLibraries) {

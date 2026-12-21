@@ -1,4 +1,5 @@
-#include "simulation/simulation.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
+#include "simulation/services.hpp"
 
 #include "simulation/collision/mesh_contact.hpp"
 
@@ -75,7 +76,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!_engine._colliderQueryService.query(swept, filter, visitCandidate))
+			if (!services(&_engine)->colliders->query(swept, filter, visitCandidate))
 			{
 				return false;
 			}

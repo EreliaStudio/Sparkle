@@ -1,4 +1,4 @@
-#include "engine/shadow_map/result_collection.hpp"
+#include "engine/light/result_collection.hpp"
 
 #include <stdexcept>
 #include <utility>

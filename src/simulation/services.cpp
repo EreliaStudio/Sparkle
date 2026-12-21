@@ -47,8 +47,8 @@ namespace spk
 		return *state.pool;
 	}
 
-	Services::Services(Data data) :
-		_data(std::make_shared<Data>(data))
+	Services::Services(std::shared_ptr<Data> data) :
+		_data(std::move(data))
 	{
 	}
 
@@ -56,6 +56,11 @@ namespace spk
 	{
 		static const auto global = std::make_shared<Data>();
 		_data = global;
+	}
+
+	void Services::setContactTracker(CollisionContactTracker *tracker) noexcept
+	{
+		_data->contactTracker = tracker;
 	}
 
 	const Services::Data *Services::operator->() const noexcept

@@ -29,6 +29,7 @@
 #include "primitive3d/mesh.hpp"
 #include "simulation/collision/mesh_collider.hpp"
 #include "simulation/collision/model_3d_collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/light/directional.hpp"
 #include "simulation/services.hpp"

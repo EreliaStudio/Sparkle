@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -8,24 +9,33 @@
 #include <optional>
 #include <vector>
 
-#include "engine/shadow_map/result_collection.hpp"
+#include "engine/light/result_collection.hpp"
 #include "geometry/camera_3d.hpp"
 #include "simulation/light/prioritizer.hpp"
 
-namespace spk
-{
-	class Engine;
-}
-
 namespace spk::Light
 {
+	class ChannelHost
+	{
+	protected:
+		ChannelHost() = default;
+
+	public:
+		virtual ~ChannelHost() = default;
+		ChannelHost(const ChannelHost &) = delete;
+		ChannelHost &operator=(const ChannelHost &) = delete;
+
+		[[nodiscard]] virtual std::mutex &viewMutex() noexcept = 0;
+		[[nodiscard]] virtual std::vector<Selection::Entry> captureLightCandidates(const Camera3D &camera) = 0;
+	};
+
 	// One Channel belongs to one EngineView. Its published Selection is never mutated.
 	// Source mutations use Sparkle's existing modify-then-notify contract: applications
 	// must coordinate concurrent mutations and capture of mutable scene objects.
 	class Channel final
 	{
 	private:
-		Engine *_engine;
+		ChannelHost *_host;
 		mutable std::mutex _mutex;
 		std::condition_variable _ready;
 		std::size_t _limit = 8;
@@ -47,7 +57,12 @@ namespace spk::Light
 		void _invalidateLocked();
 
 	public:
-		explicit Channel(Engine &engine) noexcept;
+		template <typename THost>
+			requires std::derived_from<THost, ChannelHost>
+		explicit Channel(THost &host) noexcept :
+			_host(static_cast<ChannelHost &>(host))
+		{
+		}
 		~Channel() = default;
 		Channel(const Channel &) = delete;
 		Channel &operator=(const Channel &) = delete;

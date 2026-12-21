@@ -1,7 +1,7 @@
 #pragma once
 #include "runtime/profiler.hpp"
 #include "simulation/services.hpp"
-#include "simulation/world/chunk_coordinate.hpp"
+#include "simulation/voxel/chunk_coordinate.hpp"
 #include "simulation/world/generation_state.hpp"
 #include "threading/task_group.hpp"
 #include "threading/worker_pool.hpp"

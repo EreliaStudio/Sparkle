@@ -9,6 +9,7 @@
 
 #include "runtime/update_context.hpp"
 #include "simulation/collision/mesh_collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/physics/physics_component3d.hpp"
 #include "simulation/physics/physics_system3d.hpp"

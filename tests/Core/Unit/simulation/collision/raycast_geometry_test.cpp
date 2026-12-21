@@ -8,6 +8,7 @@
 #include "../../../../Common/collision/mesh_fixtures.hpp"
 #include "geometry/camera_3d.hpp"
 #include "simulation/collision/mesh_collider.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
 #include "simulation/entity3d.hpp"
 #include "simulation/services.hpp"
 #include "simulation/simulation.hpp"

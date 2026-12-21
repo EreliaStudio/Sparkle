@@ -3,13 +3,13 @@
 #include <algorithm>
 #include <stdexcept>
 
-namespace spk::Geometry
+namespace spk::Geometry::BVH
 {
-	BVH::Object::Object() = default;
+	Object::Object() = default;
 
-	BVH::Branch::Branch() = default;
+	Branch::Branch() = default;
 
-	BVH::BranchPack::BranchPack()
+	BranchPack::BranchPack()
 	{
 		for (std::size_t i = 0; i < Capacity; ++i)
 		{
@@ -19,29 +19,29 @@ namespace spk::Geometry
 		}
 	}
 
-	bool BVH::BranchPack::full() const noexcept
+	bool BranchPack::full() const noexcept
 	{
 		return _availableCount == 0;
 	}
 
-	BVH::Branch *BVH::BranchPack::obtain() noexcept
+	Branch *BranchPack::obtain() noexcept
 	{
 		return _availableBranchContainer[--_availableCount];
 	}
 
-	void BVH::BranchPack::release(Branch &branch) noexcept
+	void BranchPack::release(Branch &branch) noexcept
 	{
 		_availableBranchContainer[_availableCount++] = &branch;
 	}
 
-	BVH::BVH() = default;
+	Instance::Instance() = default;
 
-	BVH::Leaf::~Leaf()
+	Leaf::~Leaf()
 	{
 		detachFromBVH();
 	}
 
-	void BVH::Leaf::detachFromBVH() noexcept
+	void Leaf::detachFromBVH() noexcept
 	{
 		if (_tree != nullptr)
 		{
@@ -49,7 +49,7 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::Leaf::refreshBoundingBox()
+	void Leaf::refreshBoundingBox()
 	{
 		if (_tree != nullptr)
 		{
@@ -57,7 +57,7 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::Leaf::refreshCategoryMasks() noexcept
+	void Leaf::refreshCategoryMasks() noexcept
 	{
 		const auto layers = getLayerMask();
 		const auto tags = getTagMask();
@@ -84,27 +84,27 @@ namespace spk::Geometry
 		}
 	}
 
-	const CategoryMask &BVH::Object::layerMask() const noexcept
+	const CategoryMask &Object::layerMask() const noexcept
 	{
 		return _layerMask;
 	}
 
-	const CategoryMask &BVH::Object::tagMask() const noexcept
+	const CategoryMask &Object::tagMask() const noexcept
 	{
 		return _tagMask;
 	}
 
-	const CategoryMask &BVH::Object::groupMask() const noexcept
+	const CategoryMask &Object::groupMask() const noexcept
 	{
 		return _groupMask;
 	}
 
-	const AxisAlignedBox &BVH::Branch::boundingBox() const
+	const AxisAlignedBox &Branch::boundingBox() const
 	{
 		return _indexedBounds;
 	}
 
-	void BVH::Branch::refresh() noexcept
+	void Branch::refresh() noexcept
 	{
 		_indexedBounds = _left->_indexedBounds.merged(_right->_indexedBounds);
 		_layerMask = _left->_layerMask | _right->_layerMask;
@@ -113,12 +113,12 @@ namespace spk::Geometry
 		_height = 1 + (std::max)(_left->_height, _right->_height);
 	}
 
-	BVH::~BVH()
+	Instance::~Instance()
 	{
 		_clearMembership(_root);
 	}
 
-	BVH::Branch *BVH::_allocateBranch()
+	Branch *Instance::_allocateBranch()
 	{
 		if (_availableBranchPackContainer.empty())
 		{
@@ -139,7 +139,7 @@ namespace spk::Geometry
 		return branch;
 	}
 
-	void BVH::_releaseBranch(Branch &branch) noexcept
+	void Instance::_releaseBranch(Branch &branch) noexcept
 	{
 		branch._parent = nullptr;
 		branch._left = nullptr;
@@ -158,7 +158,7 @@ namespace spk::Geometry
 		pack->release(branch);
 	}
 
-	void BVH::_validateBounds(const AxisAlignedBox &bounds)
+	void Instance::_validateBounds(const AxisAlignedBox &bounds)
 	{
 		if (!bounds.isValid())
 		{
@@ -166,7 +166,7 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::_requireMembership(const Leaf &leaf) const
+	void Instance::_requireMembership(const Leaf &leaf) const
 	{
 		if (!contains(leaf))
 		{
@@ -174,7 +174,7 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::_replaceChild(Branch *parent, Object &oldChild, Object &newChild) noexcept
+	void Instance::_replaceChild(Branch *parent, Object &oldChild, Object &newChild) noexcept
 	{
 		if (parent == nullptr)
 		{
@@ -191,7 +191,7 @@ namespace spk::Geometry
 		newChild._parent = parent;
 	}
 
-	BVH::Branch *BVH::_rotate(Branch &branch, Branch &heavy, Object &light) noexcept
+	Branch *Instance::_rotate(Branch &branch, Branch &heavy, Object &light) noexcept
 	{
 		Branch *parent = branch._parent;
 		const bool leftTaller = heavy._left->_height > heavy._right->_height;
@@ -212,7 +212,7 @@ namespace spk::Geometry
 		return &heavy;
 	}
 
-	void BVH::_refit(Branch *branch) noexcept
+	void Instance::_refit(Branch *branch) noexcept
 	{
 		while (branch != nullptr)
 		{
@@ -231,7 +231,7 @@ namespace spk::Geometry
 		}
 	}
 
-	void BVH::_insertLeaf(Leaf &leaf, Branch *branch) noexcept
+	void Instance::_insertLeaf(Leaf &leaf, Branch *branch) noexcept
 	{
 		if (_root == nullptr)
 		{
@@ -260,7 +260,7 @@ namespace spk::Geometry
 		_refit(branch);
 	}
 
-	BVH::Branch *BVH::_detachLeaf(Leaf &leaf) noexcept
+	Branch *Instance::_detachLeaf(Leaf &leaf) noexcept
 	{
 		if (_root == &leaf)
 		{
@@ -277,7 +277,7 @@ namespace spk::Geometry
 		return parent;
 	}
 
-	void BVH::_remove(Leaf &leaf) noexcept
+	void Instance::_remove(Leaf &leaf) noexcept
 	{
 		if (auto *branch = _detachLeaf(leaf); branch != nullptr)
 		{
@@ -287,7 +287,7 @@ namespace spk::Geometry
 		--_size;
 	}
 
-	void BVH::_clearMembership(Object *object) noexcept
+	void Instance::_clearMembership(Object *object) noexcept
 	{
 		if (object == nullptr)
 		{
@@ -305,27 +305,27 @@ namespace spk::Geometry
 		_clearMembership(branch._right);
 	}
 
-	bool BVH::empty() const noexcept
+	bool Instance::empty() const noexcept
 	{
 		return _size == 0;
 	}
 
-	std::size_t BVH::size() const noexcept
+	std::size_t Instance::size() const noexcept
 	{
 		return _size;
 	}
 
-	std::size_t BVH::height() const noexcept
+	std::size_t Instance::height() const noexcept
 	{
 		return _root == nullptr ? 0 : _root->_height;
 	}
 
-	bool BVH::contains(const Leaf &leaf) const noexcept
+	bool Instance::contains(const Leaf &leaf) const noexcept
 	{
 		return leaf._tree == this;
 	}
 
-	void BVH::insert(Leaf &leaf)
+	void Instance::insert(Leaf &leaf)
 	{
 		if (leaf._tree != nullptr)
 		{
@@ -343,13 +343,13 @@ namespace spk::Geometry
 		++_size;
 	}
 
-	void BVH::remove(Leaf &leaf)
+	void Instance::remove(Leaf &leaf)
 	{
 		_requireMembership(leaf);
 		_remove(leaf);
 	}
 
-	void BVH::update(Leaf &leaf)
+	void Instance::update(Leaf &leaf)
 	{
 		_requireMembership(leaf);
 		const AxisAlignedBox bounds = leaf.boundingBox();

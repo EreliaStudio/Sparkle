@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "runtime/profiler.hpp"
-#include "simulation/world/chunk_coordinate.hpp"
+#include "simulation/voxel/chunk_coordinate.hpp"
 #include "simulation/world/generation_state.hpp"
 #include "simulation/world/height_map.hpp"
 #include "simulation/world/voxel/prefab_distribution.hpp"

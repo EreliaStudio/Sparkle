@@ -3,13 +3,17 @@
 #include <cstddef>
 #include <memory>
 
+#include "geometry/bvh.hpp"
+
 namespace spk
 {
 	class ColliderQueryService;
+	class CollisionContactTracker;
 	class IntersectionService;
 	class RaycastService;
 	class ShapeCastService;
 	class Simulation;
+	struct SimulationRuntime;
 	class WorkerPool;
 
 	// Copies share non-owning service pointers. Access and engine destruction must
@@ -18,9 +22,12 @@ namespace spk
 	{
 	private:
 		friend class Simulation;
+		friend struct SimulationRuntime;
 
 		struct Data
 		{
+			std::unique_ptr<Geometry::BVH::Instance> bvh = std::make_unique<Geometry::BVH::Instance>();
+			CollisionContactTracker *contactTracker = nullptr;
 			ColliderQueryService *colliders = nullptr;
 			IntersectionService *intersection = nullptr;
 			RaycastService *raycast = nullptr;
@@ -31,7 +38,7 @@ namespace spk
 
 		std::shared_ptr<Data> _data;
 
-		explicit Services(Data data);
+		explicit Services(std::shared_ptr<Data> data);
 
 	public:
 		Services();
@@ -40,6 +47,7 @@ namespace spk
 
 		[[nodiscard]] const Data *operator->() const noexcept;
 		[[nodiscard]] bool operator==(const Services &) const noexcept = default;
+		void setContactTracker(CollisionContactTracker *tracker) noexcept;
 
 		static void setWorkerCount(std::size_t count);
 		[[nodiscard]] static WorkerPool &workerPool();
