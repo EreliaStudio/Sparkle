@@ -8,13 +8,13 @@
 #include <utility>
 
 #include "geometry/mesh_3d.hpp"
-#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/state.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "gpu/rendering/render_command.hpp"
+#include "gpu/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk
