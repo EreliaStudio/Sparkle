@@ -43,19 +43,21 @@ Consumers should use the installed package rather than add Sparkle's source tree
 
 Public umbrella headers follow the package layers: `sparkle_core.hpp` covers the Core families, `sparkle_simulation.hpp` adds networking and simulation, `sparkle_graphics.hpp` adds platform, GPU, application, widget and graphical engine headers, and `sparkle.hpp` includes the graphical package. The extensionless headers `sparkle`, `sparkle_core`, `sparkle_graphics` and `sparkle_simulation` are compatibility forwarding headers for their `.hpp` counterparts.
 
-## Embedded widget resources
+## Embedded resources
 
-Graphical installations expose Sparkle's default fonts, textures and example files to consumers through the installed `spk_widget_resources.hpp` header:
+Graphical installations expose Sparkle's embedded resources to consumers through the generated `spk_widget_resources.hpp` and `spk_gpu_resources.hpp` headers:
 
 ```cpp
+#include <spk_gpu_resources.hpp>
 #include <spk_widget_resources.hpp>
 
 auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");
 bool hasFont = spk::resources::widget::contains("fonts/liberation_sans_regular.ttf");
 auto example = spk::resources::widget::text("examples/hello.txt");
+auto shader = spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl");
 ```
 
-`get` returns `std::span<const std::uint8_t>` and throws on an unknown path, `find` returns `std::optional<Data>`, `contains` checks availability, and `text` returns a `std::string_view`. GPU shader resources remain private implementation details.
+`get` returns `std::span<const std::uint8_t>` and throws on an unknown path, `find` returns `std::optional<Data>`, `contains` checks availability, and `text` returns a `std::string_view`.
 
 ## vcpkg
 
