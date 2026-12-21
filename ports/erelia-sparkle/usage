@@ -27,3 +27,7 @@ The optional test-library feature also enables graphics and provides reusable te
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Application TestLibrary)
     target_link_libraries(tests PRIVATE Sparkle::TestLibrary)
+
+Graphical installations also provide default widget resources through <spk_widget_resources.hpp>:
+
+    auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");

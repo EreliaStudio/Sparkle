@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "geometry/mesh_3d.hpp"
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/program.hpp"

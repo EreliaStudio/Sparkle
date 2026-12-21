@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "engine/lighting/system.hpp"
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/state.hpp"

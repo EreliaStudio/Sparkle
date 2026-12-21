@@ -41,6 +41,20 @@ target_link_libraries(my_target
 
 Consumers should use the installed package rather than add Sparkle's source tree as a subdirectory.
 
+## Embedded widget resources
+
+Graphical installations expose Sparkle's default fonts, textures and example files to consumers through the installed `spk_widget_resources.hpp` header:
+
+```cpp
+#include <spk_widget_resources.hpp>
+
+auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");
+bool hasFont = spk::resources::widget::contains("fonts/liberation_sans_regular.ttf");
+auto example = spk::resources::widget::text("examples/hello.txt");
+```
+
+`get` returns `std::span<const std::uint8_t>` and throws on an unknown path, `find` returns `std::optional<Data>`, `contains` checks availability, and `text` returns a `std::string_view`. GPU shader resources remain private implementation details.
+
 ## vcpkg
 
 The vcpkg port name is `erelia-sparkle`. The distinct port name avoids ambiguity with other projects named Sparkle while preserving Sparkle's existing CMake package and target names.

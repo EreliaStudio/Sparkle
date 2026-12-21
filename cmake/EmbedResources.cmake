@@ -4,17 +4,19 @@
 #       TARGET <target>
 #       NAME <unique-cpp-identifier>
 #       ROOT <resource-root>
+#       [PUBLIC]
 #       FILES <relative-resource>...
 #   )
 #
 # The generated API lives in namespace spk::resources::<NAME> with
-# find(), get(), contains() and text() functions. The generated header
-# spk_<NAME>_resources.hpp is private implementation detail of the target;
-# resource set names must be unique across the linked targets.
+# find(), get(), contains() and text() functions. By default the generated
+# header spk_<NAME>_resources.hpp is private implementation detail; PUBLIC
+# exposes it to consumers and installs it into the include directory.
+# Resource set names must be unique across the linked targets.
 function(sparkle_embed_resources)
     set(oneValueArgs TARGET NAME ROOT)
     set(multiValueArgs FILES)
-    cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    cmake_parse_arguments(ARG "PUBLIC" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
     if(NOT ARG_TARGET OR NOT TARGET "${ARG_TARGET}")
         message(FATAL_ERROR "sparkle_embed_resources requires an existing TARGET")
@@ -84,8 +86,15 @@ function(sparkle_embed_resources)
         "${generated_source}"
         ${resource_dependencies}
     )
-    target_include_directories("${ARG_TARGET}" PRIVATE
-        $<BUILD_INTERFACE:${generated_dir}>
-    )
+    if(ARG_PUBLIC)
+        target_include_directories("${ARG_TARGET}" PUBLIC
+            $<BUILD_INTERFACE:${generated_dir}>
+        )
+        install(FILES "${generated_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    else()
+        target_include_directories("${ARG_TARGET}" PRIVATE
+            $<BUILD_INTERFACE:${generated_dir}>
+        )
+    endif()
     source_group("resources" FILES ${resource_dependencies})
 endfunction()

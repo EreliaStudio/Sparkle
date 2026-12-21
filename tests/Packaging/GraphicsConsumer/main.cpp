@@ -1,6 +1,8 @@
 #include <sparkle>
+#include <spk_widget_resources.hpp>
 
 #include <chrono>
+#include <string_view>
 
 namespace
 {
@@ -21,6 +23,16 @@ namespace
 
 int main()
 {
+	constexpr std::string_view iconPath = "textures/default_iconset.png";
+	if (!spk::resources::widget::contains(iconPath) ||
+		spk::resources::widget::get(iconPath).empty() ||
+		!spk::resources::widget::find(iconPath).has_value() ||
+		spk::resources::widget::find("textures/missing.png").has_value() ||
+		spk::resources::widget::text("examples/hello.txt").empty())
+	{
+		return 1;
+	}
+
 	spk::Engine engine;
 	auto &system = engine.addSystem<DeviceSystem>();
 	spk::UpdateContext updateContext{

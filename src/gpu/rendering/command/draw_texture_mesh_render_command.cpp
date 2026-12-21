@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/state.hpp"

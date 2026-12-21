@@ -527,6 +527,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         TARGET sparkle_widget
         NAME widget
         ROOT "${SPARKLE_RESOURCE_DIR}"
+        PUBLIC
         FILES
             "fonts/LICENSE-Liberation.txt"
             "fonts/liberation_sans_regular.ttf"

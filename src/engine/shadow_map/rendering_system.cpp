@@ -27,7 +27,7 @@
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/point_budget.hpp"
 #include "engine/shadow_map/projection.hpp"
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/cube_map.hpp"
 #include "gpu/opengl/framebuffer.hpp"

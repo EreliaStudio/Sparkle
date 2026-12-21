@@ -3,7 +3,7 @@
 #include <memory>
 #include <utility>
 
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"

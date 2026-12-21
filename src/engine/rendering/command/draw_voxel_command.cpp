@@ -10,7 +10,7 @@
 
 #include "base/exception.hpp"
 #include "engine/voxel/graphics.hpp"
-#include "gpu/internal/resource.hpp"
+#include "gpu/resources.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/state.hpp"
 #include "spk_gpu_resources.hpp"
