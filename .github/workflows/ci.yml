@@ -59,161 +59,12 @@ jobs:
         shell: bash
         run: python -m py_compile tools/ci/*.py
 
-  impact:
-    name: Static Analysis / Impact Analysis
-    runs-on: ubuntu-latest
-    outputs:
-      core: ${{ steps.decide.outputs.core }}
-      network: ${{ steps.decide.outputs.network }}
-      simulation: ${{ steps.decide.outputs.simulation }}
-      platform: ${{ steps.decide.outputs.platform }}
-      gpu: ${{ steps.decide.outputs.gpu }}
-      application: ${{ steps.decide.outputs.application }}
-      widget: ${{ steps.decide.outputs.widget }}
-      engine: ${{ steps.decide.outputs.engine }}
-      graphics: ${{ steps.decide.outputs.graphics }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: dorny/paths-filter@v3
-        id: filter
-        if: github.event_name != 'workflow_dispatch'
-        with:
-          filters: |
-            core:
-              - 'include/asset/**'
-              - 'include/base/**'
-              - 'include/container/**'
-              - 'include/contract/**'
-              - 'include/design_pattern/**'
-              - 'include/geometry/**'
-              - 'include/math/**'
-              - 'include/primitive3d/**'
-              - 'include/runtime/**'
-              - 'include/system/**'
-              - 'include/threading/**'
-              - 'include/type/**'
-              - 'include/sparkle_core.hpp'
-              - 'src/asset/**'
-              - 'src/base/**'
-              - 'src/container/**'
-              - 'src/design_pattern/**'
-              - 'src/geometry/**'
-              - 'src/math/**'
-              - 'src/runtime/**'
-              - 'src/primitive3d/**'
-              - 'src/system/**'
-              - 'src/type/**'
-              - 'tests/Core/**'
-            network:
-              - 'include/network/**'
-              - 'src/network/**'
-            simulation:
-              - 'include/simulation/**'
-              - 'include/sparkle_simulation.hpp'
-              - 'src/simulation/**'
-            platform:
-              - 'include/platform/**'
-              - 'src/platform/**'
-            gpu:
-              - 'include/gpu/**'
-              - 'src/gpu/**'
-              - 'resources/shaders/**'
-            application:
-              - 'include/application/**'
-              - 'src/application/**'
-            widget:
-              - 'include/widget/**'
-              - 'src/widget/**'
-              - 'resources/fonts/**'
-              - 'resources/textures/**'
-              - 'resources/examples/**'
-            engine_graphics:
-              - 'include/engine/**'
-              - 'include/sparkle.hpp'
-              - 'include/sparkle_graphics.hpp'
-              - 'src/engine/**'
-              - 'tests/Graphics/**'
-              - 'tests/SparkleTestLibrary/**'
-              - 'resources/**'
-            build:
-              - '.github/actions/**'
-              - '.github/workflows/**'
-              - 'CMakeLists.txt'
-              - 'CMakePresets.json'
-              - 'cmake/**'
-              - 'ports/**'
-              - 'tests/CMakeLists.txt'
-              - 'tests/**/CMakeLists.txt'
-              - 'tools/ci/**'
-              - 'tools/resource_builder/**'
-              - 'vcpkg.json'
-              - 'vcpkg-configuration.json'
-      - name: Compose affected layers
-        id: decide
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          CORE: ${{ steps.filter.outputs.core }}
-          NETWORK: ${{ steps.filter.outputs.network }}
-          SIMULATION: ${{ steps.filter.outputs.simulation }}
-          PLATFORM: ${{ steps.filter.outputs.platform }}
-          GPU: ${{ steps.filter.outputs.gpu }}
-          APPLICATION: ${{ steps.filter.outputs.application }}
-          WIDGET: ${{ steps.filter.outputs.widget }}
-          ENGINE_GRAPHICS: ${{ steps.filter.outputs.engine_graphics }}
-          BUILD: ${{ steps.filter.outputs.build }}
-        run: |
-          or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            core=true
-            network=true
-            simulation=true
-            platform=true
-            gpu=true
-            application=true
-            widget=true
-            engine=true
-            graphics=true
-          else
-            core=$(or_value "$CORE" "$BUILD")
-            core=$(or_value "$core" "$NETWORK")
-            core=$(or_value "$core" "$SIMULATION")
-            network=$(or_value "$NETWORK" "$CORE")
-            network=$(or_value "$network" "$BUILD")
-            simulation=$(or_value "$SIMULATION" "$NETWORK")
-            simulation=$(or_value "$simulation" "$CORE")
-            simulation=$(or_value "$simulation" "$BUILD")
-            platform=$(or_value "$PLATFORM" "$CORE")
-            platform=$(or_value "$platform" "$BUILD")
-            gpu=$(or_value "$GPU" "$PLATFORM")
-            gpu=$(or_value "$gpu" "$CORE")
-            gpu=$(or_value "$gpu" "$BUILD")
-            application=$(or_value "$APPLICATION" "$gpu")
-            widget=$(or_value "$WIDGET" "$application")
-            engine=$(or_value "$ENGINE_GRAPHICS" "$SIMULATION")
-            engine=$(or_value "$engine" "$widget")
-            graphics=$engine
-          fi
-          echo "core=$core" >> "$GITHUB_OUTPUT"
-          echo "network=$network" >> "$GITHUB_OUTPUT"
-          echo "simulation=$simulation" >> "$GITHUB_OUTPUT"
-          echo "platform=$platform" >> "$GITHUB_OUTPUT"
-          echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
-          echo "application=$application" >> "$GITHUB_OUTPUT"
-          echo "widget=$widget" >> "$GITHUB_OUTPUT"
-          echo "engine=$engine" >> "$GITHUB_OUTPUT"
-          echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
-
   # ---------------------------------------------------------------------------
   # Stage 2: Build
   # ---------------------------------------------------------------------------
   package-vcpkg:
     name: Build / Vcpkg package / ${{ matrix.variant }} / ${{ matrix.configuration }}
-    needs: [format, impact]
-    # Core changes also select Graphics in the impact analysis, so Graphics covers every packaged variant.
-    if: needs.impact.outputs.graphics == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
@@ -262,8 +113,7 @@ jobs:
 
   build-test-release:
     name: Build / Test Release
-    needs: [format, impact]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -297,8 +147,7 @@ jobs:
 
   build-test-release-graphics:
     name: Build / Test Release Graphics
-    needs: [format, impact]
-    if: needs.impact.outputs.graphics == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -335,8 +184,7 @@ jobs:
   # ---------------------------------------------------------------------------
   test-core:
     name: Test / Core
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -379,8 +227,7 @@ jobs:
 
   test-core-benchmarks:
     name: Test / Core Benchmarks
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -423,8 +270,7 @@ jobs:
 
   test-engine-physics-benchmarks:
     name: Test / Engine Physics Benchmarks
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -467,8 +313,7 @@ jobs:
 
   test-gpu:
     name: Test / Gpu
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.gpu == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -513,8 +358,7 @@ jobs:
 
   test-application:
     name: Test / Application
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.application == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -559,8 +403,7 @@ jobs:
 
   test-widget:
     name: Test / Widget
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.widget == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -605,8 +448,7 @@ jobs:
 
   test-engine:
     name: Test / Engine
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.engine == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -650,13 +492,12 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 4: Coverage, processes the profiles emitted by the selected tests
+  # Stage 4: Coverage, processes the profiles emitted by all test jobs
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
     needs:
       - format
-      - impact
       - test-core
       - test-core-benchmarks
       - test-engine-physics-benchmarks
@@ -667,15 +508,13 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.format.result == 'success' &&
-      needs.impact.result == 'success' &&
-      (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
-      (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
-      (needs.impact.outputs.core != 'true' || needs.test-core-benchmarks.result == 'success') &&
-      (needs.impact.outputs.core != 'true' || needs.test-engine-physics-benchmarks.result == 'success') &&
-      (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
-      (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
-      (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
-      (needs.impact.outputs.engine != 'true' || needs.test-engine.result == 'success')
+      needs.test-core.result == 'success' &&
+      needs.test-core-benchmarks.result == 'success' &&
+      needs.test-engine-physics-benchmarks.result == 'success' &&
+      needs.test-gpu.result == 'success' &&
+      needs.test-application.result == 'success' &&
+      needs.test-widget.result == 'success' &&
+      needs.test-engine.result == 'success'
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -684,55 +523,46 @@ jobs:
         with:
           arch: x64
       - name: Download Core test bundle
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: test-bundle-core
           path: build/coverage/bundles/core
       - name: Download Graphics test bundle
-        if: needs.impact.outputs.graphics == 'true'
         uses: actions/download-artifact@v4
         with:
           name: test-bundle-graphics
           path: build/coverage/bundles/graphics
       - name: Download Core coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-core
           path: build/coverage/profiles/core
       - name: Download Core benchmark coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-core-benchmarks
           path: build/coverage/profiles/core-benchmarks
       - name: Download Engine physics benchmark coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-engine-physics-benchmarks
           path: build/coverage/profiles/engine-physics-benchmarks
       - name: Download Gpu coverage profiles
-        if: needs.impact.outputs.gpu == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-gpu
           path: build/coverage/profiles/gpu
       - name: Download Application coverage profiles
-        if: needs.impact.outputs.application == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-application
           path: build/coverage/profiles/application
       - name: Download Widget coverage profiles
-        if: needs.impact.outputs.widget == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-widget
           path: build/coverage/profiles/widget
       - name: Download Engine coverage profiles
-        if: needs.impact.outputs.engine == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-engine

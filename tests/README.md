@@ -38,7 +38,7 @@ Their sources live under the matching directories in `Core/Unit`, `Core/Stress` 
 
 Suites that construct `Simulation` link the `sparkle::simulation_runtime` leaf because the runtime owns its constructor and service wiring. No simulation suite links the `sparkle::simulation` umbrella. `SparkleNetworkTestSuites` and `SparkleSimulationTestSuites` are aggregate build targets; the Simulation aggregate includes the Core and Network aggregates, every Simulation module suite and the BVH benchmark.
 
-Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable. Add new test sources to the explicit suite source list in `Core/CMakeLists.txt` and to the matching `Impact analysis` path filters in `.github/workflows/ci.yml`.
+Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable. Add new test sources to the explicit suite source list in `Core/CMakeLists.txt`.
 
 ## Graphics
 
@@ -71,7 +71,7 @@ Place new tests in the appropriate family and category, add them to the owning s
 
 `PublicHeaders/CMakeLists.txt` builds `SparklePublicHeaderChecks`, which compiles every public header in its own translation unit so each header must include its own dependencies. The target is attached to the test-suite aggregates and applies the selected graphics configuration.
 
-The [CI workflow](../.github/workflows/ci.yml) defines test selection and shared build artifacts.
+The [CI workflow](../.github/workflows/ci.yml) defines the parallel layer test jobs and shared build artifacts.
 
 The regular test presets build and execute the suites on Windows:
 
