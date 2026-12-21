@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ostream>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 
 #include "math/vector2.hpp"
 
