@@ -223,7 +223,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         RELATIVE "${SPARKLE_RESOURCE_DIR}"
         "${SPARKLE_RESOURCE_DIR}/shaders/*"
     )
-    list(FILTER SPARKLE_GPU_RESOURCES EXCLUDE REGEX "(^|/)\.")
+    list(FILTER SPARKLE_GPU_RESOURCES EXCLUDE REGEX "(^|/)\\.")
     sparkle_embed_resources(
         TARGET sparkle_gpu
         NAME gpu
@@ -255,7 +255,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "${SPARKLE_RESOURCE_DIR}/textures/*"
         "${SPARKLE_RESOURCE_DIR}/examples/*"
     )
-    list(FILTER SPARKLE_WIDGET_RESOURCES EXCLUDE REGEX "(^|/)\.")
+    list(FILTER SPARKLE_WIDGET_RESOURCES EXCLUDE REGEX "(^|/)\\.")
     sparkle_embed_resources(
         TARGET sparkle_widget
         NAME widget
