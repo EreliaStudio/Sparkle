@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "base/exception.hpp"
-#include "grid/grid_2d.hpp"
+#include "geometry/grid_2d.hpp"
 
 TEST(Grid2DTest, StoresElementsByCoordinateAndIteratesInRowMajorOrder)
 {

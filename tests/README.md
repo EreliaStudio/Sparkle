@@ -11,7 +11,6 @@ Test executables follow the production family boundaries. Aggregate targets buil
 - `SparkleContractTestSuite`;
 - `SparkleContainerTestSuite`;
 - `SparkleMathTestSuite`;
-- `SparkleGridTestSuite`;
 - `SparkleDesignPatternTestSuite`;
 - `SparkleTimingTestSuite`;
 - `SparkleDiagnosticsTestSuite`;

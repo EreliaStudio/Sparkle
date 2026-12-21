@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "grid/grid_2d.hpp"
+#include "geometry/grid_2d.hpp"
 
 #include "simulation/world/height_map.hpp"
 #include "simulation/world/pass/surface_biome_distribution_pass.hpp"

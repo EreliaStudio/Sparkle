@@ -70,7 +70,6 @@ $executableNames = @(
     'SparkleContractTestSuite.exe',
     'SparkleContainerTestSuite.exe',
     'SparkleMathTestSuite.exe',
-    'SparkleGridTestSuite.exe',
     'SparkleDesignPatternTestSuite.exe',
     'SparkleTimingTestSuite.exe',
     'SparkleDiagnosticsTestSuite.exe',

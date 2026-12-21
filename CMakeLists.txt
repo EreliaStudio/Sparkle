@@ -90,9 +90,6 @@ file(GLOB_RECURSE SPARKLE_MATH_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/
 sparkle_add_static_module(sparkle_math math ${SPARKLE_MATH_SOURCES})
 target_link_libraries(sparkle_math PUBLIC sparkle_container sparkle_base)
 
-sparkle_add_interface_module(sparkle_grid grid)
-target_link_libraries(sparkle_grid INTERFACE sparkle_container sparkle_math)
-
 file(GLOB_RECURSE SPARKLE_DESIGN_PATTERN_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/design_pattern/*.cpp")
 sparkle_add_static_module(sparkle_design_pattern design_pattern ${SPARKLE_DESIGN_PATTERN_SOURCES})
 target_link_libraries(sparkle_design_pattern
@@ -156,7 +153,6 @@ set(SPARKLE_CORE_LEAF_TARGETS
     sparkle_design_pattern
     sparkle_diagnostics
     sparkle_geometry
-    sparkle_grid
     sparkle_math
     sparkle_primitive3d
     sparkle_system
@@ -323,7 +319,6 @@ set(SPARKLE_CORE_COMPILED_TARGETS
 set(SPARKLE_CORE_INTERFACE_TARGETS
     sparkle_context
     sparkle_contract
-    sparkle_grid
     sparkle_threading
     sparkle_timing
     sparkle_core

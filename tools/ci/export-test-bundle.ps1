@@ -37,7 +37,6 @@ $executables = if ($Suite -eq 'Core') {
         'SparkleContractTestSuite.exe',
         'SparkleContainerTestSuite.exe',
         'SparkleMathTestSuite.exe',
-        'SparkleGridTestSuite.exe',
         'SparkleDesignPatternTestSuite.exe',
         'SparkleTimingTestSuite.exe',
         'SparkleDiagnosticsTestSuite.exe',

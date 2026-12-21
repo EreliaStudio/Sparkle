@@ -45,6 +45,7 @@
 #include "geometry/camera_3d.hpp"
 #include "geometry/constants.hpp"
 #include "geometry/geometric_mesh.hpp"
+#include "geometry/grid_2d.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "geometry/ray.hpp"

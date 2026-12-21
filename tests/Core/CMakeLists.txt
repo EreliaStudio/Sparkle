@@ -17,7 +17,6 @@ file(GLOB_RECURSE SPARKLE_TYPE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_S
 file(GLOB_RECURSE SPARKLE_CONTRACT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/contract/*.cpp")
 file(GLOB_RECURSE SPARKLE_CONTAINER_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/container/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Stress/container/*.cpp")
 file(GLOB_RECURSE SPARKLE_MATH_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/math/*.cpp")
-file(GLOB_RECURSE SPARKLE_GRID_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/grid/*.cpp")
 file(GLOB_RECURSE SPARKLE_DESIGN_PATTERN_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/design_pattern/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Stress/design_pattern/*.cpp")
 file(GLOB_RECURSE SPARKLE_TIMING_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/timing/*.cpp")
 file(GLOB_RECURSE SPARKLE_DIAGNOSTICS_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Unit/diagnostics/*.cpp")
@@ -66,7 +65,6 @@ sparkle_add_core_test_suite(SparkleTypeTestSuite SOURCES ${SPARKLE_TYPE_TEST_SOU
 sparkle_add_core_test_suite(SparkleContractTestSuite SOURCES ${SPARKLE_CONTRACT_TEST_SOURCES} LINKS sparkle::container)
 sparkle_add_core_test_suite(SparkleContainerTestSuite SOURCES ${SPARKLE_CONTAINER_TEST_SOURCES} LINKS sparkle::container sparkle::type)
 sparkle_add_core_test_suite(SparkleMathTestSuite SOURCES ${SPARKLE_MATH_TEST_SOURCES} LINKS sparkle::math)
-sparkle_add_core_test_suite(SparkleGridTestSuite SOURCES ${SPARKLE_GRID_TEST_SOURCES} LINKS sparkle::grid)
 sparkle_add_core_test_suite(SparkleDesignPatternTestSuite SOURCES ${SPARKLE_DESIGN_PATTERN_TEST_SOURCES} LINKS sparkle::design_pattern sparkle::context)
 sparkle_add_core_test_suite(SparkleTimingTestSuite SOURCES ${SPARKLE_TIMING_TEST_SOURCES} LINKS sparkle::timing)
 sparkle_add_core_test_suite(SparkleDiagnosticsTestSuite SOURCES ${SPARKLE_DIAGNOSTICS_TEST_SOURCES} LINKS sparkle::diagnostics)
@@ -85,7 +83,6 @@ set(SPARKLE_CORE_FAMILY_TEST_TARGETS
     SparkleContractTestSuite
     SparkleContainerTestSuite
     SparkleMathTestSuite
-    SparkleGridTestSuite
     SparkleDesignPatternTestSuite
     SparkleTimingTestSuite
     SparkleDiagnosticsTestSuite
@@ -108,7 +105,6 @@ set(SPARKLE_ASSIGNED_TEST_SOURCES
     ${SPARKLE_CONTRACT_TEST_SOURCES}
     ${SPARKLE_CONTAINER_TEST_SOURCES}
     ${SPARKLE_MATH_TEST_SOURCES}
-    ${SPARKLE_GRID_TEST_SOURCES}
     ${SPARKLE_DESIGN_PATTERN_TEST_SOURCES}
     ${SPARKLE_TIMING_TEST_SOURCES}
     ${SPARKLE_DIAGNOSTICS_TEST_SOURCES}

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "base/exception.hpp"
-#include "grid/grid_2d.hpp"
+#include "geometry/grid_2d.hpp"
 #include "math/vector2.hpp"
 
 namespace spk::World

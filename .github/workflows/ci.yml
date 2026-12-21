@@ -90,7 +90,6 @@ jobs:
               - 'include/design_pattern/**'
               - 'include/diagnostics/**'
               - 'include/geometry/**'
-              - 'include/grid/**'
               - 'include/math/**'
               - 'include/primitive3d/**'
               - 'include/system/**'
