@@ -71,6 +71,8 @@ Place new tests in the appropriate family and category, add them to the owning s
 
 `PublicHeaders/CMakeLists.txt` builds `SparklePublicHeaderChecks`, which compiles every public header in its own translation unit so each header must include its own dependencies. The target is attached to the test-suite aggregates and applies the selected graphics configuration.
 
+`python tools/ci/check_layer_includes.py` validates that public headers and sources only include headers from their declared CMake target dependency closure, checks umbrella coverage and keeps the per-header compile list in sync. It runs in the Linux static-analysis CI job and can be invoked directly from a checkout.
+
 The [CI workflow](../.github/workflows/ci.yml) defines the parallel layer test jobs and shared build artifacts.
 
 The regular test presets build and execute the suites on Windows:

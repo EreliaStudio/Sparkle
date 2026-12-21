@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "engine/model3d/object.hpp"
-#include "engine/rendering/model_3d_renderer.hpp"
+#include "engine/model3d/renderer.hpp"
 #include "engine/voxel/model_3d.hpp"
 #include "simulation/collision/model_3d_collider.hpp"
 

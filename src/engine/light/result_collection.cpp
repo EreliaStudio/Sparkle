@@ -1,10 +1,80 @@
 #include "engine/light/result_collection.hpp"
 
+#include <atomic>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
 namespace spk::ShadowMap
 {
+	struct ResultCollection::Entry final
+	{
+		ThreadSafeSlot<Result> slot;
+		std::atomic_bool closed = false;
+		WindowSurface::DestructionContract destruction;
+	};
+
+	struct ResultCollection::State final
+	{
+		std::mutex mutex;
+		std::map<UUID, std::shared_ptr<Entry>> entries;
+	};
+
+	ResultCollection::ResultCollection() :
+		_state(std::make_shared<State>())
+	{
+	}
+
+	ResultCollection::Slot::Slot(std::shared_ptr<Entry> entry) noexcept :
+		_entry(std::move(entry))
+	{
+	}
+
+	bool ResultCollection::Slot::closed() const noexcept
+	{
+		return _entry == nullptr || _entry->closed.load(std::memory_order_acquire);
+	}
+
+	std::shared_ptr<const Result> ResultCollection::Slot::latest() const noexcept
+	{
+		return _entry == nullptr ? nullptr : _entry->slot.acquireLatest();
+	}
+
+	std::optional<Result> ResultCollection::Slot::merge(Result::Entry result) const
+	{
+		if (_entry == nullptr)
+		{
+			return std::nullopt;
+		}
+		const auto old = _entry->slot.acquireLatest();
+		Result merged = old != nullptr ? *old : Result{};
+		auto previous = merged.entries.find(result.registrationOrder);
+		if (previous != merged.entries.end() &&
+			previous->second.admission == result.admission &&
+			(previous->second.generation >= result.generation ||
+			 previous->second.captureOrdinal > result.captureOrdinal))
+		{
+			return std::nullopt;
+		}
+		merged.entries.insert_or_assign(result.registrationOrder, std::move(result));
+		return merged;
+	}
+
+	bool ResultCollection::Slot::publish(
+		Result merged,
+		const std::function<bool(const Result::Entry &)> &admissionCurrent)
+	{
+		if (_entry == nullptr)
+		{
+			return false;
+		}
+		std::erase_if(merged.entries, [&](const auto &item) {
+			return !admissionCurrent(item.second);
+		});
+		_entry->slot.publish(std::move(merged));
+		return true;
+	}
+
 	std::shared_ptr<ResultCollection::Entry> ResultCollection::_find(const WindowSurface &surface) const
 	{
 		std::lock_guard lock(_state->mutex);
@@ -83,6 +153,11 @@ namespace spk::ShadowMap
 			return nullptr;
 		}
 		return result;
+	}
+
+	ResultCollection::Slot ResultCollection::prepare(WindowSurface &surface)
+	{
+		return Slot(_getOrCreate(surface));
 	}
 
 	std::shared_ptr<const Result> ResultCollection::acquireLatest(const WindowSurface &surface) const

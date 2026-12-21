@@ -35,21 +35,31 @@ namespace spk::Light
 	class Channel final
 	{
 	private:
+		struct SelectionSettings
+		{
+			std::size_t limit = 8;
+			float hysteresis = 0.10f;
+			std::size_t targetShadowCount = 2;
+			std::size_t maxShadowCount = 4;
+			float shadowPriorityTolerance = 0.10f;
+			float shadowSelectionHysteresis = 0.10f;
+		};
+
+		struct BuildState
+		{
+			std::uint64_t generation = 0;
+			std::uint64_t lastAdmission = 0;
+			std::shared_ptr<const Selection> published;
+			bool resetNext = true;
+			bool building = false;
+			bool closed = false;
+		};
+
 		ChannelHost *_host;
 		mutable std::mutex _mutex;
 		std::condition_variable _ready;
-		std::size_t _limit = 8;
-		float _hysteresis = 0.10f;
-		std::size_t _targetShadowCount = 2;
-		std::size_t _maxShadowCount = 4;
-		float _shadowPriorityTolerance = 0.10f;
-		float _shadowSelectionHysteresis = 0.10f;
-		std::uint64_t _generation = 0;
-		std::uint64_t _lastAdmission = 0;
-		bool _resetNext = true;
-		bool _building = false;
-		bool _closed = false;
-		std::shared_ptr<const Selection> _published;
+		SelectionSettings _settings;
+		BuildState _state;
 		ShadowMap::ResultCollection _shadowResultCollection;
 
 		[[nodiscard]] bool _isShadowAdmissionCurrentLocked(std::uint64_t registrationOrder, std::uint64_t admission) const;

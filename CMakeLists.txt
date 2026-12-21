@@ -621,6 +621,7 @@ if(SPARKLE_BUILD_GRAPHICS)
             sparkle_engine_lighting
             sparkle_gpu
             sparkle_simulation_core
+            sparkle_simulation2d
             sparkle_simulation3d
             sparkle_light
             sparkle_collision
@@ -645,7 +646,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_voxel_rendering voxel_rendering
-        "src/engine/rendering/command/draw_voxel_command.cpp"
+        "src/engine/voxel/draw_voxel_command.cpp"
         "src/engine/voxel/graphics.cpp"
         "src/engine/voxel/model_3d.cpp"
         "src/engine/voxel/palette.cpp"

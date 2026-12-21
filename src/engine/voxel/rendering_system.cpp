@@ -14,7 +14,7 @@
 #include "base/exception.hpp"
 #include "engine/lighting/system.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
-#include "engine/rendering/command/draw_voxel_command.hpp"
+#include "engine/voxel/draw_voxel_command.hpp"
 #include "engine/voxel/model_3d.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "simulation/reference_frame.hpp"

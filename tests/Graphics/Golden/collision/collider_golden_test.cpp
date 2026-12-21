@@ -15,9 +15,9 @@
 
 #include "../../../Common/collision/shape_cast_oracles.hpp"
 #include "engine/engine.hpp"
+#include "engine/model3d/color_mesh_model.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/color_mesh_3d_renderer.hpp"
-#include "engine/rendering/color_mesh_model_3d.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/rendering_system.hpp"

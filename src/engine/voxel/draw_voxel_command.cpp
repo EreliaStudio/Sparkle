@@ -1,4 +1,4 @@
-#include "engine/rendering/command/draw_voxel_command.hpp"
+#include "engine/voxel/draw_voxel_command.hpp"
 
 #include <cstddef>
 #include <cstdint>

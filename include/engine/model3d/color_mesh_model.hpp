@@ -3,8 +3,8 @@
 #include <string>
 #include <utility>
 
+#include "engine/model3d/renderer.hpp"
 #include "engine/rendering/color_mesh_3d_renderer.hpp"
-#include "engine/rendering/model_3d_renderer.hpp"
 
 namespace spk
 {

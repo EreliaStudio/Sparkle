@@ -817,8 +817,7 @@ namespace spk
 	void PhysicsSystem3D::_updateState(UpdateContext &context)
 	{
 		_statistics = {};
-		_piecewiseColliders.clear();
-		_piecewisePaths.clear();
+		_piecewiseMotion.clear();
 		_statistics.watchedColliders = _watches.size();
 		const double dt = std::chrono::duration<double>(context.deltaTime).count();
 		if (engine() == nullptr || dt <= 0)
@@ -920,8 +919,8 @@ namespace spk
 		contracts.clear();
 		const auto sweptFrame = [&](const Snapshot &initial, const Snapshot &final) {
 			auto result = initial.bounds.merged(final.bounds);
-			const auto path = _piecewisePaths.find(initial.collider->_contactId);
-			if (path != _piecewisePaths.end())
+			const auto path = _piecewiseMotion.paths.find(initial.collider->_contactId);
+			if (path != _piecewiseMotion.paths.end())
 			{
 				for (const auto &offset : path->second)
 				{
@@ -990,7 +989,7 @@ namespace spk
 							continue;
 						}
 						bool hitPath = false;
-						if (!_piecewiseColliders.contains(id) && !_piecewiseColliders.contains(otherId))
+						if (!_piecewiseMotion.colliders.contains(id) && !_piecewiseMotion.colliders.contains(otherId))
 						{
 							const auto relative = *otherMovement - *movement;
 							hitPath = relative != Point{} && ShapeCasting::sweptBounds(otherPart.bounds, relative).overlaps(part.bounds) && ShapeCasting::cast(*otherPart.shape, otherPart.transform, *part.shape, part.transform, relative).hit();
@@ -1000,10 +999,10 @@ namespace spk
 							// A committed stair/snap path is tested segment by segment
 							// against an unchanged stationary counterpart, never by
 							// the chord between its endpoints.
-							const auto movingPath = _piecewisePaths.find(otherId);
-							const auto triggerPath = _piecewisePaths.find(id);
-							const bool moveOther = movingPath != _piecewisePaths.end() && !_piecewiseColliders.contains(id) && *movement == Point{};
-							const bool moveTrigger = triggerPath != _piecewisePaths.end() && !_piecewiseColliders.contains(otherId) && *otherMovement == Point{};
+							const auto movingPath = _piecewiseMotion.paths.find(otherId);
+							const auto triggerPath = _piecewiseMotion.paths.find(id);
+							const bool moveOther = movingPath != _piecewiseMotion.paths.end() && !_piecewiseMotion.colliders.contains(id) && *movement == Point{};
+							const bool moveTrigger = triggerPath != _piecewiseMotion.paths.end() && !_piecewiseMotion.colliders.contains(otherId) && *otherMovement == Point{};
 							if (moveOther || moveTrigger)
 							{
 								const auto &path = moveOther ? movingPath->second : triggerPath->second;
@@ -1774,10 +1773,10 @@ namespace spk
 				const auto collect = [&](const auto &self, Entity &entity) -> void {
 					for (const auto *collider : entity.getComponents<Collider>())
 					{
-						_piecewiseColliders.insert(collider->_contactId);
+						_piecewiseMotion.colliders.insert(collider->_contactId);
 						if (!state.rotated && state.path.size() >= 2)
 						{
-							_piecewisePaths.emplace(collider->_contactId, state.path);
+							_piecewiseMotion.paths.emplace(collider->_contactId, state.path);
 						}
 					}
 					for (auto *child : entity.children())
