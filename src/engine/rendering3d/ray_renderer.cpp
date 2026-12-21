@@ -1,4 +1,4 @@
-#include "engine/rendering/ray_renderer.hpp"
+#include "engine/rendering3d/ray_renderer.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -15,6 +15,7 @@
 #include "engine/light/channel.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/rendering/camera_component3d.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 #include "geometry/camera_3d.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/texture.hpp"
@@ -128,6 +129,7 @@ namespace spk
 			std::uint64_t captureOrdinal = 0;
 			std::shared_ptr<Light::Channel> lightChannel;
 			std::shared_ptr<const Light::Selection> lightSelection;
+			std::shared_ptr<ShadowMap::ResultCollection> shadowResultCollection;
 			std::shared_ptr<ShadowMap::PointBudget> pointShadowBudget;
 			Vector2UInt resolution{};
 			Camera3D cameraSnapshot;
@@ -201,6 +203,7 @@ namespace spk
 		RGB _backgroundColor{};
 		AmbientLight _ambientLight;
 		std::shared_ptr<Light::Channel> _lightChannel;
+		std::shared_ptr<ShadowMap::ResultCollection> _shadowResultCollection = std::make_shared<ShadowMap::ResultCollection>();
 		std::shared_ptr<Output> _output = std::make_shared<Output>();
 		Texture _texture{_output};
 		float _exposure = SimulationConstants::DefaultViewExposure;
@@ -232,6 +235,8 @@ namespace spk
 		[[nodiscard]] const Texture &texture() const noexcept;
 		[[nodiscard]] Light::Channel &lightChannel() noexcept;
 		[[nodiscard]] const Light::Channel &lightChannel() const noexcept;
+		[[nodiscard]] ShadowMap::ResultCollection &shadowResultCollection() noexcept;
+		[[nodiscard]] const ShadowMap::ResultCollection &shadowResultCollection() const noexcept;
 		[[nodiscard]] CameraComponent3D *camera() const noexcept;
 		// Uses the current captured camera pose, not the last presented frame.
 		[[nodiscard]] std::optional<RaycastHit> pick(const Vector2Int &pixel, const Rect2D &viewport, const Geometry::BVH::Filter &filter = {}) const;

@@ -17,6 +17,8 @@ namespace spk::World::Voxel
 
 	public:
 		class Mesher;
+		class GeometryCache;
+		class CollisionSystem;
 		class RenderingSystem;
 
 		Chunk() :

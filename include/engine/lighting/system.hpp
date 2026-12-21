@@ -25,6 +25,11 @@ namespace spk::Light
 	class Channel;
 }
 
+namespace spk::ShadowMap
+{
+	class ResultCollection;
+}
+
 namespace spk::Lighting
 {
 	// A captured Forward-lighting payload, shared by every opaque draw of one view.
@@ -96,6 +101,7 @@ namespace spk::Lighting
 		std::vector<LightData> _lightData;
 		Light::Selection _selection;
 		std::shared_ptr<Light::Channel> _shadowChannel;
+		std::shared_ptr<const ShadowMap::ResultCollection> _shadowResults;
 		std::uint64_t _captureOrdinal = 0;
 
 	public:
@@ -103,7 +109,8 @@ namespace spk::Lighting
 			const Light::Selection &selection,
 			RGB ambient,
 			std::shared_ptr<Light::Channel> shadowChannel = {},
-			std::uint64_t captureOrdinal = 0);
+			std::uint64_t captureOrdinal = 0,
+			std::shared_ptr<const ShadowMap::ResultCollection> shadowResults = {});
 
 		[[nodiscard]] const ShaderStorageBuffer &buffer() const noexcept;
 		void activate(RenderContext &context) const;

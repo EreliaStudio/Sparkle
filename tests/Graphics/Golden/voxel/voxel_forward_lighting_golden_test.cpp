@@ -16,7 +16,7 @@
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
-#include "engine/rendering/command/draw_voxel_command.hpp"
+#include "engine/voxel/draw_voxel_command.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"

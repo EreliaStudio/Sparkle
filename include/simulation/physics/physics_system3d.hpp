@@ -65,16 +65,33 @@ namespace spk
 			std::weak_ptr<int> lifetime;
 		};
 
+		// State and mutation paths for these working sets are documented in
+		// docs/physics-system3d-working-sets.md. Keep reverse indexes event-driven;
+		// remove one only with representative benchmark evidence.
+		struct PiecewiseMotionState
+		{
+			std::unordered_set<std::uint64_t> colliders;
+			std::unordered_map<std::uint64_t, std::vector<ShapeCasting::Point>> paths;
+
+			void clear() noexcept
+			{
+				colliders.clear();
+				paths.clear();
+			}
+		};
+
 		Statistics _statistics;
 		Vector3 _gravityForce{0, -9.81f, 0};
-		std::unordered_set<std::uint64_t> _piecewiseColliders;
-		std::unordered_map<std::uint64_t, std::vector<ShapeCasting::Point>> _piecewisePaths;
+		PiecewiseMotionState _piecewiseMotion;
 		struct MotionState;
+		// Numeric contact id -> collider/lifetime and component -> contact id reverse indexes.
 		std::unordered_map<std::uint64_t, Watch> _watches;
-		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_map<const Component3D *, std::uint64_t> _watchIds;
-		std::set<PenetrationKey> _surfaceContacts;
+		// Event-driven subscriptions and trigger membership for collider filters.
+		std::unordered_map<const Component3D *, ContractProvider<const Collider &>::Contract> _groupWatches;
 		std::unordered_set<const Component3D *> _triggerColliders;
+		// Active surface-contact pairs awaiting penetration resolution.
+		std::set<PenetrationKey> _surfaceContacts;
 		ColliderRegistry::OnEditionContract _addition;
 		ColliderRegistry::OnEditionContract _removal;
 

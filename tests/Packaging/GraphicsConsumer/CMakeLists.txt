@@ -9,6 +9,11 @@ foreach(required_target IN ITEMS
         sparkle::application
         sparkle::widget
         sparkle::engine
+        sparkle::shadow_map
+        sparkle::rendering
+        sparkle::rendering_core
+        sparkle::rendering2d
+        sparkle::rendering3d
         sparkle::all
         sparkle::sparkle)
     if(NOT TARGET ${required_target})

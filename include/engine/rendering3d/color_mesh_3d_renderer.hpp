@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering3d/rendering_component.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "type/color.hpp"

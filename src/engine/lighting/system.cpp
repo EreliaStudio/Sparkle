@@ -8,6 +8,7 @@
 
 #include "base/exception.hpp"
 #include "engine/light/channel.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 #include "gpu/render_context.hpp"
 
 namespace spk::Lighting
@@ -16,10 +17,12 @@ namespace spk::Lighting
 		const Light::Selection &selection,
 		RGB ambient,
 		std::shared_ptr<Light::Channel> shadowChannel,
-		std::uint64_t captureOrdinal) :
+		std::uint64_t captureOrdinal,
+		std::shared_ptr<const ShadowMap::ResultCollection> shadowResults) :
 		_lights(BindingPoint, sizeof(Header), sizeof(LightData)),
 		_selection(selection),
 		_shadowChannel(std::move(shadowChannel)),
+		_shadowResults(std::move(shadowResults)),
 		_captureOrdinal(captureOrdinal == 0 ? selection.captureOrdinal : captureOrdinal)
 	{
 		const std::size_t count = selection.local.size() + selection.directional.size();
@@ -100,9 +103,9 @@ namespace spk::Lighting
 		bool requiresHistoricalLights = false;
 		const auto append = [&](const Light::Selection::Entry &light) {
 			ShadowData shadow;
-			if (_shadowChannel && context.targetSurface != nullptr)
+			if (_shadowChannel && _shadowResults && context.targetSurface != nullptr)
 			{
-				const auto resolved = _shadowChannel->resolveShadowResult(*context.targetSurface, light, _captureOrdinal);
+				const auto resolved = _shadowResults->resolveShadowResult(*context.targetSurface, light, _captureOrdinal, *_shadowChannel);
 				if (resolved && resolved->resolution > 0 && resolved->depthTexture)
 				{
 					const bool point = light.type == Light::Selection::Type::Point;

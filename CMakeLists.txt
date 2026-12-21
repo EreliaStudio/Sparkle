@@ -366,7 +366,13 @@ sparkle_add_static_module(sparkle_world world
     "src/simulation/world/prefab_distribution.cpp"
     "src/simulation/world/world_observer.cpp"
 )
-target_link_libraries(sparkle_world PUBLIC sparkle_simulation3d sparkle_voxel)
+target_link_libraries(sparkle_world
+    PUBLIC
+        sparkle_collision
+        sparkle_physics
+        sparkle_simulation3d
+        sparkle_voxel
+)
 
 sparkle_add_static_module(sparkle_simulation_runtime simulation_runtime
     "src/simulation/runtime/simulation_runtime.cpp"
@@ -585,67 +591,108 @@ if(SPARKLE_BUILD_GRAPHICS)
             "examples/hello.txt"
     )
 
+    sparkle_add_static_module(sparkle_shadow_map shadow_map
+        "src/engine/shadow_map/contributor.cpp"
+        "src/engine/shadow_map/projection.cpp"
+        "src/engine/shadow_map/result_collection.cpp"
+    )
+    target_link_libraries(sparkle_shadow_map
+        PUBLIC
+            sparkle_container
+            sparkle_geometry
+            sparkle_gpu
+            sparkle_light
+            sparkle_simulation3d
+            sparkle_type
+    )
+
     sparkle_add_static_module(sparkle_engine_lighting engine_lighting
         "src/engine/light/channel.cpp"
-        "src/engine/light/result_collection.cpp"
         "src/engine/lighting/system.cpp"
     )
     target_link_libraries(sparkle_engine_lighting
         PUBLIC
             sparkle_gpu
             sparkle_light
+            sparkle_shadow_map
     )
 
-    sparkle_add_static_module(sparkle_rendering rendering
+    sparkle_add_static_module(sparkle_rendering_core rendering_core
         "src/engine/rendering/ambient_light.cpp"
-        "src/engine/rendering/bounding_box_renderer.cpp"
         "src/engine/rendering/camera_component3d.cpp"
-        "src/engine/rendering/collider_renderer.cpp"
-        "src/engine/rendering/color_mesh_3d_renderer.cpp"
         "src/engine/rendering/command/camera_uniform_render_command.cpp"
         "src/engine/rendering/command/draw_engine_view_command.cpp"
-        "src/engine/rendering/command/draw_skybox_command.cpp"
         "src/engine/rendering/command/engine_view_composition_command.cpp"
         "src/engine/rendering/command/engine_view_pass_command.cpp"
         "src/engine/rendering/command/execute_engine_view_command.cpp"
         "src/engine/rendering/engine_view.cpp"
-        "src/engine/rendering/line_renderer_3d.cpp"
-        "src/engine/rendering/ray_renderer.cpp"
-        "src/engine/rendering/shape_cast_renderer.cpp"
-        "src/engine/rendering/skybox.cpp"
-        "src/engine/rendering/transform_gizmo_3d.cpp"
     )
-    target_link_libraries(sparkle_rendering
+    target_link_libraries(sparkle_rendering_core
         PUBLIC
             sparkle_application
+            sparkle_collision
             sparkle_engine_lighting
             sparkle_gpu
+            sparkle_light
+            sparkle_shadow_map
             sparkle_simulation_core
             sparkle_simulation3d
-            sparkle_light
+    )
+
+    sparkle_add_interface_module(sparkle_rendering2d rendering2d)
+    target_link_libraries(sparkle_rendering2d INTERFACE
+        sparkle_rendering_core
+        sparkle_simulation2d
+    )
+
+    sparkle_add_static_module(sparkle_rendering3d rendering3d
+        "src/engine/rendering3d/bounding_box_renderer.cpp"
+        "src/engine/rendering3d/collider_renderer.cpp"
+        "src/engine/rendering3d/color_mesh_3d_renderer.cpp"
+        "src/engine/rendering3d/command/draw_skybox_command.cpp"
+        "src/engine/rendering3d/line_renderer_3d.cpp"
+        "src/engine/rendering3d/ray_renderer.cpp"
+        "src/engine/rendering3d/shape_cast_renderer.cpp"
+        "src/engine/rendering3d/skybox.cpp"
+        "src/engine/rendering3d/transform_gizmo_3d.cpp"
+    )
+    target_link_libraries(sparkle_rendering3d
+        PUBLIC
             sparkle_collision
+            sparkle_engine_lighting
+            sparkle_geometry
+            sparkle_gpu
+            sparkle_rendering_core
+            sparkle_simulation3d
+    )
+
+    sparkle_add_interface_module(sparkle_rendering rendering)
+    target_link_libraries(sparkle_rendering INTERFACE
+        sparkle_rendering_core
+        sparkle_rendering2d
+        sparkle_rendering3d
     )
 
     sparkle_add_static_module(sparkle_engine_shadow_map engine_shadow_map
-        "src/engine/shadow_map/contributor.cpp"
-        "src/engine/shadow_map/projection.cpp"
         "src/engine/shadow_map/rendering_system.cpp"
     )
     target_link_libraries(sparkle_engine_shadow_map
         PUBLIC
             sparkle_engine_lighting
-            sparkle_rendering
+            sparkle_rendering_core
+            sparkle_shadow_map
     )
 
     sparkle_add_interface_module(sparkle_model3d_rendering model3d_rendering)
     target_link_libraries(sparkle_model3d_rendering INTERFACE
         sparkle_model3d
-        sparkle_rendering
+        sparkle_rendering_core
+        sparkle_rendering3d
         sparkle_simulation3d
     )
 
     sparkle_add_static_module(sparkle_voxel_rendering voxel_rendering
-        "src/engine/rendering/command/draw_voxel_command.cpp"
+        "src/engine/voxel/draw_voxel_command.cpp"
         "src/engine/voxel/graphics.cpp"
         "src/engine/voxel/model_3d.cpp"
         "src/engine/voxel/palette.cpp"
@@ -658,7 +705,8 @@ if(SPARKLE_BUILD_GRAPHICS)
             sparkle_engine_runtime
             sparkle_engine_shadow_map
             sparkle_model3d_rendering
-            sparkle_rendering
+            sparkle_rendering_core
+            sparkle_rendering3d
             sparkle_simulation3d
             sparkle_voxel
             sparkle_world
@@ -671,7 +719,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         PUBLIC
             sparkle_engine_lighting
             sparkle_engine_shadow_map
-            sparkle_rendering
+            sparkle_rendering_core
             sparkle_simulation_core
             sparkle_simulation3d
             sparkle_simulation_runtime
@@ -685,12 +733,6 @@ if(SPARKLE_BUILD_GRAPHICS)
         PUBLIC
             sparkle_engine_runtime
             sparkle_widget
-    )
-
-    sparkle_add_interface_module(sparkle_rendering2d rendering2d)
-    target_link_libraries(sparkle_rendering2d INTERFACE
-        sparkle_rendering
-        sparkle_simulation2d
     )
 
     sparkle_add_interface_module(sparkle_engine2d engine2d)
@@ -711,7 +753,8 @@ if(SPARKLE_BUILD_GRAPHICS)
         sparkle_model3d
         sparkle_model3d_rendering
         sparkle_physics
-        sparkle_rendering
+        sparkle_rendering_core
+        sparkle_rendering3d
         sparkle_simulation3d
         sparkle_simulation_core
         sparkle_simulation_runtime
@@ -797,7 +840,9 @@ if(SPARKLE_BUILD_GRAPHICS)
             sparkle_gpu
             sparkle_application
             sparkle_widget
-            sparkle_rendering
+            sparkle_shadow_map
+            sparkle_rendering_core
+            sparkle_rendering3d
             sparkle_engine_lighting
             sparkle_engine_shadow_map
             sparkle_voxel_rendering
@@ -812,6 +857,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     install(
         TARGETS
             sparkle_model3d_rendering
+            sparkle_rendering
             sparkle_rendering2d
             sparkle_engine2d
             sparkle_engine3d

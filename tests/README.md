@@ -49,12 +49,12 @@ Mixed test files are assigned to the lowest suite that satisfies all their link 
 - `SparkleGpuTestSuite` links `sparkle::gpu` and `sparkle::application`;
 - `SparkleWidgetTestSuite` links `sparkle::widget`;
 - `SparkleEngineLightingTestSuite` links `sparkle::engine_lighting` and `sparkle::engine_runtime`;
-- `SparkleEngineShadowMapTestSuite` links `sparkle::engine_shadow_map` and `sparkle::simulation_runtime`;
-- `SparkleRenderingTestSuite` links `sparkle::rendering` and `sparkle::engine_runtime`;
+- `SparkleEngineShadowMapTestSuite` links `sparkle::engine_shadow_map`, `sparkle::rendering3d` and `sparkle::simulation_runtime`;
+- `SparkleRenderingTestSuite` links `sparkle::rendering_core`, `sparkle::rendering2d`, `sparkle::rendering3d` and `sparkle::engine_runtime`;
 - `SparkleModel3DRenderingTestSuite` links `sparkle::model3d_rendering`, `sparkle::voxel_rendering`, `sparkle::collision` and `sparkle::engine_widget`;
 - `SparkleVoxelRenderingTestSuite` links `sparkle::voxel_rendering` and `sparkle::engine_widget`;
-- `SparkleEngineRuntimeTestSuite` links `sparkle::engine_runtime`, `sparkle::widget`, `sparkle::physics` and `sparkle::world`;
-- `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`;
+- `SparkleEngineRuntimeTestSuite` links `sparkle::engine_runtime`, `sparkle::rendering3d`, `sparkle::widget`, `sparkle::physics` and `sparkle::world`;
+- `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`, `sparkle::rendering3d` and `sparkle::primitive3d`;
 - `SparkleClipboardTestSuite` links `sparkle::application` on Windows.
 
 No graphics suite links the `sparkle::engine` umbrella. `Graphics/CMakeLists.txt` lists each suite's sources explicitly.

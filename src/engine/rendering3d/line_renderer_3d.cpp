@@ -1,4 +1,4 @@
-#include "engine/rendering/line_renderer_3d.hpp"
+#include "engine/rendering3d/line_renderer_3d.hpp"
 
 #include <cmath>
 #include <stdexcept>

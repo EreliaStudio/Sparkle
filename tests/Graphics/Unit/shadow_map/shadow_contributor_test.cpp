@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering3d/rendering_component.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/mesh_filter.hpp"
 #include "geometry/geometric_mesh.hpp"

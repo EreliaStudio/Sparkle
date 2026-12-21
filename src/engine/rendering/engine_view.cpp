@@ -222,6 +222,7 @@ namespace spk
 		context.output = _output;
 		context.identity = _identity;
 		context.lightChannel = _lightChannel;
+		context.shadowResultCollection = _shadowResultCollection;
 		context.resolution = _resolution;
 		context.layers = _layers;
 		context.layerMask = _layerMask;
@@ -265,6 +266,16 @@ namespace spk
 	const Light::Channel &EngineView::lightChannel() const noexcept
 	{
 		return *_lightChannel;
+	}
+
+	ShadowMap::ResultCollection &EngineView::shadowResultCollection() noexcept
+	{
+		return *_shadowResultCollection;
+	}
+
+	const ShadowMap::ResultCollection &EngineView::shadowResultCollection() const noexcept
+	{
+		return *_shadowResultCollection;
 	}
 
 	CameraComponent3D *EngineView::camera() const noexcept

@@ -4,7 +4,7 @@
 #include <string>
 
 #include "engine/model3d/object.hpp"
-#include "engine/rendering/model_3d_renderer.hpp"
+#include "engine/model3d/renderer.hpp"
 #include "engine/voxel/graphics.hpp"
 #include "simulation/voxel/volume.hpp"
 

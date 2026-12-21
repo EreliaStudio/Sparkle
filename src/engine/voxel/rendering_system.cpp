@@ -14,7 +14,7 @@
 #include "base/exception.hpp"
 #include "engine/lighting/system.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
-#include "engine/rendering/command/draw_voxel_command.hpp"
+#include "engine/voxel/draw_voxel_command.hpp"
 #include "engine/voxel/model_3d.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "simulation/reference_frame.hpp"
@@ -157,7 +157,7 @@ namespace spk::Voxel
 		}
 		const Light::Selection emptySelection;
 		const auto &selection = context.lightSelection ? *context.lightSelection : emptySelection;
-		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal);
+		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal, context.shadowResultCollection);
 		const auto camera = std::make_shared<const CameraUniformRenderCommand>(context.cameraSnapshot);
 		for (auto &bucket : buckets)
 		{

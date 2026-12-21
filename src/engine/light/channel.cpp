@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -115,39 +114,39 @@ namespace spk::Light
 
 	void Channel::_invalidateLocked()
 	{
-		if (_generation == std::numeric_limits<std::uint64_t>::max())
+		if (_state.generation == std::numeric_limits<std::uint64_t>::max())
 		{
 			throw spk::Exception("Light::Channel invalidation generation exhausted");
 		}
-		++_generation;
+		++_state.generation;
 	}
 
 	std::size_t Channel::limit() const
 	{
 		std::lock_guard lock(_mutex);
-		return _limit;
+		return _settings.limit;
 	}
 
 	void Channel::setLimit(std::size_t limit)
 	{
 		std::lock_guard lock(_mutex);
-		if (_closed)
+		if (_state.closed)
 		{
 			throw spk::Exception("Cannot configure a closed Light::Channel");
 		}
-		if (limit == _limit)
+		if (limit == _settings.limit)
 		{
 			return;
 		}
 		_invalidateLocked();
-		_limit = limit;
-		_resetNext = true;
+		_settings.limit = limit;
+		_state.resetNext = true;
 	}
 
 	float Channel::hysteresis() const
 	{
 		std::lock_guard lock(_mutex);
-		return _hysteresis;
+		return _settings.hysteresis;
 	}
 
 	void Channel::setHysteresis(float hysteresis)
@@ -157,63 +156,63 @@ namespace spk::Light
 			throw spk::Exception("Light::Channel hysteresis must be finite and nonnegative");
 		}
 		std::lock_guard lock(_mutex);
-		if (_closed)
+		if (_state.closed)
 		{
 			throw spk::Exception("Cannot configure a closed Light::Channel");
 		}
-		if (hysteresis == _hysteresis)
+		if (hysteresis == _settings.hysteresis)
 		{
 			return;
 		}
 		_invalidateLocked();
-		_hysteresis = hysteresis;
-		_resetNext = true;
+		_settings.hysteresis = hysteresis;
+		_state.resetNext = true;
 	}
 
 	std::size_t Channel::targetShadowCount() const
 	{
 		std::lock_guard lock(_mutex);
-		return _targetShadowCount;
+		return _settings.targetShadowCount;
 	}
 
 	void Channel::setTargetShadowCount(std::size_t value)
 	{
 		std::lock_guard lock(_mutex);
-		if (_closed || value > _maxShadowCount)
+		if (_state.closed || value > _settings.maxShadowCount)
 		{
 			throw spk::Exception("Light::Channel target shadow count exceeds maximum or Channel is closed");
 		}
-		if (value != _targetShadowCount)
+		if (value != _settings.targetShadowCount)
 		{
 			_invalidateLocked();
-			_targetShadowCount = value;
+			_settings.targetShadowCount = value;
 		}
 	}
 
 	std::size_t Channel::maxShadowCount() const
 	{
 		std::lock_guard lock(_mutex);
-		return _maxShadowCount;
+		return _settings.maxShadowCount;
 	}
 
 	void Channel::setMaxShadowCount(std::size_t value)
 	{
 		std::lock_guard lock(_mutex);
-		if (_closed || value < _targetShadowCount)
+		if (_state.closed || value < _settings.targetShadowCount)
 		{
 			throw spk::Exception("Light::Channel max shadow count is below target or Channel is closed");
 		}
-		if (value != _maxShadowCount)
+		if (value != _settings.maxShadowCount)
 		{
 			_invalidateLocked();
-			_maxShadowCount = value;
+			_settings.maxShadowCount = value;
 		}
 	}
 
 	float Channel::shadowPriorityTolerance() const
 	{
 		std::lock_guard lock(_mutex);
-		return _shadowPriorityTolerance;
+		return _settings.shadowPriorityTolerance;
 	}
 
 	void Channel::setShadowPriorityTolerance(float value)
@@ -223,21 +222,21 @@ namespace spk::Light
 			throw spk::Exception("Light::Channel shadow tolerance must be finite and in [0,1]");
 		}
 		std::lock_guard lock(_mutex);
-		if (_closed)
+		if (_state.closed)
 		{
 			throw spk::Exception("Cannot configure a closed Light::Channel");
 		}
-		if (value != _shadowPriorityTolerance)
+		if (value != _settings.shadowPriorityTolerance)
 		{
 			_invalidateLocked();
-			_shadowPriorityTolerance = value;
+			_settings.shadowPriorityTolerance = value;
 		}
 	}
 
 	float Channel::shadowSelectionHysteresis() const
 	{
 		std::lock_guard lock(_mutex);
-		return _shadowSelectionHysteresis;
+		return _settings.shadowSelectionHysteresis;
 	}
 
 	void Channel::setShadowSelectionHysteresis(float value)
@@ -247,33 +246,33 @@ namespace spk::Light
 			throw spk::Exception("Light::Channel shadow hysteresis must be finite and nonnegative");
 		}
 		std::lock_guard lock(_mutex);
-		if (_closed)
+		if (_state.closed)
 		{
 			throw spk::Exception("Cannot configure a closed Light::Channel");
 		}
-		if (value != _shadowSelectionHysteresis)
+		if (value != _settings.shadowSelectionHysteresis)
 		{
 			_invalidateLocked();
-			_shadowSelectionHysteresis = value;
+			_settings.shadowSelectionHysteresis = value;
 		}
 	}
 
 	std::uint64_t Channel::generation() const
 	{
 		std::lock_guard lock(_mutex);
-		return _generation;
+		return _state.generation;
 	}
 
 	std::uint64_t Channel::publishedGeneration() const
 	{
 		std::lock_guard lock(_mutex);
-		return _published ? _published->generation : 0;
+		return _state.published ? _state.published->generation : 0;
 	}
 
 	std::shared_ptr<const Selection> Channel::current() const
 	{
 		std::lock_guard lock(_mutex);
-		return _closed || !_published || _published->generation != _generation ? nullptr : _published;
+		return _state.closed || !_state.published || _state.published->generation != _state.generation ? nullptr : _state.published;
 	}
 
 	std::shared_ptr<const Selection> Channel::acquire(const Camera3D &camera, std::uint64_t captureOrdinal)
@@ -282,21 +281,21 @@ namespace spk::Light
 			std::unique_lock lock(_mutex);
 			for (;;)
 			{
-				if (_closed)
+				if (_state.closed)
 				{
 					throw spk::Exception("Cannot acquire a closed Light::Channel");
 				}
-				if (_published && _published->generation == _generation)
+				if (_state.published && _state.published->generation == _state.generation)
 				{
-					return _published;
+					return _state.published;
 				}
-				if (!_building)
+				if (!_state.building)
 				{
-					_building = true;
+					_state.building = true;
 					break;
 				}
 				_ready.wait(lock, [this] {
-					return _closed || !_building || (_published && _published->generation == _generation);
+					return _state.closed || !_state.building || (_state.published && _state.published->generation == _state.generation);
 				});
 			}
 		}
@@ -316,19 +315,19 @@ namespace spk::Light
 				float shadowSelectionHysteresis;
 				{
 					std::lock_guard lock(_mutex);
-					if (_closed)
+					if (_state.closed)
 					{
 						throw spk::Exception("Cannot acquire a closed Light::Channel");
 					}
-					observedGeneration = _generation;
-					limit = _limit;
-					hysteresis = _hysteresis;
-					resetHistory = _resetNext;
-					previous = _published;
-					targetShadowCount = _targetShadowCount;
-					maxShadowCount = _maxShadowCount;
-					shadowPriorityTolerance = _shadowPriorityTolerance;
-					shadowSelectionHysteresis = _shadowSelectionHysteresis;
+					observedGeneration = _state.generation;
+					limit = _settings.limit;
+					hysteresis = _settings.hysteresis;
+					resetHistory = _state.resetNext;
+					previous = _state.published;
+					targetShadowCount = _settings.targetShadowCount;
+					maxShadowCount = _settings.maxShadowCount;
+					shadowPriorityTolerance = _settings.shadowPriorityTolerance;
+					shadowSelectionHysteresis = _settings.shadowSelectionHysteresis;
 				}
 
 				std::vector<std::uint64_t> history;
@@ -378,16 +377,16 @@ namespace spk::Light
 					// Publication uses the order Engine -> Channel.
 					std::lock_guard engineLock(_host->viewMutex());
 					std::lock_guard channelLock(_mutex);
-					if (_closed)
+					if (_state.closed)
 					{
 						throw spk::Exception("Cannot publish to a closed Light::Channel");
 					}
-					if (observedGeneration != _generation)
+					if (observedGeneration != _state.generation)
 					{
 						continue; // No history, admissions or reset marker consumed.
 					}
 
-					std::uint64_t nextAdmission = _lastAdmission;
+					std::uint64_t nextAdmission = _state.lastAdmission;
 					const auto restoreAdmissions = [&](std::vector<Selection::Entry> &entries) {
 						for (auto &entry : entries)
 						{
@@ -397,9 +396,9 @@ namespace spk::Light
 										   candidate.type == entry.type;
 								});
 							};
-							if (_published)
+							if (_state.published)
 							{
-								const auto &old = entry.type == Selection::Type::Directional ? _published->directional : _published->local;
+								const auto &old = entry.type == Selection::Type::Directional ? _state.published->directional : _state.published->local;
 								const auto it = findOld(old);
 								if (it != old.end() &&
 									(entry.type != Selection::Type::Point ||
@@ -422,10 +421,10 @@ namespace spk::Light
 					restoreAdmissions(fresh->local);
 					restoreAdmissions(fresh->directional);
 
-					_lastAdmission = nextAdmission;
-					_published = fresh;
-					_resetNext = false;
-					_building = false;
+					_state.lastAdmission = nextAdmission;
+					_state.published = fresh;
+					_state.resetNext = false;
+					_state.building = false;
 				}
 				_ready.notify_all();
 				return fresh;
@@ -434,7 +433,7 @@ namespace spk::Light
 		{
 			{
 				std::lock_guard lock(_mutex);
-				_building = false;
+				_state.building = false;
 			}
 			_ready.notify_all();
 			throw;
@@ -444,7 +443,7 @@ namespace spk::Light
 	void Channel::invalidate()
 	{
 		std::lock_guard lock(_mutex);
-		if (!_closed)
+		if (!_state.closed)
 		{
 			_invalidateLocked();
 		}
@@ -452,7 +451,7 @@ namespace spk::Light
 
 	bool Channel::_isShadowAdmissionCurrentLocked(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
-		if (_closed || !_published || _published->generation != _generation)
+		if (_state.closed || !_state.published || _state.published->generation != _state.generation)
 		{
 			return false;
 		}
@@ -462,128 +461,57 @@ namespace spk::Light
 				   (entry.type != Selection::Type::Point ||
 					entry.pointShadowStatus == Selection::Entry::PointShadowStatus::Selected);
 		};
-		return std::ranges::any_of(_published->local, matches) ||
-			   std::ranges::any_of(_published->directional, matches);
+		return std::ranges::any_of(_state.published->local, matches) ||
+			   std::ranges::any_of(_state.published->directional, matches);
 	}
 
-	const ShadowMap::ResultCollection &Channel::shadowResultCollection() const noexcept
+	Channel::ShadowAdmissionGuard::ShadowAdmissionGuard(const Channel &channel) :
+		_channel(&channel),
+		_lock(channel._mutex)
 	{
-		return _shadowResultCollection;
 	}
 
-	bool Channel::publishShadowResult(WindowSurface &surface, ShadowMap::Result::Entry result)
+	bool Channel::ShadowAdmissionGuard::isCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
-		if (result.registrationOrder == 0 || result.admission == 0 ||
-			result.light.registrationOrder != result.registrationOrder ||
-			result.light.admission != result.admission || !result.light.castsShadows)
-		{
-			return false;
-		}
+		return _channel->_isShadowAdmissionCurrentLocked(registrationOrder, admission);
+	}
 
-		{
-			std::lock_guard lock(_mutex);
-			if (!_isShadowAdmissionCurrentLocked(result.registrationOrder, result.admission))
-			{
-				return false;
-			}
-		}
-
-		// This GPU stream alone produces this Surface's slot. All allocations and
-		// the copy/merge take place outside the Channel and dictionary locks.
-		const auto entry = _shadowResultCollection._getOrCreate(surface);
-		if (entry == nullptr)
-		{
-			return false;
-		}
-		const auto old = entry->slot.acquireLatest();
-		ShadowMap::Result merged = old != nullptr ? *old : ShadowMap::Result{};
-		const std::uint64_t registrationOrder = result.registrationOrder;
-		const std::uint64_t admission = result.admission;
-		const std::uint64_t generation = result.generation;
-		auto previous = merged.entries.find(registrationOrder);
-		if (previous != merged.entries.end() &&
-			previous->second.admission == admission &&
-			(previous->second.generation >= generation ||
-			 previous->second.captureOrdinal > result.captureOrdinal))
-		{
-			return false;
-		}
-		merged.entries.insert_or_assign(registrationOrder, std::move(result));
-
-		// The short Channel lock makes final admission/revocation and publication
-		// indivisible. No GL operation or dictionary lock is taken here.
+	bool Channel::isShadowAdmissionCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
+	{
 		std::lock_guard lock(_mutex);
-		if (!_isShadowAdmissionCurrentLocked(registrationOrder, admission) ||
-			entry->closed.load(std::memory_order_acquire) ||
-			surface.lifeCycle() != WindowLifeCycle::Ready)
-		{
-			return false;
-		}
-		std::erase_if(merged.entries, [this](const auto &item) {
-			return !_isShadowAdmissionCurrentLocked(item.second.registrationOrder, item.second.admission);
-		});
-		entry->slot.publish(std::move(merged));
-		return true;
+		return _isShadowAdmissionCurrentLocked(registrationOrder, admission);
 	}
 
-	std::optional<ShadowMap::Result::Entry> Channel::resolveShadowResult(
-		const WindowSurface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const
+	Channel::ShadowAdmissionGuard Channel::lockShadowAdmissions() const
 	{
-		if (!capturedLight.castsShadows ||
-			(capturedLight.type == Selection::Type::Point &&
-			 capturedLight.pointShadowStatus != Selection::Entry::PointShadowStatus::Selected))
-		{
-			return std::nullopt;
-		}
-		const auto published = _shadowResultCollection.acquireLatest(surface);
-		if (published == nullptr)
-		{
-			return std::nullopt;
-		}
-		const auto it = published->entries.find(capturedLight.registrationOrder);
-		if (it == published->entries.end())
-		{
-			return std::nullopt;
-		}
-		const ShadowMap::Result::Entry &result = it->second;
-		if (result.admission != capturedLight.admission ||
-			result.captureOrdinal > captureOrdinal ||
-			result.light.type != capturedLight.type ||
-			!result.depthTexture.valid())
-		{
-			return std::nullopt;
-		}
-		std::lock_guard lock(_mutex);
-		return _isShadowAdmissionCurrentLocked(result.registrationOrder, result.admission)
-				   ? std::optional<ShadowMap::Result::Entry>{result}
-				   : std::nullopt;
+		return ShadowAdmissionGuard(*this);
 	}
 
 	bool Channel::isAdmissionCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
 		std::lock_guard lock(_mutex);
-		if (_closed || !_published || _published->generation != _generation)
+		if (_state.closed || !_state.published || _state.published->generation != _state.generation)
 		{
 			return false;
 		}
 		const auto matches = [=](const Selection::Entry &entry) {
 			return entry.registrationOrder == registrationOrder && entry.admission == admission;
 		};
-		return std::ranges::any_of(_published->local, matches) ||
-			   std::ranges::any_of(_published->directional, matches);
+		return std::ranges::any_of(_state.published->local, matches) ||
+			   std::ranges::any_of(_state.published->directional, matches);
 	}
 
 	bool Channel::isClosed() const
 	{
 		std::lock_guard lock(_mutex);
-		return _closed;
+		return _state.closed;
 	}
 
 	void Channel::close() noexcept
 	{
 		{
 			std::lock_guard lock(_mutex);
-			_closed = true;
+			_state.closed = true;
 		}
 		_ready.notify_all();
 	}

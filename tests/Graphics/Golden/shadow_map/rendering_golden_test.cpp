@@ -382,7 +382,7 @@ namespace
 			const auto selection = scene.view.lightChannel().current();
 			ASSERT_NE(selection, nullptr);
 			const auto &light = selection->local.empty() ? selection->directional.front() : selection->local.front();
-			const auto published = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+			const auto published = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 			ASSERT_NE(published, nullptr);
 			const auto result = published->entries.find(light.registrationOrder);
 			ASSERT_NE(result, published->entries.end());
@@ -532,14 +532,14 @@ TEST(ShadowRenderingGolden, DynamicCasterMovesAndRegeneratesFinalDepth)
 	auto &dynamic = scene.add(scene.cube, 1, {1.2f, -0.2f, 0}, spk::ShadowMap::Mode::Dynamic);
 	scene.addLight<spk::Light::Spot>({-1, 5, 2}, {0, -1, 0}, {1, 1, 1}, 9.0f);
 	render(scene, "dynamic_before", "dynamic_before");
-	const auto first = scene.view.lightChannel().shadowResultCollection().acquireLatest(
+	const auto first = scene.view.shadowResultCollection().acquireLatest(
 		sparkle_test::OpenGLTestContext::instance().surface());
 	ASSERT_NE(first, nullptr);
 	ASSERT_EQ(first->entries.size(), 1u);
 	const auto generation = first->entries.begin()->second.generation;
 	dynamic.transform().place({0.4f, -0.2f, -1.7f});
 	render(scene, "dynamic_after", "dynamic_after");
-	const auto second = scene.view.lightChannel().shadowResultCollection().acquireLatest(
+	const auto second = scene.view.shadowResultCollection().acquireLatest(
 		sparkle_test::OpenGLTestContext::instance().surface());
 	ASSERT_NE(second, nullptr);
 	ASSERT_EQ(second->entries.size(), 1u);
@@ -639,21 +639,21 @@ TEST(ShadowRenderingGolden, PointDynamicCasterMovesWithoutChangingHistoricalDept
 	auto &point = scene.addLight<spk::Light::Point>({0, 3, 1}, {0, 0, 0}, {1, 1, 1}, 8.0f);
 	render(scene, "point_dynamic_before");
 	auto &gl = sparkle_test::OpenGLTestContext::instance();
-	const auto first = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto first = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(first, nullptr);
 	ASSERT_EQ(first->entries.size(), 1u);
 	const auto entry = first->entries.begin()->second;
 	ASSERT_EQ(entry.faceCount, 6);
 	dynamic.transform().place({0.3f, -0.2f, -1.5f});
 	render(scene, "point_dynamic_after");
-	const auto second = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto second = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(second, nullptr);
 	EXPECT_GT(second->entries.begin()->second.generation, entry.generation);
 	EXPECT_NE(second->entries.begin()->second.depthTexture.identifier(), entry.depthTexture.identifier());
 	EXPECT_EQ(first->entries.begin()->second.depthTexture.identifier(), entry.depthTexture.identifier());
 	point.setShadowResolution(256);
 	render(scene, "point_dynamic_resized");
-	const auto third = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto third = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(third, nullptr);
 	ASSERT_EQ(third->entries.size(), 1u);
 	EXPECT_EQ(third->entries.begin()->second.resolution, 256u);
@@ -671,7 +671,7 @@ TEST(ShadowRenderingGolden, PointDynamicCasterMovesWithoutChangingHistoricalDept
 	const auto failed = scene.capture();
 	ASSERT_NE(failed, nullptr);
 	EXPECT_THROW(failed->execute(gl.renderContext()), spk::Exception);
-	EXPECT_EQ(scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface()).get(), third.get());
+	EXPECT_EQ(scene.view.shadowResultCollection().acquireLatest(gl.surface()).get(), third.get());
 	gl.reset();
 }
 
@@ -795,7 +795,7 @@ TEST(PointShadowRenderingTest, UniformStairScaleAndRotationChangeAllFaceDepthAsN
 	const auto firstSnapshot = scene.capture();
 	ASSERT_NE(firstSnapshot, nullptr);
 	firstSnapshot->execute(gl.renderContext());
-	const auto first = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto first = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(first, nullptr);
 	ASSERT_EQ(first->entries.size(), 1u);
 	const auto firstEntry = first->entries.begin()->second;
@@ -808,7 +808,7 @@ TEST(PointShadowRenderingTest, UniformStairScaleAndRotationChangeAllFaceDepthAsN
 	const auto secondSnapshot = scene.capture();
 	ASSERT_NE(secondSnapshot, nullptr);
 	secondSnapshot->execute(gl.renderContext());
-	const auto second = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto second = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(second, nullptr);
 	ASSERT_EQ(second->entries.size(), 1u);
 	const auto &secondEntry = second->entries.begin()->second;
@@ -858,13 +858,13 @@ TEST(ShadowRenderingGolden, PointDynamicSlopeMovesBetweenStaticStairsAndSlabs)
 	scene.addLight<spk::Light::Point>({0.0f, 2.6f, 0.0f}, {0, 0, 0}, {1, 0.95f, 0.85f}, 8.0f);
 	render(scene, "point_shape_dynamic_before");
 	auto &gl = sparkle_test::OpenGLTestContext::instance();
-	const auto first = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto first = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(first, nullptr);
 	ASSERT_EQ(first->entries.size(), 1u);
 	const auto generation = first->entries.begin()->second.generation;
 	movingSlope.transform().place({-0.4f, -0.2f, 1.2f});
 	render(scene, "point_shape_dynamic_after");
-	const auto second = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto second = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(second, nullptr);
 	ASSERT_EQ(second->entries.size(), 1u);
 	EXPECT_GT(second->entries.begin()->second.generation, generation);
@@ -911,7 +911,7 @@ TEST(PointShadowDepthTest, NonCubeCastersPopulateEveryCardinalFace)
 	const auto snapshot = scene.capture();
 	ASSERT_NE(snapshot, nullptr);
 	snapshot->execute(gl.renderContext());
-	const auto latest = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto latest = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(latest, nullptr);
 	ASSERT_EQ(latest->entries.size(), 1u);
 	const auto &entry = latest->entries.begin()->second;
@@ -1062,7 +1062,7 @@ TEST(ShadowRenderingPerformance, MovingDynamicCasterReusesStaticCascades)
 		return sparkle_test::ShadowPassTiming::measure(*snapshot, gl.renderContext()).completion;
 	};
 	(void)execute();
-	const auto first = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+	const auto first = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	ASSERT_NE(first, nullptr);
 	const auto original = first->entries.at(sun.registrationOrder());
 	ASSERT_EQ(original.cascadeCount, 4u);
@@ -1086,7 +1086,7 @@ TEST(ShadowRenderingPerformance, MovingDynamicCasterReusesStaticCascades)
 			(void)execute();
 			moving.transform().place({x, -0.2f, 0});
 			sample = execute();
-			const auto published = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+			const auto published = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 			ASSERT_NE(published, nullptr);
 			const auto &entry = published->entries.at(sun.registrationOrder());
 			std::size_t dynamicRebuilds = 0;
@@ -1134,7 +1134,7 @@ TEST(ShadowRendering, ChangingStaticCasterReusesIndependentDynamicDepth)
 	gl.reset(scene.imageSize);
 	const auto execute = [&]() {
 		scene.capture()->execute(gl.renderContext());
-		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		return scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	};
 	const auto first = execute();
 	ASSERT_NE(first, nullptr);
@@ -1260,7 +1260,7 @@ TEST(ShadowRendering, SeparateDynamicDepthMatchesCombinedStaticDepth)
 		spk::DrawEngineViewCommand(scene.view.output(), {.anchor = {0, 0}, .size = scene.imageSize}).execute(gl.renderContext());
 		const auto image = gl.capture();
 		gl.save(sparkle_test::resultImagePath(Category, name));
-		const auto result = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		const auto result = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 		EXPECT_NE(result, nullptr);
 		if (result)
 		{
@@ -1304,7 +1304,7 @@ TEST(ShadowRendering, RecycledTargetsPreserveHeldDepthPublication)
 		const auto snapshot = scene.capture();
 		snapshot->execute(gl.renderContext());
 		glFinish();
-		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		return scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	};
 	auto original = execute();
 	ASSERT_NE(original, nullptr);
@@ -1387,7 +1387,7 @@ TEST(ShadowRenderingTest, ConfiguredCascadeModesPublishOnlyActiveMaps)
 		ASSERT_NE(snapshot, nullptr);
 		snapshot->execute(gl.renderContext());
 		gl.requireNoErrors();
-		const auto result = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		const auto result = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 		ASSERT_NE(result, nullptr);
 		const auto &entry = result->entries.at(sun.registrationOrder());
 		const auto count = static_cast<std::size_t>(mode);
@@ -1422,7 +1422,7 @@ TEST(ShadowRenderingTest, PackedDepthRebuildIsDeterministic)
 		const auto snapshot = scene.capture();
 		snapshot->execute(gl.renderContext());
 		gl.requireNoErrors();
-		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		return scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	};
 	const auto read = [&](const spk::Texture::Handle &texture) {
 		spk::OpenGL::State::Scope restore(gl.renderContext());
@@ -1479,7 +1479,7 @@ TEST(ShadowRenderingTest, EntityLayerChangesRemoveAndRestoreShadowCasters)
 	gl.reset(scene.imageSize);
 	const auto execute = [&]() {
 		scene.capture()->execute(gl.renderContext());
-		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		return scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	};
 	const auto countCasters = [&sun](const auto &result) {
 		const auto &entry = result->entries.at(sun.registrationOrder());

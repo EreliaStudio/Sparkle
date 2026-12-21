@@ -138,7 +138,9 @@ $graphicsLibraries = @(
     'sparkle_engine_widget',
     'sparkle_gpu',
     'sparkle_platform',
-    'sparkle_rendering',
+    'sparkle_rendering_core',
+    'sparkle_rendering3d',
+    'sparkle_shadow_map',
     'sparkle_voxel_rendering',
     'sparkle_widget'
 )

@@ -1,4 +1,4 @@
-#include "engine/rendering/bounding_box_renderer.hpp"
+#include "engine/rendering3d/bounding_box_renderer.hpp"
 
 #include <stdexcept>
 #include <utility>

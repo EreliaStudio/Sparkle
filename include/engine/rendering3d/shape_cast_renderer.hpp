@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "engine/rendering/line_renderer_3d.hpp"
+#include "engine/rendering3d/line_renderer_3d.hpp"
 #include "geometry/mesh_3d.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "simulation/collision/shape_cast.hpp"
