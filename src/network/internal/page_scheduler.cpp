@@ -2,7 +2,7 @@
 #include "network/internal/outgoing_message_validator.hpp"
 #include "network/internal/transfer_completion.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 #include <limits>

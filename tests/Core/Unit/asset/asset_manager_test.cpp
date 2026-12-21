@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "asset/manager.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <stdexcept>
 #include <string>

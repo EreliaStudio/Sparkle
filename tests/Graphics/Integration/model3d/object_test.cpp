@@ -4,15 +4,15 @@
 #include <string>
 #include <utility>
 
-#include "engine/collision/model_3d_collider.hpp"
 #include "engine/model3d/object.hpp"
 #include "engine/rendering/model_3d_renderer.hpp"
 #include "engine/voxel/model_3d.hpp"
+#include "simulation/collision/model_3d_collider.hpp"
 
 namespace
 {
 	using Blueprint = spk::Model3D::Blueprint;
-	using ObjectHeadless = spk::Model3D::ObjectHeadless;
+	using ObjectBase = spk::Model3D::ObjectBase;
 
 	class DrawableElement final : public Blueprint::Element
 	{
@@ -124,19 +124,19 @@ TEST(ObjectTest, TracksDynamicAttachmentsAndCleansDetachedSubtrees)
 	Renderable character(characterBlueprint());
 	character.synchronize();
 	auto &grip = character.attachment("hand", "grip");
-	ObjectHeadless &bound = grip.attach(characterBlueprint());
+	ObjectBase &bound = grip.attach(characterBlueprint());
 
 	character.synchronize();
 	ASSERT_EQ(character.graphicsCount(), 4u);
-	const ObjectHeadless::ElementNode *attachedArm = &bound.element("arm");
+	const ObjectBase::ElementNode *attachedArm = &bound.element("arm");
 	ASSERT_NE(character.graphics(*attachedArm), nullptr);
 
-	ObjectHeadless detached = grip.detach(bound);
+	ObjectBase detached = grip.detach(bound);
 	character.synchronize();
 	EXPECT_EQ(character.graphicsCount(), 2u);
 	EXPECT_EQ(TrackedGraphics::destroyed, 2);
 
-	ObjectHeadless &rebound = grip.attach(std::move(detached));
+	ObjectBase &rebound = grip.attach(std::move(detached));
 	EXPECT_EQ(&rebound.element("arm"), attachedArm);
 	character.synchronize();
 	EXPECT_EQ(character.graphicsCount(), 4u);
@@ -148,13 +148,13 @@ TEST(ObjectTest, ReattachBeforeSynchronizeKeepsCorrectGraphics)
 	TrackedGraphics::reset();
 	Renderable character(characterBlueprint());
 	auto &grip = character.attachment("hand", "grip");
-	ObjectHeadless &bound = grip.attach(characterBlueprint());
+	ObjectBase &bound = grip.attach(characterBlueprint());
 	character.synchronize();
 	const auto *attachedArm = &bound.element("arm");
 	ASSERT_EQ(character.graphicsCount(), 4u);
 
-	ObjectHeadless detached = grip.detach(bound);
-	ObjectHeadless &rebound = grip.attach(std::move(detached));
+	ObjectBase detached = grip.detach(bound);
+	ObjectBase &rebound = grip.attach(std::move(detached));
 	ASSERT_EQ(&rebound.element("arm"), attachedArm);
 	character.synchronize();
 
@@ -284,11 +284,11 @@ TEST(ObjectTest, FailedTraversalDoesNotPrunePreviouslyCachedGraphics)
 	Renderable character(characterBlueprint());
 	character.synchronize();
 	auto &grip = character.attachment("hand", "grip");
-	ObjectHeadless &bound = grip.attach(characterBlueprint());
+	ObjectBase &bound = grip.attach(characterBlueprint());
 	character.synchronize();
 	ASSERT_EQ(character.graphicsCount(), 4u);
 
-	ObjectHeadless detached = grip.detach(bound);
+	ObjectBase detached = grip.detach(bound);
 	TrackedGraphics::throwOnSnapshot = true;
 	spk::RenderSnapshot::Builder failed;
 	EXPECT_THROW(character.buildRenderSnapshot(failed), std::runtime_error);

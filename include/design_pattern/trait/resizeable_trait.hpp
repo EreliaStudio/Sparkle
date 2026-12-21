@@ -1,6 +1,6 @@
 #pragma once
 
-#include "design_pattern/contract_provider.hpp"
+#include "contract/contract_provider.hpp"
 #include "math/vector2.hpp"
 
 #include <limits>

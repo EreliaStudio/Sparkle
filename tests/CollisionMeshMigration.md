@@ -338,7 +338,7 @@ collider group registry and may combine Physics with other groups.
 Put an animated character's approximate movement mesh on a separate
 `MeshCollider`. Bind the animated instance to a `Model3DCollider` for element
 picking. Color-mesh and voxel elements supply their rendered triangle positions
-to the model collider. Headless elements can declare their meshes explicitly.
+to the model collider. Simulation elements can declare their meshes explicitly.
 Element poses affect the detailed collider independently of the movement mesh.
 
 The physics system now corrects intersecting triangle surfaces through cached

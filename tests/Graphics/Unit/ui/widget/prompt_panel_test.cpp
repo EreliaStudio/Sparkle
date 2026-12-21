@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "ui/widget/prompt_panel.hpp"
+#include "widget/widget/prompt_panel.hpp"
 
 TEST(PromptPanelTest, MessageActionsPoliciesAndGeometryAreComposed)
 {

@@ -2,7 +2,7 @@
 #include "network/internal/client_reception.hpp"
 #include "network/internal/client_transmission.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/client_handshake.hpp"
 #include "network/internal/command_budget.hpp"
 #include "network/internal/exception_reporting.hpp"

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "concept.hpp"
-#include "design_pattern/contract_provider.hpp"
+#include "base/concept.hpp"
+#include "contract/contract_provider.hpp"
 
 #include <set>
 #include <utility>

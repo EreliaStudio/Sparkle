@@ -1,6 +1,6 @@
 #include "network/internal/retired_transfer_ids.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <iterator>
 #include <limits>

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "geometry/texture_mesh_2d.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/opengl/sampler.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/sampler.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
+#include "gpu/rendering/render_command.hpp"
 #include "math/vector2.hpp"
 
 namespace spk

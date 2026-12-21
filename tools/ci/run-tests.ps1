@@ -53,6 +53,29 @@ function Invoke-TestCommand([string]$Label, [string]$Program, [string[]]$Argumen
     }
 }
 
+function Merge-CoverageProfiles([string]$Directory, [string]$Group) {
+    $profiles = @(Get-ChildItem -LiteralPath $Directory -File -Filter '*.profraw' -ErrorAction SilentlyContinue)
+    if ($profiles.Count -eq 0) {
+        return
+    }
+    $llvmProfdata = Get-Command llvm-profdata -ErrorAction SilentlyContinue
+    if ($null -eq $llvmProfdata) {
+        throw 'Required command llvm-profdata was not found in PATH.'
+    }
+    $mergedPath = Join-Path $Directory "$Group.profdata"
+    $temporaryPath = Join-Path (Split-Path -Parent $Directory) "$Group.profdata.tmp"
+    Remove-Item -LiteralPath $mergedPath, $temporaryPath -Force -ErrorAction SilentlyContinue
+    & $llvmProfdata.Source merge -sparse $Directory "-o=$temporaryPath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "llvm-profdata merge failed with exit code $LASTEXITCODE."
+    }
+    foreach ($profile in $profiles) {
+        Remove-Item -LiteralPath $profile.FullName -Force
+    }
+    Move-Item -LiteralPath $temporaryPath -Destination $mergedPath
+    Write-Host "Merged $($profiles.Count) raw profile(s) into $mergedPath"
+}
+
 $previousProfilePattern = $env:LLVM_PROFILE_FILE
 try {
     $env:LLVM_PROFILE_FILE = Join-Path $coverage 'sparkle-%p-%m.profraw'
@@ -105,7 +128,7 @@ try {
         $selectedLayers = if ($Layer -eq 'All') { @('application', 'gpu', 'widget', 'engine') } else { @($Layer) }
         if ('application' -in $selectedLayers) {
             Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
-                '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
+                '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native|TestLibrary)\.',
                 '--output-on-failure', '--no-tests=error', '--timeout', '120',
                 '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
             )
@@ -125,12 +148,24 @@ try {
             )
         }
         if ('engine' -in $selectedLayers) {
-            Write-Host '=== Graphics Engine tests (isolated per GTest suite) ==='
-            & "$PSScriptRoot/run-gtest-suites.ps1" `
-                -Executable (Join-Path $graphics 'SparkleEngineTestSuite.exe') `
-                -ResultsDirectory (Join-Path $results 'graphics-engine')
-            if ($LASTEXITCODE -ne 0) {
-                $failures.Add("Graphics Engine tests (exit $LASTEXITCODE)")
+            $engineExecutables = @(
+                'SparkleEngineLightingTestSuite.exe',
+                'SparkleEngineShadowMapTestSuite.exe',
+                'SparkleRenderingTestSuite.exe',
+                'SparkleModel3DRenderingTestSuite.exe',
+                'SparkleVoxelRenderingTestSuite.exe',
+                'SparkleEngineRuntimeTestSuite.exe',
+                'SparkleEngineWidgetTestSuite.exe'
+            )
+            foreach ($engineExecutable in $engineExecutables) {
+                $suiteName = [System.IO.Path]::GetFileNameWithoutExtension($engineExecutable)
+                Write-Host "=== Graphics Engine tests: $suiteName (isolated per GTest suite) ==="
+                & "$PSScriptRoot/run-gtest-suites.ps1" `
+                    -Executable (Join-Path $graphics $engineExecutable) `
+                    -ResultsDirectory (Join-Path (Join-Path $results 'graphics-engine') $suiteName)
+                if ($LASTEXITCODE -ne 0) {
+                    $failures.Add("Graphics Engine tests: $suiteName (exit $LASTEXITCODE)")
+                }
             }
         }
     }
@@ -143,6 +178,8 @@ finally {
         $env:LLVM_PROFILE_FILE = $previousProfilePattern
     }
 }
+
+Merge-CoverageProfiles -Directory $coverage -Group $coverageGroup
 
 if ($failures.Count -gt 0) {
     throw "$Suite test failures: $($failures -join ', ')"

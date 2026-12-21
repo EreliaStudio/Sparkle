@@ -2,7 +2,7 @@
 
 #include <unordered_set>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk::JSON
 {

@@ -1,6 +1,6 @@
 #include "network/internal/client_handshake.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/exception_reporting.hpp"
 #include "network/internal/frame.hpp"
 #include "network/internal/handshake.hpp"

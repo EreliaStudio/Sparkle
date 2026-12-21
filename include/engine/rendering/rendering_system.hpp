@@ -3,7 +3,7 @@
 #include <utility>
 
 #include "engine/rendering/engine_view.hpp"
-#include "engine/system.hpp"
+#include "simulation/system.hpp"
 
 namespace spk
 {

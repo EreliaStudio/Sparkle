@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -8,24 +9,33 @@
 #include <optional>
 #include <vector>
 
-#include "engine/light/prioritizer.hpp"
-#include "engine/shadow_map/result_collection.hpp"
-#include "math/camera_3d.hpp"
-
-namespace spk
-{
-	class Engine;
-}
+#include "engine/light/result_collection.hpp"
+#include "geometry/camera_3d.hpp"
+#include "simulation/light/prioritizer.hpp"
 
 namespace spk::Light
 {
+	class ChannelHost
+	{
+	protected:
+		ChannelHost() = default;
+
+	public:
+		virtual ~ChannelHost() = default;
+		ChannelHost(const ChannelHost &) = delete;
+		ChannelHost &operator=(const ChannelHost &) = delete;
+
+		[[nodiscard]] virtual std::mutex &viewMutex() noexcept = 0;
+		[[nodiscard]] virtual std::vector<Selection::Entry> captureLightCandidates(const Camera3D &camera) = 0;
+	};
+
 	// One Channel belongs to one EngineView. Its published Selection is never mutated.
 	// Source mutations use Sparkle's existing modify-then-notify contract: applications
 	// must coordinate concurrent mutations and capture of mutable scene objects.
 	class Channel final
 	{
 	private:
-		Engine *_engine;
+		ChannelHost *_host;
 		mutable std::mutex _mutex;
 		std::condition_variable _ready;
 		std::size_t _limit = 8;
@@ -47,7 +57,12 @@ namespace spk::Light
 		void _invalidateLocked();
 
 	public:
-		explicit Channel(Engine &engine) noexcept;
+		template <typename THost>
+			requires std::derived_from<THost, ChannelHost>
+		explicit Channel(THost &host) noexcept :
+			_host(std::addressof(static_cast<ChannelHost &>(host)))
+		{
+		}
 		~Channel() = default;
 		Channel(const Channel &) = delete;
 		Channel &operator=(const Channel &) = delete;
@@ -72,10 +87,10 @@ namespace spk::Light
 		[[nodiscard]] bool isClosed() const;
 		[[nodiscard]] const ShadowMap::ResultCollection &shadowResultCollection() const noexcept;
 		// Called only by the single GPU render stream for this Surface.
-		[[nodiscard]] bool publishShadowResult(Window::Surface &surface, ShadowMap::Result::Entry result);
+		[[nodiscard]] bool publishShadowResult(WindowSurface &surface, ShadowMap::Result::Entry result);
 		// Historical snapshots may use only admitted, non-future results.
 		[[nodiscard]] std::optional<ShadowMap::Result::Entry> resolveShadowResult(
-			const Window::Surface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const;
+			const WindowSurface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const;
 
 		// Called by Engine's existing source-edition notifications; no immediate rebuild.
 		void invalidate();

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "input/keyboard.hpp"
+#include "application/input/keyboard.hpp"
 
 TEST(KeyboardTest, StandardUsage)
 {

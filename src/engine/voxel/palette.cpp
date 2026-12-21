@@ -3,8 +3,8 @@
 #include <string>
 #include <string_view>
 
-#include "engine/voxel/geometry.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "simulation/voxel/geometry.hpp"
 
 namespace spk::Voxel::Palette
 {

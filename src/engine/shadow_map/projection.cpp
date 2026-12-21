@@ -6,8 +6,8 @@
 #include <limits>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "engine/shadow_map/constants.hpp"
-#include "exception.hpp"
 #include "math/vector4.hpp"
 
 namespace spk::ShadowMap

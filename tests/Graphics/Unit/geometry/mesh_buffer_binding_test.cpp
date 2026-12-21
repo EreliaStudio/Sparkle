@@ -3,12 +3,13 @@
 #include <cstddef>
 #include <cstring>
 
-#include "engine/voxel/geometry.hpp"
+#include "engine/voxel/graphics.hpp"
 #include "geometry/color_mesh_2d.hpp"
 #include "geometry/texture_mesh_2d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
+#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "simulation/voxel/geometry.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

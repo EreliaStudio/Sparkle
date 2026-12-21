@@ -17,15 +17,18 @@ The project is currently developed and validated with clang-cl using the MSVC AB
 
 ## CMake package
 
-Sparkle installs a standard CMake package with one target per abstraction layer:
+Sparkle installs a standard CMake package with one target per family:
 
-- `sparkle::core` — generic utilities only
-- `sparkle::engine` — headless engine (always available), plus graphical engine, rendering, lighting, shadows, voxel rendering and `EngineWidget` when graphics is enabled
-- `sparkle::gpu` — OpenGL/GPU resources, surfaces and base render infrastructure
+- `sparkle::core` — interface umbrella for the `base`, `type`, `contract`, `container`, `math`, `grid`, `design_pattern`, `timing`, `diagnostics`, `geometry`, `primitive3d`, `asset`, `system`, `threading` and `context` families
+- `sparkle::network` — networking, messages, nodes and transfers
+- `sparkle::simulation` — ECS runtime, collision, physics, models, voxels and world without graphics
+- `sparkle::platform` — native window and message-queue primitives shared by GPU and Application
+- `sparkle::gpu` — OpenGL/GPU resources, `WindowSurface` and base render infrastructure
 - `sparkle::application` — application runtimes, windows, events, input and the base `Widget` class
 - `sparkle::widget` — UI widgets, custom default style and embedded widget resources, excluding `EngineWidget`
+- `sparkle::engine` — graphical engine derived from Simulation, with rendering, lighting, shadows, voxel rendering and `EngineWidget` when graphics is enabled
 
-Each layer links the lower layers it depends on. Use `sparkle::all` to link all available layers, or the legacy `sparkle::sparkle` target in a graphics-enabled installation to link the complete graphical library.
+Each family links only the lower families it uses. `sparkle::core` is an interface umbrella, not a monolithic library. Use `sparkle::graphics` for the complete graphical module graph, `sparkle::all` for every available production module, or the legacy `sparkle::sparkle` target in a graphics-enabled installation.
 
 ```cmake
 find_package(sparkle CONFIG REQUIRED)
@@ -47,7 +50,10 @@ The port is currently staged in this repository as an overlay while preparation 
 ```json
 {
   "dependencies": [
-    "erelia-sparkle"
+    {
+      "name": "erelia-sparkle",
+      "features": [ "all" ]
+    }
   ]
 }
 ```
@@ -55,8 +61,8 @@ The port is currently staged in this repository as an overlay while preparation 
 and continue using the normal CMake interface:
 
 ```cmake
-find_package(sparkle CONFIG REQUIRED)
-target_link_libraries(my_target PRIVATE sparkle::sparkle)
+find_package(sparkle CONFIG REQUIRED COMPONENTS All)
+target_link_libraries(my_target PRIVATE sparkle::all)
 ```
 
 The staged overlay is located at `ports/erelia-sparkle`; CI validates the package using independent consumers.

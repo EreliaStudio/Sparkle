@@ -6,10 +6,10 @@
 #include <string>
 
 #include "asset/manager.hpp"
+#include "base/exception.hpp"
 #include "container/json/object.hpp"
-#include "exception.hpp"
-#include "graphics/image.hpp"
-#include "graphics/material.hpp"
+#include "gpu/image.hpp"
+#include "gpu/material.hpp"
 
 namespace
 {

@@ -55,7 +55,7 @@ jobs:
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
       - name: Compile all Release targets with MSVC
-        run: cmake --build build/compiler-compat --target SparkleGraphicsTestSuites SparkleCoreTestSuite --parallel 4
+        run: cmake --build build/compiler-compat --target SparkleGraphicsTestSuites SparkleSimulationTestSuites --parallel 4
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
@@ -86,8 +86,8 @@ jobs:
           -DSPARKLE_BUILD_GRAPHICS=OFF
           -DSPARKLE_BUILD_TESTS=ON
           -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - name: Compile Core+EngineHeadless suite with GCC
-        run: cmake --build build/compiler-compat --target SparkleCoreTestSuite --parallel 4
+      - name: Compile Core+Simulation suite with GCC
+        run: cmake --build build/compiler-compat --target SparkleSimulationTestSuites --parallel 4
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true

@@ -3,11 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "simulation/light/constants.hpp"
+
 namespace spk::ShadowMap
 {
 	struct Constants
 	{
-		static constexpr std::uint32_t DefaultResolution = 1024;
+		static constexpr std::uint32_t DefaultResolution = Light::Constants::DefaultShadowResolution;
 		static constexpr std::size_t DirectionalCascadeCount = 4;
 		static constexpr double DirectionSquaredTolerance = 1.0e-12;
 		static constexpr float UpFallbackThreshold = 0.95f;

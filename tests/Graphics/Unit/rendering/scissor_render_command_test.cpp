@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-#include "engine/rendering/command/scissor_render_command.hpp"
+#include "gpu/rendering/command/scissor_render_command.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

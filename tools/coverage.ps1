@@ -106,21 +106,52 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Building Core and Graphics test suites..."
-& cmake --build $coverageBuildDirectory --target SparkleCoreTestSuite SparkleGraphicsTestSuites --parallel 4
+& cmake --build $coverageBuildDirectory --target SparkleSimulationTestSuites SparkleGraphicsTestSuites --parallel 4
 if ($LASTEXITCODE -ne 0) {
     throw "Coverage build failed with exit code $LASTEXITCODE."
 }
 
-$coreTestExecutable = Join-Path $coverageBuildDirectory "tests/Core/SparkleCoreTestSuite.exe"
+$coreTestExecutables = @(
+    'SparkleBaseTestSuite.exe',
+    'SparkleTypeTestSuite.exe',
+    'SparkleContractTestSuite.exe',
+    'SparkleContainerTestSuite.exe',
+    'SparkleMathTestSuite.exe',
+    'SparkleDesignPatternTestSuite.exe',
+    'SparkleRuntimeTestSuite.exe',
+    'SparkleGeometryTestSuite.exe',
+    'SparklePrimitive3DTestSuite.exe',
+    'SparkleAssetTestSuite.exe',
+    'SparkleSystemTestSuite.exe',
+    'SparkleThreadingTestSuite.exe',
+    'SparkleNetworkTestSuite.exe',
+    'SparkleSimulationCoreTestSuite.exe',
+    'SparkleSimulation2DTestSuite.exe',
+    'SparkleSimulation3DTestSuite.exe',
+    'SparkleModel3DTestSuite.exe',
+    'SparkleLightTestSuite.exe',
+    'SparkleCollisionTestSuite.exe',
+    'SparklePhysicsTestSuite.exe',
+    'SparkleVoxelTestSuite.exe',
+    'SparkleWorldTestSuite.exe',
+    'SparkleSimulationRuntimeTestSuite.exe',
+    'SparkleBVHMemoryBenchmark.exe'
+) | ForEach-Object { Join-Path $coverageBuildDirectory "tests/Core/$_" }
 $graphicsTestExecutables = @(
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleApplicationTestSuite.exe"),
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleGpuTestSuite.exe"),
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleWidgetTestSuite.exe"),
-    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe")
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineLightingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineShadowMapTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleModel3DRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleVoxelRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineRuntimeTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineWidgetTestSuite.exe")
 )
-$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe"
+$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineRuntimeTestSuite.exe"
 $clipboardTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleClipboardTestSuite.exe"
-foreach ($testExecutable in @($coreTestExecutable, $clipboardTestExecutable) + $graphicsTestExecutables) {
+foreach ($testExecutable in @($coreTestExecutables + @($clipboardTestExecutable) + $graphicsTestExecutables)) {
     if (-not (Test-Path -LiteralPath $testExecutable -PathType Leaf)) {
         throw "The test executable was not produced: $testExecutable"
     }
@@ -160,10 +191,10 @@ if ($LASTEXITCODE -ne 0) {
 
 $ignorePattern = "(tests|build|vcpkg_installed)[\\/]"
 
-$coverageObjects = @(
-    "-object=$coreTestExecutable",
-    "-object=$clipboardTestExecutable"
-)
+$coverageObjects = @("-object=$clipboardTestExecutable")
+foreach ($executable in $coreTestExecutables) {
+    $coverageObjects += "-object=$executable"
+}
 foreach ($executable in $graphicsTestExecutables) {
     if ($executable -ne $graphicsTestExecutable) {
         $coverageObjects += "-object=$executable"

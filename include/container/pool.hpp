@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "design_pattern/life_cycle.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "contract/life_cycle.hpp"
 
 namespace spk
 {

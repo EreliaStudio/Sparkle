@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "math/vector2.hpp"
 
 #include "container/json/object.hpp"

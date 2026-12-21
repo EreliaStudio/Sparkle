@@ -4,11 +4,11 @@
 #include <limits>
 #include <stdexcept>
 
-#include "engine/entity3d.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/transform3d.hpp"
-#include "math/camera_3d.hpp"
+#include "geometry/camera_3d.hpp"
 #include "math/quaternion.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace
 {

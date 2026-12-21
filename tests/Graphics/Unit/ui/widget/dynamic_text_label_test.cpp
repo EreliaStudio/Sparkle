@@ -5,14 +5,14 @@
 #include <string>
 #include <vector>
 
-#include "engine/rendering/render_snapshot.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 #include <chrono>
 
-#include "core/context/update_context.hpp"
-#include "ui/widget/dynamic_text_label.hpp"
+#include "runtime/update_context.hpp"
+#include "widget/widget/dynamic_text_label.hpp"
 
 namespace
 {

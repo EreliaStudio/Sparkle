@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "ui/widget/screen.hpp"
+#include "widget/widget/screen.hpp"
 
 TEST(ScreenTest, ActivatingScreensMaintainsOneGlobalActiveScreen)
 {

@@ -1,6 +1,6 @@
 #include "network/message.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <cstring>
 #include <limits>

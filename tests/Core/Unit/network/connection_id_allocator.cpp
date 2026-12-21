@@ -1,7 +1,7 @@
 #include "network/client.hpp"
 #include "network/server.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/connection_id.hpp"
 
 #include <gtest/gtest.h>

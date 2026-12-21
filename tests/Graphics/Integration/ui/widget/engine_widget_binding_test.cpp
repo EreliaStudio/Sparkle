@@ -3,18 +3,18 @@
 #include <type_traits>
 #include <utility>
 
-#include "engine/engine_headless.hpp"
-#include "engine/rendering/engine.hpp"
+#include "application/input/keyboard.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "input/keyboard.hpp"
-#include "ui/widget/engine_widget.hpp"
+#include "simulation/simulation.hpp"
 
 namespace
 {
 	static_assert(std::is_same_v<decltype(&spk::EngineWidget::setEngine), void (spk::EngineWidget::*)(spk::Engine *) noexcept>);
 	static_assert(std::is_same_v<decltype(std::declval<spk::EngineWidget &>().engine()), spk::Engine *>);
 	static_assert(std::is_same_v<decltype(std::declval<const spk::EngineWidget &>().engine()), const spk::Engine *>);
-	static_assert(!std::is_convertible_v<spk::EngineHeadless *, spk::Engine *>);
+	static_assert(!std::is_convertible_v<spk::Simulation *, spk::Engine *>);
 
 	class WidgetKeyProbe final : public spk::RenderingBehaviour
 	{

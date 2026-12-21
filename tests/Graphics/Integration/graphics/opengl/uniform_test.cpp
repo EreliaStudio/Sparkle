@@ -8,9 +8,10 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/platform/window.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/uniform.hpp"
+#include "application/window.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/uniform.hpp"
+#include "platform/window.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace
@@ -74,7 +75,7 @@ void main() { outputColor = vec4(1.0); }
 	private:
 		spk::WinAPI::Window::Class _windowClass{"Sparkle_Uniform_Secondary_Context"};
 		spk::Window::Native _native{"UniformSecondaryNative"};
-		spk::Window::Surface _surface{"UniformSecondarySurface"};
+		spk::WindowSurface _surface{"UniformSecondarySurface"};
 		spk::RenderContext _context{_surface};
 
 	public:

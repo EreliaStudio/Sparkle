@@ -102,6 +102,9 @@ namespace spk::Geometry
 		MeshBVH(const MeshBVH &) = default;
 		MeshBVH &operator=(const MeshBVH &) = default;
 
+		[[nodiscard]] static Mesh prepare(Mesh mesh);
+		[[nodiscard]] static Mesh prepare(MeshBVH mesh);
+
 		[[nodiscard]] const Mesh &mesh() const noexcept;
 
 		[[nodiscard]] std::size_t triangleCount() const noexcept;

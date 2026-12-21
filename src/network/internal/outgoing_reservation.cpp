@@ -1,6 +1,6 @@
 #include "network/internal/outgoing_reservation.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 #include <utility>

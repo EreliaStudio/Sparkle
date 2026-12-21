@@ -5,13 +5,13 @@
 #include <string>
 #include <type_traits>
 
-#include "core/context/update_context.hpp"
-#include "engine/entity3d.hpp"
+#include "base/exception.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "exception.hpp"
-#include "ui/widget/engine_widget.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "runtime/update_context.hpp"
+#include "simulation/entity3d.hpp"
 
 namespace
 {

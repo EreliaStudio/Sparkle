@@ -1,6 +1,6 @@
 #include "network/internal/command_budget.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk::NetworkInternal
 {

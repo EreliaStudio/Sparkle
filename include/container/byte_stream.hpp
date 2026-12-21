@@ -1,7 +1,7 @@
 #pragma once
 
+#include "base/exception.hpp"
 #include "container/capacity_pool.hpp"
-#include "exception.hpp"
 
 #include <cstddef>
 #include <cstdint>

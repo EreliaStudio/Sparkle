@@ -1,4 +1,4 @@
-#include "engine/voxel/cell.hpp"
+#include "simulation/voxel/cell.hpp"
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
@@ -11,21 +11,21 @@
 #include <vector>
 
 #include "container/json/object.hpp"
-#include "engine/entity3d.hpp"
-#include "engine/light/directional.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "engine/transform3d.hpp"
-#include "engine/voxel/mesher.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"
-#include "graphics/image.hpp"
+#include "gpu/image.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/transform3d.hpp"
+#include "simulation/voxel/mesher.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "ui/widget/engine_widget.hpp"
 
 namespace
 {

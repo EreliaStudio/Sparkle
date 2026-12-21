@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/context/render_context.hpp"
-#include "engine/rendering/command/render_to_framebuffer_command.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/command/render_to_framebuffer_command.hpp"
 
 namespace spk
 {
@@ -34,7 +34,7 @@ namespace spk
 
 	void ExecuteEngineViewCommand::execute(RenderContext &context) const
 	{
-		if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != Window::LifeCycle::Ready)
+		if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != WindowLifeCycle::Ready)
 		{
 			_snapshot->execute(context);
 			return;

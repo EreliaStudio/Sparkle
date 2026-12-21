@@ -4,14 +4,14 @@
 #include <stdexcept>
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
-#include "engine/entity3d.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
-#include "engine/rendering/engine.hpp"
 #include "engine/rendering/ray_renderer.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
+#include "simulation/entity3d.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
-#include "ui/widget/engine_widget.hpp"
 
 TEST(RaycastGraphicsIntegrationTest, WidgetPickingRespectsLocalCoordinatesAndViewLayers)
 {
@@ -38,9 +38,9 @@ TEST(RaycastGraphicsIntegrationTest, WidgetPickingRespectsLocalCoordinatesAndVie
 	EXPECT_EQ(first->participant.collider, &nearBox);
 	EXPECT_FALSE(widget.pick({101, 50}));
 	view.setLayers({"raycast-far"});
-	const auto far = widget.pick({50, 50});
-	ASSERT_TRUE(far);
-	EXPECT_EQ(far->participant.collider, &farBox);
+	const auto farHit = widget.pick({50, 50});
+	ASSERT_TRUE(farHit);
+	EXPECT_EQ(farHit->participant.collider, &farBox);
 	widget.setGeometry({.anchor = {40, 20}, .size = {301, 101}});
 	const auto resized = widget.pick({150, 50});
 	ASSERT_TRUE(resized);

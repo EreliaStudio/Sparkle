@@ -1,10 +1,10 @@
 #include <gtest/gtest.h>
 
-#include "core/context/update_context.hpp"
-#include "engine/rendering/render_command.hpp"
-#include "exception.hpp"
+#include "application/widget.hpp"
+#include "base/exception.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "runtime/update_context.hpp"
 #include "sparkle_test.hpp"
-#include "ui/widget.hpp"
 
 namespace
 {

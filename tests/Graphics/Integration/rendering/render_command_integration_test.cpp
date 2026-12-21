@@ -1,20 +1,20 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "core/platform/window.hpp"
-#include "engine/rendering/command/clear_render_command.hpp"
-#include "engine/rendering/command/draw_color_mesh_render_command.hpp"
-#include "engine/rendering/command/draw_font_render_command.hpp"
-#include "engine/rendering/command/draw_texture_mesh_render_command.hpp"
-#include "engine/rendering/command/image_render_command.hpp"
-#include "engine/rendering/command/nine_slice_render_command.hpp"
-#include "engine/rendering/command/scissor_render_command.hpp"
-#include "engine/rendering/command/sprite_render_command.hpp"
-#include "engine/rendering/command/text_render_command.hpp"
-#include "engine/rendering/command/viewport_render_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
+#include "application/widget.hpp"
+#include "gpu/rendering/command/clear_render_command.hpp"
+#include "gpu/rendering/command/draw_color_mesh_render_command.hpp"
+#include "gpu/rendering/command/draw_font_render_command.hpp"
+#include "gpu/rendering/command/draw_texture_mesh_render_command.hpp"
+#include "gpu/rendering/command/image_render_command.hpp"
+#include "gpu/rendering/command/nine_slice_render_command.hpp"
+#include "gpu/rendering/command/scissor_render_command.hpp"
+#include "gpu/rendering/command/sprite_render_command.hpp"
+#include "gpu/rendering/command/text_render_command.hpp"
+#include "gpu/rendering/command/viewport_render_command.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
+#include "platform/window.hpp"
 #include "sparkle_test.hpp"
-#include "ui/widget.hpp"
 
 namespace
 {
@@ -160,7 +160,7 @@ TEST(RenderCommandIntegrationTest, SnapshotResourcesRecreateAfterReleaseAndInInd
 	{
 		spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryRenderIntegrationContext");
 		spk::Window::Native native("SecondaryNative");
-		spk::Window::Surface surface("SecondarySurface");
+		spk::WindowSurface surface("SecondarySurface");
 		spk::WinAPI::Window::CreationInfo creation;
 		creation.title = "Sparkle hidden integration test";
 		creation.width = 640;

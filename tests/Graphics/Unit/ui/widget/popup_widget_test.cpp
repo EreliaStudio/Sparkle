@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "ui/widget/popup_widget.hpp"
+#include "widget/widget/popup_widget.hpp"
 
 TEST(PopupWidgetTest, AnchoredAndExplicitOpeningPlaceContentAndCloseOnce)
 {

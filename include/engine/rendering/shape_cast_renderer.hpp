@@ -2,11 +2,11 @@
 
 #include <vector>
 
-#include "engine/collision/shape_cast.hpp"
 #include "engine/rendering/line_renderer_3d.hpp"
 #include "geometry/mesh_3d.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "simulation/collision/shape_cast.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {

@@ -11,15 +11,15 @@
 #include <type_traits>
 #include <utility>
 
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/index_buffer.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/sampler.hpp"
-#include "graphics/opengl/shader_storage_buffer.hpp"
-#include "graphics/opengl/texture.hpp"
-#include "graphics/opengl/uniform_buffer.hpp"
-#include "graphics/opengl/vertex_array.hpp"
-#include "graphics/opengl/vertex_buffer.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/index_buffer.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/sampler.hpp"
+#include "gpu/opengl/shader_storage_buffer.hpp"
+#include "gpu/opengl/texture.hpp"
+#include "gpu/opengl/uniform_buffer.hpp"
+#include "gpu/opengl/vertex_array.hpp"
+#include "gpu/opengl/vertex_buffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

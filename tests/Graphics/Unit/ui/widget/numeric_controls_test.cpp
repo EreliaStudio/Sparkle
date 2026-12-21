@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "ui/widget/numeric_spin_box.hpp"
-#include "ui/widget/spin_box.hpp"
+#include "widget/widget/numeric_spin_box.hpp"
+#include "widget/widget/spin_box.hpp"
 #include <limits>
 #include <stdexcept>
 #include <vector>

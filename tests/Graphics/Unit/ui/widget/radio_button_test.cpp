@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "ui/widget/radio_button.hpp"
+#include "widget/widget/radio_button.hpp"
 
 TEST(RadioButtonTest, DetachedProgrammaticStateNotifiesOnlyOnChanges)
 {

@@ -2,7 +2,7 @@
 
 #if defined(__linux__) || defined(__ANDROID__)
 
-#	include "exception.hpp"
+#	include "base/exception.hpp"
 #	include "network/internal/exception_reporting.hpp"
 #	include "network/internal/connection_id.hpp"
 #	include <array>

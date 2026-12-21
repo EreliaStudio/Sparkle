@@ -5,10 +5,10 @@
 #include <memory>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/texture.hpp"
+#include "gpu/opengl/texture.hpp"
+#include "gpu/render_context.hpp"
 #include "math/vector2.hpp"
+#include "type/color.hpp"
 
 namespace sparkle_test
 {
@@ -50,7 +50,7 @@ namespace sparkle_test
 		void setGeometry(const spk::Rect2D &geometry);
 
 		[[nodiscard]] spk::RenderContext &renderContext();
-		[[nodiscard]] spk::Window::Surface &surface();
+		[[nodiscard]] spk::WindowSurface &surface();
 		[[nodiscard]] FramebufferImage capture();
 		void save(const std::filesystem::path &path);
 		void requireNoErrors();

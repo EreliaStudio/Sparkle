@@ -4,8 +4,8 @@
 #include <memory>
 #include <type_traits>
 
-#include "engine/rendering/render_command.hpp"
-#include "graphics/opengl/uniform_buffer.hpp"
+#include "gpu/opengl/uniform_buffer.hpp"
+#include "gpu/rendering/render_command.hpp"
 #include "math/matrix.hpp"
 
 namespace spk

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "engine/entity.hpp"
-#include "engine/entity2d.hpp"
-#include "engine/entity3d.hpp"
 #include "engine/rendering/engine_view.hpp"
+#include "simulation/entity.hpp"
+#include "simulation/entity2d.hpp"
+#include "simulation/entity3d.hpp"
 
 namespace spk
 {

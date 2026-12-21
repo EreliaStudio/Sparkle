@@ -20,24 +20,24 @@
 #include <utility>
 #include <vector>
 
-#include "core/context/render_context.hpp"
+#include "base/exception.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/lighting/system.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "engine/shadow_map/constants.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/point_budget.hpp"
 #include "engine/shadow_map/projection.hpp"
-#include "engine/transform3d.hpp"
-#include "exception.hpp"
-#include "graphics/internal/resource.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/cube_map.hpp"
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/state.hpp"
+#include "gpu/internal/resource.hpp"
+#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/cube_map.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/state.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
 #include "math/vector4.hpp"
+#include "simulation/transform3d.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk::ShadowMap
@@ -153,7 +153,7 @@ namespace spk::ShadowMap
 			};
 
 			RenderContext &_context;
-			Window::Surface::RenderTarget _previous;
+			WindowSurface::RenderTarget _previous;
 			decltype(RenderContext::_activeProgram) _program;
 			Bindings _bindings;
 			OpenGL::State::DepthTest _depth;
@@ -480,7 +480,7 @@ void main()
 			void render(const Framebuffer::Handle &framebuffer, const Matrix4x4 &projection, const std::vector<TCaster> &casters, bool clear)
 			{
 				_begin();
-				const Window::Surface::RenderTarget target(*_context.targetSurface, framebuffer);
+				const WindowSurface::RenderTarget target(*_context.targetSurface, framebuffer);
 				target.activate(_context);
 				_context.activeRenderTarget = target;
 				if (_size != target.size())
@@ -686,7 +686,7 @@ void main()
 			std::mutex mutex;
 			std::map<std::pair<std::uint64_t, std::uint64_t>, LightCache> lights;
 			DepthBatch depthBatch;
-			Window::Surface::DestructionContract destruction;
+			WindowSurface::DestructionContract destruction;
 		};
 
 		std::mutex mutex;
@@ -714,7 +714,7 @@ void main()
 		std::uint64_t _staticSignature;
 		std::uint64_t _dynamicSignature;
 
-		[[nodiscard]] std::shared_ptr<RenderingSystem::State::SurfaceCache> _surface(Window::Surface &surface) const
+		[[nodiscard]] std::shared_ptr<RenderingSystem::State::SurfaceCache> _surface(WindowSurface &surface) const
 		{
 			const UUID identity = surface.identity();
 			std::lock_guard lock(_state->mutex);
@@ -1134,7 +1134,7 @@ void main()
 			const Light::Selection::Entry &light) const
 		{
 			if (context.targetSurface == nullptr ||
-				context.targetSurface->lifeCycle() != Window::LifeCycle::Ready ||
+				context.targetSurface->lifeCycle() != WindowLifeCycle::Ready ||
 				!_channel->isAdmissionCurrent(light.registrationOrder, light.admission) ||
 				light.pointShadowStatus != Light::Selection::Entry::PointShadowStatus::Selected)
 			{
@@ -1173,7 +1173,7 @@ void main()
 
 		void execute(RenderContext &context) const override
 		{
-			if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != Window::LifeCycle::Ready ||
+			if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != WindowLifeCycle::Ready ||
 				_channel->isClosed())
 			{
 				return;
@@ -1338,7 +1338,7 @@ void main()
 								 });
 		std::vector<Caster> staticCasters;
 		std::vector<Caster> dynamicCasters;
-		for (const ShadowMap::Contributor *contributor : Registry<ShadowMap::Contributor, EngineHeadless *>::instance().elements(engine()))
+		for (const ShadowMap::Contributor *contributor : Registry<ShadowMap::Contributor, Simulation *>::instance().elements(engine()))
 		{
 			if (contributor == nullptr || !contributor->isEffectivelyActive() || contributor->owner() == nullptr ||
 				contributor->shadowMode() == Mode::None || !context.isLayerMaskCompatible(contributor->effectiveLayerMask()))

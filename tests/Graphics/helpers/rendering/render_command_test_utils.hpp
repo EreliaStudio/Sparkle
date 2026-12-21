@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
-#include "engine/rendering/command/clear_render_command.hpp"
-#include "engine/rendering/command/viewport_render_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
 #include "geometry/color_mesh_2d.hpp"
 #include "geometry/texture_mesh_2d.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/rendering/command/clear_render_command.hpp"
+#include "gpu/rendering/command/viewport_render_command.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace render_command_test

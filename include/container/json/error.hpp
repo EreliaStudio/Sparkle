@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <string>
 
-#include <exception.hpp>
+#include <base/exception.hpp>
 
 namespace spk::JSON
 {

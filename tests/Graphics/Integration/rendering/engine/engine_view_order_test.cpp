@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "engine_view_test_utils.hpp"
-#include "exception.hpp"
 
 namespace
 {

@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = 'build/vcpkg-packages',
-    [ValidateSet('All', 'headless', 'graphics')][string]$Variant = 'All'
+    [ValidateSet('All', 'simulation', 'graphics')][string]$Variant = 'All',
+    [ValidateSet('All', 'Debug', 'Release')][string]$Configuration = 'All'
 )
 
 Set-StrictMode -Version Latest
@@ -32,23 +33,21 @@ function Copy-ZipEntry([System.IO.Compression.ZipArchiveEntry]$Entry, [System.IO
     }
 }
 
-function Split-VcpkgExport([string]$SourceZip, [string]$DebugZip, [string]$ReleaseZip) {
+function Extract-VcpkgConfiguration([string]$SourceZip, [string]$DestinationZip, [string]$BuildConfiguration) {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $source = [System.IO.Compression.ZipFile]::OpenRead($SourceZip)
-    $debug = [System.IO.Compression.ZipFile]::Open($DebugZip, [System.IO.Compression.ZipArchiveMode]::Create)
-    $release = [System.IO.Compression.ZipFile]::Open($ReleaseZip, [System.IO.Compression.ZipArchiveMode]::Create)
+    $destination = [System.IO.Compression.ZipFile]::Open($DestinationZip, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($entry in $source.Entries) {
             $isReleaseBinary = $entry.FullName -match '^[^/]+/installed/x64-windows-static/(lib|bin)/'
-            $isDebugBinary = $entry.FullName -match '^[^/]+/installed/x64-windows-static/debug/'
-            if (-not $isReleaseBinary) { Copy-ZipEntry $entry $debug }
-            if (-not $isDebugBinary) { Copy-ZipEntry $entry $release }
+            $isDebugTree = $entry.FullName -match '^[^/]+/installed/x64-windows-static/debug/'
+            $include = if ($BuildConfiguration -eq 'Debug') { -not $isReleaseBinary } else { -not $isDebugTree }
+            if ($include) { Copy-ZipEntry $entry $destination }
         }
     }
     finally {
-        $debug.Dispose()
-        $release.Dispose()
+        $destination.Dispose()
         $source.Dispose()
     }
 }
@@ -100,90 +99,150 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
 }
 
 $variants = @(
-    [pscustomobject]@{ Name = 'headless'; Graphics = $false; Suffix = '' },
+    [pscustomobject]@{ Name = 'simulation'; Graphics = $false; Suffix = '' },
     [pscustomobject]@{ Name = 'graphics'; Graphics = $true; Suffix = '-graphics' }
 )
 if ($Variant -ne 'All') {
     $variants = @($variants | Where-Object { $_.Name -eq $Variant })
 }
+$configurations = if ($Configuration -eq 'All') { @('Debug', 'Release') } else { @($Configuration) }
 
-foreach ($packageVariant in $variants) {
-    $manifestDir = Join-Path $manifests $packageVariant.Name
-    $installRoot = Join-Path $output "installed-$($packageVariant.Name)"
-    New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null
-    $dependency = [ordered]@{
-        name = 'erelia-sparkle'
-        'default-features' = $false
-    }
-    if ($packageVariant.Graphics) {
-        $dependency['features'] = @('graphics')
-    }
-    $manifest = [ordered]@{
-        name = "sparkle-$($packageVariant.Name)"
-        'version-string' = '0'
-        dependencies = @($dependency)
-    }
-    $manifest | ConvertTo-Json -Depth 6 |
-        Set-Content -LiteralPath (Join-Path $manifestDir 'vcpkg.json') -Encoding utf8
+$coreLibraries = @(
+    'sparkle_asset',
+    'sparkle_base',
+    'sparkle_collision',
+    'sparkle_container',
+    'sparkle_design_pattern',
+    'sparkle_geometry',
+    'sparkle_light',
+    'sparkle_math',
+    'sparkle_model3d',
+    'sparkle_network',
+    'sparkle_physics',
+    'sparkle_primitive3d',
+    'sparkle_runtime',
+    'sparkle_simulation2d',
+    'sparkle_simulation3d',
+    'sparkle_simulation_core',
+    'sparkle_simulation_runtime',
+    'sparkle_system',
+    'sparkle_type',
+    'sparkle_voxel',
+    'sparkle_world'
+)
+$graphicsLibraries = @(
+    'sparkle_application',
+    'sparkle_engine_lighting',
+    'sparkle_engine_runtime',
+    'sparkle_engine_shadow_map',
+    'sparkle_engine_widget',
+    'sparkle_gpu',
+    'sparkle_platform',
+    'sparkle_rendering',
+    'sparkle_voxel_rendering',
+    'sparkle_widget'
+)
+$configurationMarker = Join-Path $overlayPorts 'erelia-sparkle/ci-package-configuration.txt'
 
-    Write-Host "=== Building vcpkg package variant: $($packageVariant.Name) ==="
-    Invoke-Checked $vcpkg @(
-        'install',
-        '--triplet=x64-windows-static',
-        "--vcpkg-root=$vcpkgRoot",
-        "--overlay-ports=$overlayPorts",
-        "--overlay-triplets=$triplets",
-        "--x-install-root=$installRoot",
-        '--no-print-usage'
-    ) $manifestDir
+try {
+    foreach ($buildConfiguration in $configurations) {
+        $configLower = $buildConfiguration.ToLowerInvariant()
+        $configWord = if ($configLower -eq 'debug') { 'Debug' } else { 'Release' }
+        $libRoot = if ($configLower -eq 'debug') { 'debug/lib' } else { 'lib' }
+        $libPostfix = if ($configLower -eq 'debug') { 'd' } else { '' }
+        $oppositeLibRoot = if ($configLower -eq 'debug') { 'lib' } else { 'debug/lib' }
+        $oppositePostfix = if ($configLower -eq 'debug') { '' } else { 'd' }
+        Set-Content -LiteralPath $configurationMarker -Value $configLower -Encoding ascii
 
-    $installedTriplet = Join-Path $installRoot 'x64-windows-static'
-    $expected = @(
-        'include/sparkle_core.hpp',
-        'share/erelia-sparkle/copyright',
-        'lib/sparkle_core.lib',
-        'lib/sparkle_engine.lib',
-        'debug/lib/sparkle_cored.lib',
-        'debug/lib/sparkle_engined.lib'
-    )
-    if ($packageVariant.Graphics) {
-        $expected += @(
-            'include/sparkle.hpp',
-            'lib/sparkle_gpu.lib',
-            'lib/sparkle_application.lib',
-            'lib/sparkle_widget.lib',
-            'debug/lib/sparkle_gpud.lib',
-            'debug/lib/sparkle_applicationd.lib',
-            'debug/lib/sparkle_widgetd.lib'
-        )
-    }
-    foreach ($relative in $expected) {
-        if (-not (Test-Path -LiteralPath (Join-Path $installedTriplet $relative))) {
-            throw "Variant $($packageVariant.Name) is missing $relative"
+        foreach ($packageVariant in $variants) {
+            $variantKey = "$($packageVariant.Name)-$configLower"
+            $manifestDir = Join-Path $manifests $variantKey
+            $installRoot = Join-Path $output "installed-$variantKey"
+            $combinedDir = Join-Path $combined $variantKey
+            New-Item -ItemType Directory -Force -Path $manifestDir, $combinedDir | Out-Null
+            $dependency = [ordered]@{
+                name = 'erelia-sparkle'
+                'default-features' = $false
+            }
+            if ($packageVariant.Graphics) {
+                $dependency['features'] = @('graphics')
+            }
+            $manifest = [ordered]@{
+                name = "sparkle-$($packageVariant.Name)-$configLower"
+                'version-string' = '0'
+                dependencies = @($dependency)
+            }
+            $manifest | ConvertTo-Json -Depth 6 |
+                Set-Content -LiteralPath (Join-Path $manifestDir 'vcpkg.json') -Encoding utf8
+
+            Write-Host "=== Building vcpkg package variant: $($packageVariant.Name) ($configWord) ==="
+            Invoke-Checked $vcpkg @(
+                'install',
+                '--triplet=x64-windows-static',
+                "--vcpkg-root=$vcpkgRoot",
+                "--overlay-ports=$overlayPorts",
+                "--overlay-triplets=$triplets",
+                "--x-install-root=$installRoot",
+                '--no-print-usage'
+            ) $manifestDir
+
+            $installedTriplet = Join-Path $installRoot 'x64-windows-static'
+            $expected = @(
+                'include/sparkle_core.hpp',
+                'include/sparkle_simulation.hpp',
+                'share/erelia-sparkle/copyright',
+                'share/sparkle/LICENSE',
+                'share/sparkle/THIRD_PARTY_NOTICES.md',
+                'share/sparkle/LICENSE-Liberation.txt'
+            )
+            $validatedLibraries = @($coreLibraries)
+            if ($packageVariant.Graphics) {
+                $expected += @(
+                    'include/sparkle.hpp',
+                    'include/sparkle_graphics.hpp'
+                )
+                $validatedLibraries += $graphicsLibraries
+            }
+            foreach ($library in $validatedLibraries) {
+                $expected += "$libRoot/$library$libPostfix.lib"
+            }
+            foreach ($relative in $expected) {
+                if (-not (Test-Path -LiteralPath (Join-Path $installedTriplet $relative))) {
+                    throw "Variant $($packageVariant.Name) ($configWord) is missing $relative"
+                }
+            }
+            foreach ($library in $validatedLibraries) {
+                $unexpected = Join-Path $installedTriplet "$oppositeLibRoot/$library$oppositePostfix.lib"
+                if (Test-Path -LiteralPath $unexpected) {
+                    throw "Variant $($packageVariant.Name) ($configWord) unexpectedly contains $unexpected"
+                }
+            }
+
+            $combinedName = "erelia-sparkle-$($packageVariant.Name)"
+            Invoke-Checked $vcpkg @(
+                'export',
+                '--zip',
+                '--triplet=x64-windows-static',
+                "--vcpkg-root=$vcpkgRoot",
+                "--overlay-ports=$overlayPorts",
+                "--overlay-triplets=$triplets",
+                "--x-install-root=$installRoot",
+                "--output-dir=$combinedDir",
+                "--output=$combinedName"
+            ) $manifestDir
+
+            $combinedZip = Join-Path $combinedDir "$combinedName.zip"
+            if (-not (Test-Path -LiteralPath $combinedZip -PathType Leaf)) {
+                throw "Missing combined vcpkg export: $combinedZip"
+            }
+            $packageZip = Join-Path $exports "erelia-sparkle-$configLower$($packageVariant.Suffix).zip"
+            Extract-VcpkgConfiguration -SourceZip $combinedZip -DestinationZip $packageZip -BuildConfiguration $configWord
+            Remove-Item -LiteralPath $combinedZip -Force
         }
     }
-
-    $combinedName = "erelia-sparkle-$($packageVariant.Name)"
-    Invoke-Checked $vcpkg @(
-        'export',
-        '--zip',
-        '--triplet=x64-windows-static',
-        "--vcpkg-root=$vcpkgRoot",
-        "--overlay-ports=$overlayPorts",
-        "--overlay-triplets=$triplets",
-        "--x-install-root=$installRoot",
-        "--output-dir=$combined",
-        "--output=$combinedName"
-    ) $manifestDir
-
-    $combinedZip = Join-Path $combined "$combinedName.zip"
-    if (-not (Test-Path -LiteralPath $combinedZip -PathType Leaf)) {
-        throw "Missing combined vcpkg export: $combinedZip"
-    }
-    $debugZip = Join-Path $exports "erelia-sparkle-debug$($packageVariant.Suffix).zip"
-    $releaseZip = Join-Path $exports "erelia-sparkle-release$($packageVariant.Suffix).zip"
-    Split-VcpkgExport -SourceZip $combinedZip -DebugZip $debugZip -ReleaseZip $releaseZip
-    Remove-Item -LiteralPath $combinedZip -Force
+}
+finally {
+    Remove-Item -LiteralPath $configurationMarker -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "Built vcpkg package variants into $exports"

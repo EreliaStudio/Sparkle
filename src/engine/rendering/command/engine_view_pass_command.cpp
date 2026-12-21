@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/context/render_context.hpp"
-#include "graphics/opengl/state.hpp"
+#include "gpu/opengl/state.hpp"
+#include "gpu/render_context.hpp"
 
 namespace spk
 {
@@ -22,7 +22,7 @@ namespace spk
 
 	void EngineViewPassCommand::_configureTarget(RenderContext &context) const
 	{
-		const Window::Surface::RenderTarget target(*context.targetSurface, _target);
+		const WindowSurface::RenderTarget target(*context.targetSurface, _target);
 		target.activate(context);
 		context.activeRenderTarget = target;
 		const auto size = target.size();
@@ -76,7 +76,7 @@ namespace spk
 
 	void EngineViewPassCommand::execute(RenderContext &context) const
 	{
-		if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != Window::LifeCycle::Ready)
+		if (context.targetSurface == nullptr || context.targetSurface->lifeCycle() != WindowLifeCycle::Ready)
 		{
 			return;
 		}

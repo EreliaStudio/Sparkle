@@ -1,6 +1,6 @@
 #pragma once
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <concepts>
 #include <cstddef>

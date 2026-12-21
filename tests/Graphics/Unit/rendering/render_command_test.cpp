@@ -3,8 +3,8 @@
 #include <memory>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "engine/rendering/render_command.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
 
 namespace
 {
@@ -35,7 +35,7 @@ TEST(RenderCommandTest, PolymorphicConstOwnershipExecutesAndDestroysExactlyOnce)
 {
 	std::vector<int> log;
 	int destructions = 0;
-	spk::Window::Surface surface("RenderCommandTest");
+	spk::WindowSurface surface("RenderCommandTest");
 	spk::RenderContext context{surface};
 	{
 		std::unique_ptr<const spk::RenderCommand> command = std::make_unique<PolymorphicRecordingCommand>(log, destructions);

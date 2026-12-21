@@ -1,6 +1,6 @@
 #include <threading/task.hpp>
 
-#include <exception.hpp>
+#include <base/exception.hpp>
 #include <gtest/gtest.h>
 
 #include <atomic>

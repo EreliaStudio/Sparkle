@@ -1,6 +1,6 @@
+#include "base/exception.hpp"
 #include "container/byte_stream.hpp"
 #include "design_pattern/trait/memento_trait.hpp"
-#include "exception.hpp"
 
 #include <cstddef>
 #include <cstdint>

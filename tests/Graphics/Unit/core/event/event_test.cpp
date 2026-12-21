@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "core/event/event.hpp"
+#include "application/event/event.hpp"
 
 namespace
 {

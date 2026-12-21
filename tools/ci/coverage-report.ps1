@@ -3,7 +3,7 @@
 Generates an LLVM coverage HTML report from the artifacts emitted by the Test stage.
 
 .DESCRIPTION
-Merges the raw LLVM profiles published by the selected Release test jobs and
+Merges the LLVM profiles published by the selected Release test jobs and
 writes an HTML report using the matching instrumented test bundle executables
 downloaded from the Build stage. It never builds or runs tests itself.
 
@@ -11,7 +11,7 @@ downloaded from the Build stage. It never builds or runs tests itself.
 Directory containing the downloaded test bundle artifacts.
 
 .PARAMETER ProfilesRoot
-Directory containing the downloaded raw LLVM profile artifacts.
+Directory containing the downloaded LLVM profile artifacts.
 
 .PARAMETER OutputRoot
 Directory where timestamped reports are written.
@@ -56,18 +56,50 @@ foreach ($command in @('llvm-profdata', 'llvm-cov')) {
     }
 }
 
-$profilePaths = @(Get-ChildItem -LiteralPath $profiles -Recurse -File -Filter '*.profraw')
+$profilePaths = @(
+    Get-ChildItem -LiteralPath $profiles -Recurse -File |
+        Where-Object { $_.Extension -in @('.profraw', '.profdata') }
+)
 if ($profilePaths.Count -eq 0) {
     throw "No LLVM coverage profiles were found under $profiles."
 }
 
 $executableNames = @(
-    'SparkleCoreTestSuite.exe',
+    'SparkleBaseTestSuite.exe',
+    'SparkleTypeTestSuite.exe',
+    'SparkleContractTestSuite.exe',
+    'SparkleContainerTestSuite.exe',
+    'SparkleMathTestSuite.exe',
+    'SparkleDesignPatternTestSuite.exe',
+    'SparkleRuntimeTestSuite.exe',
+    'SparkleGeometryTestSuite.exe',
+    'SparklePrimitive3DTestSuite.exe',
+    'SparkleAssetTestSuite.exe',
+    'SparkleSystemTestSuite.exe',
+    'SparkleThreadingTestSuite.exe',
+    'SparkleNetworkTestSuite.exe',
+    'SparkleSimulationCoreTestSuite.exe',
+    'SparkleSimulation2DTestSuite.exe',
+    'SparkleSimulation3DTestSuite.exe',
+    'SparkleModel3DTestSuite.exe',
+    'SparkleLightTestSuite.exe',
+    'SparkleCollisionTestSuite.exe',
+    'SparklePhysicsTestSuite.exe',
+    'SparkleVoxelTestSuite.exe',
+    'SparkleWorldTestSuite.exe',
+    'SparkleSimulationRuntimeTestSuite.exe',
     'SparkleBVHMemoryBenchmark.exe',
     'SparkleApplicationTestSuite.exe',
+    'SparkleTestLibraryTestSuite.exe',
     'SparkleGpuTestSuite.exe',
     'SparkleWidgetTestSuite.exe',
-    'SparkleEngineTestSuite.exe',
+    'SparkleEngineLightingTestSuite.exe',
+    'SparkleEngineShadowMapTestSuite.exe',
+    'SparkleRenderingTestSuite.exe',
+    'SparkleModel3DRenderingTestSuite.exe',
+    'SparkleVoxelRenderingTestSuite.exe',
+    'SparkleEngineRuntimeTestSuite.exe',
+    'SparkleEngineWidgetTestSuite.exe',
     'SparkleClipboardTestSuite.exe'
 )
 $executables = @(
@@ -80,8 +112,10 @@ if ($executables.Count -eq 0) {
 }
 
 $preferredPrimary = @(
-    'SparkleEngineTestSuite.exe',
-    'SparkleCoreTestSuite.exe',
+    'SparkleEngineRuntimeTestSuite.exe',
+    'SparkleRenderingTestSuite.exe',
+    'SparkleSimulationRuntimeTestSuite.exe',
+    'SparkleSimulationCoreTestSuite.exe',
     'SparkleApplicationTestSuite.exe',
     'SparkleGpuTestSuite.exe',
     'SparkleWidgetTestSuite.exe',
@@ -126,7 +160,7 @@ New-Item -ItemType Directory -Force -Path $htmlDirectory | Out-Null
 try {
     $profileIndex = 0
     foreach ($profilePath in $profilePaths) {
-        $stagedProfile = Join-Path $profileStage ("profile-{0:D6}.profraw" -f $profileIndex)
+        $stagedProfile = Join-Path $profileStage ("profile-{0:D6}{1}" -f $profileIndex, $profilePath.Extension)
         Copy-Item -LiteralPath $profilePath.FullName -Destination $stagedProfile
         $profileIndex++
     }

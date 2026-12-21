@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <unordered_map>
 
-#include "engine/light/selection.hpp"
-#include "graphics/opengl/texture.hpp"
+#include "gpu/opengl/texture.hpp"
 #include "math/matrix.hpp"
+#include "simulation/light/selection.hpp"
 
 namespace spk::ShadowMap
 {

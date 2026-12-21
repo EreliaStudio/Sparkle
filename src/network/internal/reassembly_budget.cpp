@@ -1,6 +1,6 @@
 #include "network/internal/reassembly_budget.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 #include <cassert>

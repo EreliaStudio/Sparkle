@@ -9,8 +9,8 @@
 #include <random>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "engine/shadow_map/projection.hpp"
-#include "exception.hpp"
 #include "math/vector4.hpp"
 
 TEST(ShadowProjectionTest, SpotUsesFinitePerspectiveAndLightForwardDirection)
@@ -283,8 +283,8 @@ TEST(ShadowProjectionTest, GuardBandReusesMapsAcrossCameraMotion)
 	}
 	// A large movement must invalidate the old footprint.
 	camera.setPosition({100, 0, 0});
-	const auto far = spk::ShadowMap::Projection::directionalCascades(light, camera, {}, moved.size(), moved);
-	EXPECT_NE(far.front().viewProjection, moved.front().viewProjection);
+	const auto farCascades = spk::ShadowMap::Projection::directionalCascades(light, camera, {}, moved.size(), moved);
+	EXPECT_NE(farCascades.front().viewProjection, moved.front().viewProjection);
 }
 
 TEST(ShadowProjectionTest, AllCascadeCountsCoverTheFullShadowDistance)

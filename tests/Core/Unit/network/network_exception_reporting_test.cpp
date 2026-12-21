@@ -1,9 +1,9 @@
-#include "diagnostics/logger.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/client.hpp"
 #include "network/internal/transfer_completion.hpp"
 #include "network/server.hpp"
 #include "network_test_utils.hpp"
+#include "runtime/logger.hpp"
 
 #include <gtest/gtest.h>
 

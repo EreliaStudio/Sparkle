@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -8,26 +9,42 @@
 #include <unordered_map>
 #include <vector>
 
+#include "application/event/event_dispatcher.hpp"
 #include "container/named_mask.hpp"
-#include "core/event/event_dispatcher.hpp"
-#include "core/window.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
-#include "engine/constants.hpp"
-#include "engine/engine_headless.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/texture.hpp"
-#include "math/camera_3d.hpp"
+#include "geometry/camera_3d.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/texture.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "gpu/window_surface.hpp"
 #include "math/matrix.hpp"
 #include "math/vector2.hpp"
+#include "simulation/collision/spatial_query_services.hpp"
+#include "simulation/constants.hpp"
+#include "simulation/simulation.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {
-	class Engine;
+	class EngineView;
+
+	class EngineViewProvider
+	{
+	protected:
+		EngineViewProvider() = default;
+
+	public:
+		virtual ~EngineViewProvider() = default;
+		EngineViewProvider(const EngineViewProvider &) = delete;
+		EngineViewProvider &operator=(const EngineViewProvider &) = delete;
+
+		[[nodiscard]] virtual EngineView &view(const std::string &name) = 0;
+		[[nodiscard]] virtual const EngineView &view(const std::string &name) const = 0;
+	};
+
 	namespace ShadowMap
 	{
 		class PointBudget;
@@ -64,22 +81,22 @@ namespace spk
 			struct SurfaceFrame
 			{
 				Texture::Handle texture;
-				Window::Surface::DestructionContract destruction;
+				WindowSurface::DestructionContract destruction;
 			};
 
 			mutable std::mutex _mutex;
-			std::unordered_map<Window::Surface *, SurfaceFrame> _frames;
+			std::unordered_map<WindowSurface *, SurfaceFrame> _frames;
 			std::vector<std::shared_ptr<Targets>> _targets;
 			DetachedOutputPolicy _policy = DetachedOutputPolicy::Invalid;
 			Texture::Handle _fallback;
 			bool _detached = false;
 
-			void _discard(Window::Surface *surface) noexcept;
+			void _discard(WindowSurface *surface) noexcept;
 
 		public:
 			[[nodiscard]] std::shared_ptr<Targets> acquireTargets(Vector2UInt resolution);
-			void publish(Window::Surface &surface, Texture::Handle texture);
-			[[nodiscard]] Texture::Handle latest(Window::Surface &surface) const;
+			void publish(WindowSurface &surface, Texture::Handle texture);
+			[[nodiscard]] Texture::Handle latest(WindowSurface &surface) const;
 			void setDetached(bool detached, DetachedOutputPolicy policy, Texture::Handle fallback);
 		};
 
@@ -122,8 +139,8 @@ namespace spk
 			std::optional<CategoryMask> layerMask;
 			RGB backgroundColor{};
 			RGB ambientRGB{};
-			float exposure = EngineConstants::DefaultViewExposure;
-			float targetFPS = EngineConstants::DefaultViewTargetFPS;
+			float exposure = SimulationConstants::DefaultViewExposure;
+			float targetFPS = SimulationConstants::DefaultViewTargetFPS;
 			DetachedOutputPolicy detachedOutputPolicy = DetachedOutputPolicy::Invalid;
 			Texture::Handle fallbackTexture;
 
@@ -170,7 +187,7 @@ namespace spk
 	private:
 		friend class Engine;
 
-		Engine *_engine;
+		Simulation *_simulation;
 		const std::string _name;
 		const std::uint64_t _identity;
 		CameraComponent3D *_camera;
@@ -186,10 +203,19 @@ namespace spk
 		std::shared_ptr<Light::Channel> _lightChannel;
 		std::shared_ptr<Output> _output = std::make_shared<Output>();
 		Texture _texture{_output};
-		float _exposure = EngineConstants::DefaultViewExposure;
-		float _targetFPS = EngineConstants::DefaultViewTargetFPS;
+		float _exposure = SimulationConstants::DefaultViewExposure;
+		float _targetFPS = SimulationConstants::DefaultViewTargetFPS;
+		std::function<void(EngineView &, std::optional<Order>)> _setViewOrder;
 
-		EngineView(Engine &engine, std::string name, std::uint64_t identity, CameraComponent3D *camera, Vector2UInt resolution, std::optional<Order> order);
+		EngineView(
+			Simulation &simulation,
+			Light::ChannelHost &channelHost,
+			std::function<void(EngineView &, std::optional<Order>)> setViewOrder,
+			std::string name,
+			std::uint64_t identity,
+			CameraComponent3D *camera,
+			Vector2UInt resolution,
+			std::optional<Order> order);
 		[[nodiscard]] CaptureContext _capture() const;
 
 	public:

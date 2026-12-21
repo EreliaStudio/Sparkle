@@ -4,17 +4,17 @@
 #include <utility>
 #include <vector>
 
-#include "engine/engine_headless.hpp"
-#include "engine/entity3d.hpp"
-#include "engine/registry.hpp"
 #include "engine/rendering/engine_view.hpp"
 #include "engine/rendering/rendering_component.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/mesh_filter.hpp"
-#include "engine/transform3d.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/texture_mesh_3d.hpp"
 #include "math/vector4.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/registry.hpp"
+#include "simulation/simulation.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace
 {
@@ -45,9 +45,9 @@ namespace
 
 TEST(ShadowMapContributorTest, InitialStateAndRegistryFollowEngineContext)
 {
-	using Registry = spk::Registry<Contributor, spk::EngineHeadless *>;
+	using Registry = spk::Registry<Contributor, spk::Simulation *>;
 	static_assert(!std::is_base_of_v<spk::EngineView::Contributor, Contributor>);
-	spk::EngineHeadless engine;
+	spk::Simulation engine;
 	spk::Entity3D entity("caster");
 	auto &contributor = entity.addComponent<Contributor>();
 	EXPECT_EQ(contributor.owner(), &entity);

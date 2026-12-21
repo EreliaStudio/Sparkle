@@ -1,6 +1,6 @@
 #include "network/internal/client_transmission.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/page.hpp"
 
 #include <algorithm>

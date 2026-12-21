@@ -1,8 +1,8 @@
 #include <system/translator.hpp>
 
+#include <base/exception.hpp>
 #include <container/json/reader.hpp>
-#include <diagnostics/logger.hpp>
-#include <exception.hpp>
+#include <runtime/logger.hpp>
 
 #include <exception>
 #include <format>

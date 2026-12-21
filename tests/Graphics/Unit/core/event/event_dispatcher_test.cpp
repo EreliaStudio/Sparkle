@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/event/event_dispatcher.hpp"
+#include "application/event/event_dispatcher.hpp"
 
 namespace
 {

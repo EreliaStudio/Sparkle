@@ -8,14 +8,14 @@
 #include <stdexcept>
 #include <vector>
 
-#include "exception.hpp"
-#include "graphics/image.hpp"
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/index_buffer.hpp"
-#include "graphics/opengl/sampler.hpp"
-#include "graphics/opengl/texture.hpp"
-#include "graphics/opengl/vertex_array.hpp"
-#include "graphics/opengl/vertex_buffer.hpp"
+#include "base/exception.hpp"
+#include "gpu/image.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/index_buffer.hpp"
+#include "gpu/opengl/sampler.hpp"
+#include "gpu/opengl/texture.hpp"
+#include "gpu/opengl/vertex_array.hpp"
+#include "gpu/opengl/vertex_buffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

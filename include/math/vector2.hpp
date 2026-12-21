@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include "container/json/object.hpp"
 

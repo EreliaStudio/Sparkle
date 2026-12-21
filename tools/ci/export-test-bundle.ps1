@@ -31,14 +31,46 @@ Remove-Item -LiteralPath $output -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 
 $executables = if ($Suite -eq 'Core') {
-    @('SparkleCoreTestSuite.exe', 'SparkleBVHMemoryBenchmark.exe')
+    @(
+        'SparkleBaseTestSuite.exe',
+        'SparkleTypeTestSuite.exe',
+        'SparkleContractTestSuite.exe',
+        'SparkleContainerTestSuite.exe',
+        'SparkleMathTestSuite.exe',
+        'SparkleDesignPatternTestSuite.exe',
+        'SparkleRuntimeTestSuite.exe',
+        'SparkleGeometryTestSuite.exe',
+        'SparklePrimitive3DTestSuite.exe',
+        'SparkleAssetTestSuite.exe',
+        'SparkleSystemTestSuite.exe',
+        'SparkleThreadingTestSuite.exe',
+        'SparkleNetworkTestSuite.exe',
+        'SparkleSimulationCoreTestSuite.exe',
+        'SparkleSimulation2DTestSuite.exe',
+        'SparkleSimulation3DTestSuite.exe',
+        'SparkleModel3DTestSuite.exe',
+        'SparkleLightTestSuite.exe',
+        'SparkleCollisionTestSuite.exe',
+        'SparklePhysicsTestSuite.exe',
+        'SparkleVoxelTestSuite.exe',
+        'SparkleWorldTestSuite.exe',
+        'SparkleSimulationRuntimeTestSuite.exe',
+        'SparkleBVHMemoryBenchmark.exe'
+    )
 }
 else {
     @(
         'SparkleApplicationTestSuite.exe',
+        'SparkleTestLibraryTestSuite.exe',
         'SparkleGpuTestSuite.exe',
         'SparkleWidgetTestSuite.exe',
-        'SparkleEngineTestSuite.exe',
+        'SparkleEngineLightingTestSuite.exe',
+        'SparkleEngineShadowMapTestSuite.exe',
+        'SparkleRenderingTestSuite.exe',
+        'SparkleModel3DRenderingTestSuite.exe',
+        'SparkleVoxelRenderingTestSuite.exe',
+        'SparkleEngineRuntimeTestSuite.exe',
+        'SparkleEngineWidgetTestSuite.exe',
         'SparkleClipboardTestSuite.exe'
     )
 }

@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "exception.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "base/exception.hpp"
+#include "gpu/opengl/framebuffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 static_assert(std::is_copy_constructible_v<spk::Framebuffer>);

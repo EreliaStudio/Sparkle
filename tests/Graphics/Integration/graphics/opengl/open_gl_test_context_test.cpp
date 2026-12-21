@@ -14,7 +14,7 @@ TEST(OpenGLTestContextTest, ReusesOneReadyContextAndRestoresDeterministicState)
 	auto &second = sparkle_test::OpenGLTestContext::instance();
 
 	EXPECT_EQ(&first, &second);
-	EXPECT_EQ(first.surface().lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(first.surface().lifeCycle(), spk::WindowLifeCycle::Ready);
 	EXPECT_EQ(first.renderContext().targetSurface, &first.surface());
 
 	::glEnable(GL_SCISSOR_TEST);

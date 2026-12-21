@@ -20,8 +20,11 @@ file(GLOB_RECURSE SPARKLE_TEST_LIBRARY_TEST_SOURCES
     CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../SparkleTestLibrary/tests/*.cpp"
 )
+list(APPEND SPARKLE_TEST_LIBRARY_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+)
 
-# Application layer tests (plus reusable TestLibrary tests).
+# Application layer tests.
 file(GLOB_RECURSE SPARKLE_APPLICATION_TEST_SOURCES
     CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/core/*.cpp"
@@ -33,7 +36,6 @@ file(GLOB_RECURSE SPARKLE_APPLICATION_TEST_SOURCES
 list(REMOVE_ITEM SPARKLE_APPLICATION_TEST_SOURCES ${SPARKLE_CLIPBOARD_TEST_SOURCE})
 list(APPEND SPARKLE_APPLICATION_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/type/focus_mode_test.cpp"
-    ${SPARKLE_TEST_LIBRARY_TEST_SOURCES}
 )
 
 # Widget layer tests (including render-command tests that use Widget::defaultStyle).
@@ -65,6 +67,9 @@ file(GLOB_RECURSE SPARKLE_GPU_TEST_SOURCES
 )
 list(REMOVE_ITEM SPARKLE_GPU_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/texture_resolution_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+    # Uses MeshVertexLayout::voxel(), which is provided by the voxel rendering target.
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/mesh_buffer_binding_test.cpp"
 )
 file(GLOB SPARKLE_GPU_RENDERING_TEST_SOURCES
     CONFIGURE_DEPENDS
@@ -82,15 +87,91 @@ list(APPEND SPARKLE_GPU_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/render_to_framebuffer_command_test.cpp"
 )
 
-# Engine layer tests: every graphics test not owned by a lower layer.
-set(SPARKLE_ENGINE_TEST_SOURCES ${SPARKLE_GRAPHICS_TEST_SOURCES})
-list(REMOVE_ITEM SPARKLE_ENGINE_TEST_SOURCES
+# Engine family tests: each executable links the graphical module it covers.
+set(SPARKLE_ENGINE_LIGHTING_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/forward_lighting_gpu_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/light_channel_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/result_collection_test.cpp"
+)
+set(SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/shadow_map/projection_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/point_budget_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/shadow_contributor_test.cpp"
+)
+set(SPARKLE_RENDERING_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_contributor_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_layers_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_lifecycle_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_order_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_pass_validation_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_snapshot_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/camera_uniform_render_command_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_cache_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_contract_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_test.cpp"
+)
+set(SPARKLE_MODEL3D_RENDERING_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/model3d/object_preview_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/model3d/object_test.cpp"
+)
+set(SPARKLE_VOXEL_RENDERING_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/shadow_map/rendering_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/biome_world_validation_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/chunk_rendering_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/perlin_noise_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_forward_lighting_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_renderer_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_scenes_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_transparency_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_view_material_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_window_transparency_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/mesh_buffer_binding_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/skybox_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/voxel/voxel_palette_test.cpp"
+)
+set(SPARKLE_ENGINE_RUNTIME_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/collider_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/physics_motion_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/raycast_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/shape_cast_golden_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/engine_inheritance_contract_test.cpp"
+)
+set(SPARKLE_ENGINE_WIDGET_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/rendering/engine/engine_view_first_image_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/raycast_graphics_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_binding_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/ui/widget/engine_widget_type_test.cpp"
+)
+
+set(SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES
     ${SPARKLE_APPLICATION_TEST_SOURCES}
     ${SPARKLE_GPU_TEST_SOURCES}
     ${SPARKLE_WIDGET_TEST_SOURCES}
     ${SPARKLE_CLIPBOARD_TEST_SOURCE}
-    ${SPARKLE_TEST_LIBRARY_TEST_SOURCES}
+    ${SPARKLE_ENGINE_LIGHTING_TEST_SOURCES}
+    ${SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES}
+    ${SPARKLE_RENDERING_TEST_SOURCES}
+    ${SPARKLE_MODEL3D_RENDERING_TEST_SOURCES}
+    ${SPARKLE_VOXEL_RENDERING_TEST_SOURCES}
+    ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
+    ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
 )
+set(SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES ${SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES})
+list(REMOVE_DUPLICATES SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES)
+list(LENGTH SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES SPARKLE_ASSIGNED_COUNT)
+list(LENGTH SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES SPARKLE_UNIQUE_ASSIGNED_COUNT)
+if(NOT SPARKLE_ASSIGNED_COUNT EQUAL SPARKLE_UNIQUE_ASSIGNED_COUNT)
+    message(FATAL_ERROR "A Graphics test source is assigned to more than one family")
+endif()
+set(SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES ${SPARKLE_GRAPHICS_TEST_SOURCES})
+list(REMOVE_ITEM SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES ${SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES})
+if(SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES)
+    message(FATAL_ERROR "Unassigned Graphics test sources: ${SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES}")
+endif()
 
 function(sparkle_add_graphics_test_suite target)
     cmake_parse_arguments(ARG "" "" "LINKS;SOURCES" ${ARGN})
@@ -125,16 +206,29 @@ function(sparkle_add_graphics_test_suite target)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
 endfunction()
 
+set(SPARKLE_ENGINE_TEST_TARGETS
+    SparkleEngineLightingTestSuite
+    SparkleEngineShadowMapTestSuite
+    SparkleRenderingTestSuite
+    SparkleModel3DRenderingTestSuite
+    SparkleVoxelRenderingTestSuite
+    SparkleEngineRuntimeTestSuite
+    SparkleEngineWidgetTestSuite
+)
 set(SPARKLE_GRAPHICS_TEST_TARGETS
     SparkleApplicationTestSuite
+    SparkleTestLibraryTestSuite
     SparkleGpuTestSuite
     SparkleWidgetTestSuite
-    SparkleEngineTestSuite
+    ${SPARKLE_ENGINE_TEST_TARGETS}
 )
 
 sparkle_add_graphics_test_suite(SparkleApplicationTestSuite
     LINKS sparkle::application
     SOURCES ${SPARKLE_APPLICATION_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleTestLibraryTestSuite
+    SOURCES ${SPARKLE_TEST_LIBRARY_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleGpuTestSuite
     LINKS sparkle::gpu sparkle::application
@@ -144,9 +238,41 @@ sparkle_add_graphics_test_suite(SparkleWidgetTestSuite
     LINKS sparkle::widget
     SOURCES ${SPARKLE_WIDGET_TEST_SOURCES}
 )
-sparkle_add_graphics_test_suite(SparkleEngineTestSuite
-    LINKS sparkle::engine
-    SOURCES ${SPARKLE_ENGINE_TEST_SOURCES}
+sparkle_add_graphics_test_suite(SparkleEngineLightingTestSuite
+    LINKS sparkle::engine_lighting sparkle::engine_runtime
+    SOURCES ${SPARKLE_ENGINE_LIGHTING_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleEngineShadowMapTestSuite
+    LINKS sparkle::engine_shadow_map sparkle::simulation_runtime
+    SOURCES ${SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleRenderingTestSuite
+    LINKS sparkle::rendering sparkle::engine_runtime
+    SOURCES ${SPARKLE_RENDERING_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleModel3DRenderingTestSuite
+    LINKS
+        sparkle::model3d_rendering
+        sparkle::voxel_rendering
+        sparkle::collision
+        sparkle::engine_widget
+    SOURCES ${SPARKLE_MODEL3D_RENDERING_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleVoxelRenderingTestSuite
+    LINKS sparkle::voxel_rendering sparkle::engine_widget
+    SOURCES ${SPARKLE_VOXEL_RENDERING_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleEngineRuntimeTestSuite
+    LINKS
+        sparkle::engine_runtime
+        sparkle::widget
+        sparkle::physics
+        sparkle::world
+    SOURCES ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleEngineWidgetTestSuite
+    LINKS sparkle::engine_widget
+    SOURCES ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
 )
 
 if(WIN32)
@@ -249,6 +375,8 @@ set(performanceCases "${cpuPerformance}:${graphicsPerformance}")
 foreach(SPARKLE_GRAPHICS_TEST_TARGET IN LISTS SPARKLE_GRAPHICS_TEST_TARGETS)
     if(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleApplicationTestSuite")
         set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.Application")
+    elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleTestLibraryTestSuite")
+        set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.TestLibrary")
     elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleGpuTestSuite")
         set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.Gpu")
     elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleWidgetTestSuite")

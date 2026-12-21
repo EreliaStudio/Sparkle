@@ -10,9 +10,9 @@
 #include <system_error>
 #include <thread>
 
-#include "core/platform/message_queue.hpp"
-#include "core/platform/wake_event.hpp"
-#include "core/platform/window.hpp"
+#include "platform/message_queue.hpp"
+#include "platform/wake_event.hpp"
+#include "platform/window.hpp"
 
 namespace
 {

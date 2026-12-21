@@ -1,8 +1,8 @@
 #include <system/translator.hpp>
 
-#include <diagnostics/logger.hpp>
-#include <exception.hpp>
+#include <base/exception.hpp>
 #include <gtest/gtest.h>
+#include <runtime/logger.hpp>
 #include <type/uuid.hpp>
 
 #include <atomic>

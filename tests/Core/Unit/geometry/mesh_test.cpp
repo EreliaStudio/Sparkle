@@ -276,7 +276,7 @@ TEST(MeshTest, PublishedMeshAllocationsReturnToTheirCapacityPools)
 	EXPECT_EQ(recycledVertices.data().data(), vertexAddress);
 }
 
-TEST(MeshTest, HeadlessWorkerCanPublishSurfaceAndShadowMeshes)
+TEST(MeshTest, SimulationWorkerCanPublishSurfaceAndShadowMeshes)
 {
 	auto result = std::async(std::launch::async, [] {
 		spk::TextureMesh3D::Builder builder;

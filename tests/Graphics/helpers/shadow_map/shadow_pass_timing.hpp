@@ -7,9 +7,9 @@
 #include <cstddef>
 #include <string_view>
 
-#include "core/context/render_context.hpp"
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering/render_snapshot.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 
 namespace sparkle_test
 {

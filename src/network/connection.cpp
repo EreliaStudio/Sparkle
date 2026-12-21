@@ -1,6 +1,6 @@
 #include "network/connection.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <atomic>
 #include <functional>

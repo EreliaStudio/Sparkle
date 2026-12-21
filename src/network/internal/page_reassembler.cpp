@@ -1,6 +1,6 @@
 #include "network/internal/page_reassembler.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 #include <limits>

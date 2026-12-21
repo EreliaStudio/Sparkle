@@ -3,8 +3,8 @@
 #include <array>
 #include <cstdint>
 
-#include "engine/rendering/command/image_render_command.hpp"
-#include "engine/rendering/command/scissor_render_command.hpp"
+#include "gpu/rendering/command/image_render_command.hpp"
+#include "gpu/rendering/command/scissor_render_command.hpp"
 #include "render_command_test_utils.hpp"
 
 namespace test = render_command_test;

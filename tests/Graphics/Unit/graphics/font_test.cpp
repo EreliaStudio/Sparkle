@@ -4,7 +4,7 @@
 #include <fstream>
 #include <type_traits>
 
-#include "graphics/font.hpp"
+#include "gpu/font.hpp"
 #include "sparkle_test.hpp"
 
 namespace

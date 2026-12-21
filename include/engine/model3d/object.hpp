@@ -9,9 +9,9 @@
 #include <unordered_map>
 #include <utility>
 
-#include "engine/model3d/object_headless.hpp"
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering/render_snapshot.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "simulation/model3d/object_base.hpp"
 
 namespace spk::Model3D
 {
@@ -45,18 +45,18 @@ namespace spk::Model3D
 	} && (SimpleObjectGraphics<TGraphics> || ViewObjectGraphics<TGraphics> || SystemObjectGraphics<TGraphics>);
 
 	template <ObjectGraphics TGraphics>
-	class Object : public ObjectHeadless
+	class Object : public ObjectBase
 	{
 	public:
 		using ElementType = typename TGraphics::ElementType;
-		using ElementNode = ObjectHeadless::ElementNode;
+		using ElementNode = ObjectBase::ElementNode;
 
 	private:
 		struct GraphicsEntry
 		{
 			std::unique_ptr<TGraphics> graphics;
 			const Blueprint::Element *definition;
-			const ObjectHeadless *instance;
+			const ObjectBase *instance;
 			std::uint64_t generation;
 		};
 
@@ -127,7 +127,7 @@ namespace spk::Model3D
 			_prune();
 		}
 
-		void _rebindMovedOwner(const ObjectHeadless *previous) noexcept
+		void _rebindMovedOwner(const ObjectBase *previous) noexcept
 		{
 			for (auto &entry : _graphics)
 			{
@@ -140,22 +140,22 @@ namespace spk::Model3D
 
 	public:
 		explicit Object(Blueprint blueprint) :
-			ObjectHeadless(std::move(blueprint))
+			ObjectBase(std::move(blueprint))
 		{
 		}
 
-		explicit Object(const ObjectHeadless &puppet) :
-			ObjectHeadless(puppet)
+		explicit Object(const ObjectBase &puppet) :
+			ObjectBase(puppet)
 		{
 		}
 
-		explicit Object(ObjectHeadless &&puppet) :
-			ObjectHeadless(std::move(puppet))
+		explicit Object(ObjectBase &&puppet) :
+			ObjectBase(std::move(puppet))
 		{
 		}
 
 		Object(const Object &other) :
-			ObjectHeadless(other)
+			ObjectBase(other)
 		{
 		}
 
@@ -163,7 +163,7 @@ namespace spk::Model3D
 		{
 			if (this != &other)
 			{
-				ObjectHeadless::operator=(other);
+				ObjectBase::operator=(other);
 				_graphics.clear();
 				_generation = 0;
 			}
@@ -171,7 +171,7 @@ namespace spk::Model3D
 		}
 
 		Object(Object &&other) :
-			ObjectHeadless(std::move(other)),
+			ObjectBase(std::move(other)),
 			_graphics(std::move(other._graphics)),
 			_generation(std::exchange(other._generation, 0))
 		{
@@ -182,7 +182,7 @@ namespace spk::Model3D
 		{
 			if (this != &other)
 			{
-				ObjectHeadless::operator=(std::move(other));
+				ObjectBase::operator=(std::move(other));
 				_graphics = std::move(other._graphics);
 				_generation = std::exchange(other._generation, 0);
 				other._graphics.clear();

@@ -6,9 +6,9 @@
 #include <span>
 #include <string>
 
-#include "core/context/render_context.hpp"
+#include "base/exception.hpp"
 #include "engine/light/channel.hpp"
-#include "exception.hpp"
+#include "gpu/render_context.hpp"
 
 namespace spk::Lighting
 {

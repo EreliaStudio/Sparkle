@@ -4,8 +4,8 @@
 #include <memory>
 
 #include "geometry/mesh.hpp"
-#include "graphics/color.hpp"
 #include "math/vector2.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {

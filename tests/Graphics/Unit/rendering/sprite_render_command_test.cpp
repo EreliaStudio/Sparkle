@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "engine/rendering/command/sprite_render_command.hpp"
+#include "application/widget.hpp"
+#include "gpu/rendering/command/sprite_render_command.hpp"
 #include "render_command_test_utils.hpp"
-#include "ui/widget.hpp"
 
 namespace test = render_command_test;
 

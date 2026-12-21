@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "container/json/object.hpp"
-#include "engine/voxel/geometry.hpp"
-#include "engine/voxel/mesher.hpp"
 #include "engine/voxel/palette.hpp"
-#include "exception.hpp"
-#include "graphics/palette.hpp"
+#include "gpu/palette.hpp"
+#include "simulation/voxel/geometry.hpp"
+#include "simulation/voxel/mesher.hpp"
 
 namespace
 {

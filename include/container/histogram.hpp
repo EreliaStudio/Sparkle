@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <map>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk
 {

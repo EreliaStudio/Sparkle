@@ -3,9 +3,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "engine/rendering/engine.hpp"
-#include "engine/transform3d.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "engine/rendering/engine_view.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace spk
 {
@@ -101,7 +101,7 @@ namespace spk
 	}
 	EngineView &CameraComponent3D::view(const std::string &name)
 	{
-		auto *engine = dynamic_cast<Engine *>(context());
+		auto *engine = dynamic_cast<EngineViewProvider *>(context());
 		if (engine == nullptr)
 		{
 			throw spk::Exception("CameraComponent3D is not attached to a graphical Engine");
@@ -116,7 +116,7 @@ namespace spk
 
 	const EngineView &CameraComponent3D::view(const std::string &name) const
 	{
-		auto *engine = dynamic_cast<const Engine *>(context());
+		auto *engine = dynamic_cast<const EngineViewProvider *>(context());
 		if (engine == nullptr)
 		{
 			throw spk::Exception("CameraComponent3D is not attached to a graphical Engine");

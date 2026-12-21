@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "engine/collision/collider.hpp"
+#include "simulation/collision/collider.hpp"
 
 namespace spk
 {

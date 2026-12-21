@@ -3,19 +3,19 @@
 #include <stb_image_write.h>
 
 #include "sparkle_test.hpp"
-#include "ui/widget/check_box.hpp"
-#include "ui/widget/container_widget.hpp"
-#include "ui/widget/debug_overlay.hpp"
-#include "ui/widget/image_label.hpp"
-#include "ui/widget/panel.hpp"
-#include "ui/widget/progress_bar.hpp"
-#include "ui/widget/prompt_panel.hpp"
-#include "ui/widget/radio_button.hpp"
-#include "ui/widget/text_area.hpp"
-#include "ui/widget/text_edit.hpp"
-#include "ui/widget/text_label.hpp"
-#include "ui/widget/toggle_switch.hpp"
-#include "ui/widget/tooltip.hpp"
+#include "widget/widget/check_box.hpp"
+#include "widget/widget/container_widget.hpp"
+#include "widget/widget/debug_overlay.hpp"
+#include "widget/widget/image_label.hpp"
+#include "widget/widget/panel.hpp"
+#include "widget/widget/progress_bar.hpp"
+#include "widget/widget/prompt_panel.hpp"
+#include "widget/widget/radio_button.hpp"
+#include "widget/widget/text_area.hpp"
+#include "widget/widget/text_edit.hpp"
+#include "widget/widget/text_label.hpp"
+#include "widget/widget/toggle_switch.hpp"
+#include "widget/widget/tooltip.hpp"
 
 namespace
 {

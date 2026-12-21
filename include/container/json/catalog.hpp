@@ -7,9 +7,9 @@
 #include <unordered_map>
 #include <utility>
 
+#include <base/exception.hpp>
 #include <container/json/error.hpp>
 #include <container/json/reader.hpp>
-#include <exception.hpp>
 
 namespace spk::JSON
 {

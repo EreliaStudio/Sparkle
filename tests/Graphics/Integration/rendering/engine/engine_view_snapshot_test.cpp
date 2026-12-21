@@ -3,10 +3,10 @@
 #include <string>
 #include <vector>
 
-#include "core/context/update_context.hpp"
-#include "engine/transform3d.hpp"
+#include "base/exception.hpp"
 #include "engine_view_test_utils.hpp"
-#include "exception.hpp"
+#include "runtime/update_context.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace
 {
@@ -15,7 +15,7 @@ namespace
 
 	void execute(const std::shared_ptr<const spk::RenderSnapshot> &snapshot)
 	{
-		spk::Window::Surface surface{"engine-view-snapshot-test"};
+		spk::WindowSurface surface{"engine-view-snapshot-test"};
 		spk::RenderContext context{surface};
 		snapshot->execute(context);
 	}

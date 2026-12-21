@@ -14,7 +14,7 @@
 namespace
 {
 	using Box = spk::Geometry::AxisAlignedBox;
-	using Tree = spk::Geometry::BVH;
+	using Tree = spk::Geometry::BVH::Instance;
 
 	class TestLeaf final : public Tree::Leaf
 	{

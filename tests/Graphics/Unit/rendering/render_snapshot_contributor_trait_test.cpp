@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "design_pattern/trait/render_snapshot_contributor_trait.hpp"
+#include "gpu/rendering/render_snapshot_contributor_trait.hpp"
 
 namespace
 {
