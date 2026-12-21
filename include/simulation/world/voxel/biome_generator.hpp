@@ -41,9 +41,7 @@ namespace spk::World::Voxel
 		protected:
 			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 			{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Biome distribution"));
-#endif
 				this->compute(coordinate, context.data());
 				co_return;
 			}
@@ -67,9 +65,7 @@ namespace spk::World::Voxel
 		protected:
 			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 			{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Height combination"));
-#endif
 				this->compute(coordinate, context.data());
 				co_return;
 			}
@@ -92,9 +88,7 @@ namespace spk::World::Voxel
 		protected:
 			spk::Task<void>::Routine _applyColumn(const spk::Vector2Int &coordinate, Context &context) override
 			{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Strata generation"));
-#endif
 				this->compute(coordinate, context.data());
 				co_return;
 			}
@@ -120,9 +114,7 @@ namespace spk::World::Voxel
 		protected:
 			spk::Task<void>::Routine apply(const spk::World::ChunkCoordinate &coordinate, Context &context) override
 			{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 				spk::Profiler::TimeMeasurement::Scope scope(context.data().profiler().timeMeasurement("Strata application"));
-#endif
 				this->compute(coordinate, context.data());
 				co_return;
 			}
@@ -142,18 +134,14 @@ namespace spk::World::Voxel
 
 		bool _prepareGenerationData(const spk::World::ChunkCoordinate &coordinate, Data &data) override
 		{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Prepare chunk"));
-#endif
 			data.prepareChunk(coordinate, spk::Vector3UInt{TChunk::Size});
 			return true;
 		}
 
 		TChunk _instantiateChunk(const spk::World::ChunkCoordinate &coordinate, Data &data) override
 		{
-#ifdef SPARKLE_ENABLE_GENERATION_PROFILING
 			spk::Profiler::TimeMeasurement::Scope scope(data.profiler().timeMeasurement("Build chunk"));
-#endif
 			TChunk chunk;
 			chunk.setVolume(data.chunk(coordinate).builder.build());
 			return chunk;

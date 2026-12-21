@@ -88,17 +88,18 @@ See [docs/prebuilt-windows-package.md](docs/prebuilt-windows-package.md).
 
 ## Building Sparkle
 
-With vcpkg available through `VCPKG_ROOT`:
+With vcpkg available through `VCPKG_ROOT` and clang-cl on Windows:
 
 ```powershell
-cmake -S . -B build -G Ninja `
-    -DCMAKE_CXX_COMPILER=clang-cl `
-    -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-
-cmake --build build
+cmake --preset release -DCMAKE_CXX_COMPILER=clang-cl
+cmake --build --preset release
 ```
 
-To build the unit-test suite, enable `SPARKLE_BUILD_TESTS` and the root manifest's `tests` feature.
+To build and run the unit-test suite with the root manifest's `tests` feature:
+
+```powershell
+cmake --workflow --preset testRelease
+```
 
 ## Contributing
 

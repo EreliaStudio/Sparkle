@@ -81,7 +81,7 @@ $configureArguments = @(
     "-G", "Ninja",
     "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded",
-    "-DSPARKLE_BUILD_TESTS=ON",
+    "-DBUILD_TESTING=ON",
     "-DVCPKG_MANIFEST_FEATURES=tests",
     "-DCMAKE_TOOLCHAIN_FILE=$toolchainFile",
     "-DCMAKE_CXX_COMPILER=clang-cl",

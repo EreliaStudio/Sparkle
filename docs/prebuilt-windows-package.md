@@ -1,6 +1,6 @@
 # Prebuilt Windows package
 
-`.github/workflows/prebuilt-windows-package.yml` produces Sparkle's reusable Windows package. Its version is read from the root `vcpkg.json` manifest unless explicitly overridden. It configures a clean Release build with clang-cl, static CRT, static Sparkle, and `SPARKLE_BUILD_TEST_LIBRARY=ON`, then installs through CMake into a clean prefix.
+`.github/workflows/prebuilt-windows-package.yml` produces Sparkle's reusable Windows package. Its version is read from the root `vcpkg.json` manifest unless explicitly overridden; CMake reads the same manifest and validates that the overlay port manifest matches it. It configures a clean Release build with clang-cl, static CRT, static Sparkle, and `SPARKLE_BUILD_TEST_LIBRARY=ON`, then installs through CMake into a clean prefix.
 
 The archive is named:
 

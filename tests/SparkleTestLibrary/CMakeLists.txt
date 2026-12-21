@@ -17,6 +17,9 @@ target_include_directories(SparkleTestLibrary
     PRIVATE
         ${Stb_INCLUDE_DIR}
 )
+if(WIN32)
+    target_compile_definitions(SparkleTestLibrary PRIVATE NOMINMAX)
+endif()
 set_target_properties(SparkleTestLibrary PROPERTIES
     CXX_EXTENSIONS OFF
     OUTPUT_NAME SparkleTestLibrary

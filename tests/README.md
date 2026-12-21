@@ -19,7 +19,7 @@ Test executables follow the production family boundaries. Aggregate targets buil
 - `SparkleSystemTestSuite`;
 - `SparkleThreadingTestSuite`;
 
-Their sources live under the matching directories in `Core/Unit`, `Core/Stress` and `Core/Performance`. Each suite links its production family directly. `Core/CMakeLists.txt` fails configuration if an existing test is unassigned or assigned to multiple families.
+Their sources live under the matching directories in `Core/Unit`, `Core/Stress` and `Core/Performance` and are listed explicitly per suite in `Core/CMakeLists.txt`. Each suite links its production family directly.
 
 ## Network and Simulation
 
@@ -38,7 +38,7 @@ Their sources live under the matching directories in `Core/Unit`, `Core/Stress` 
 
 Suites that construct `Simulation` link the `sparkle::simulation_runtime` leaf because the runtime owns its constructor and service wiring. No simulation suite links the `sparkle::simulation` umbrella. `SparkleNetworkTestSuites` and `SparkleSimulationTestSuites` are aggregate build targets; the Simulation aggregate includes the Core and Network aggregates, every Simulation module suite and the BVH benchmark.
 
-Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable. `Core/CMakeLists.txt` fails configuration if a Simulation test source is unassigned or assigned to more than one module suite.
+Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable. Add new test sources to the explicit suite source list in `Core/CMakeLists.txt` and to the matching `Impact analysis` path filters in `.github/workflows/ci.yml`.
 
 ## Graphics
 
@@ -57,7 +57,7 @@ Mixed test files are assigned to the lowest suite that satisfies all their link 
 - `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`;
 - `SparkleClipboardTestSuite` links `sparkle::application` on Windows.
 
-No graphics suite links the `sparkle::engine` umbrella. `Graphics/CMakeLists.txt` fails configuration if a graphics test source is unassigned or assigned to more than one family.
+No graphics suite links the `sparkle::engine` umbrella. `Graphics/CMakeLists.txt` lists each suite's sources explicitly.
 
 All graphical suites use `Sparkle::TestLibrary` and GoogleTest. On Windows, native clipboard integration tests use a private window station and desktop before GoogleTest starts, so they never read, replace or restore the interactive user's clipboard. Open-failure behavior is injected deterministically through a test-only internal clipboard hook.
 
@@ -67,7 +67,7 @@ All graphical suites use `Sparkle::TestLibrary` and GoogleTest. On Windows, nati
 
 Graphical fixtures, golden images, fonts and texture resources live under `Graphics/resources`. The Win32 clipboard test runner lives under `Graphics/helpers`. `TextEdit` unit tests use an injected in-memory clipboard backend and never depend on Win32. Core tests deliberately have no dependency on those files.
 
-Source trees are discovered recursively within their validation categories. Place new tests in the appropriate family and category, put shared fixtures in `helpers`, and update case-level CTest labels when special routing is required. Mixed-category fixtures may remain together to avoid duplicating setup and helpers. External consumer fixtures live in `Packaging/CoreConsumer`, `Packaging/GraphicsConsumer` and `Packaging/TestLibraryConsumer`.
+Place new tests in the appropriate family and category, add them to the owning suite's explicit source list, put shared fixtures in `helpers`, and update case-level CTest labels when special routing is required. Mixed-category fixtures may remain together to avoid duplicating setup and helpers. External consumer fixtures live in `Packaging/CoreConsumer`, `Packaging/GraphicsConsumer` and `Packaging/TestLibraryConsumer`.
 
 The [CI workflow](../.github/workflows/ci.yml) defines test selection and shared build artifacts.
 

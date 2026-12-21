@@ -148,25 +148,11 @@ try {
             )
         }
         if ('engine' -in $selectedLayers) {
-            $engineExecutables = @(
-                'SparkleEngineLightingTestSuite.exe',
-                'SparkleEngineShadowMapTestSuite.exe',
-                'SparkleRenderingTestSuite.exe',
-                'SparkleModel3DRenderingTestSuite.exe',
-                'SparkleVoxelRenderingTestSuite.exe',
-                'SparkleEngineRuntimeTestSuite.exe',
-                'SparkleEngineWidgetTestSuite.exe'
+            Invoke-TestCommand 'Graphics Engine tests' ctest @(
+                '--test-dir', $graphics, '-R', '^Graphics\.Engine\.',
+                '--output-on-failure', '--no-tests=error', '--timeout', '120',
+                '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-engine.xml')
             )
-            foreach ($engineExecutable in $engineExecutables) {
-                $suiteName = [System.IO.Path]::GetFileNameWithoutExtension($engineExecutable)
-                Write-Host "=== Graphics Engine tests: $suiteName (isolated per GTest suite) ==="
-                & "$PSScriptRoot/run-gtest-suites.ps1" `
-                    -Executable (Join-Path $graphics $engineExecutable) `
-                    -ResultsDirectory (Join-Path (Join-Path $results 'graphics-engine') $suiteName)
-                if ($LASTEXITCODE -ne 0) {
-                    $failures.Add("Graphics Engine tests: $suiteName (exit $LASTEXITCODE)")
-                }
-            }
         }
     }
 }

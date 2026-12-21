@@ -60,7 +60,7 @@ $common = @(
 Invoke-Checked cmake (@(
     '-S', $source, '-B', $build,
     '-DSPARKLE_BUILD_TEST_LIBRARY=ON',
-    '-DSPARKLE_BUILD_TESTS=OFF',
+    '-DBUILD_TESTING=OFF',
     "-DCMAKE_INSTALL_PREFIX=$installed"
 ) + $common)
 Invoke-Checked cmake @('--build', $build, '--parallel', '4')

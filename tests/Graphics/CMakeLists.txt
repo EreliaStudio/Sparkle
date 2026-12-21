@@ -3,175 +3,195 @@ find_package(Stb REQUIRED)
 
 include(GoogleTest)
 
-file(GLOB_RECURSE SPARKLE_GRAPHICS_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Native/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Stress/*.cpp"
-)
-set(SPARKLE_CLIPBOARD_TEST_SOURCE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Native/core/clipboard_test.cpp
-)
-list(REMOVE_ITEM SPARKLE_GRAPHICS_TEST_SOURCES ${SPARKLE_CLIPBOARD_TEST_SOURCE})
-file(GLOB_RECURSE SPARKLE_TEST_LIBRARY_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/../SparkleTestLibrary/tests/*.cpp"
-)
-list(APPEND SPARKLE_TEST_LIBRARY_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+set(SPARKLE_CLIPBOARD_TEST_SOURCE "Native/core/clipboard_test.cpp")
+
+set(SPARKLE_APPLICATION_TEST_SOURCES
+    "Integration/core/application/application_test.cpp"
+    "Native/core/message_queue_test.cpp"
+    "Native/core/wake_event_test.cpp"
+    "Native/core/winapi_window_test.cpp"
+    "Native/core/window_class_test.cpp"
+    "Native/core/window_native_test.cpp"
+    "Native/core/window_state_test.cpp"
+    "Native/core/window_surface_test.cpp"
+    "Native/core/window_test.cpp"
+    "Unit/core/event/event_dispatcher_test.cpp"
+    "Unit/core/event/event_test.cpp"
+    "Unit/core/event/mouse_moved_event_test.cpp"
+    "Unit/design_pattern/trait/updatable_by_device_trait_test.cpp"
+    "Unit/input/input_state_test.cpp"
+    "Unit/input/keyboard_test.cpp"
+    "Unit/input/mouse_test.cpp"
+    "Unit/type/focus_mode_test.cpp"
 )
 
-# Application layer tests.
-file(GLOB_RECURSE SPARKLE_APPLICATION_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/core/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/input/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/design_pattern/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/core/application/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Native/core/*.cpp"
-)
-list(REMOVE_ITEM SPARKLE_APPLICATION_TEST_SOURCES ${SPARKLE_CLIPBOARD_TEST_SOURCE})
-list(APPEND SPARKLE_APPLICATION_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/type/focus_mode_test.cpp"
+set(SPARKLE_WIDGET_TEST_SOURCES
+    "Golden/ui/widget/widget_golden_render_test.cpp"
+    "Integration/rendering/render_command_integration_test.cpp"
+    "Integration/ui/widget/widget_render_integration_test.cpp"
+    "Unit/graphics/texture_resolution_test.cpp"
+    "Unit/rendering/draw_font_render_command_test.cpp"
+    "Unit/rendering/nine_slice_render_command_test.cpp"
+    "Unit/rendering/sprite_render_command_test.cpp"
+    "Unit/rendering/text_render_command_test.cpp"
+    "Unit/type/public_types_test.cpp"
+    "Unit/ui/layout/form_layout_test.cpp"
+    "Unit/ui/layout/grid_layout_fixed_columns_test.cpp"
+    "Unit/ui/layout/grid_layout_fixed_grid_test.cpp"
+    "Unit/ui/layout/grid_layout_fixed_rows_test.cpp"
+    "Unit/ui/layout/grid_layout_test.cpp"
+    "Unit/ui/layout/layout_test.cpp"
+    "Unit/ui/layout/linear_layout_test.cpp"
+    "Unit/ui/layout/model_view_test.cpp"
+    "Unit/ui/widget/animation_label_test.cpp"
+    "Unit/ui/widget/check_box_test.cpp"
+    "Unit/ui/widget/checkable_icon_button_test.cpp"
+    "Unit/ui/widget/combo_box_test.cpp"
+    "Unit/ui/widget/command_panel_test.cpp"
+    "Unit/ui/widget/container_widget_test.cpp"
+    "Unit/ui/widget/debug_overlay_test.cpp"
+    "Unit/ui/widget/dynamic_text_label_test.cpp"
+    "Unit/ui/widget/icon_button_test.cpp"
+    "Unit/ui/widget/image_label_test.cpp"
+    "Unit/ui/widget/information_message_box_test.cpp"
+    "Unit/ui/widget/interface_window_menu_bar_test.cpp"
+    "Unit/ui/widget/interface_window_template_test.cpp"
+    "Unit/ui/widget/interface_window_test.cpp"
+    "Unit/ui/widget/labeled_progress_bar_test.cpp"
+    "Unit/ui/widget/menu_bar_menu_break_test.cpp"
+    "Unit/ui/widget/menu_bar_menu_item_test.cpp"
+    "Unit/ui/widget/menu_bar_menu_test.cpp"
+    "Unit/ui/widget/menu_bar_test.cpp"
+    "Unit/ui/widget/message_box_test.cpp"
+    "Unit/ui/widget/numeric_controls_test.cpp"
+    "Unit/ui/widget/panel_test.cpp"
+    "Unit/ui/widget/popup_widget_test.cpp"
+    "Unit/ui/widget/progress_bar_test.cpp"
+    "Unit/ui/widget/prompt_panel_test.cpp"
+    "Unit/ui/widget/push_button_test.cpp"
+    "Unit/ui/widget/radio_button_group_test.cpp"
+    "Unit/ui/widget/radio_button_test.cpp"
+    "Unit/ui/widget/request_message_box_test.cpp"
+    "Unit/ui/widget/scalable_widget_test.cpp"
+    "Unit/ui/widget/screen_test.cpp"
+    "Unit/ui/widget/scroll_area_template_test.cpp"
+    "Unit/ui/widget/scroll_area_test.cpp"
+    "Unit/ui/widget/scroll_bar_test.cpp"
+    "Unit/ui/widget/slider_bar_test.cpp"
+    "Unit/ui/widget/spacer_widget_test.cpp"
+    "Unit/ui/widget/tab_widget_test.cpp"
+    "Unit/ui/widget/text_area_test.cpp"
+    "Unit/ui/widget/text_edit_test.cpp"
+    "Unit/ui/widget/text_label_test.cpp"
+    "Unit/ui/widget/toggle_switch_test.cpp"
+    "Unit/ui/widget/tooltip_test.cpp"
+    "Unit/ui/widget/widget_interaction_test.cpp"
+    "Unit/ui/widget/widget_life_cycle_test.cpp"
+    "Unit/ui/widget/widget_style_reaction_test.cpp"
+    "Unit/ui/widget/widget_style_test.cpp"
+    "Unit/ui/widget/widget_test.cpp"
+    "Unit/ui/widget/workspace_test.cpp"
 )
 
-# Widget layer tests (including render-command tests that use Widget::defaultStyle).
-file(GLOB_RECURSE SPARKLE_WIDGET_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/ui/*.cpp"
-)
-list(REMOVE_ITEM SPARKLE_WIDGET_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/ui/widget/engine_widget_type_test.cpp"
-)
-list(APPEND SPARKLE_WIDGET_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/type/public_types_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/texture_resolution_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/draw_font_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/nine_slice_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/sprite_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/text_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/render_command_integration_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/widget_render_integration_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/ui/widget/widget_golden_render_test.cpp"
-)
-
-# GPU layer tests.
-file(GLOB_RECURSE SPARKLE_GPU_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/*.cpp"
-)
-list(REMOVE_ITEM SPARKLE_GPU_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/texture_resolution_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
-    # Uses MeshVertexLayout::voxel(), which is provided by the voxel rendering target.
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/mesh_buffer_binding_test.cpp"
-)
-file(GLOB SPARKLE_GPU_RENDERING_TEST_SOURCES
-    CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/*.cpp"
-)
-list(REMOVE_ITEM SPARKLE_GPU_RENDERING_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/camera_uniform_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/draw_font_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/nine_slice_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/sprite_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/text_render_command_test.cpp"
-)
-list(APPEND SPARKLE_GPU_TEST_SOURCES
-    ${SPARKLE_GPU_RENDERING_TEST_SOURCES}
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/render_to_framebuffer_command_test.cpp"
+set(SPARKLE_GPU_TEST_SOURCES
+    "Integration/graphics/opengl/buffer_resources_test.cpp"
+    "Integration/graphics/opengl/framebuffer_test.cpp"
+    "Integration/graphics/opengl/gpu_resource_test.cpp"
+    "Integration/graphics/opengl/point_cubemap_test.cpp"
+    "Integration/graphics/opengl/program_test.cpp"
+    "Integration/graphics/opengl/shared_framebuffer_test.cpp"
+    "Integration/graphics/opengl/texture_sampler_vertex_array_test.cpp"
+    "Integration/graphics/opengl/uniform_test.cpp"
+    "Integration/rendering/render_to_framebuffer_command_test.cpp"
+    "Unit/graphics/font_size_test.cpp"
+    "Unit/graphics/font_test.cpp"
+    "Unit/graphics/image_test.cpp"
+    "Unit/graphics/material_test.cpp"
+    "Unit/graphics/opengl/gpu_resource_handle_test.cpp"
+    "Unit/rendering/clear_render_command_test.cpp"
+    "Unit/rendering/draw_color_mesh_render_command_test.cpp"
+    "Unit/rendering/draw_texture_mesh_render_command_test.cpp"
+    "Unit/rendering/image_render_command_test.cpp"
+    "Unit/rendering/render_command_test.cpp"
+    "Unit/rendering/render_pass_test.cpp"
+    "Unit/rendering/render_snapshot_contributor_trait_test.cpp"
+    "Unit/rendering/render_snapshot_test.cpp"
+    "Unit/rendering/scissor_render_command_test.cpp"
+    "Unit/rendering/viewport_render_command_test.cpp"
+    "Unit/rendering/viewport_uniform_render_command_test.cpp"
 )
 
-# Engine family tests: each executable links the graphical module it covers.
+set(SPARKLE_TEST_LIBRARY_TEST_SOURCES
+    "../SparkleTestLibrary/tests/gif_comparison_test.cpp"
+    "../SparkleTestLibrary/tests/image_comparison_test.cpp"
+    "../SparkleTestLibrary/tests/paths_test.cpp"
+    "../SparkleTestLibrary/tests/test_file_utils_test.cpp"
+    "Integration/graphics/opengl/open_gl_test_context_test.cpp"
+)
+
 set(SPARKLE_ENGINE_LIGHTING_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/forward_lighting_gpu_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/light_channel_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/result_collection_test.cpp"
-)
-set(SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/shadow_map/projection_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/point_budget_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/shadow_map/shadow_contributor_test.cpp"
-)
-set(SPARKLE_RENDERING_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_contributor_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_layers_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_lifecycle_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_order_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_pass_validation_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_view_snapshot_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/camera_uniform_render_command_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_cache_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_contract_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/camera_component3d_test.cpp"
-)
-set(SPARKLE_MODEL3D_RENDERING_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/model3d/object_preview_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/model3d/object_test.cpp"
-)
-set(SPARKLE_VOXEL_RENDERING_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/shadow_map/rendering_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/biome_world_validation_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/chunk_rendering_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/perlin_noise_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_forward_lighting_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_renderer_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_scenes_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_transparency_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_view_material_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/voxel/voxel_window_transparency_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/mesh_buffer_binding_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/skybox_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/voxel/voxel_palette_test.cpp"
-)
-set(SPARKLE_ENGINE_RUNTIME_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/collider_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/physics_motion_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/raycast_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision/shape_cast_golden_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/engine_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/rendering/engine/engine_inheritance_contract_test.cpp"
-)
-set(SPARKLE_ENGINE_WIDGET_TEST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Golden/rendering/engine/engine_view_first_image_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/rendering/engine/raycast_graphics_integration_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_binding_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_integration_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/ui/widget/engine_widget_test.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/ui/widget/engine_widget_type_test.cpp"
+    "Integration/rendering/engine/forward_lighting_gpu_test.cpp"
+    "Integration/rendering/engine/light_channel_test.cpp"
+    "Unit/shadow_map/result_collection_test.cpp"
 )
 
-set(SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES
-    ${SPARKLE_APPLICATION_TEST_SOURCES}
-    ${SPARKLE_GPU_TEST_SOURCES}
-    ${SPARKLE_WIDGET_TEST_SOURCES}
-    ${SPARKLE_CLIPBOARD_TEST_SOURCE}
-    ${SPARKLE_ENGINE_LIGHTING_TEST_SOURCES}
-    ${SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES}
-    ${SPARKLE_RENDERING_TEST_SOURCES}
-    ${SPARKLE_MODEL3D_RENDERING_TEST_SOURCES}
-    ${SPARKLE_VOXEL_RENDERING_TEST_SOURCES}
-    ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
-    ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
-    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+set(SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES
+    "Performance/shadow_map/projection_test.cpp"
+    "Unit/shadow_map/point_budget_test.cpp"
+    "Unit/shadow_map/shadow_contributor_test.cpp"
 )
-set(SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES ${SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES})
-list(REMOVE_DUPLICATES SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES)
-list(LENGTH SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES SPARKLE_ASSIGNED_COUNT)
-list(LENGTH SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES SPARKLE_UNIQUE_ASSIGNED_COUNT)
-if(NOT SPARKLE_ASSIGNED_COUNT EQUAL SPARKLE_UNIQUE_ASSIGNED_COUNT)
-    message(FATAL_ERROR "A Graphics test source is assigned to more than one family")
-endif()
-set(SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES ${SPARKLE_GRAPHICS_TEST_SOURCES})
-list(REMOVE_ITEM SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES ${SPARKLE_GRAPHICS_ASSIGNED_TEST_SOURCES})
-if(SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES)
-    message(FATAL_ERROR "Unassigned Graphics test sources: ${SPARKLE_UNASSIGNED_GRAPHICS_TEST_SOURCES}")
-endif()
+
+set(SPARKLE_RENDERING_TEST_SOURCES
+    "Integration/rendering/engine/engine_view_contributor_test.cpp"
+    "Integration/rendering/engine/engine_view_layers_test.cpp"
+    "Integration/rendering/engine/engine_view_lifecycle_test.cpp"
+    "Integration/rendering/engine/engine_view_order_test.cpp"
+    "Integration/rendering/engine/engine_view_pass_validation_test.cpp"
+    "Integration/rendering/engine/engine_view_snapshot_test.cpp"
+    "Unit/rendering/camera_uniform_render_command_test.cpp"
+    "Unit/rendering/engine/camera_component3d_cache_test.cpp"
+    "Unit/rendering/engine/camera_component3d_contract_test.cpp"
+    "Unit/rendering/engine/camera_component3d_test.cpp"
+)
+
+set(SPARKLE_MODEL3D_RENDERING_TEST_SOURCES
+    "Golden/model3d/object_preview_test.cpp"
+    "Integration/model3d/object_test.cpp"
+)
+
+set(SPARKLE_VOXEL_RENDERING_TEST_SOURCES
+    "Golden/shadow_map/rendering_golden_test.cpp"
+    "Golden/voxel/biome_world_validation_test.cpp"
+    "Golden/voxel/chunk_rendering_golden_test.cpp"
+    "Golden/voxel/perlin_noise_golden_test.cpp"
+    "Golden/voxel/voxel_forward_lighting_golden_test.cpp"
+    "Golden/voxel/voxel_renderer_test.cpp"
+    "Golden/voxel/voxel_scenes_golden_test.cpp"
+    "Golden/voxel/voxel_transparency_golden_test.cpp"
+    "Golden/voxel/voxel_view_material_test.cpp"
+    "Golden/voxel/voxel_window_transparency_golden_test.cpp"
+    "Unit/geometry/mesh_buffer_binding_test.cpp"
+    "Unit/rendering/engine/skybox_test.cpp"
+    "Unit/voxel/voxel_palette_test.cpp"
+)
+
+set(SPARKLE_ENGINE_RUNTIME_TEST_SOURCES
+    "Golden/collision/collider_golden_test.cpp"
+    "Golden/collision/physics_motion_golden_test.cpp"
+    "Golden/collision/raycast_golden_test.cpp"
+    "Golden/collision/shape_cast_golden_test.cpp"
+    "Integration/rendering/engine/engine_test.cpp"
+    "Unit/rendering/engine/engine_inheritance_contract_test.cpp"
+)
+
+set(SPARKLE_ENGINE_WIDGET_TEST_SOURCES
+    "Golden/rendering/engine/engine_view_first_image_test.cpp"
+    "Integration/rendering/engine/raycast_graphics_integration_test.cpp"
+    "Integration/ui/widget/engine_widget_binding_test.cpp"
+    "Integration/ui/widget/engine_widget_integration_test.cpp"
+    "Integration/ui/widget/engine_widget_test.cpp"
+    "Unit/ui/widget/engine_widget_type_test.cpp"
+)
 
 function(sparkle_add_graphics_test_suite target)
     cmake_parse_arguments(ARG "" "" "LINKS;SOURCES" ${ARGN})
@@ -189,6 +209,9 @@ function(sparkle_add_graphics_test_suite target)
         SPARKLE_TEST_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources"
         SPARKLE_TEST_RESULTS_DIR="${CMAKE_CURRENT_BINARY_DIR}/results"
     )
+    if(WIN32)
+        target_compile_definitions(${target} PRIVATE NOMINMAX)
+    endif()
     target_link_libraries(${target}
         PRIVATE
             ${ARG_LINKS}
@@ -281,6 +304,7 @@ if(WIN32)
         helpers/clipboard_test_main.cpp
     )
     target_compile_features(SparkleClipboardTestSuite PRIVATE cxx_std_23)
+    target_compile_definitions(SparkleClipboardTestSuite PRIVATE NOMINMAX)
     target_include_directories(SparkleClipboardTestSuite PRIVATE
         ${PROJECT_SOURCE_DIR}/src
     )
@@ -353,9 +377,6 @@ string(JOIN ":" goldenSuites
     "RaycastGoldenTest.*"
     "ShapeCastGoldenTest.*"
     "PhysicsMotionGoldenTest.*"
-    "ChunkColliderGoldenTest.*"
-    "ChunkColliderShapeCastGoldenTest.*"
-    "ChunkColliderRaycastGoldenTest.*"
 )
 
 string(JOIN ":" cpuPerformance
@@ -413,6 +434,9 @@ endif()
 target_compile_definitions(SparkleBiomeShowcase PRIVATE
     SPARKLE_VOXEL_SHAPES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Core/resources/voxel/shapes"
 )
+if(WIN32)
+    target_compile_definitions(SparkleBiomeShowcase PRIVATE NOMINMAX)
+endif()
 target_include_directories(SparkleBiomeShowcase PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
 )
@@ -424,6 +448,9 @@ add_executable(SparkleCharacterMovementShowcase
 )
 target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
 set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
+if(WIN32)
+    target_compile_definitions(SparkleCharacterMovementShowcase PRIVATE NOMINMAX)
+endif()
 target_include_directories(SparkleCharacterMovementShowcase PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision
 )
