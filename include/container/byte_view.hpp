@@ -5,7 +5,7 @@
 #include <span>
 #include <type_traits>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk
 {

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = 'build/vcpkg-packages',
-    [ValidateSet('All', 'headless', 'graphics')][string]$Variant = 'All'
+    [ValidateSet('All', 'simulation', 'graphics')][string]$Variant = 'All'
 )
 
 Set-StrictMode -Version Latest
@@ -100,7 +100,7 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
 }
 
 $variants = @(
-    [pscustomobject]@{ Name = 'headless'; Graphics = $false; Suffix = '' },
+    [pscustomobject]@{ Name = 'simulation'; Graphics = $false; Suffix = '' },
     [pscustomobject]@{ Name = 'graphics'; Graphics = $true; Suffix = '-graphics' }
 )
 if ($Variant -ne 'All') {

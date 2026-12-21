@@ -1,6 +1,6 @@
 #include "network/remote_node.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/remote_envelope.hpp"
 
 #include <utility>

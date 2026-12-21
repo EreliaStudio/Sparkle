@@ -1,15 +1,15 @@
 #pragma once
 
 #include "engine/model3d/object.hpp"
-#include "engine/registry.hpp"
 #include "engine/rendering/rendering_component.hpp"
-#include "engine/transform3d.hpp"
+#include "simulation/registry.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace spk
 {
 	template <Model3D::ObjectGraphics TGraphics>
 	class Model3DRenderer final : public RenderingComponent3D,
-								  public Registry<Model3DRenderer<TGraphics>, EngineHeadless *>::Object
+								  public Registry<Model3DRenderer<TGraphics>, Simulation *>::Object
 	{
 	private:
 		const Model3D::Object<TGraphics> *_model = nullptr;

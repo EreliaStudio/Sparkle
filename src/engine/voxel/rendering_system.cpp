@@ -11,14 +11,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "engine/lighting/system.hpp"
-#include "engine/reference_frame.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "engine/rendering/command/draw_voxel_command.hpp"
-#include "engine/transform3d.hpp"
 #include "engine/voxel/model_3d.hpp"
 #include "engine/voxel/renderer.hpp"
-#include "exception.hpp"
+#include "simulation/reference_frame.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace spk::Voxel
 {
@@ -123,7 +123,7 @@ namespace spk::Voxel
 	{
 		std::vector<Bucket> buckets;
 		std::unordered_map<BucketKey, std::size_t, BucketHash> indices;
-		for (const Renderer *renderer : spk::Registry<Renderer, spk::EngineHeadless *>::instance().elements(engine()))
+		for (const Renderer *renderer : spk::Registry<Renderer, spk::Simulation *>::instance().elements(engine()))
 		{
 			if (!renderer->canContribute() || !context.isLayerMaskCompatible(renderer->effectiveLayerMask()) ||
 				renderer->owner() == nullptr || renderer->geometry() == nullptr || renderer->palette() == nullptr)
@@ -139,7 +139,7 @@ namespace spk::Voxel
 			validateScale(transform.scale(spk::ReferenceFrame::World));
 			appendBucket(buckets, indices, *renderer, transform.modelMatrix());
 		}
-		for (const Model3DRenderer *renderer : spk::Registry<Model3DRenderer, spk::EngineHeadless *>::instance().elements(engine()))
+		for (const Model3DRenderer *renderer : spk::Registry<Model3DRenderer, spk::Simulation *>::instance().elements(engine()))
 		{
 			if (!renderer->canContribute() || !context.isLayerMaskCompatible(renderer->effectiveLayerMask()) ||
 				renderer->owner() == nullptr || renderer->model() == nullptr)

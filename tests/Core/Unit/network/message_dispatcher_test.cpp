@@ -1,7 +1,7 @@
 #include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/client.hpp"
 #include "network/remote_node.hpp"
 #include "network/server.hpp"

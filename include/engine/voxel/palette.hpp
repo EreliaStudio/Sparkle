@@ -1,6 +1,6 @@
 #pragma once
 
-#include "graphics/palette.hpp"
+#include "gpu/palette.hpp"
 
 namespace spk::Voxel
 {

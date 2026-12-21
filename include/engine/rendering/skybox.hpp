@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "engine/rendering/rendering_component.hpp"
-#include "graphics/material.hpp"
+#include "gpu/material.hpp"
 
 namespace spk
 {

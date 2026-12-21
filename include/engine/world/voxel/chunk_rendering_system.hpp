@@ -9,16 +9,16 @@
 #include <set>
 #include <utility>
 
-#include "design_pattern/life_cycle.hpp"
-#include "engine/entity3d.hpp"
-#include "engine/rendering/engine.hpp"
+#include "base/exception.hpp"
+#include "contract/life_cycle.hpp"
+#include "engine/engine.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"
-#include "engine/world/chunk_collection.hpp"
-#include "engine/world/voxel/chunk_mesher.hpp"
-#include "exception.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/world/chunk_collection.hpp"
+#include "simulation/world/voxel/chunk_mesher.hpp"
 
 namespace spk::World::Voxel
 {
@@ -200,7 +200,7 @@ namespace spk::World::Voxel
 			_collection = nullptr;
 		}
 
-		void attach(spk::EngineHeadless *next) override
+		void attach(spk::Simulation *next) override
 		{
 			if (next != engine())
 			{

@@ -4,7 +4,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/event/record.hpp"
+#include "application/event/record.hpp"
 
 TEST(MouseMovedEventTest, StandardUsage)
 {

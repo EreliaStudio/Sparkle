@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "ui/layout/linear_layout.hpp"
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
+#include "widget/layout/linear_layout.hpp"
 
 namespace
 {

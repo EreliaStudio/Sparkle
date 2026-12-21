@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 
-#include "core/context/update_context.hpp"
+#include "application/input/device_context.hpp"
+#include "application/input/keyboard.hpp"
+#include "application/input/mouse.hpp"
+#include "context/update_context.hpp"
 #include "design_pattern/trait/updatable_by_device_trait.hpp"
-#include "input/device_context.hpp"
-#include "input/keyboard.hpp"
-#include "input/mouse.hpp"
 
 namespace
 {

@@ -1,4 +1,4 @@
-erelia-sparkle installs Sparkle Core and the headless Engine by default:
+erelia-sparkle installs Sparkle Core and the simulation Engine by default:
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)
     target_link_libraries(main PRIVATE sparkle::engine)
@@ -11,7 +11,7 @@ Enable the graphics feature to install the remaining graphical layers:
 Each layer is available as its own target:
 
 - sparkle::core         generic utilities only
-- sparkle::engine       headless engine always; also graphical engine, rendering,
+- sparkle::engine       simulation engine always; also graphical engine, rendering,
                         lighting, shadows, voxel rendering and EngineWidget when graphics is enabled
 - sparkle::gpu          OpenGL/GPU resources, surfaces and base render commands
 - sparkle::application  application runtimes, windows, events, input and Widget base

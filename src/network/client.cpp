@@ -1,6 +1,6 @@
 #include "network/client.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/client_session.hpp"
 #include "network/internal/page.hpp"
 

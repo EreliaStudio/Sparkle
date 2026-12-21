@@ -7,8 +7,8 @@
 #include <ranges>
 #include <utility>
 
-#include "engine/rendering/engine.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "engine/engine.hpp"
 
 namespace spk::Light
 {
@@ -477,7 +477,7 @@ namespace spk::Light
 		return _shadowResultCollection;
 	}
 
-	bool Channel::publishShadowResult(Window::Surface &surface, ShadowMap::Result::Entry result)
+	bool Channel::publishShadowResult(WindowSurface &surface, ShadowMap::Result::Entry result)
 	{
 		if (result.registrationOrder == 0 || result.admission == 0 ||
 			result.light.registrationOrder != result.registrationOrder ||
@@ -521,7 +521,7 @@ namespace spk::Light
 		std::lock_guard lock(_mutex);
 		if (!_isShadowAdmissionCurrentLocked(registrationOrder, admission) ||
 			entry->closed.load(std::memory_order_acquire) ||
-			surface.lifeCycle() != Window::LifeCycle::Ready)
+			surface.lifeCycle() != WindowLifeCycle::Ready)
 		{
 			return false;
 		}
@@ -533,7 +533,7 @@ namespace spk::Light
 	}
 
 	std::optional<ShadowMap::Result::Entry> Channel::resolveShadowResult(
-		const Window::Surface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const
+		const WindowSurface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const
 	{
 		if (!capturedLight.castsShadows ||
 			(capturedLight.type == Selection::Type::Point &&

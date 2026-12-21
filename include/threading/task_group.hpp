@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include <design_pattern/contract_provider.hpp>
-#include <exception.hpp>
+#include <base/exception.hpp>
+#include <contract/contract_provider.hpp>
 #include <threading/task.hpp>
 
 namespace spk

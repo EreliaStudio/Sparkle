@@ -8,7 +8,7 @@
 #include <system_error>
 #include <type_traits>
 
-#include "core/platform/window.hpp"
+#include "platform/window.hpp"
 
 namespace
 {

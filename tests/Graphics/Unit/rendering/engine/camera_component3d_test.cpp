@@ -2,9 +2,9 @@
 
 #include <stdexcept>
 
-#include "engine/entity3d.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/transform3d.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/transform3d.hpp"
 
 TEST(CameraComponent3DTest, UsesOwnerWorldTransformInsteadOfIndependentCameraPose)
 {

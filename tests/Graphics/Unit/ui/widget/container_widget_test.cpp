@@ -5,12 +5,12 @@
 #include <string>
 #include <vector>
 
-#include "engine/rendering/render_snapshot.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "ui/widget/container_widget.hpp"
-#include "ui/widget/text_label.hpp"
+#include "widget/widget/container_widget.hpp"
+#include "widget/widget/text_label.hpp"
 
 namespace
 {

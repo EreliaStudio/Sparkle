@@ -1,13 +1,13 @@
 #include <gtest/gtest.h>
 
-#include "core/context/update_context.hpp"
-#include "engine/entity3d.hpp"
+#include "base/exception.hpp"
+#include "context/update_context.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "exception.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "simulation/entity3d.hpp"
 #include "sparkle_test.hpp"
-#include "ui/widget/engine_widget.hpp"
 
 namespace
 {

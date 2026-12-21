@@ -4,7 +4,7 @@
 
 #include <stdexcept>
 
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 static_assert(spk::ViewportUniformRenderCommand::MatrixUBOBindingPoint == 0);

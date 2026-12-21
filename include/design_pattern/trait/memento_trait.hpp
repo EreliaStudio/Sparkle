@@ -1,7 +1,7 @@
 #pragma once
 
+#include "base/exception.hpp"
 #include "container/byte_stream.hpp"
-#include "exception.hpp"
 
 #include <functional>
 #include <utility>

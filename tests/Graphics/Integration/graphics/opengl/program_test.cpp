@@ -5,9 +5,9 @@
 #include <limits>
 #include <string>
 
-#include "exception.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/uniform.hpp"
+#include "base/exception.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/uniform.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

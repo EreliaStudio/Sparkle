@@ -7,13 +7,13 @@
 #include <type_traits>
 #include <vector>
 
-#include "engine/light/selection.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/padding.hpp"
-#include "graphics/opengl/sampler.hpp"
-#include "graphics/opengl/shader_storage_buffer.hpp"
+#include "gpu/opengl/padding.hpp"
+#include "gpu/opengl/sampler.hpp"
+#include "gpu/opengl/shader_storage_buffer.hpp"
 #include "math/matrix.hpp"
 #include "math/vector3.hpp"
+#include "simulation/light/selection.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {
@@ -28,7 +28,7 @@ namespace spk::Light
 namespace spk::Lighting
 {
 	// A captured Forward-lighting payload, shared by every opaque draw of one view.
-	// Its GPU instances are automatically owned by each executing Window::Surface.
+	// Its GPU instances are automatically owned by each executing WindowSurface.
 	class System final
 	{
 	public:

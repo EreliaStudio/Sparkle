@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering/render_command.hpp"
+#include "gpu/rendering/render_command.hpp"
 #include "math/rect2d.hpp"
 
 namespace spk

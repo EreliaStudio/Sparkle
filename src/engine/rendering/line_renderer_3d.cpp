@@ -5,13 +5,13 @@
 #include <string>
 #include <utility>
 
-#include "engine/rendering/render_command.hpp"
-#include "engine/transform3d.hpp"
-#include "graphics/internal/resource.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/state.hpp"
-#include "graphics/opengl/uniform.hpp"
+#include "gpu/internal/resource.hpp"
+#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/state.hpp"
+#include "gpu/opengl/uniform.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "simulation/transform3d.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

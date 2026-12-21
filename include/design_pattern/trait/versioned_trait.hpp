@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "design_pattern/contract_provider.hpp"
+#include "contract/contract_provider.hpp"
 
 namespace spk
 {

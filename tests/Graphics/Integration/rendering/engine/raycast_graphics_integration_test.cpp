@@ -4,14 +4,14 @@
 #include <stdexcept>
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
-#include "engine/entity3d.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
-#include "engine/rendering/engine.hpp"
 #include "engine/rendering/ray_renderer.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
+#include "simulation/entity3d.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
-#include "ui/widget/engine_widget.hpp"
 
 TEST(RaycastGraphicsIntegrationTest, WidgetPickingRespectsLocalCoordinatesAndViewLayers)
 {

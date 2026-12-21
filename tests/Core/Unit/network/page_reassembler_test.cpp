@@ -2,7 +2,7 @@
 #include "network/internal/page_scheduler.hpp"
 #include "network/internal/reassembly_budget.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <gtest/gtest.h>
 

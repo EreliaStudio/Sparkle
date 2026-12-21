@@ -100,7 +100,7 @@
       "name": "testDebug",
       "configurePreset": "testDebug",
       "targets": [
-        "SparkleCoreTestSuite",
+        "SparkleSimulationTestSuites",
         "SparkleGraphicsTestSuites"
       ]
     },
@@ -108,7 +108,7 @@
       "name": "testRelease",
       "configurePreset": "testRelease",
       "targets": [
-        "SparkleCoreTestSuite",
+        "SparkleSimulationTestSuites",
         "SparkleGraphicsTestSuites"
       ]
     },
@@ -116,7 +116,7 @@
       "name": "testAsan",
       "configurePreset": "testAsan",
       "targets": [
-        "SparkleCoreTestSuite"
+        "SparkleSimulationTestSuites"
       ]
     }
   ],

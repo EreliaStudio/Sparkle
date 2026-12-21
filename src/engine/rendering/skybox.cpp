@@ -4,8 +4,8 @@
 #include <string>
 #include <utility>
 
+#include "base/exception.hpp"
 #include "engine/rendering/command/draw_skybox_command.hpp"
-#include "exception.hpp"
 
 namespace spk
 {

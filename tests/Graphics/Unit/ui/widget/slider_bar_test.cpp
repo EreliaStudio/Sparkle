@@ -3,7 +3,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "ui/widget/slider_bar.hpp"
+#include "widget/widget/slider_bar.hpp"
 
 TEST(SliderBarTest, RangeValueRatioAndClampingStaySynchronized)
 {

@@ -9,16 +9,16 @@
 #include <string>
 #include <vector>
 
-#include "engine/entity3d.hpp"
+#include "base/exception.hpp"
+#include "engine/engine.hpp"
 #include "engine/light/channel.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/light/point.hpp"
-#include "engine/light/spot.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "engine/transform3d.hpp"
-#include "exception.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/light/point.hpp"
+#include "simulation/light/spot.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace
 {

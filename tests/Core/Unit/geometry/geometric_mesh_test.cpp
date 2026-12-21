@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "mesh_test_utils.hpp"
 

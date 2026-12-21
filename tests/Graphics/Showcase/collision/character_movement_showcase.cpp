@@ -9,20 +9,20 @@
 #include <utility>
 #include <vector>
 
-#include "core/application.hpp"
-#include "core/context/update_context.hpp"
-#include "engine/collision/mesh_collider.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/physics/physics_component3d.hpp"
-#include "engine/physics/physics_system3d.hpp"
+#include "application/application.hpp"
+#include "application/input/device_context.hpp"
+#include "context/update_context.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/color_mesh_3d_renderer.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/transform3d.hpp"
 #include "geometry/primitive_mesh.hpp"
-#include "input/device_context.hpp"
 #include "mesh_preview.hpp"
-#include "ui/widget/engine_widget.hpp"
+#include "simulation/collision/mesh_collider.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/physics/physics_component3d.hpp"
+#include "simulation/physics/physics_system3d.hpp"
+#include "simulation/transform3d.hpp"
 
 namespace
 {

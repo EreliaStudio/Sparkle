@@ -1,6 +1,6 @@
 #include <system/command_parser.hpp>
 
-#include <exception.hpp>
+#include <base/exception.hpp>
 #include <gtest/gtest.h>
 
 #include <string>

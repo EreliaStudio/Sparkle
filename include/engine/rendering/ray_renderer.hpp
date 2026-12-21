@@ -4,7 +4,7 @@
 
 #include "engine/rendering/rendering_component.hpp"
 #include "geometry/ray.hpp"
-#include "graphics/color.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {

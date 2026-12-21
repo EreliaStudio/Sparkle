@@ -1,6 +1,6 @@
 #include <container/json/catalog.hpp>
 
-#include <exception.hpp>
+#include <base/exception.hpp>
 #include <gtest/gtest.h>
 #include <type/uuid.hpp>
 

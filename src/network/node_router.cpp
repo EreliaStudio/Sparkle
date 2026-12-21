@@ -1,6 +1,6 @@
 #include "network/node_router.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <iterator>
 #include <utility>

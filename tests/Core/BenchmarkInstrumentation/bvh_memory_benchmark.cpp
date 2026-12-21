@@ -14,14 +14,14 @@
 #include <vector>
 
 #include "../../Common/collision/mesh_fixtures.hpp"
-#include "engine/collision/collider.hpp"
-#include "engine/collision/mesh_collider.hpp"
-#include "engine/engine_headless.hpp"
-#include "engine/services.hpp"
 #include "geometry/bvh.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/mesh_bvh.hpp"
-#include "geometry/mesh_intersection.hpp"
+#include "simulation/collision/collider.hpp"
+#include "simulation/collision/mesh_collider.hpp"
+#include "simulation/collision/mesh_intersection.hpp"
+#include "simulation/services.hpp"
+#include "simulation/simulation.hpp"
 
 namespace
 {
@@ -457,7 +457,7 @@ namespace
 
 TEST(ColliderLifecycleMemoryBenchmark, ContextLifecycleAndQueryMemory)
 {
-	spk::EngineHeadless engine;
+	spk::Simulation engine;
 	const auto collidersService = spk::services(&engine)->colliders;
 	spk::Entity3D parent("parent");
 	constexpr std::size_t count = 512;
@@ -555,7 +555,7 @@ TEST(BVHMemoryBenchmark, MeshBVHStorageAndSharedLifetime)
 
 TEST(ShapeCastMemoryBenchmark, QueryAllocationsAndPeakTransientMemory)
 {
-	spk::EngineHeadless engine;
+	spk::Simulation engine;
 	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D target("target");
 	sparkle_test::collision::addMesh(target, sparkle_test::collision::Box{});
@@ -625,7 +625,7 @@ TEST(ShapeCastMemoryBenchmark, PreparedMeshQueryTransientMemory)
 		const auto c = builder.addVertex({x, 1, -5});
 		builder.addTriangle(a, b, c);
 	}
-	spk::EngineHeadless engine;
+	spk::Simulation engine;
 	const auto shapeCastService = spk::services(&engine)->shapeCast;
 	spk::Entity3D entity("mesh");
 	entity.addComponent<spk::MeshCollider>().bind(std::move(builder).build());

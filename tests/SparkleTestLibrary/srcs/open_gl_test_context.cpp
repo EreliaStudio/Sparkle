@@ -12,8 +12,8 @@
 
 #include <stb_image_write.h>
 
-#include "core/platform/window.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "platform/window.hpp"
 
 namespace
 {
@@ -34,7 +34,7 @@ namespace sparkle_test
 	{
 		spk::WinAPI::Window::Class windowClass{uniqueWindowClassName()};
 		spk::Window::Native native{"OpenGL test native window"};
-		spk::Window::Surface surface{"OpenGL test surface"};
+		spk::WindowSurface surface{"OpenGL test surface"};
 		spk::RenderContext renderContext{surface};
 		spk::Framebuffer framebuffer{{FramebufferWidth, FramebufferHeight}};
 		std::thread::id ownerThread = std::this_thread::get_id();
@@ -193,7 +193,7 @@ namespace sparkle_test
 		return _impl->renderContext;
 	}
 
-	spk::Window::Surface &OpenGLTestContext::surface()
+	spk::WindowSurface &OpenGLTestContext::surface()
 	{
 		makeCurrent();
 		return _impl->surface;

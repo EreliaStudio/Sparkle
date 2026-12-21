@@ -12,18 +12,18 @@
 #include <utility>
 #include <vector>
 
-#include "core/platform/window.hpp"
-#include "core/window.hpp"
-#include "engine/entity3d.hpp"
+#include "application/window.hpp"
+#include "engine/engine.hpp"
 #include "engine/light/channel.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/light/point.hpp"
-#include "engine/light/selection.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/shadow_map/result.hpp"
-#include "graphics/opengl/cube_map.hpp"
+#include "gpu/opengl/cube_map.hpp"
+#include "platform/window.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/light/point.hpp"
+#include "simulation/light/selection.hpp"
 
 namespace
 {
@@ -154,8 +154,8 @@ TEST(GraphicsShadowResultCollection, TwoSurfacesAndRecreatedSurfaceWithSameNameN
 
 	HiddenFrame firstFrame;
 	HiddenFrame secondFrame;
-	spk::Window::Surface first("same-window-name");
-	spk::Window::Surface second("same-window-name");
+	spk::WindowSurface first("same-window-name");
+	spk::WindowSurface second("same-window-name");
 	first.create(firstFrame.native.window());
 	second.create(secondFrame.native.window());
 	ASSERT_NE(first.identity(), second.identity());
@@ -181,7 +181,7 @@ TEST(GraphicsShadowResultCollection, TwoSurfacesAndRecreatedSurfaceWithSameNameN
 	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
 	ASSERT_NE(view.lightChannel().shadowResultCollection().acquireLatest(second), nullptr);
 	HiddenFrame replacementFrame;
-	spk::Window::Surface replacement("same-window-name");
+	spk::WindowSurface replacement("same-window-name");
 	replacement.create(replacementFrame.native.window());
 	EXPECT_NE(replacement.identity(), first.identity());
 	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(replacement), nullptr);
@@ -206,7 +206,7 @@ TEST(GraphicsShadowResultCollection, CopyMergePreservesOtherLightsAndReadersOfHi
 	const auto second = selection->directional[1];
 
 	HiddenFrame frame;
-	spk::Window::Surface surface("merge");
+	spk::WindowSurface surface("merge");
 	surface.create(frame.native.window());
 	auto &channel = view.lightChannel();
 	ASSERT_TRUE(channel.publishShadowResult(surface, makeMap(first, 1, selection->captureOrdinal)));
@@ -245,7 +245,7 @@ TEST(GraphicsShadowResultCollection, FutureCaptureIsInvisibleToHistoricalSnapsho
 	const auto light = selection->directional.front();
 
 	HiddenFrame frame;
-	spk::Window::Surface surface("historical");
+	spk::WindowSurface surface("historical");
 	surface.create(frame.native.window());
 	auto &channel = view.lightChannel();
 	const auto futureOrdinal = selection->captureOrdinal + 1;
@@ -278,8 +278,8 @@ TEST(GraphicsShadowResultCollection, ThrowingSurfaceCallbackDoesNotPreventEntryC
 
 	HiddenFrame firstFrame;
 	HiddenFrame secondFrame;
-	spk::Window::Surface first("throw-first");
-	spk::Window::Surface second("still-ready");
+	spk::WindowSurface first("throw-first");
+	spk::WindowSurface second("still-ready");
 	first.create(firstFrame.native.window());
 	second.create(secondFrame.native.window());
 	std::vector<int> callbacks;
@@ -294,7 +294,7 @@ TEST(GraphicsShadowResultCollection, ThrowingSurfaceCallbackDoesNotPreventEntryC
 		EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
 	});
 	EXPECT_THROW(first.destroy(), std::runtime_error);
-	EXPECT_EQ(first.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(first.lifeCycle(), spk::WindowLifeCycle::Released);
 	EXPECT_EQ(callbacks, (std::vector<int>{1, 2}));
 	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
 	EXPECT_FALSE(view.lightChannel().publishShadowResult(first, makeMap(light, 2, selection->captureOrdinal)));
@@ -319,7 +319,7 @@ TEST(GraphicsShadowResultCollection, RemovingViewClosesChannelWithoutClearingIts
 	ASSERT_NE(selected, nullptr);
 	ASSERT_EQ(selected->directional.size(), 1u);
 	HiddenFrame frame;
-	spk::Window::Surface surface("view-retained");
+	spk::WindowSurface surface("view-retained");
 	surface.create(frame.native.window());
 	ASSERT_TRUE(captured->publishShadowResult(surface, makeMap(selected->directional.front(), 1, selected->captureOrdinal)));
 	auto held = captured->shadowResultCollection().acquireLatest(surface);
@@ -356,8 +356,8 @@ TEST(GraphicsShadowResultCollection, PointCubeGenerationsStayIsolatedPerSurfaceA
 
 	HiddenFrame firstFrame;
 	HiddenFrame secondFrame;
-	spk::Window::Surface first("point-cube-one");
-	spk::Window::Surface second("point-cube-two");
+	spk::WindowSurface first("point-cube-one");
+	spk::WindowSurface second("point-cube-two");
 	first.create(firstFrame.native.window());
 	second.create(secondFrame.native.window());
 

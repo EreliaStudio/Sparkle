@@ -4,12 +4,12 @@
 #include <cmath>
 #include <utility>
 
-#include "core/context/render_context.hpp"
-#include "engine/entity.hpp"
-#include "engine/entity_attachment.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/services.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "engine/engine.hpp"
+#include "gpu/render_context.hpp"
+#include "simulation/entity.hpp"
+#include "simulation/entity_attachment.hpp"
+#include "simulation/services.hpp"
 
 namespace spk
 {
@@ -38,13 +38,13 @@ namespace spk
 		return target;
 	}
 
-	void EngineView::Output::_discard(Window::Surface *surface) noexcept
+	void EngineView::Output::_discard(WindowSurface *surface) noexcept
 	{
 		std::lock_guard lock(_mutex);
 		_frames.erase(surface);
 	}
 
-	void EngineView::Output::publish(Window::Surface &surface, Texture::Handle texture)
+	void EngineView::Output::publish(WindowSurface &surface, Texture::Handle texture)
 	{
 		if (!texture)
 		{
@@ -65,7 +65,7 @@ namespace spk
 		frame.texture = std::move(texture);
 	}
 
-	Texture::Handle EngineView::Output::latest(Window::Surface &surface) const
+	Texture::Handle EngineView::Output::latest(WindowSurface &surface) const
 	{
 		std::lock_guard lock(_mutex);
 		if (_detached && _policy == DetachedOutputPolicy::Invalid)

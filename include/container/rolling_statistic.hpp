@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "cached_data.hpp"
-#include "exception.hpp"
 
 namespace spk
 {

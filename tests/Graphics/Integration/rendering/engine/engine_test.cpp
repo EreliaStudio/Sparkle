@@ -5,22 +5,22 @@
 #include <string>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "core/context/update_context.hpp"
-#include "engine/engine_headless.hpp"
-#include "engine/entity3d.hpp"
+#include "application/input/device_context.hpp"
+#include "application/input/keyboard.hpp"
+#include "application/input/mouse.hpp"
+#include "context/update_context.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/rendering/rendering_component.hpp"
 #include "engine/rendering/rendering_entity.hpp"
 #include "engine/rendering/rendering_system.hpp"
-#include "input/device_context.hpp"
-#include "input/keyboard.hpp"
-#include "input/mouse.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/simulation.hpp"
 
-static_assert(std::derived_from<spk::Engine, spk::EngineHeadless>);
+static_assert(std::derived_from<spk::Engine, spk::Simulation>);
 static_assert(std::derived_from<spk::RenderingComponent3D, spk::EngineView::Contributor>);
 static_assert(std::derived_from<spk::RenderingBehaviour3D, spk::EngineView::Contributor>);
 static_assert(std::derived_from<spk::RenderingEntity3D, spk::EngineView::Contributor>);
@@ -192,7 +192,7 @@ TEST(RenderingEngineTest, SnapshotCollectsEveryRenderingExtension)
 	system.renderLog = &log;
 
 	engine.refreshRenderSnapshot();
-	spk::Window::Surface surface{"engine-snapshot-test"};
+	spk::WindowSurface surface{"engine-snapshot-test"};
 	spk::RenderContext renderContext{surface};
 	engine.latestRenderSnapshot()->execute(renderContext);
 
@@ -267,7 +267,7 @@ TEST(RenderingEngineTest, InactiveObjectsAreSkippedByGraphicalContracts)
 	behaviour.renderLog = &log;
 	system.renderLog = &log;
 	engine.refreshRenderSnapshot();
-	spk::Window::Surface surface{"engine-snapshot-test"};
+	spk::WindowSurface surface{"engine-snapshot-test"};
 	spk::RenderContext renderContext{surface};
 	engine.latestRenderSnapshot()->execute(renderContext);
 
@@ -281,7 +281,7 @@ TEST(RenderingEngineTest, InactiveObjectsAreSkippedByGraphicalContracts)
 TEST(RenderingEngineTest, DerivedEngineSharesItsLogicalSystemsAndEntityTree)
 {
 	spk::Engine engine;
-	spk::EngineHeadless &base = engine;
+	spk::Simulation &base = engine;
 	ProbeEntity entity("entity");
 	base.addEntity(&entity);
 	EXPECT_EQ(entity.context(), &base);

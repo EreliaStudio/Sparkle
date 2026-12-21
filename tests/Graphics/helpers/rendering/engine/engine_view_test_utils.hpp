@@ -6,12 +6,12 @@
 #include <utility>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "engine/entity3d.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "simulation/entity3d.hpp"
 
 namespace sparkle_test::engine_view
 {
@@ -90,7 +90,7 @@ namespace sparkle_test::engine_view
 			{
 				throw std::logic_error("No published snapshot");
 			}
-			spk::Window::Surface surface{"engine-view-test"};
+			spk::WindowSurface surface{"engine-view-test"};
 			spk::RenderContext context{surface};
 			snapshot->execute(context);
 		}

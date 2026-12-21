@@ -7,26 +7,26 @@
 #include <type_traits>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "core/context/update_context.hpp"
-#include "engine/engine_headless.hpp"
-#include "engine/entity3d.hpp"
+#include "application/input/device_context.hpp"
+#include "application/input/keyboard.hpp"
+#include "application/input/mouse.hpp"
+#include "context/update_context.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_command.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/rendering/rendering_component.hpp"
 #include "engine/rendering/rendering_system.hpp"
-#include "engine/system.hpp"
-#include "input/device_context.hpp"
-#include "input/keyboard.hpp"
-#include "input/mouse.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/simulation.hpp"
+#include "simulation/system.hpp"
 
 namespace
 {
-	static_assert(std::derived_from<spk::Engine, spk::EngineHeadless>);
-	static_assert(std::has_virtual_destructor_v<spk::EngineHeadless>);
-	static_assert(!std::derived_from<spk::EngineHeadless, spk::EventDispatcher>);
+	static_assert(std::derived_from<spk::Engine, spk::Simulation>);
+	static_assert(std::has_virtual_destructor_v<spk::Simulation>);
+	static_assert(!std::derived_from<spk::Simulation, spk::EventDispatcher>);
 
 	class LogicalAndDeviceProbe final : public spk::RenderingBehaviour
 	{
@@ -182,7 +182,7 @@ namespace
 		engine.addEntity(&cameraEntity);
 		engine.addView("capture", &camera, {64, 64});
 		engine.refreshRenderSnapshot();
-		spk::Window::Surface surface{"engine-snapshot-test"};
+		spk::WindowSurface surface{"engine-snapshot-test"};
 		spk::RenderContext context{surface};
 		engine.latestRenderSnapshot()->execute(context);
 		engine.removeView("capture");
@@ -190,27 +190,27 @@ namespace
 	}
 }
 
-TEST(EngineInheritanceContractTest, EngineCanBeUsedAndDeletedThroughHeadlessBase)
+TEST(EngineInheritanceContractTest, EngineCanBeUsedAndDeletedThroughSimulationBase)
 {
-	std::unique_ptr<spk::EngineHeadless> headless = std::make_unique<spk::Engine>();
-	EXPECT_NE(dynamic_cast<spk::Engine *>(headless.get()), nullptr);
-	headless.reset();
-	EXPECT_EQ(headless, nullptr);
+	std::unique_ptr<spk::Simulation> simulation = std::make_unique<spk::Engine>();
+	EXPECT_NE(dynamic_cast<spk::Engine *>(simulation.get()), nullptr);
+	simulation.reset();
+	EXPECT_EQ(simulation, nullptr);
 }
 
-TEST(EngineInheritanceContractTest, HeadlessInterfaceUsesSameRootAndGeometry)
+TEST(EngineInheritanceContractTest, SimulationInterfaceUsesSameRootAndGeometry)
 {
 	spk::Engine engine;
-	spk::EngineHeadless &headless = engine;
+	spk::Simulation &simulation = engine;
 	const spk::Rect2D geometry{.anchor = {10, 20}, .size = {320, 240}};
-	headless.handleGeometryChange(geometry);
+	simulation.handleGeometryChange(geometry);
 
-	EXPECT_EQ(&headless.root(), &engine.root());
-	EXPECT_EQ(headless.geometry(), geometry);
+	EXPECT_EQ(&simulation.root(), &engine.root());
+	EXPECT_EQ(simulation.geometry(), geometry);
 	EXPECT_EQ(engine.geometry(), geometry);
 }
 
-TEST(EngineInheritanceContractTest, HeadlessAndDeviceUpdatesAreIndependent)
+TEST(EngineInheritanceContractTest, SimulationAndDeviceUpdatesAreIndependent)
 {
 	spk::Engine engine;
 	auto &probe = engine.root().addBehaviour<LogicalAndDeviceProbe>();
@@ -219,7 +219,7 @@ TEST(EngineInheritanceContractTest, HeadlessAndDeviceUpdatesAreIndependent)
 	spk::Mouse mouse;
 	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse};
 
-	static_cast<spk::EngineHeadless &>(engine).updateState(update);
+	static_cast<spk::Simulation &>(engine).updateState(update);
 	EXPECT_EQ(probe.logicalUpdates, 1);
 	EXPECT_EQ(probe.deviceUpdates, 0);
 
@@ -444,7 +444,7 @@ TEST(EngineInheritanceContractTest, SnapshotCommandsSurviveSourceDetachment)
 	auto snapshot = engine.latestRenderSnapshot();
 
 	engine.removeEntity(&entity);
-	spk::Window::Surface surface{"engine-snapshot-test"};
+	spk::WindowSurface surface{"engine-snapshot-test"};
 	spk::RenderContext context{surface};
 	snapshot->execute(context);
 	EXPECT_EQ(log, (std::vector<std::string>{"captured"}));

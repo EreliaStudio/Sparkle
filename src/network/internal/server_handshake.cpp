@@ -1,6 +1,6 @@
 #include "network/internal/server_handshake.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 

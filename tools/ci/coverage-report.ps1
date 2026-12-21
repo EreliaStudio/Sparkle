@@ -65,9 +65,26 @@ if ($profilePaths.Count -eq 0) {
 }
 
 $executableNames = @(
-    'SparkleCoreTestSuite.exe',
+    'SparkleBaseTestSuite.exe',
+    'SparkleTypeTestSuite.exe',
+    'SparkleContractTestSuite.exe',
+    'SparkleContainerTestSuite.exe',
+    'SparkleMathTestSuite.exe',
+    'SparkleGridTestSuite.exe',
+    'SparkleDesignPatternTestSuite.exe',
+    'SparkleTimingTestSuite.exe',
+    'SparkleDiagnosticsTestSuite.exe',
+    'SparkleGeometryTestSuite.exe',
+    'SparklePrimitive3DTestSuite.exe',
+    'SparkleAssetTestSuite.exe',
+    'SparkleSystemTestSuite.exe',
+    'SparkleThreadingTestSuite.exe',
+    'SparkleContextTestSuite.exe',
+    'SparkleNetworkTestSuite.exe',
+    'SparkleSimulationTestSuite.exe',
     'SparkleBVHMemoryBenchmark.exe',
     'SparkleApplicationTestSuite.exe',
+    'SparkleTestLibraryTestSuite.exe',
     'SparkleGpuTestSuite.exe',
     'SparkleWidgetTestSuite.exe',
     'SparkleEngineTestSuite.exe',
@@ -84,7 +101,7 @@ if ($executables.Count -eq 0) {
 
 $preferredPrimary = @(
     'SparkleEngineTestSuite.exe',
-    'SparkleCoreTestSuite.exe',
+    'SparkleSimulationTestSuite.exe',
     'SparkleApplicationTestSuite.exe',
     'SparkleGpuTestSuite.exe',
     'SparkleWidgetTestSuite.exe',

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "ui/widget/message_box.hpp"
+#include "widget/widget/message_box.hpp"
 
 namespace
 {

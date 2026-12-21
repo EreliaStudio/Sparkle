@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "core/window.hpp"
+#include "application/window.hpp"
 
 namespace
 {
@@ -10,7 +10,7 @@ namespace
 	{
 		std::shared_ptr<spk::Window::Native> native = std::make_shared<spk::Window::Native>("window-native");
 		std::shared_ptr<spk::Window::State> state = std::make_shared<spk::Window::State>("window-state");
-		std::shared_ptr<spk::Window::Surface> surface = std::make_shared<spk::Window::Surface>("window-surface");
+		std::shared_ptr<spk::WindowSurface> surface = std::make_shared<spk::WindowSurface>("window-surface");
 	};
 
 	[[nodiscard]] spk::Rect2D testGeometry()
@@ -107,8 +107,8 @@ TEST(WindowTest, SharedPartsOutliveTheFacade)
 		EXPECT_EQ(&window.root(), &state->root());
 	}
 
-	EXPECT_EQ(native->lifeCycle(), spk::Window::LifeCycle::Pending);
-	EXPECT_EQ(state->lifeCycle(), spk::Window::LifeCycle::Pending);
-	EXPECT_EQ(surface->lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(native->lifeCycle(), spk::WindowLifeCycle::Pending);
+	EXPECT_EQ(state->lifeCycle(), spk::WindowLifeCycle::Pending);
+	EXPECT_EQ(surface->lifeCycle(), spk::WindowLifeCycle::Pending);
 	EXPECT_NO_THROW(surface->destroy());
 }

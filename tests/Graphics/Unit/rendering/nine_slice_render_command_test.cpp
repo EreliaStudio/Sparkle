@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "engine/rendering/command/nine_slice_render_command.hpp"
+#include "application/widget.hpp"
+#include "gpu/rendering/command/nine_slice_render_command.hpp"
 #include "render_command_test_utils.hpp"
-#include "ui/widget.hpp"
 
 namespace test = render_command_test;
 

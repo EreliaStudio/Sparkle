@@ -12,26 +12,26 @@
 #include <vector>
 
 #include "container/json/object.hpp"
-#include "core/platform/window.hpp"
-#include "engine/entity3d.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/light/point.hpp"
-#include "engine/light/spot.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
 #include "engine/rendering/command/draw_voxel_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "engine/transform3d.hpp"
-#include "engine/voxel/mesher.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"
-#include "graphics/image.hpp"
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/state.hpp"
+#include "gpu/image.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/state.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "platform/window.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/light/point.hpp"
+#include "simulation/light/spot.hpp"
+#include "simulation/transform3d.hpp"
+#include "simulation/voxel/mesher.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -348,7 +348,7 @@ TEST(VoxelForwardLightingIntegration, RenderTargetPreservesHDRAboveOneBeforeTone
 	const auto hdr = spk::Framebuffer::RenderAttachment::create2D(ImageSize, spk::Texture::Format::RGBA16F);
 	const auto depth = spk::Framebuffer::RenderAttachment::create2D(ImageSize, spk::Texture::Format::Depth24Stencil8);
 	spk::Framebuffer target(ImageSize, std::vector<spk::Texture::Handle>{hdr.texture()}, depth.texture());
-	const spk::Window::Surface::RenderTarget binding(gl.surface(), target.handle());
+	const spk::WindowSurface::RenderTarget binding(gl.surface(), target.handle());
 	binding.activate(gl.renderContext());
 	gl.renderContext().activeRenderTarget = binding;
 	spk::OpenGL::State::Viewport{{0, 0, static_cast<int>(ImageSize.x), static_cast<int>(ImageSize.y)}}.apply(gl.renderContext());

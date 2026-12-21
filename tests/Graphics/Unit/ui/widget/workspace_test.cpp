@@ -2,8 +2,8 @@
 
 #include <type_traits>
 
-#include "ui/widget/spacer_widget.hpp"
-#include "ui/widget/workspace.hpp"
+#include "widget/widget/spacer_widget.hpp"
+#include "widget/widget/workspace.hpp"
 
 namespace
 {

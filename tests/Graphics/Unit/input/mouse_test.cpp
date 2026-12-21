@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "input/mouse.hpp"
+#include "application/input/mouse.hpp"
 
 TEST(MouseTest, StandardUsage)
 {

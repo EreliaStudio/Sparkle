@@ -1,7 +1,7 @@
 #include <system/translator.hpp>
 
+#include <base/exception.hpp>
 #include <diagnostics/logger.hpp>
-#include <exception.hpp>
 #include <gtest/gtest.h>
 #include <type/uuid.hpp>
 

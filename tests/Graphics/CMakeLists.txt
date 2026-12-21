@@ -20,8 +20,11 @@ file(GLOB_RECURSE SPARKLE_TEST_LIBRARY_TEST_SOURCES
     CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../SparkleTestLibrary/tests/*.cpp"
 )
+list(APPEND SPARKLE_TEST_LIBRARY_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+)
 
-# Application layer tests (plus reusable TestLibrary tests).
+# Application layer tests.
 file(GLOB_RECURSE SPARKLE_APPLICATION_TEST_SOURCES
     CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/core/*.cpp"
@@ -33,7 +36,6 @@ file(GLOB_RECURSE SPARKLE_APPLICATION_TEST_SOURCES
 list(REMOVE_ITEM SPARKLE_APPLICATION_TEST_SOURCES ${SPARKLE_CLIPBOARD_TEST_SOURCE})
 list(APPEND SPARKLE_APPLICATION_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/type/focus_mode_test.cpp"
-    ${SPARKLE_TEST_LIBRARY_TEST_SOURCES}
 )
 
 # Widget layer tests (including render-command tests that use Widget::defaultStyle).
@@ -65,6 +67,7 @@ file(GLOB_RECURSE SPARKLE_GPU_TEST_SOURCES
 )
 list(REMOVE_ITEM SPARKLE_GPU_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/texture_resolution_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
 )
 file(GLOB SPARKLE_GPU_RENDERING_TEST_SOURCES
     CONFIGURE_DEPENDS
@@ -127,6 +130,7 @@ endfunction()
 
 set(SPARKLE_GRAPHICS_TEST_TARGETS
     SparkleApplicationTestSuite
+    SparkleTestLibraryTestSuite
     SparkleGpuTestSuite
     SparkleWidgetTestSuite
     SparkleEngineTestSuite
@@ -135,6 +139,9 @@ set(SPARKLE_GRAPHICS_TEST_TARGETS
 sparkle_add_graphics_test_suite(SparkleApplicationTestSuite
     LINKS sparkle::application
     SOURCES ${SPARKLE_APPLICATION_TEST_SOURCES}
+)
+sparkle_add_graphics_test_suite(SparkleTestLibraryTestSuite
+    SOURCES ${SPARKLE_TEST_LIBRARY_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleGpuTestSuite
     LINKS sparkle::gpu sparkle::application
@@ -249,6 +256,8 @@ set(performanceCases "${cpuPerformance}:${graphicsPerformance}")
 foreach(SPARKLE_GRAPHICS_TEST_TARGET IN LISTS SPARKLE_GRAPHICS_TEST_TARGETS)
     if(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleApplicationTestSuite")
         set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.Application")
+    elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleTestLibraryTestSuite")
+        set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.TestLibrary")
     elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleGpuTestSuite")
         set(SPARKLE_GRAPHICS_TEST_PREFIX "Graphics.Gpu")
     elseif(SPARKLE_GRAPHICS_TEST_TARGET STREQUAL "SparkleWidgetTestSuite")

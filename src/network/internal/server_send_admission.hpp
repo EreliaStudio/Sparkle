@@ -1,6 +1,6 @@
 #pragma once
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/exception_reporting.hpp"
 #include "network/internal/server_send_batch.hpp"
 #include "network/internal/transfer_completion.hpp"

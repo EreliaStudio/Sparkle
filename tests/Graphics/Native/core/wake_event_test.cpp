@@ -9,7 +9,7 @@
 #include <thread>
 #include <type_traits>
 
-#include "core/platform/wake_event.hpp"
+#include "platform/wake_event.hpp"
 
 namespace
 {

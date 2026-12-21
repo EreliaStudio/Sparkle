@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "core/context/update_context.hpp"
+#include "context/update_context.hpp"
 #include "design_pattern/trait/updatable_trait.hpp"
 
 namespace

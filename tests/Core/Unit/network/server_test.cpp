@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/server.hpp"
 
 #include <chrono>

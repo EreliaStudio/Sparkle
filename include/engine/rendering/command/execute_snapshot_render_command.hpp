@@ -3,8 +3,8 @@
 #include <memory>
 #include <utility>
 
-#include "engine/rendering/render_command.hpp"
-#include "engine/rendering/render_snapshot.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 
 namespace spk
 {

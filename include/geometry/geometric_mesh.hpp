@@ -9,7 +9,7 @@
 #include <mutex>
 #include <utility>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "geometry/axis_aligned_box.hpp"
 #include "geometry/mesh.hpp"
 #include "math/vector3.hpp"

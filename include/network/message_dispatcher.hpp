@@ -1,8 +1,8 @@
 #pragma once
 
+#include "base/exception.hpp"
 #include "container/thread_safe_fifo.hpp"
-#include "design_pattern/contract_provider.hpp"
-#include "exception.hpp"
+#include "contract/contract_provider.hpp"
 #include "network/message.hpp"
 
 #include <atomic>

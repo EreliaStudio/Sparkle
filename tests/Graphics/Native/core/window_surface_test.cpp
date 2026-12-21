@@ -10,16 +10,16 @@
 #include <type_traits>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "core/platform/window.hpp"
-#include "core/window.hpp"
-#include "exception.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "application/window.hpp"
+#include "base/exception.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/render_context.hpp"
+#include "platform/window.hpp"
 
-static_assert(!std::is_copy_constructible_v<spk::Window::Surface>);
-static_assert(!std::is_copy_assignable_v<spk::Window::Surface>);
-static_assert(!std::is_move_constructible_v<spk::Window::Surface>);
-static_assert(!std::is_move_assignable_v<spk::Window::Surface>);
+static_assert(!std::is_copy_constructible_v<spk::WindowSurface>);
+static_assert(!std::is_copy_assignable_v<spk::WindowSurface>);
+static_assert(!std::is_move_constructible_v<spk::WindowSurface>);
+static_assert(!std::is_move_assignable_v<spk::WindowSurface>);
 
 namespace
 {
@@ -73,10 +73,10 @@ namespace
 
 TEST(WindowSurfaceTest, CpuSideGeometryAndResourceCollectionAreAvailableWhilePending)
 {
-	spk::Window::Surface surface("surface-standard");
+	spk::WindowSurface surface("surface-standard");
 	const spk::Rect2D geometry = testGeometry();
 
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Pending);
 	surface.setGeometry(geometry);
 	EXPECT_EQ(surface.geometry(), geometry);
 
@@ -86,7 +86,7 @@ TEST(WindowSurfaceTest, CpuSideGeometryAndResourceCollectionAreAvailableWhilePen
 
 TEST(WindowSurfaceTest, GeometryCanBeUpdatedBeforeCreationAndAfterRelease)
 {
-	spk::Window::Surface surface("surface-geometry");
+	spk::WindowSurface surface("surface-geometry");
 	const spk::Rect2D first = testGeometry();
 	const spk::Rect2D second{
 		.anchor = {3, 5},
@@ -96,7 +96,7 @@ TEST(WindowSurfaceTest, GeometryCanBeUpdatedBeforeCreationAndAfterRelease)
 	EXPECT_EQ(surface.geometry(), first);
 
 	surface.destroy();
-	ASSERT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	ASSERT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 
 	surface.setGeometry(second);
 	EXPECT_EQ(surface.geometry(), second);
@@ -104,7 +104,7 @@ TEST(WindowSurfaceTest, GeometryCanBeUpdatedBeforeCreationAndAfterRelease)
 
 TEST(WindowSurfaceTest, MakeCurrentAndPresentBeforeInitializationThrowLogicError)
 {
-	spk::Window::Surface surface("surface-uninitialized");
+	spk::WindowSurface surface("surface-uninitialized");
 
 	EXPECT_THROW(surface.makeCurrent(), std::logic_error);
 	EXPECT_THROW(surface.present(), std::logic_error);
@@ -113,67 +113,67 @@ TEST(WindowSurfaceTest, MakeCurrentAndPresentBeforeInitializationThrowLogicError
 TEST(WindowSurfaceTest, CreateWithoutANativeWindowThrowsLogicError)
 {
 	spk::Window::Native native("native-without-frame");
-	spk::Window::Surface surface("surface-without-frame");
+	spk::WindowSurface surface("surface-without-frame");
 
 	EXPECT_THROW(surface.create(native.window()), std::logic_error);
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Pending);
 }
 
 TEST(WindowSurfaceTest, CreateFromReleasedStateThrowsLogicError)
 {
 	spk::Window::Native native("native-released-create");
-	spk::Window::Surface surface("surface-released-create");
+	spk::WindowSurface surface("surface-released-create");
 
 	surface.destroy();
-	ASSERT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	ASSERT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 
 	EXPECT_THROW(surface.create(native.window()), std::logic_error);
 }
 
 TEST(WindowSurfaceTest, DestroyIsSafeAndIdempotentFromPendingState)
 {
-	spk::Window::Surface surface("surface-destroy");
+	spk::WindowSurface surface("surface-destroy");
 
 	EXPECT_NO_THROW(surface.destroy());
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 
 	EXPECT_NO_THROW(surface.destroy());
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 }
 
 TEST(WindowSurfaceTest, FailedCreationCanBeRetriedBecauseTheLifecycleRemainsPending)
 {
 	spk::Window::Native native("native-retry");
-	spk::Window::Surface surface("surface-retry");
+	spk::WindowSurface surface("surface-retry");
 
 	EXPECT_THROW(surface.create(native.window()), std::logic_error);
-	ASSERT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Pending);
+	ASSERT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Pending);
 	EXPECT_THROW(surface.create(native.window()), std::logic_error);
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Pending);
 }
 
 TEST(WindowSurfaceTest, StandardNativeCreationMakeCurrentPresentAndDestroy)
 {
 	HiddenNativeWindow frame;
-	spk::Window::Surface surface("surface-standard-native");
+	spk::WindowSurface surface("surface-standard-native");
 	surface.create(frame.native.window());
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Ready);
 	EXPECT_NO_THROW(surface.makeCurrent());
 	EXPECT_NE(::wglGetCurrentContext(), nullptr);
 	EXPECT_NO_THROW(surface._gpuResources().reclaimReleased());
 	EXPECT_NO_THROW(surface.present());
 	surface.destroy();
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 	EXPECT_EQ(::wglGetCurrentContext(), nullptr);
 }
 
 TEST(WindowSurfaceTest, RepeatedSuccessfulCreateIsRejected)
 {
 	HiddenNativeWindow frame;
-	spk::Window::Surface surface("surface-repeated-create");
+	spk::WindowSurface surface("surface-repeated-create");
 	surface.create(frame.native.window());
 	EXPECT_THROW(surface.create(frame.native.window()), std::logic_error);
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Ready);
 	EXPECT_NO_THROW(surface.makeCurrent());
 	surface.destroy();
 }
@@ -181,12 +181,12 @@ TEST(WindowSurfaceTest, RepeatedSuccessfulCreateIsRejected)
 TEST(WindowSurfaceTest, DestructionNotifiesEveryoneAndRethrowsFirstErrorAfterRelease)
 {
 	HiddenNativeWindow frame;
-	spk::Window::Surface surface("surface-closing-errors");
+	spk::WindowSurface surface("surface-closing-errors");
 	surface.create(frame.native.window());
 	surface.makeCurrent();
 	std::vector<int> events;
 	auto first = surface.subscribeToDestruction([&] {
-		EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Releasing);
+		EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Releasing);
 		events.push_back(1);
 	});
 	auto second = surface.subscribeToDestruction([&] {
@@ -206,7 +206,7 @@ TEST(WindowSurfaceTest, DestructionNotifiesEveryoneAndRethrowsFirstErrorAfterRel
 		EXPECT_STREQ(error.what(), "first subscriber error");
 	}
 	EXPECT_EQ(events, (std::vector<int>{1, 2, 3}));
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 	EXPECT_EQ(::wglGetCurrentContext(), nullptr);
 	EXPECT_FALSE(first.isValid());
 	EXPECT_FALSE(second.isValid());
@@ -218,7 +218,7 @@ TEST(WindowSurfaceTest, DestructionNotifiesEveryoneAndRethrowsFirstErrorAfterRel
 TEST(WindowSurfaceTest, LateSubscriptionsAreRejectedAndCallbacksCanResign)
 {
 	HiddenNativeWindow frame;
-	spk::Window::Surface surface("surface-closing-contracts");
+	spk::WindowSurface surface("surface-closing-contracts");
 	EXPECT_THROW((void)surface.subscribeToDestruction(noOp), std::logic_error);
 	surface.create(frame.native.window());
 	int calls = 0;
@@ -241,14 +241,14 @@ TEST(WindowSurfaceTest, IndependentSurfacesNeverShareRenderTargetPixelContent)
 {
 	HiddenNativeWindow firstFrame;
 	HiddenNativeWindow secondFrame;
-	spk::Window::Surface first("surface-independent-A");
-	spk::Window::Surface second("surface-independent-B");
+	spk::WindowSurface first("surface-independent-A");
+	spk::WindowSurface second("surface-independent-B");
 	first.create(firstFrame.native.window());
 	second.create(secondFrame.native.window());
 	spk::RenderContext firstContext{first};
 	spk::RenderContext secondContext{second};
 	spk::Framebuffer target({2, 2}, {spk::Texture::Format::RGBA}, std::nullopt);
-	const auto clear = [&](spk::Window::Surface &surface, spk::RenderContext &context, float red) {
+	const auto clear = [&](spk::WindowSurface &surface, spk::RenderContext &context, float red) {
 		surface.makeCurrent();
 		target.activate(context);
 		glViewport(0, 0, 2, 2);
@@ -282,10 +282,10 @@ TEST(WindowSurfaceTest, IndependentSurfacesNeverShareRenderTargetPixelContent)
 
 TEST(WindowSurfaceTest, ReleasedSurfacesRejectHandleMaterialization)
 {
-	spk::Window::Surface surface("surface-released-resource");
+	spk::WindowSurface surface("surface-released-resource");
 	spk::RenderContext context{surface};
 	auto target = spk::Framebuffer::RenderAttachment::create2D({4, 4}, spk::Texture::Format::RGBA);
 	surface.destroy();
-	EXPECT_EQ(surface.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
 	EXPECT_THROW(target.texture().activate(context), spk::Exception);
 }

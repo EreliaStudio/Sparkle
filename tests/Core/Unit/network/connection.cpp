@@ -1,6 +1,6 @@
 #include "network/connection.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/client.hpp"
 #include "network/server.hpp"
 #include "network_test_utils.hpp"

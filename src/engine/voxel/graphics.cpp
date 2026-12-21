@@ -2,12 +2,34 @@
 
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "exception.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
+#include "base/exception.hpp"
+
+namespace spk::MeshVertexLayout
+{
+	using Type = VertexLayout::Attribute::Type;
+
+	const VertexLayout &voxel()
+	{
+		static const auto layout = [] {
+			VertexLayout result;
+			result.addAttribute(0, Type::Float, 3);
+			result.addAttribute(1, Type::Float, 3);
+			result.addAttribute(2, Type::Float, 2);
+			result.addAttribute(3, Type::UnsignedInt, 1, VertexLayout::Interpretation::Integer);
+			if (result.stride() != sizeof(Voxel::Geometry::Vertex))
+			{
+				throw std::logic_error("Vertex layout stride does not match the mesh vertex type");
+			}
+			return result;
+		}();
+		return layout;
+	}
+}
 
 namespace spk::Voxel
 {

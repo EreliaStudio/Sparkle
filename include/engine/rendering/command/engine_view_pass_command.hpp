@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-#include "engine/rendering/render_command.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {

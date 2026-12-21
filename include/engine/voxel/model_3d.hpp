@@ -6,7 +6,7 @@
 #include "engine/model3d/object.hpp"
 #include "engine/rendering/model_3d_renderer.hpp"
 #include "engine/voxel/graphics.hpp"
-#include "engine/voxel/volume.hpp"
+#include "simulation/voxel/volume.hpp"
 
 namespace spk::Voxel
 {

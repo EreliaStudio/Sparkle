@@ -1,7 +1,7 @@
 #pragma once
 
 #include "container/thread_safe_fifo.hpp"
-#include "design_pattern/contract_provider.hpp"
+#include "contract/contract_provider.hpp"
 #include "network/constants.hpp"
 #include "network/message_dispatcher.hpp"
 #include "network/page_failure_limits.hpp"

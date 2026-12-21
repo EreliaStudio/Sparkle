@@ -1,4 +1,4 @@
-#include "ui/widget/scalable_widget.hpp"
+#include "widget/widget/scalable_widget.hpp"
 #include <gtest/gtest.h>
 #include <stdexcept>
 

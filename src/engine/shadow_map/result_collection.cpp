@@ -5,23 +5,23 @@
 
 namespace spk::ShadowMap
 {
-	std::shared_ptr<ResultCollection::Entry> ResultCollection::_find(const Window::Surface &surface) const
+	std::shared_ptr<ResultCollection::Entry> ResultCollection::_find(const WindowSurface &surface) const
 	{
 		std::lock_guard lock(_state->mutex);
 		const auto it = _state->entries.find(surface.identity());
 		return it == _state->entries.end() ? nullptr : it->second;
 	}
 
-	std::shared_ptr<ResultCollection::Entry> ResultCollection::_getOrCreate(Window::Surface &surface)
+	std::shared_ptr<ResultCollection::Entry> ResultCollection::_getOrCreate(WindowSurface &surface)
 	{
-		if (surface.lifeCycle() != Window::LifeCycle::Ready)
+		if (surface.lifeCycle() != WindowLifeCycle::Ready)
 		{
 			return nullptr;
 		}
 		if (auto existing = _find(surface); existing != nullptr)
 		{
 			return !existing->closed.load(std::memory_order_acquire) &&
-						   surface.lifeCycle() == Window::LifeCycle::Ready
+						   surface.lifeCycle() == WindowLifeCycle::Ready
 					   ? existing
 					   : nullptr;
 		}
@@ -71,7 +71,7 @@ namespace spk::ShadowMap
 		{
 			std::lock_guard lock(_state->mutex);
 			if (!candidate->closed.load(std::memory_order_acquire) &&
-				surface.lifeCycle() == Window::LifeCycle::Ready)
+				surface.lifeCycle() == WindowLifeCycle::Ready)
 			{
 				auto [it, inserted] = _state->entries.try_emplace(identity, candidate);
 				result = it->second;
@@ -85,9 +85,9 @@ namespace spk::ShadowMap
 		return result;
 	}
 
-	std::shared_ptr<const Result> ResultCollection::acquireLatest(const Window::Surface &surface) const
+	std::shared_ptr<const Result> ResultCollection::acquireLatest(const WindowSurface &surface) const
 	{
-		if (surface.lifeCycle() != Window::LifeCycle::Ready)
+		if (surface.lifeCycle() != WindowLifeCycle::Ready)
 		{
 			return nullptr;
 		}
@@ -97,7 +97,7 @@ namespace spk::ShadowMap
 			return nullptr;
 		}
 		const auto result = entry->slot.acquireLatest();
-		if (entry->closed.load(std::memory_order_acquire) || surface.lifeCycle() != Window::LifeCycle::Ready)
+		if (entry->closed.load(std::memory_order_acquire) || surface.lifeCycle() != WindowLifeCycle::Ready)
 		{
 			return nullptr;
 		}

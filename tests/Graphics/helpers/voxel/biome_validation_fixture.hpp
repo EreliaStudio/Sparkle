@@ -6,7 +6,7 @@
 #include <map>
 #include <vector>
 
-#include "engine/world/voxel/biome_generator.hpp"
+#include "simulation/world/voxel/biome_generator.hpp"
 #include "voxel_world_fixture.hpp"
 
 namespace sparkle_test::biome_validation

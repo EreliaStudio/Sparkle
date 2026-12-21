@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
 
-#include "graphics/image.hpp"
+#include "gpu/image.hpp"
 #include "sparkle_test.hpp"
-#include "ui/widget/interface_window.hpp"
-#include "ui/widget/scroll_bar.hpp"
-#include "ui/widget/text_edit.hpp"
-#include "ui/widget/toggle_switch.hpp"
-#include "ui/widget/workspace.hpp"
+#include "widget/widget/interface_window.hpp"
+#include "widget/widget/scroll_bar.hpp"
+#include "widget/widget/text_edit.hpp"
+#include "widget/widget/toggle_switch.hpp"
+#include "widget/widget/workspace.hpp"
 
 TEST(WidgetStyleReactionTest, EveryScalarFieldReappliesToItsConsumerAndChangesHints)
 {

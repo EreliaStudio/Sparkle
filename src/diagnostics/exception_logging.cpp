@@ -1,6 +1,6 @@
 #include "diagnostics/logger.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk
 {

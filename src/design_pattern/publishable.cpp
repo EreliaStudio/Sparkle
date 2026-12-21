@@ -1,6 +1,6 @@
 #include "design_pattern/publishable.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 #include <algorithm>
 #include <exception>

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "container/pool.hpp"
-#include "design_pattern/life_cycle.hpp"
+#include "contract/life_cycle.hpp"
 
 namespace
 {

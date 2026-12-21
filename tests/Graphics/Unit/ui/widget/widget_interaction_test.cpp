@@ -1,15 +1,15 @@
 #include <gtest/gtest.h>
 
-#include "core/context/update_context.hpp"
-#include "input/device_context.hpp"
-#include "ui/widget/interface_window.hpp"
-#include "ui/widget/message_box.hpp"
-#include "ui/widget/popup_widget.hpp"
-#include "ui/widget/radio_button.hpp"
-#include "ui/widget/scroll_area.hpp"
-#include "ui/widget/toggle_switch.hpp"
-#include "ui/widget/tooltip.hpp"
-#include "ui/widget/workspace.hpp"
+#include "application/input/device_context.hpp"
+#include "context/update_context.hpp"
+#include "widget/widget/interface_window.hpp"
+#include "widget/widget/message_box.hpp"
+#include "widget/widget/popup_widget.hpp"
+#include "widget/widget/radio_button.hpp"
+#include "widget/widget/scroll_area.hpp"
+#include "widget/widget/toggle_switch.hpp"
+#include "widget/widget/tooltip.hpp"
+#include "widget/widget/workspace.hpp"
 #include <chrono>
 
 namespace

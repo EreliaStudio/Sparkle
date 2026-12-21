@@ -5,9 +5,9 @@
 #include <array>
 #include <vector>
 
-#include "graphics/opengl/cube_map.hpp"
-#include "graphics/opengl/framebuffer.hpp"
-#include "graphics/opengl/sampler.hpp"
+#include "gpu/opengl/cube_map.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/opengl/sampler.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 TEST(PointCubemapTest, CreatesSixIndependentDepth32FFacesAndPreservesThem)

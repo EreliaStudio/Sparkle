@@ -14,25 +14,25 @@
 #include <vector>
 
 #include "../../../Common/collision/shape_cast_oracles.hpp"
-#include "engine/collision/mesh_collider.hpp"
-#include "engine/collision/model_3d_collider.hpp"
-#include "engine/engine_headless.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/model3d/animator.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/color_mesh_3d_renderer.hpp"
 #include "engine/rendering/color_mesh_model_3d.hpp"
 #include "engine/rendering/command/draw_engine_view_command.hpp"
-#include "engine/rendering/command/viewport_uniform_render_command.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/services.hpp"
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/rendering_system.hpp"
-#include "engine/transform3d.hpp"
 #include "geometry/geometric_mesh.hpp"
 #include "geometry/primitive_mesh.hpp"
+#include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "mesh_preview.hpp"
 #include "primitive3d/mesh.hpp"
+#include "simulation/collision/mesh_collider.hpp"
+#include "simulation/collision/model_3d_collider.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/model3d/animator.hpp"
+#include "simulation/services.hpp"
+#include "simulation/simulation.hpp"
+#include "simulation/transform3d.hpp"
 #include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -379,7 +379,7 @@ namespace
 	using spk::Model3D::Animation;
 	using spk::Model3D::Animator;
 	using spk::Model3D::Blueprint;
-	using spk::Model3D::ObjectHeadless;
+	using spk::Model3D::ObjectBase;
 
 	void saveColliderGolden(const std::string &name, const std::vector<sparkle_test::FramebufferImage> &frames, const std::vector<int> &keyframes)
 	{
@@ -461,7 +461,7 @@ namespace
 		return builder.build();
 	}
 
-	Animator armAnimator(ObjectHeadless &model)
+	Animator armAnimator(ObjectBase &model)
 	{
 		auto animator = Animator::Builder().addAnimation("raise", armMotion(0, 90)).addAnimation("lower", armMotion(90, 0)).build();
 		animator.bind(model);

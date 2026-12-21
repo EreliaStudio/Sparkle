@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk::Asset
 {

@@ -2,10 +2,10 @@
 
 #include <type_traits>
 
-#include "core/window.hpp"
-#include "engine/rendering/render_snapshot.hpp"
+#include "application/widget.hpp"
+#include "application/window.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
-#include "ui/widget.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::Window::State>);
 static_assert(!std::is_copy_assignable_v<spk::Window::State>);
@@ -23,7 +23,7 @@ TEST(WindowStateTest, StandardRootDevicesBackgroundFocusAndLifecycleUsage)
 	spk::Window::State state("state-standard");
 	spk::Window::State otherState("state-other");
 
-	EXPECT_EQ(state.lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Pending);
 
 	auto *root = &state.root();
 	const spk::Window::State &constState = state;
@@ -41,7 +41,7 @@ TEST(WindowStateTest, StandardRootDevicesBackgroundFocusAndLifecycleUsage)
 	state.markReady();
 	state.beginRelease();
 	state.markReleased();
-	EXPECT_EQ(state.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Released);
 }
 
 TEST(WindowStateTest, TakingFocusReplacesThePreviousOwner)
@@ -120,15 +120,15 @@ TEST(WindowStateTest, RepeatedLifecycleNotificationsAreTolerated)
 
 	state.markReady();
 	state.markReady();
-	EXPECT_EQ(state.lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Ready);
 
 	state.beginRelease();
 	state.beginRelease();
-	EXPECT_EQ(state.lifeCycle(), spk::Window::LifeCycle::Releasing);
+	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Releasing);
 
 	state.markReleased();
 	state.markReleased();
-	EXPECT_EQ(state.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Released);
 }
 
 TEST(WindowStateTest, InactiveFocusedWidgetHasDocumentedDispatchBehavior)

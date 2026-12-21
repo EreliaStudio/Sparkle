@@ -1,7 +1,7 @@
 #pragma once
 
+#include "base/exception.hpp"
 #include "container/json/object.hpp"
-#include "exception.hpp"
 
 #include <array>
 #include <concepts>

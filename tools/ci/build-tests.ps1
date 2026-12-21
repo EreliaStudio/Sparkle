@@ -82,7 +82,7 @@ if ($env:CMAKE_CXX_COMPILER_LAUNCHER) {
     $configure += "-DCMAKE_CXX_COMPILER_LAUNCHER=$env:CMAKE_CXX_COMPILER_LAUNCHER"
 }
 
-$target = if ($Graphics -eq 'ON') { 'SparkleGraphicsTestSuites' } else { 'SparkleCoreTestSuite' }
+$target = if ($Graphics -eq 'ON') { 'SparkleGraphicsTestSuites' } else { 'SparkleSimulationTestSuites' }
 $suite = if ($Graphics -eq 'ON') { 'Graphics' } else { 'Core' }
 
 Invoke-Checked cmake $configure

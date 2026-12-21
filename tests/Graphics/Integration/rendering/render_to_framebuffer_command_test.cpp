@@ -8,14 +8,14 @@
 #include <stdexcept>
 #include <vector>
 
-#include "core/window_surface_render_target.hpp"
-#include "engine/rendering/command/clear_render_command.hpp"
-#include "engine/rendering/command/render_to_framebuffer_command.hpp"
-#include "engine/rendering/command/scissor_render_command.hpp"
-#include "engine/rendering/command/viewport_render_command.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "exception.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "base/exception.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/rendering/command/clear_render_command.hpp"
+#include "gpu/rendering/command/render_to_framebuffer_command.hpp"
+#include "gpu/rendering/command/scissor_render_command.hpp"
+#include "gpu/rendering/command/viewport_render_command.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "gpu/window_surface_render_target.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace
@@ -43,7 +43,7 @@ namespace
 	struct TargetState
 	{
 		spk::Vector2UInt size;
-		spk::Window::Surface::RenderTarget::Type type;
+		spk::WindowSurface::RenderTarget::Type type;
 		std::array<GLint, 4> viewport{};
 		std::array<GLint, 4> scissor{};
 		GLboolean scissorEnabled = GL_FALSE;
@@ -94,20 +94,20 @@ TEST(RenderToFramebufferCommandTest, SurfaceRenderTargetDistinguishesNativeAndOf
 	auto &gl = sparkle_test::OpenGLTestContext::instance();
 	gl.reset({80, 60});
 	const auto defaultTarget = gl.surface().defaultRenderTarget();
-	EXPECT_EQ(defaultTarget.type(), spk::Window::Surface::RenderTarget::Type::Default);
+	EXPECT_EQ(defaultTarget.type(), spk::WindowSurface::RenderTarget::Type::Default);
 	EXPECT_EQ(defaultTarget.size(), spk::Vector2UInt(80, 60));
 	gl.setGeometry({.anchor = {0, 0}, .size = {48, 32}});
 	EXPECT_EQ(defaultTarget.size(), spk::Vector2UInt(48, 32));
 	EXPECT_EQ(gl.renderContext().activeRenderTarget.size(), spk::Vector2UInt(48, 32));
 
 	spk::Framebuffer framebuffer({8, 6}, {spk::Texture::Format::RGBA}, std::nullopt);
-	const spk::Window::Surface::RenderTarget offscreen(gl.surface(), framebuffer.handle());
-	EXPECT_EQ(offscreen.type(), spk::Window::Surface::RenderTarget::Type::Framebuffer);
+	const spk::WindowSurface::RenderTarget offscreen(gl.surface(), framebuffer.handle());
+	EXPECT_EQ(offscreen.type(), spk::WindowSurface::RenderTarget::Type::Framebuffer);
 	EXPECT_EQ(offscreen.size(), spk::Vector2UInt(8, 6));
 	EXPECT_EQ(&offscreen.surface(), &gl.surface());
 
-	spk::Window::Surface wrongSurface("ForeignTarget");
-	const spk::Window::Surface::RenderTarget foreign(wrongSurface, framebuffer.handle());
+	spk::WindowSurface wrongSurface("ForeignTarget");
+	const spk::WindowSurface::RenderTarget foreign(wrongSurface, framebuffer.handle());
 	EXPECT_THROW(foreign.activate(gl.renderContext()), std::invalid_argument);
 
 	offscreen.activate(gl.renderContext());
@@ -199,7 +199,7 @@ TEST(RenderToFramebufferCommandTest, NestedFailureRestoresReadDrawAndViewport)
 	EXPECT_EQ(glIsEnabled(GL_SCISSOR_TEST), GL_TRUE);
 	EXPECT_EQ(
 		gl.renderContext().activeRenderTarget.type(),
-		spk::Window::Surface::RenderTarget::Type::Default);
+		spk::WindowSurface::RenderTarget::Type::Default);
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 
@@ -210,14 +210,14 @@ TEST(RenderToFramebufferCommandTest, NestedCommandsRestorePreviouslyActiveOffscr
 	spk::Framebuffer previous({9, 7}, {spk::Texture::Format::RGBA}, std::nullopt);
 	spk::Framebuffer nested({4, 4}, {spk::Texture::Format::RGBA}, std::nullopt);
 	auto &context = gl.renderContext();
-	const spk::Window::Surface::RenderTarget previousTarget(gl.surface(), previous.handle());
+	const spk::WindowSurface::RenderTarget previousTarget(gl.surface(), previous.handle());
 	previousTarget.activate(context);
 	context.activeRenderTarget = previousTarget;
 
 	spk::RenderToFramebufferCommand(nested.handle(), makeClearSnapshot({0, 0, 0, 1}))
 		.execute(context);
 	EXPECT_EQ(context.activeRenderTarget.size(), spk::Vector2UInt(9, 7));
-	EXPECT_EQ(context.activeRenderTarget.type(), spk::Window::Surface::RenderTarget::Type::Framebuffer);
+	EXPECT_EQ(context.activeRenderTarget.type(), spk::WindowSurface::RenderTarget::Type::Framebuffer);
 
 	spk::RenderSnapshot::Builder failing;
 	failing.renderPass({"failure", 0}).emplace<FailingFramebufferCommand>();
@@ -263,12 +263,12 @@ TEST(RenderToFramebufferCommandTest, NestedTargetsUseTheirOwnDimensionsAndRestor
 
 	ASSERT_EQ(states.size(), 3u);
 	EXPECT_EQ(states[0].size, spk::Vector2UInt(8, 6));
-	EXPECT_EQ(states[0].type, spk::Window::Surface::RenderTarget::Type::Framebuffer);
+	EXPECT_EQ(states[0].type, spk::WindowSurface::RenderTarget::Type::Framebuffer);
 	EXPECT_EQ(states[0].viewport, (std::array<GLint, 4>{1, 2, 4, 3}));
 	EXPECT_EQ(states[0].scissor, (std::array<GLint, 4>{2, 3, 2, 2}));
 	EXPECT_EQ(states[0].scissorEnabled, GL_TRUE);
 	EXPECT_EQ(states[1].size, spk::Vector2UInt(4, 4));
-	EXPECT_EQ(states[1].type, spk::Window::Surface::RenderTarget::Type::Framebuffer);
+	EXPECT_EQ(states[1].type, spk::WindowSurface::RenderTarget::Type::Framebuffer);
 	EXPECT_EQ(states[1].viewport, (std::array<GLint, 4>{0, 0, 4, 4}));
 	EXPECT_EQ(states[1].scissorEnabled, GL_FALSE);
 	EXPECT_EQ(states[2].size, states[0].size);
@@ -283,7 +283,7 @@ TEST(RenderToFramebufferCommandTest, NestedTargetsUseTheirOwnDimensionsAndRestor
 	EXPECT_EQ(glIsEnabled(GL_SCISSOR_TEST), GL_TRUE);
 	EXPECT_EQ(
 		gl.renderContext().activeRenderTarget.type(),
-		spk::Window::Surface::RenderTarget::Type::Default);
+		spk::WindowSurface::RenderTarget::Type::Default);
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 

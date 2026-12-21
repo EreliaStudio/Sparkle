@@ -128,7 +128,7 @@ try {
         $selectedLayers = if ($Layer -eq 'All') { @('application', 'gpu', 'widget', 'engine') } else { @($Layer) }
         if ('application' -in $selectedLayers) {
             Invoke-TestCommand 'Graphics Application and Native tests' ctest @(
-                '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native)\.',
+                '--test-dir', $graphics, '-R', '^Graphics\.(Application|Native|TestLibrary)\.',
                 '--output-on-failure', '--no-tests=error', '--timeout', '120',
                 '--parallel', '1', '--output-junit', (Join-Path $results 'graphics-application.xml')
             )

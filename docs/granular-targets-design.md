@@ -8,104 +8,107 @@ The approved architecture principles A1–A18 and workflow from KnowledgeBase re
 
 ## Outcome and scope
 
-Reduce target-level coupling and make build, test and package granularity match for cohesive modules. Preserve existing C++ behavior and public CMake aliases where practical. Do not split cohesive classes merely to increase target counts.
+Split Sparkle into the smallest cohesive family targets supported by the real include and link graph. Umbrellas compose families; they do not hide a monolithic binary. Do not split classes or families when doing so would only move a cycle into CMake.
 
-The first implementation slice contains these compiled production modules:
+`spk::Simulation` is the runtime without graphics. `spk::Engine` is the graphical runtime derived from Simulation. `EngineHeadless` and `EngineConstants` are intentionally renamed to `Simulation` and `SimulationConstants`, including their main files, targets, tests and packages. Historical audit documents are not rewritten.
 
-| Module | CMake target | Main responsibility |
+## Core family graph
+
+`sparkle_core` / `sparkle::core` is an interface umbrella. Its leaf targets are:
+
+| Target | Responsibility | Direct internal dependencies |
 | --- | --- | --- |
-| Core | `sparkle_core` | Generic utilities, containers, math, geometry, diagnostics and design patterns |
-| Network | `sparkle_network` | Networking, messages, nodes and transfers |
-| Engine | `sparkle_engine` | Headless ECS runtime, collision, physics, models, voxels and world |
-| GPU | `sparkle_gpu` | OpenGL resources, surfaces and basic render commands |
-| Application | `sparkle_application` | Application runtime, windows, events, input and base widget |
-| Widget | `sparkle_widget` | UI widgets and styles |
-| Engine graphics | `sparkle_engine_graphics` | Rendering, lighting, shadows, voxel graphics and EngineWidget |
+| `sparkle_base` | Exceptions, concepts and file utilities | None |
+| `sparkle_type` | Basic value types, including colors and UUID | None |
+| `sparkle_contract` | ContractProvider and LifeCycle | None |
+| `sparkle_container` | Containers and JSON | contract, base |
+| `sparkle_math` | Vectors, matrices, quaternions and their JSON conversion | container, base |
+| `sparkle_grid` | Grid2D and its Vector2UInt API | container, math |
+| `sparkle_design_pattern` | Publishable and general traits | container, contract, base, math, type |
+| `sparkle_timing` | Chronometer and timers | base |
+| `sparkle_diagnostics` | Logger, profiler and exception logging | container, contract, base, timing |
+| `sparkle_geometry` | Meshes, BVH, rays and Camera3D | container, contract, base, math, type |
+| `sparkle_primitive3d` | Primitive mesh factories | geometry |
+| `sparkle_asset` | Asset factories and manager | container, base |
+| `sparkle_system` | Argument/command parsers and translator | container, base, diagnostics |
+| `sparkle_threading` | Tasks and worker pool | contract, base |
+| `sparkle_context` | UpdateContext | diagnostics |
 
-Engine base, collision and physics remain in `sparkle_engine` for this slice. Their current value members and cross-calls form real cycles; separate targets now would describe a graph that the code does not satisfy. Model3D, voxel and world also remain together until their runtime dependencies are redesigned.
+The JSON direction is intentionally `math -> container/json`: math owns how its vectors are encoded and decoded. `object.hpp` remains the JSON umbrella. `Grid2D` is separate because its public API and storage use `Vector2UInt`; this removes the reverse `container -> math` dependency without moving vector serialization.
 
-`SparkleTestLibrary` remains a separate optional test utility, not a production module included in `all`.
+`Camera3D` belongs to geometry because it consumes `Geometry::Ray` and `CachedData`. Timing is a lower-level family so diagnostics no longer cycles with Core platform headers. ContractProvider and LifeCycle form a lower-level contract family, removing the container/design-pattern cycle.
 
-## Dependency graph
+## Runtime and graphics
+
+The first runtime targets are:
 
 ```text
-sparkle_core
-  └── sparkle_network
-        └── sparkle_engine
-              └── sparkle_engine_graphics
-                    ├── sparkle_gpu
-                    └── sparkle_widget
-                          └── sparkle_application
-                                └── sparkle_gpu
-                                      └── sparkle_core
+sparkle_network       -> container + contract + diagnostics + base
+sparkle_simulation    -> sparkle_network + sparkle_core
+sparkle_platform      -> sparkle_math + sparkle_base
+sparkle_gpu           -> sparkle_core + sparkle_platform + GLEW + OpenGL
+sparkle_application   -> sparkle_gpu + sparkle_platform
+sparkle_widget        -> sparkle_application
+sparkle_engine        -> sparkle_simulation + sparkle_gpu + sparkle_widget
 ```
 
-The actual link interfaces may expose transitive dependencies more directly. The required direction is Core below Network below headless Engine, and GPU/Application/Widget below Engine graphics. No Engine graphics sources are added to the headless `sparkle_engine` binary.
+Simulation base, collision and physics currently form real cycles through value members and cross-calls. Model3D and collision also call each other, and voxel and world are mutually dependent. These groups are not split fictitiously. Further Simulation splits require a composition-root or ownership redesign and will be considered only after the Core family split is validated.
+
+Rendering, lighting, channel and shadow-map code remains in one graphical Engine target for the same reason. `widget.cpp` stays in Application because Window depends on the base Widget. Window surfaces stay in GPU pending a GPU-only link test.
 
 Interface umbrellas compose modules without owning implementation files:
 
-- `sparkle_headless` / `sparkle::headless`: Core, Network and headless Engine;
-- `sparkle_graphics` / `sparkle::graphics`: headless plus all graphical modules;
+- `sparkle_graphics` / `sparkle::graphics`: Simulation plus all graphical modules;
 - `sparkle_all` / `sparkle::all`: every production module available in the configuration;
 - `sparkle` / `sparkle::sparkle`: legacy graphical umbrella.
 
-Interface umbrellas do not get empty test executables. Test aggregate targets compose the module test executables instead.
-
 ## Include and source ownership
 
-Only verified dependency cycles are changed. Header-only value types may move to a lower-level module when that removes a real layer inversion. Rendering-specific traits and vertex-layout specializations belong beside their rendering consumers rather than in generic Core or GPU code. Public include-path moves are documented in the PR; no compatibility forwarding-header layer is introduced silently.
+The directory tree mirrors the target tree. Former paths are removed completely; no compatibility forwarder or duplicate header is retained. Every include in source, tests, CMake, CI and current documentation is migrated to the new path.
 
-Sources are assigned to the target that owns their declarations and link dependencies. In particular, Network is removed from Core, and graphical Engine sources are removed from the headless Engine binary.
+- `RGB`, `RGBA` and `Color` live in `type/color.hpp`.
+- `RenderSnapshotContributorTrait` lives beside `RenderSnapshot` in the graphical Engine tree.
+- `MeshVertexLayout::voxel()` lives in `engine/voxel/graphics.hpp` and its source. GPU no longer declares a function implemented by Engine.
+- `mesh_intersection` declaration and implementation live in `simulation/collision`. `spk::Geometry` and the function signature are unchanged.
+- `Light::Constants::DefaultShadowResolution` replaces the CPU lighting dependency on `ShadowMap::Constants`. The old constant remains as an alias.
+- `Services` uses forward declarations for borrowed service pointers; its source includes complete types directly.
+- Core-only files live in `base/`, `contract/`, `grid/`, `context/` and `timing/` when they do not belong to an existing family directory.
+- Simulation sources live in `simulation/`; graphical Engine sources live in `engine/`. GPU, Application and Widget sources are being moved to their own corresponding directories as well.
+- `sparkle_core.hpp` contains Core families only. `sparkle_simulation.hpp` composes Core, Network and Simulation; `sparkle_graphics.hpp` adds graphics; `sparkle.hpp` remains the generic umbrella.
 
 ## Tests
 
-Each compiled production module has a corresponding test executable:
+Test targets follow the same family boundaries wherever the existing tests permit it. Core becomes an aggregate of small suites such as `SparkleMathTestSuite`, `SparkleContainerTestSuite`, `SparkleDesignPatternTestSuite`, `SparkleGeometryTestSuite` and `SparkleDiagnosticsTestSuite`, rather than one monolithic executable. Header-only families still receive real behavioral tests; umbrellas receive aggregate build targets, not empty test executables.
 
-- `SparkleCoreTestSuite`;
-- `SparkleNetworkTestSuite`;
-- `SparkleEngineHeadlessTestSuite`;
-- `SparkleGpuTestSuite`;
-- `SparkleApplicationTestSuite`;
-- `SparkleWidgetTestSuite`;
-- `SparkleEngineGraphicsTestSuite`.
+Other module suites include `SparkleNetworkTestSuite`, `SparkleSimulationTestSuite`, `SparkleGpuTestSuite`, `SparkleApplicationTestSuite`, `SparkleWidgetTestSuite`, `SparkleEngineTestSuite` and `SparkleTestLibraryTestSuite`. Native clipboard and allocation-interception suites remain separate when they require a distinct process.
 
-Existing tests are partitioned by the module they exercise; coverage is not reduced to make the split pass. Shared helpers remain in the reusable test library. Aggregate targets such as `SparkleGraphicsTestSuites` preserve convenient builds, and CTest labels preserve fast, stress, benchmark, golden and graphics selection.
-
-CI builds and restores bundles per module where practical. Impact analysis selects a changed module and its dependents. Coverage inputs and executable lists are updated with the new target names.
+Mixed test files are assigned to the lowest target that satisfies all their link dependencies, or split by test case when that is necessary for a meaningful boundary. Coverage is not reduced to make the split pass. CTest labels preserve fast, stress, benchmark, golden and graphics selection. CI bundles, impact analysis and coverage executable lists follow the new targets.
 
 ## vcpkg packages
 
-Each compiled production module has a leaf overlay port:
+Each compiled or header-only family has a corresponding leaf overlay port, including `erelia-sparkle-base`, `erelia-sparkle-type`, `erelia-sparkle-contract`, `erelia-sparkle-container`, `erelia-sparkle-math`, `erelia-sparkle-grid`, `erelia-sparkle-design-pattern`, `erelia-sparkle-timing`, `erelia-sparkle-diagnostics`, `erelia-sparkle-geometry`, `erelia-sparkle-primitive3d`, `erelia-sparkle-asset`, `erelia-sparkle-system`, `erelia-sparkle-threading` and `erelia-sparkle-context`.
 
-- `erelia-sparkle-core`;
-- `erelia-sparkle-network`;
-- `erelia-sparkle-engine`;
-- `erelia-sparkle-gpu`;
-- `erelia-sparkle-application`;
-- `erelia-sparkle-widget`;
-- `erelia-sparkle-engine-graphics`.
+Runtime ports follow the same names as their CMake targets: `erelia-sparkle-network`, `erelia-sparkle-simulation`, `erelia-sparkle-gpu`, `erelia-sparkle-application`, `erelia-sparkle-widget` and `erelia-sparkle-engine`. `erelia-sparkle-test-library` remains optional.
 
-`erelia-sparkle-test-library` packages the optional reusable test utility.
+Leaf ports build only their target and install only their component: family headers, library when present, module CMake config and copyright. They do not install aggregate headers or another family's files.
 
-Leaf ports build only their CMake target and install only their component: module headers, library, module CMake config and copyright. They do not install the aggregate headers or another module's files. Module configs locate their dependencies before including their targets file.
+Umbrella ports compose leaf ports without duplicating them:
 
-The existing `erelia-sparkle` port becomes the feature umbrella:
+- `erelia-sparkle-core` composes all Core families and owns `sparkle_core.hpp` / `sparkle::core`;
+- `erelia-sparkle[simulation]` adds Network and Simulation;
+- `erelia-sparkle[graphics]` adds GPU, Application, Widget and Engine;
+- `erelia-sparkle[all]` composes every production module and owns the generic umbrella;
+- `erelia-sparkle[test-library]` adds the optional test utility and remains outside `all`.
 
-- `headless` composes Core, Network and Engine and owns the headless aggregate header/target;
-- `graphics` composes headless, GPU, Application, Widget and Engine graphics and owns the graphics aggregate header/target;
-- `all` composes every production module and owns the generic aggregate header/targets;
-- `test-library` adds the optional test utility and remains outside `all`.
-
-The default remains headless for compatibility. Consumers requesting everything select `erelia-sparkle[all]`. Umbrella packages contain no duplicate leaf libraries or headers.
-
-All leaf and umbrella ports use the Sparkle release version rather than the stale independent `0.1.3` port version. The existing Windows static support restriction is unchanged in this slice.
+The default Core feature replaces the old simulation terminology. All leaf and umbrella ports use the Sparkle release version rather than the stale independent `0.1.3` version. The existing Windows static support restriction is unchanged in this slice.
 
 ## Validation
 
-- Configure, build and run headless tests locally with Clang.
+- The unmodified baseline passed all 2,056 fast simulation tests with Clang.
+- Configure, build and run tests with the new family targets.
 - Configure and build graphical targets where the Linux environment supports them.
 - Run formatting and `git diff --check` on every changed C++ file.
 - Configure and install each CMake component independently to detect missing ownership or dependencies.
-- Build leaf ports and consume each module alone where the environment supports vcpkg.
-- Build and consume headless, graphics and all umbrellas, including Debug and Release in CI.
-- Run the complete GitHub CI on the final pushed revision and report any unrun or failed check explicitly.
+- Build leaf ports and consume each family alone where the environment supports vcpkg.
+- Build and consume Core, Simulation, Graphics and All umbrellas, including Debug and Release in CI.
+- Run complete GitHub CI on the final pushed revision and report every unrun or failed check explicitly.

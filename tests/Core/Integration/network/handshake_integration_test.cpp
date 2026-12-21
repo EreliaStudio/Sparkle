@@ -1,4 +1,4 @@
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/client.hpp"
 #include "network/internal/frame.hpp"
 #include "network/internal/handshake.hpp"

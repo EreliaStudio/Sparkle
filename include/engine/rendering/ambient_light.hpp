@@ -1,6 +1,6 @@
 #pragma once
 
-#include "graphics/color.hpp"
+#include "type/color.hpp"
 
 namespace spk
 {

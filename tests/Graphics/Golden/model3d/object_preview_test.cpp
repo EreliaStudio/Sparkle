@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "engine/model3d/animator.hpp"
+#include "simulation/model3d/animator.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,27 +11,27 @@
 #include <string>
 #include <utility>
 
-#include "engine/entity3d.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/model3d/object.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/command/clear_render_command.hpp"
-#include "engine/rendering/command/viewport_render_command.hpp"
-#include "engine/rendering/engine.hpp"
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering/render_snapshot.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "engine/transform3d.hpp"
 #include "geometry/texture_mesh_3d.hpp"
-#include "graphics/color.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/uniform.hpp"
+#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/uniform.hpp"
+#include "gpu/rendering/command/clear_render_command.hpp"
+#include "gpu/rendering/command/viewport_render_command.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/transform3d.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "ui/widget/engine_widget.hpp"
+#include "type/color.hpp"
 
 namespace
 {
@@ -317,7 +317,7 @@ void main() { fragColor = vec4(uColor.rgb * vShade, uColor.a); }
 		return character.element(part).globalTransform() * spk::Vector4{local.x, local.y, local.z, 1.0f};
 	}
 
-	void expectJointChain(const spk::Model3D::ObjectHeadless &character, const char *parent, const char *joint, const char *child)
+	void expectJointChain(const spk::Model3D::ObjectBase &character, const char *parent, const char *joint, const char *child)
 	{
 		const auto &source = character.element(parent);
 		const auto &target = character.element(child);
@@ -354,7 +354,7 @@ TEST_P(Object3DGoldenTest, ArticulatedCharacterMatchesReference)
 TEST(Object3DGoldenTest, SwordGripIsPerpendicularToHandAxis)
 {
 	Character character(characterBlueprint());
-	spk::Model3D::ObjectHeadless &sword = character.attachment("rightHand", "grip").attach(swordBlueprint());
+	spk::Model3D::ObjectBase &sword = character.attachment("rightHand", "grip").attach(swordBlueprint());
 	const auto handAxis = character.element("rightHand").globalTransform() * spk::Vector4{0, -1, 0, 0};
 	const auto swordAxis = sword.root().globalTransform() * spk::Vector4{0, -1, 0, 0};
 	const float dot = handAxis.x * swordAxis.x + handAxis.y * swordAxis.y + handAxis.z * swordAxis.z;
@@ -367,7 +367,7 @@ TEST(Object3DGoldenTest, SwordAttachedToRightHandMatchesGoldensAndFollowsArm)
 {
 	Character character(characterBlueprint());
 	auto &grip = character.attachment("rightHand", "grip");
-	spk::Model3D::ObjectHeadless &sword = grip.attach(swordBlueprint());
+	spk::Model3D::ObjectBase &sword = grip.attach(swordBlueprint());
 	PreviewScene scene(character);
 	const auto restingBlade = sword.element("swordBlade").globalTransform() * spk::Vector4{0, -0.96f, 0, 1};
 	const auto resting = capture(scene, "sword_resting");
@@ -393,7 +393,7 @@ TEST(Object3DGoldenTest, SwordAttachedToRightHandMatchesGoldensAndFollowsArm)
 	}
 	expectJointChain(sword, "swordHilt", "guard", "swordGuard");
 	expectJointChain(sword, "swordGuard", "blade", "swordBlade");
-	spk::Model3D::ObjectHeadless detached = grip.detach(sword);
+	spk::Model3D::ObjectBase detached = grip.detach(sword);
 	character.synchronize();
 	EXPECT_EQ(character.graphicsCount(), 8u);
 	EXPECT_EQ(grip.attachedCount(), 0u);
@@ -585,7 +585,7 @@ void main()
 			const spk::Matrix4x4 &viewProjection,
 			spk::RGB ambient)
 		{
-			if (const auto *element = dynamic_cast<const spk::Model3D::ObjectHeadless::ElementNode *>(&node))
+			if (const auto *element = dynamic_cast<const spk::Model3D::ObjectBase::ElementNode *>(&node))
 			{
 				if (const auto *volume = dynamic_cast<const ColorVolume *>(&element->definition()))
 				{

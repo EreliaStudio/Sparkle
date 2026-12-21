@@ -4,7 +4,7 @@
 #include <map>
 #include <type_traits>
 
-#include "graphics/font.hpp"
+#include "gpu/font.hpp"
 
 namespace
 {

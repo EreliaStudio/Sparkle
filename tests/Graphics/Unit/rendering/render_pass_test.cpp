@@ -6,10 +6,10 @@
 #include <utility>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "engine/rendering/render_command.hpp"
-#include "engine/rendering/render_pass.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "gpu/rendering/render_pass.hpp"
 
 namespace
 {
@@ -52,7 +52,7 @@ namespace
 
 TEST(RenderPassTest, EmptyPassAndRecordingCommandsExecuteInInsertionOrder)
 {
-	spk::Window::Surface surface("RenderPassTest");
+	spk::WindowSurface surface("RenderPassTest");
 	spk::RenderContext context{surface};
 	spk::RenderPass empty;
 	EXPECT_NO_THROW(empty.execute(context));
@@ -67,7 +67,7 @@ TEST(RenderPassTest, EmptyPassAndRecordingCommandsExecuteInInsertionOrder)
 
 TEST(RenderPassTest, MoveConstructionAndAssignmentTransferCommandsAndLifetime)
 {
-	spk::Window::Surface surface("RenderPassTest");
+	spk::WindowSurface surface("RenderPassTest");
 	spk::RenderContext context{surface};
 	std::vector<int> log;
 	int destructions = 0;
@@ -86,7 +86,7 @@ TEST(RenderPassTest, MoveConstructionAndAssignmentTransferCommandsAndLifetime)
 
 TEST(RenderPassTest, CommandFailureIsWrappedWithIndexAndRetainsCause)
 {
-	spk::Window::Surface surface("RenderPassTest");
+	spk::WindowSurface surface("RenderPassTest");
 	spk::RenderContext context{surface};
 	std::vector<int> log;
 	spk::RenderPass pass;

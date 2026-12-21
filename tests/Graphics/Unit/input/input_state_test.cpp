@@ -2,7 +2,7 @@
 
 #include <sstream>
 
-#include "input/input_state.hpp"
+#include "application/input/input_state.hpp"
 
 TEST(InputStateTest, StandardUsage)
 {

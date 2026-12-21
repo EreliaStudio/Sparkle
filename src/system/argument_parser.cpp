@@ -1,6 +1,6 @@
 #include <system/argument_parser.hpp>
 
-#include <exception.hpp>
+#include <base/exception.hpp>
 
 #include <utility>
 

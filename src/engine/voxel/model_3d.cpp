@@ -2,8 +2,8 @@
 
 #include <utility>
 
-#include "engine/voxel/mesher.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "simulation/voxel/mesher.hpp"
 
 namespace spk::Voxel
 {

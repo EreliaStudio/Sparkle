@@ -1,6 +1,6 @@
 #include "network/internal/transfer_response.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/internal/frame.hpp"
 
 #include <gtest/gtest.h>

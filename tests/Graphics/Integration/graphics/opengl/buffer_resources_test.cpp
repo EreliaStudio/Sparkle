@@ -11,11 +11,11 @@
 #include <type_traits>
 #include <vector>
 
-#include "graphics/opengl/index_buffer.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/opengl/shader_storage_buffer.hpp"
-#include "graphics/opengl/uniform_buffer.hpp"
-#include "graphics/opengl/vertex_buffer.hpp"
+#include "gpu/opengl/index_buffer.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/shader_storage_buffer.hpp"
+#include "gpu/opengl/uniform_buffer.hpp"
+#include "gpu/opengl/vertex_buffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

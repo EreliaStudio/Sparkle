@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "ui/widget/interface_window.hpp"
+#include "widget/widget/interface_window.hpp"
 
 namespace
 {

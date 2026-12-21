@@ -3,11 +3,11 @@
 #include <array>
 #include <span>
 
-#include "engine/light/selection.hpp"
 #include "engine/shadow_map/constants.hpp"
 #include "geometry/axis_aligned_box.hpp"
-#include "math/camera_3d.hpp"
+#include "geometry/camera_3d.hpp"
 #include "math/matrix.hpp"
+#include "simulation/light/selection.hpp"
 
 namespace spk::ShadowMap
 {

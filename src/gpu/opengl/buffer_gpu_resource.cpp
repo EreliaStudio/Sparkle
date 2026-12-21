@@ -1,0 +1,172 @@
+#include "gpu/opengl/buffer_gpu_resource.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+namespace spk
+{
+	class BufferGPUResource::Instance final : public GPUResource::Instance
+	{
+	public:
+		GLuint identifier = 0;
+		std::size_t allocatedSize = 0;
+		std::optional<Usage> allocationUsage;
+
+		Instance()
+		{
+			glGenBuffers(1, &identifier);
+			if (identifier == 0)
+			{
+				throw std::runtime_error("Failed to create OpenGL buffer");
+			}
+		}
+
+		~Instance() override
+		{
+			if (identifier != 0)
+			{
+				glDeleteBuffers(1, &identifier);
+			}
+		}
+	};
+
+	GPUResource::Kind BufferGPUResource::State::_kind() const noexcept
+	{
+		return GPUResource::Kind::Buffer;
+	}
+
+	GLenum BufferGPUResource::_openGLUsage(Usage usage) noexcept
+	{
+		switch (usage)
+		{
+		case Usage::StaticDraw:
+			return GL_STATIC_DRAW;
+		case Usage::DynamicDraw:
+			return GL_DYNAMIC_DRAW;
+		case Usage::StreamDraw:
+			return GL_STREAM_DRAW;
+		}
+		return GL_STATIC_DRAW;
+	}
+
+	std::size_t BufferGPUResource::_nextCapacity(std::size_t required)
+	{
+		std::size_t capacity = 64;
+		while (capacity < required && capacity <= std::numeric_limits<std::size_t>::max() / 2)
+		{
+			capacity *= 2;
+		}
+		return std::max(capacity, required);
+	}
+
+	GLuint BufferGPUResource::_identifier(GPUResource::Instance &instance) noexcept
+	{
+		return static_cast<Instance &>(instance).identifier;
+	}
+
+	void BufferGPUResource::State::_allocate(GPUResource::Instance &base) const
+	{
+		auto &instance = static_cast<BufferGPUResource::Instance &>(base);
+		instance.allocatedSize = std::max(instance.allocatedSize, _nextCapacity(size()));
+		glBufferData(_target(), static_cast<GLsizeiptr>(instance.allocatedSize), nullptr, _openGLUsage(_usage));
+		instance.allocationUsage = _usage;
+	}
+
+	const std::byte *BufferGPUResource::_data() const
+	{
+		const auto *source = buffer();
+		return source != nullptr ? source->data().data() : nullptr;
+	}
+
+	std::unique_ptr<GPUResource::Instance> BufferGPUResource::State::_create(RenderContext &) const
+	{
+		return std::make_unique<Instance>();
+	}
+
+	void BufferGPUResource::State::_synchronize(GPUResource::Instance &base, RenderContext &) const
+	{
+		auto &instance = static_cast<Instance &>(base);
+		if (_buffer)
+		{
+			_validateBuffer(*_buffer);
+		}
+		glBindBuffer(_target(), instance.identifier);
+		const bool usageChanged = !instance.allocationUsage.has_value() || *instance.allocationUsage != _usage;
+		if (size() != 0 && (size() > instance.allocatedSize || usageChanged))
+		{
+			_allocate(instance);
+		}
+		if (size() != 0)
+		{
+			glBufferSubData(_target(), 0, static_cast<GLsizeiptr>(size()), _buffer->data().data());
+		}
+	}
+
+	void BufferGPUResource::State::_bind(GPUResource::Instance &base, RenderContext &) const
+	{
+		glBindBuffer(_target(), static_cast<Instance &>(base).identifier);
+	}
+
+	void BufferGPUResource::bind(ByteStream buffer)
+	{
+		auto &content = state<State>();
+		content._validateBuffer(buffer);
+		content._buffer = std::move(buffer);
+		validate();
+	}
+
+	void BufferGPUResource::unbind()
+	{
+		state<State>()._buffer.reset();
+		validate();
+	}
+
+	const ByteStream *BufferGPUResource::buffer() const noexcept
+	{
+		return state<State>().buffer();
+	}
+
+	void BufferGPUResource::setUsage(Usage usage)
+	{
+		auto &content = state<State>();
+		if (content._usage == usage)
+		{
+			return;
+		}
+		content._usage = usage;
+		validate();
+	}
+
+	BufferGPUResource::Usage BufferGPUResource::usage() const noexcept
+	{
+		return state<State>()._usage;
+	}
+
+	std::size_t BufferGPUResource::size() const noexcept
+	{
+		return state<State>().size();
+	}
+
+	std::vector<std::byte> BufferGPUResource::retrieve(RenderContext &context) const
+	{
+		activate(context);
+
+		std::vector<std::byte> result(size());
+
+		if (result.empty())
+		{
+			return result;
+		}
+
+		glGetBufferSubData(
+			state<State>()._target(),
+			0,
+			static_cast<GLsizeiptr>(result.size()),
+			result.data());
+
+		return result;
+	}
+}

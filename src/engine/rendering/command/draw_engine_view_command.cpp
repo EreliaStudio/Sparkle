@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/context/render_context.hpp"
-#include "engine/rendering/command/image_render_command.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/command/image_render_command.hpp"
 
 namespace spk
 {

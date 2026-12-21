@@ -2,14 +2,14 @@
 
 #include <string>
 
-#include "engine/registry.hpp"
 #include "engine/rendering/rendering_component.hpp"
 #include "engine/voxel/graphics.hpp"
+#include "simulation/registry.hpp"
 
 namespace spk::Voxel
 {
 	class Renderer final : public spk::RenderingComponent3D,
-						   public spk::Registry<Renderer, spk::EngineHeadless *>::Object,
+						   public spk::Registry<Renderer, spk::Simulation *>::Object,
 						   public Graphics
 	{
 	public:

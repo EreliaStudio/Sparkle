@@ -46,7 +46,7 @@ jobs:
         continue-on-error: true
         with:
           scope: package-install
-      - name: Verify headless, default and relocatable installs
+      - name: Verify simulation, default and relocatable installs
         run: ./tools/ci/test-package.ps1 -Configuration Release
       - name: Report compiler cache statistics
         if: always()

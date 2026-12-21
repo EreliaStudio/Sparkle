@@ -31,11 +31,31 @@ Remove-Item -LiteralPath $output -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 
 $executables = if ($Suite -eq 'Core') {
-    @('SparkleCoreTestSuite.exe', 'SparkleBVHMemoryBenchmark.exe')
+    @(
+        'SparkleBaseTestSuite.exe',
+        'SparkleTypeTestSuite.exe',
+        'SparkleContractTestSuite.exe',
+        'SparkleContainerTestSuite.exe',
+        'SparkleMathTestSuite.exe',
+        'SparkleGridTestSuite.exe',
+        'SparkleDesignPatternTestSuite.exe',
+        'SparkleTimingTestSuite.exe',
+        'SparkleDiagnosticsTestSuite.exe',
+        'SparkleGeometryTestSuite.exe',
+        'SparklePrimitive3DTestSuite.exe',
+        'SparkleAssetTestSuite.exe',
+        'SparkleSystemTestSuite.exe',
+        'SparkleThreadingTestSuite.exe',
+        'SparkleContextTestSuite.exe',
+        'SparkleNetworkTestSuite.exe',
+        'SparkleSimulationTestSuite.exe',
+        'SparkleBVHMemoryBenchmark.exe'
+    )
 }
 else {
     @(
         'SparkleApplicationTestSuite.exe',
+        'SparkleTestLibraryTestSuite.exe',
         'SparkleGpuTestSuite.exe',
         'SparkleWidgetTestSuite.exe',
         'SparkleEngineTestSuite.exe',

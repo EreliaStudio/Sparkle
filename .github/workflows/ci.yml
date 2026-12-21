@@ -64,6 +64,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.decide.outputs.core }}
+      network: ${{ steps.decide.outputs.network }}
+      simulation: ${{ steps.decide.outputs.simulation }}
+      platform: ${{ steps.decide.outputs.platform }}
       gpu: ${{ steps.decide.outputs.gpu }}
       application: ${{ steps.decide.outputs.application }}
       widget: ${{ steps.decide.outputs.widget }}
@@ -80,142 +83,60 @@ jobs:
           filters: |
             core:
               - 'include/asset/**'
+              - 'include/base/**'
               - 'include/container/**'
-              - 'include/core/context/update_context.hpp'
-              - 'include/core/platform/chronometer.hpp'
-              - 'include/core/platform/controlled_timer.hpp'
-              - 'include/core/platform/system_timer.hpp'
-              - 'include/core/platform/timer.hpp'
+              - 'include/context/**'
+              - 'include/contract/**'
               - 'include/design_pattern/**'
               - 'include/diagnostics/**'
               - 'include/geometry/**'
+              - 'include/grid/**'
               - 'include/math/**'
-              - 'include/network/**'
               - 'include/primitive3d/**'
               - 'include/system/**'
               - 'include/threading/**'
+              - 'include/timing/**'
               - 'include/type/**'
-              - 'include/exception.hpp'
-              - 'include/file_utils.hpp'
-              - 'include/concept.hpp'
               - 'include/sparkle_core.hpp'
               - 'src/asset/**'
+              - 'src/base/**'
               - 'src/container/**'
               - 'src/design_pattern/**'
               - 'src/diagnostics/**'
               - 'src/geometry/**'
-              - '!src/geometry/mesh_intersection.cpp'
               - 'src/math/**'
-              - 'src/network/**'
               - 'src/primitive3d/**'
               - 'src/system/**'
               - 'src/type/**'
-              - 'src/exception.cpp'
-              - 'src/file_utils.cpp'
               - 'tests/Core/**'
-            engine_headless:
-              - 'include/engine/**'
-              - '!include/engine/rendering/**'
-              - '!include/engine/lighting/**'
-              - '!include/engine/shadow_map/**'
-              - '!include/engine/light/channel.hpp'
-              - '!include/engine/voxel/graphics.hpp'
-              - '!include/engine/voxel/model_3d.hpp'
-              - '!include/engine/voxel/palette.hpp'
-              - '!include/engine/voxel/renderer.hpp'
-              - '!include/engine/voxel/rendering_system.hpp'
-              - 'src/engine/**'
-              - '!src/engine/rendering/**'
-              - '!src/engine/lighting/**'
-              - '!src/engine/shadow_map/**'
-              - '!src/engine/light/channel.cpp'
-              - '!src/engine/voxel/graphics.cpp'
-              - '!src/engine/voxel/model_3d.cpp'
-              - '!src/engine/voxel/palette.cpp'
-              - '!src/engine/voxel/renderer.cpp'
-              - '!src/engine/voxel/rendering_system.cpp'
-              - 'src/geometry/mesh_intersection.cpp'
+            network:
+              - 'include/network/**'
+              - 'src/network/**'
+            simulation:
+              - 'include/simulation/**'
+              - 'include/sparkle_simulation.hpp'
+              - 'src/simulation/**'
+            platform:
+              - 'include/platform/**'
+              - 'src/platform/**'
             gpu:
-              - 'include/graphics/**'
+              - 'include/gpu/**'
+              - 'src/gpu/**'
               - 'resources/shaders/**'
-              - 'include/core/context/render_context.hpp'
-              - 'include/core/window_surface_render_target.hpp'
-              - 'include/engine/rendering/render_snapshot.hpp'
-              - 'include/engine/rendering/render_pass.hpp'
-              - 'include/engine/rendering/render_command.hpp'
-              - 'include/engine/rendering/command/clear_render_command.hpp'
-              - 'include/engine/rendering/command/draw_color_mesh_render_command.hpp'
-              - 'include/engine/rendering/command/draw_font_render_command.hpp'
-              - 'include/engine/rendering/command/draw_texture_mesh_render_command.hpp'
-              - 'include/engine/rendering/command/image_render_command.hpp'
-              - 'include/engine/rendering/command/nine_slice_render_command.hpp'
-              - 'include/engine/rendering/command/render_to_framebuffer_command.hpp'
-              - 'include/engine/rendering/command/scissor_render_command.hpp'
-              - 'include/engine/rendering/command/sprite_render_command.hpp'
-              - 'include/engine/rendering/command/text_render_command.hpp'
-              - 'include/engine/rendering/command/viewport_render_command.hpp'
-              - 'include/engine/rendering/command/viewport_uniform_render_command.hpp'
-              - 'src/graphics/**'
-              - 'src/core/window_surface.cpp'
-              - 'src/core/window_surface_render_target.cpp'
-              - 'src/engine/rendering/render_snapshot.cpp'
-              - 'src/engine/rendering/render_pass.cpp'
-              - 'src/engine/rendering/command/clear_render_command.cpp'
-              - 'src/engine/rendering/command/draw_color_mesh_render_command.cpp'
-              - 'src/engine/rendering/command/draw_font_render_command.cpp'
-              - 'src/engine/rendering/command/draw_texture_mesh_render_command.cpp'
-              - 'src/engine/rendering/command/image_render_command.cpp'
-              - 'src/engine/rendering/command/nine_slice_render_command.cpp'
-              - 'src/engine/rendering/command/render_to_framebuffer_command.cpp'
-              - 'src/engine/rendering/command/scissor_render_command.cpp'
-              - 'src/engine/rendering/command/sprite_render_command.cpp'
-              - 'src/engine/rendering/command/text_render_command.cpp'
-              - 'src/engine/rendering/command/viewport_render_command.cpp'
-              - 'src/engine/rendering/command/viewport_uniform_render_command.cpp'
             application:
-              - 'include/core/**'
-              - '!include/core/context/render_context.hpp'
-              - '!include/core/window_surface_render_target.hpp'
-              - 'include/input/**'
-              - 'include/ui/widget.hpp'
-              - 'src/core/**'
-              - '!src/core/window_surface.cpp'
-              - '!src/core/window_surface_render_target.cpp'
-              - 'src/input/**'
-              - 'src/ui/widget.cpp'
+              - 'include/application/**'
+              - 'src/application/**'
             widget:
-              - 'include/ui/**'
-              - '!include/ui/widget.hpp'
-              - '!include/ui/widget/engine_widget.hpp'
-              - 'src/ui/**'
-              - '!src/ui/widget.cpp'
-              - '!src/ui/widget/engine_widget.cpp'
+              - 'include/widget/**'
+              - 'src/widget/**'
               - 'resources/fonts/**'
               - 'resources/textures/**'
               - 'resources/examples/**'
             engine_graphics:
-              - 'include/engine/rendering/**'
-              - 'include/engine/lighting/**'
-              - 'include/engine/shadow_map/**'
-              - 'include/engine/light/channel.hpp'
-              - 'include/engine/voxel/graphics.hpp'
-              - 'include/engine/voxel/model_3d.hpp'
-              - 'include/engine/voxel/palette.hpp'
-              - 'include/engine/voxel/renderer.hpp'
-              - 'include/engine/voxel/rendering_system.hpp'
+              - 'include/engine/**'
               - 'include/sparkle.hpp'
               - 'include/sparkle_graphics.hpp'
-              - 'include/ui/widget/engine_widget.hpp'
-              - 'src/engine/rendering/**'
-              - 'src/engine/lighting/**'
-              - 'src/engine/shadow_map/**'
-              - 'src/engine/light/channel.cpp'
-              - 'src/engine/voxel/graphics.cpp'
-              - 'src/engine/voxel/model_3d.cpp'
-              - 'src/engine/voxel/palette.cpp'
-              - 'src/engine/voxel/renderer.cpp'
-              - 'src/engine/voxel/rendering_system.cpp'
-              - 'src/ui/widget/engine_widget.cpp'
+              - 'src/engine/**'
               - 'tests/Graphics/**'
               - 'tests/SparkleTestLibrary/**'
               - 'resources/**'
@@ -238,7 +159,9 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           CORE: ${{ steps.filter.outputs.core }}
-          ENGINE_HEADLESS: ${{ steps.filter.outputs.engine_headless }}
+          NETWORK: ${{ steps.filter.outputs.network }}
+          SIMULATION: ${{ steps.filter.outputs.simulation }}
+          PLATFORM: ${{ steps.filter.outputs.platform }}
           GPU: ${{ steps.filter.outputs.gpu }}
           APPLICATION: ${{ steps.filter.outputs.application }}
           WIDGET: ${{ steps.filter.outputs.widget }}
@@ -248,6 +171,9 @@ jobs:
           or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             core=true
+            network=true
+            simulation=true
+            platform=true
             gpu=true
             application=true
             widget=true
@@ -255,16 +181,28 @@ jobs:
             graphics=true
           else
             core=$(or_value "$CORE" "$BUILD")
-            core=$(or_value "$core" "$ENGINE_HEADLESS")
-            gpu=$(or_value "$GPU" "$CORE")
+            core=$(or_value "$core" "$NETWORK")
+            core=$(or_value "$core" "$SIMULATION")
+            network=$(or_value "$NETWORK" "$CORE")
+            network=$(or_value "$network" "$BUILD")
+            simulation=$(or_value "$SIMULATION" "$NETWORK")
+            simulation=$(or_value "$simulation" "$CORE")
+            simulation=$(or_value "$simulation" "$BUILD")
+            platform=$(or_value "$PLATFORM" "$CORE")
+            platform=$(or_value "$platform" "$BUILD")
+            gpu=$(or_value "$GPU" "$PLATFORM")
+            gpu=$(or_value "$gpu" "$CORE")
             gpu=$(or_value "$gpu" "$BUILD")
             application=$(or_value "$APPLICATION" "$gpu")
             widget=$(or_value "$WIDGET" "$application")
-            engine=$(or_value "$ENGINE_GRAPHICS" "$ENGINE_HEADLESS")
+            engine=$(or_value "$ENGINE_GRAPHICS" "$SIMULATION")
             engine=$(or_value "$engine" "$widget")
             graphics=$engine
           fi
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "network=$network" >> "$GITHUB_OUTPUT"
+          echo "simulation=$simulation" >> "$GITHUB_OUTPUT"
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
           echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
           echo "application=$application" >> "$GITHUB_OUTPUT"
           echo "widget=$widget" >> "$GITHUB_OUTPUT"
@@ -284,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [headless, graphics]
+        variant: [simulation, graphics]
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1

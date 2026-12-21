@@ -5,9 +5,9 @@
 #include <string>
 #include <utility>
 
-#include "engine/collision/mesh_collider.hpp"
-#include "engine/world/chunk_collection.hpp"
-#include "engine/world/voxel/chunk_mesher.hpp"
+#include "simulation/collision/mesh_collider.hpp"
+#include "simulation/world/chunk_collection.hpp"
+#include "simulation/world/voxel/chunk_mesher.hpp"
 
 namespace sparkle_test::capsule_terrain
 {
@@ -140,7 +140,7 @@ namespace sparkle_test::capsule_terrain
 		}
 
 		template <typename TCollider = spk::MeshCollider>
-		void attach(spk::EngineHeadless &engine, spk::Collider::GroupMask groups = {})
+		void attach(spk::Simulation &engine, spk::Collider::GroupMask groups = {})
 		{
 			for (auto &[coordinate, entry] : chunks)
 			{

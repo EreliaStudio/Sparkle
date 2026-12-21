@@ -1,4 +1,4 @@
-#include <sparkle_core>
+#include <sparkle_simulation>
 
 #include <chrono>
 
@@ -31,7 +31,7 @@ namespace
 
 int main()
 {
-	spk::EngineHeadless engine;
+	spk::Simulation engine;
 	spk::Entity3D entity("Server entity");
 	auto &behaviour = entity.addBehaviour<TickBehaviour>();
 	auto &system = engine.addSystem<TickSystem>();

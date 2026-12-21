@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-#include "core/window.hpp"
+#include "application/window.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::Window::Native>);
 static_assert(!std::is_copy_assignable_v<spk::Window::Native>);
@@ -13,7 +13,7 @@ TEST(WindowNativeTest, StandardLifecycleAndNativeFrameAccess)
 {
 	spk::Window::Native native("native-standard");
 
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Pending);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Pending);
 
 	auto *mutableFrame = &native.window();
 	const spk::Window::Native &constNative = native;
@@ -21,13 +21,13 @@ TEST(WindowNativeTest, StandardLifecycleAndNativeFrameAccess)
 	EXPECT_EQ(static_cast<const void *>(mutableFrame), static_cast<const void *>(constFrame));
 
 	native.markReady();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Ready);
 
 	native.beginRelease();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Releasing);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Releasing);
 
 	native.markReleased();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Released);
 }
 
 TEST(WindowNativeTest, RepeatedLifecycleNotificationsAreTolerated)
@@ -36,15 +36,15 @@ TEST(WindowNativeTest, RepeatedLifecycleNotificationsAreTolerated)
 
 	native.markReady();
 	native.markReady();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Ready);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Ready);
 
 	native.beginRelease();
 	native.beginRelease();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Releasing);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Releasing);
 
 	native.markReleased();
 	native.markReleased();
-	EXPECT_EQ(native.lifeCycle(), spk::Window::LifeCycle::Released);
+	EXPECT_EQ(native.lifeCycle(), spk::WindowLifeCycle::Released);
 }
 
 TEST(WindowNativeTest, NativeFramesAreIndependentForDifferentIdentifiers)

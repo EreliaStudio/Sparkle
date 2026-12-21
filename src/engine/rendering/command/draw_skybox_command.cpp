@@ -5,10 +5,10 @@
 #include <string>
 #include <utility>
 
-#include "exception.hpp"
-#include "graphics/internal/resource.hpp"
-#include "graphics/mesh/vertex_layouts.hpp"
-#include "graphics/opengl/state.hpp"
+#include "base/exception.hpp"
+#include "gpu/internal/resource.hpp"
+#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/state.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

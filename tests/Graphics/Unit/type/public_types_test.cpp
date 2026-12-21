@@ -8,23 +8,23 @@
 #include <type_traits>
 #include <variant>
 
-#include "core/context/render_context.hpp"
-#include "core/context/update_context.hpp"
-#include "core/event/platform_request.hpp"
-#include "core/event/record.hpp"
-#include "core/event/render_request.hpp"
-#include "core/event/update_request.hpp"
-#include "engine/reference_frame.hpp"
-#include "engine/rendering/command/clear_render_command.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/padding.hpp"
-#include "input/device_context.hpp"
+#include "application/event/platform_request.hpp"
+#include "application/event/record.hpp"
+#include "application/event/render_request.hpp"
+#include "application/event/update_request.hpp"
+#include "application/input/device_context.hpp"
+#include "application/view_region.hpp"
+#include "context/update_context.hpp"
+#include "gpu/opengl/padding.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/command/clear_render_command.hpp"
+#include "simulation/reference_frame.hpp"
 #include "type/activation_status.hpp"
 #include "type/alignment.hpp"
+#include "type/color.hpp"
 #include "type/focus_mode.hpp"
 #include "type/orientation.hpp"
-#include "ui/view_region.hpp"
-#include "ui/widget/scalable_widget.hpp"
+#include "widget/widget/scalable_widget.hpp"
 
 namespace
 {
@@ -180,13 +180,13 @@ namespace
 	TEST(PublicTypesTest, RenderContextInitializesSurfaceBoundDefaultTarget)
 	{
 		static_assert(!std::is_default_constructible_v<spk::RenderContext>);
-		static_assert(!std::is_constructible_v<spk::RenderContext, spk::Window::Surface *>);
-		spk::Window::Surface surface("PublicTypesRenderContext");
+		static_assert(!std::is_constructible_v<spk::RenderContext, spk::WindowSurface *>);
+		spk::WindowSurface surface("PublicTypesRenderContext");
 		const spk::RenderContext context{surface};
 
 		EXPECT_EQ(context.targetSurface, &surface);
 		EXPECT_EQ(&context.activeRenderTarget.surface(), &surface);
-		EXPECT_EQ(context.activeRenderTarget.type(), spk::Window::Surface::RenderTarget::Type::Default);
+		EXPECT_EQ(context.activeRenderTarget.type(), spk::WindowSurface::RenderTarget::Type::Default);
 		EXPECT_EQ(context.activeRenderTarget.size(), surface.geometry().size);
 	}
 

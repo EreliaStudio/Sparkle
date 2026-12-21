@@ -40,7 +40,7 @@ function Assert-LicenseFiles([string]$Prefix) {
     }
 }
 
-# Validate the independently installable headless Core+Engine package first.
+# Validate the independently installable simulation Core+Engine package first.
 $core = Join-Path $root 'core-install'
 Invoke-Checked cmake (@('-S', $source, '-B', "$root/core-build", '-DSPARKLE_BUILD_GRAPHICS=OFF',
     '-DSPARKLE_BUILD_TESTS=OFF', '-DSPARKLE_BUILD_TEST_LIBRARY=OFF',
@@ -55,7 +55,7 @@ foreach ($graphicalLibrary in @(
     'lib/sparkle_application.lib', 'lib/sparkle_applicationd.lib',
     'lib/sparkle_widget.lib', 'lib/sparkle_widgetd.lib')) {
     if (Test-Path (Join-Path $core $graphicalLibrary)) {
-        throw "Headless installation unexpectedly contains $graphicalLibrary"
+        throw "Simulation installation unexpectedly contains $graphicalLibrary"
     }
 }
 

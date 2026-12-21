@@ -8,14 +8,14 @@
 
 #include "engine/lighting/system.hpp"
 #include "engine/rendering/command/camera_uniform_render_command.hpp"
-#include "engine/rendering/render_command.hpp"
-#include "engine/voxel/geometry.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/opengl/program.hpp"
-#include "graphics/opengl/sampler.hpp"
-#include "graphics/opengl/shader_storage_buffer.hpp"
-#include "graphics/palette.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/program.hpp"
+#include "gpu/opengl/sampler.hpp"
+#include "gpu/opengl/shader_storage_buffer.hpp"
+#include "gpu/palette.hpp"
+#include "gpu/rendering/render_command.hpp"
 #include "math/matrix.hpp"
+#include "simulation/voxel/geometry.hpp"
 
 namespace spk
 {

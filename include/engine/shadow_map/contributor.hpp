@@ -3,9 +3,9 @@
 #include <string>
 #include <vector>
 
-#include "engine/component3d.hpp"
-#include "engine/registry.hpp"
 #include "engine/shadow_map/mesh_filter.hpp"
+#include "simulation/component3d.hpp"
+#include "simulation/registry.hpp"
 
 namespace spk::ShadowMap
 {
@@ -17,7 +17,7 @@ namespace spk::ShadowMap
 	};
 
 	class Contributor final : public Component3D,
-							  public Registry<Contributor, EngineHeadless *>::Object
+							  public Registry<Contributor, Simulation *>::Object
 	{
 	public:
 		using Layers = std::vector<std::string>;

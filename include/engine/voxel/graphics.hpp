@@ -4,9 +4,15 @@
 #include <optional>
 #include <vector>
 
-#include "engine/voxel/geometry.hpp"
-#include "graphics/opengl/mesh_buffer.hpp"
-#include "graphics/palette.hpp"
+#include "gpu/opengl/mesh_buffer.hpp"
+#include "gpu/opengl/vertex_layout.hpp"
+#include "gpu/palette.hpp"
+#include "simulation/voxel/geometry.hpp"
+
+namespace spk::MeshVertexLayout
+{
+	[[nodiscard]] const VertexLayout &voxel();
+}
 
 namespace spk::Voxel
 {

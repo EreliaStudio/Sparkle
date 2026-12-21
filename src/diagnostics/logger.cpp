@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace
 {

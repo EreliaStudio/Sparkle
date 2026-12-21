@@ -1,6 +1,6 @@
 #pragma once
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 #include "network/constants.hpp"
 #include "network/message.hpp"
 

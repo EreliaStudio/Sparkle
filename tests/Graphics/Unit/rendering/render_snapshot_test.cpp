@@ -4,10 +4,10 @@
 #include <string>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "engine/rendering/render_command.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "exception.hpp"
+#include "base/exception.hpp"
+#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 
 namespace
 {
@@ -49,7 +49,7 @@ TEST(RenderSnapshotTest, OrdersPassesByKeyAndPreservesInsertionWithinEqualOrders
 	builder.renderPass({"equal-b", 10}).emplace<SnapshotRecordingCommand>(log, 3);
 	builder.renderPass({"late", 20}).emplace<SnapshotRecordingCommand>(log, 5);
 	const auto snapshot = builder.build();
-	spk::Window::Surface surface("RenderSnapshotTest");
+	spk::WindowSurface surface("RenderSnapshotTest");
 	spk::RenderContext context{surface};
 	snapshot.execute(context);
 	EXPECT_EQ(log, (std::vector<int>{1, 2, 3, 4, 5}));
@@ -62,7 +62,7 @@ TEST(RenderSnapshotTest, EmptyAndReusedBuilderProduceIndependentSnapshots)
 	std::vector<int> log;
 	builder.renderPass({"next", 0}).emplace<SnapshotRecordingCommand>(log, 1);
 	const auto populated = builder.build();
-	spk::Window::Surface surface("RenderSnapshotTest");
+	spk::WindowSurface surface("RenderSnapshotTest");
 	spk::RenderContext context{surface};
 	EXPECT_NO_THROW(empty.execute(context));
 	populated.execute(context);
@@ -76,7 +76,7 @@ TEST(RenderSnapshotTest, SameNameWithDifferentOrderIsRejectedWithoutLosingOrigin
 	std::vector<int> log;
 	builder.renderPass({"same", 1}).emplace<SnapshotRecordingCommand>(log, 7);
 	EXPECT_THROW(builder.renderPass({"same", 2}), spk::RenderSnapshot::Builder::InvalidRenderPassKeyError);
-	spk::Window::Surface surface("RenderSnapshotTest");
+	spk::WindowSurface surface("RenderSnapshotTest");
 	spk::RenderContext context{surface};
 	builder.build().execute(context);
 	EXPECT_EQ(log, (std::vector<int>{7}));
@@ -86,7 +86,7 @@ TEST(RenderSnapshotTest, FailureIdentifiesPassAndNestedCommandIndex)
 {
 	spk::RenderSnapshot::Builder builder;
 	builder.renderPass({"broken", 0}).emplace<SnapshotThrowingCommand>();
-	spk::Window::Surface surface("RenderSnapshotTest");
+	spk::WindowSurface surface("RenderSnapshotTest");
 	spk::RenderContext context{surface};
 	try
 	{

@@ -1,6 +1,6 @@
 #include "network/internal/acknowledgment_deadlines.hpp"
 
-#include "exception.hpp"
+#include "base/exception.hpp"
 
 namespace spk::NetworkInternal
 {

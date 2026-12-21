@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "exception.hpp"
-#include "graphics/opengl/gpu_resource.hpp"
+#include "base/exception.hpp"
+#include "gpu/opengl/gpu_resource.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace
@@ -237,7 +237,7 @@ TEST(GPUResourceCollectionTest, IndependentContextsReuseThenClearAndRecreateInst
 {
 	auto counters = std::make_shared<ResourceCounters>();
 	FakeGPUResource resource(counters);
-	spk::Window::Surface first("FakeFirst"), second("FakeSecond");
+	spk::WindowSurface first("FakeFirst"), second("FakeSecond");
 	spk::RenderContext a{first}, b{second};
 	resource.activate(a);
 	resource.activate(a);
@@ -267,7 +267,7 @@ TEST(GPUResourceCollectionTest, ResourceAndCollectionCanBeDestroyedInEitherOrder
 	{
 		auto counters = std::make_shared<ResourceCounters>();
 		auto resource = std::make_unique<FakeGPUResource>(counters);
-		auto surface = std::make_unique<spk::Window::Surface>("FakeLifetime");
+		auto surface = std::make_unique<spk::WindowSurface>("FakeLifetime");
 		spk::RenderContext context{*surface};
 		resource->activate(context);
 		if (resourceFirst)
@@ -293,7 +293,7 @@ TEST(GPUResourceCollectionTest, ResourceIdentifiersKeepSameKindInstancesIndepend
 	auto first = std::make_shared<ResourceCounters>(), second = std::make_shared<ResourceCounters>();
 	FakeGPUResource a(first), b(second);
 	EXPECT_NE(a.identifier(), b.identifier());
-	spk::Window::Surface surface("FakeKeys");
+	spk::WindowSurface surface("FakeKeys");
 	spk::RenderContext context{surface};
 	a.activate(context);
 	b.activate(context);
@@ -314,7 +314,7 @@ TEST(GPUResourceCollectionTest, FailureAtEachActivationStageReleasesExactlyOnceA
 	for (int stage : {0, 1, 2})
 	{
 		auto counters = std::make_shared<ResourceCounters>();
-		spk::Window::Surface surface("FakeFailure");
+		spk::WindowSurface surface("FakeFailure");
 		spk::RenderContext context{surface};
 		{
 			FakeGPUResource resource(counters);
@@ -342,7 +342,7 @@ TEST(GPUResourceCollectionTest, FailureAtEachActivationStageReleasesExactlyOnceA
 
 TEST(GPUResourceCollectionTest, DestructionDuringReclamationQueuesFurtherReleasesForNextTraversal)
 {
-	spk::Window::Surface surface("Mutation");
+	spk::WindowSurface surface("Mutation");
 	spk::RenderContext context{surface};
 	auto a = std::make_shared<ResourceCounters>(), b = std::make_shared<ResourceCounters>();
 	auto first = std::make_unique<FakeGPUResource>(a);

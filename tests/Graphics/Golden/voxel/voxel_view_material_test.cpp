@@ -13,23 +13,23 @@
 #include <utility>
 #include <vector>
 
+#include "base/exception.hpp"
 #include "container/json/object.hpp"
-#include "core/platform/window.hpp"
-#include "engine/entity3d.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/rendering/engine.hpp"
-#include "engine/rendering/render_snapshot.hpp"
-#include "engine/transform3d.hpp"
-#include "engine/voxel/mesher.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"
-#include "exception.hpp"
-#include "graphics/opengl/framebuffer.hpp"
+#include "gpu/opengl/framebuffer.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
+#include "platform/window.hpp"
+#include "simulation/entity3d.hpp"
+#include "simulation/light/directional.hpp"
+#include "simulation/transform3d.hpp"
+#include "simulation/voxel/mesher.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "ui/widget/engine_widget.hpp"
 
 namespace
 {
@@ -287,7 +287,7 @@ TEST(VoxelViewMaterialTest, DetachedOutputPoliciesReuseExistingOutputBehavior)
 	EXPECT_FALSE(scene.producer->output()->latest(gl.surface()));
 	scene.producer->setDetachedOutputPolicy(spk::EngineView::DetachedOutputPolicy::KeepLastFrame);
 	EXPECT_EQ(scene.producer->output()->latest(gl.surface()).identifier(), frame.identifier());
-	spk::Window::Surface second{"last frame second"};
+	spk::WindowSurface second{"last frame second"};
 	EXPECT_THROW((void)scene.producer->output()->latest(second), spk::Exception);
 	scene.producer->setDetachedOutputPolicy(spk::EngineView::DetachedOutputPolicy::DefaultTexture);
 	scene.producer->setFallbackTexture(atlas.handle());
@@ -305,7 +305,7 @@ TEST(VoxelViewMaterialTest, FirstFrameAlsoProducesBothViewsOnIndependentSurface)
 	const auto snapshot = scene.capture();
 	spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryVoxelViewSource");
 	spk::Window::Native native("secondary material native");
-	spk::Window::Surface surface("secondary material surface");
+	spk::WindowSurface surface("secondary material surface");
 	spk::WinAPI::Window::CreationInfo creation;
 	creation.title = "Sparkle material source test";
 	creation.width = static_cast<int>(ImageSize.x);
