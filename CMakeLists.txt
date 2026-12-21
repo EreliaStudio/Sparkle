@@ -439,6 +439,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         TARGET sparkle_gpu
         NAME gpu
         ROOT "${SPARKLE_RESOURCE_DIR}"
+        PUBLIC
         FILES
             "shaders/color_mesh_3d.frag.glsl"
             "shaders/color_mesh_3d.vert.glsl"

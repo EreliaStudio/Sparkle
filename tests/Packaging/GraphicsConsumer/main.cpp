@@ -1,4 +1,5 @@
 #include <sparkle>
+#include <spk_gpu_resources.hpp>
 #include <spk_widget_resources.hpp>
 
 #include <chrono>
@@ -28,7 +29,9 @@ int main()
 		spk::resources::widget::get(iconPath).empty() ||
 		!spk::resources::widget::find(iconPath).has_value() ||
 		spk::resources::widget::find("textures/missing.png").has_value() ||
-		spk::resources::widget::text("examples/hello.txt").empty())
+		spk::resources::widget::text("examples/hello.txt").empty() ||
+		!spk::resources::gpu::contains("shaders/draw_color_mesh.vert.glsl") ||
+		spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl").empty())
 	{
 		return 1;
 	}

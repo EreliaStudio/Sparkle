@@ -69,7 +69,7 @@ Assert-LicenseFiles $normal
 Test-Consumer "$root/default-consumer" "$root/default-build" $normal
 if (Test-Path "$normal/include/sparkle_test.hpp") { throw 'Optional headers installed by default' }
 if (-not (Test-Path "$normal/include/spk_widget_resources.hpp")) { throw 'Public widget resource header was not installed' }
-if (Test-Path "$normal/include/spk_gpu_resources.hpp") { throw 'Private GPU resource header was installed by default' }
+if (-not (Test-Path "$normal/include/spk_gpu_resources.hpp")) { throw 'Public GPU resource header was not installed' }
 if (@(Get-ChildItem "$normal/lib" -Recurse -Filter '*TestLibrary*').Count -gt 0) { throw 'Optional library installed by default' }
 & cmake -S "$root/consumer" -B "$root/missing-component" "-DCMAKE_PREFIX_PATH=$normal" @consumerOptions *> "$root/missing-component.log"
 $missingExit = $LASTEXITCODE
