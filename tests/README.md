@@ -54,7 +54,7 @@ Mixed test files are assigned to the lowest suite that satisfies all their link 
 - `SparkleModel3DRenderingTestSuite` links `sparkle::model3d_rendering`, `sparkle::voxel_rendering`, `sparkle::collision` and `sparkle::engine_widget`;
 - `SparkleVoxelRenderingTestSuite` links `sparkle::voxel_rendering` and `sparkle::engine_widget`;
 - `SparkleEngineRuntimeTestSuite` links `sparkle::engine_runtime`, `sparkle::rendering3d`, `sparkle::widget`, `sparkle::physics` and `sparkle::world`;
-- `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`;
+- `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`, `sparkle::rendering3d` and `sparkle::primitive3d`;
 - `SparkleClipboardTestSuite` links `sparkle::application` on Windows.
 
 No graphics suite links the `sparkle::engine` umbrella. `Graphics/CMakeLists.txt` lists each suite's sources explicitly.

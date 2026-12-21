@@ -300,7 +300,7 @@ sparkle_add_graphics_test_suite(SparkleEngineRuntimeTestSuite
     SOURCES ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineWidgetTestSuite
-    LINKS sparkle::engine_widget sparkle::primitive3d
+    LINKS sparkle::engine_widget sparkle::rendering3d sparkle::primitive3d
     SOURCES ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
 )
 
