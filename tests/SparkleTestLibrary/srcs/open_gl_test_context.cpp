@@ -12,6 +12,7 @@
 
 #include <stb_image_write.h>
 
+#include "application/window.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "platform/window.hpp"
 
