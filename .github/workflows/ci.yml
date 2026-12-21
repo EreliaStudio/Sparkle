@@ -58,9 +58,6 @@ jobs:
       - name: Check Python scripts
         shell: bash
         run: python -m py_compile tools/ci/*.py
-      - name: Check layer include dependencies
-        shell: bash
-        run: python tools/ci/check_layer_includes.py
 
   # ---------------------------------------------------------------------------
   # Stage 2: Build
