@@ -317,7 +317,7 @@ namespace
 			const auto selection = view.lightChannel().current();
 			ASSERT_NE(selection, nullptr);
 			ASSERT_FALSE(selection->directional.empty());
-			const auto result = view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+			const auto result = view.shadowResultCollection().acquireLatest(gl.surface());
 			ASSERT_NE(result, nullptr);
 			const auto found = result->entries.find(selection->directional.front().registrationOrder);
 			ASSERT_NE(found, result->entries.end());
@@ -546,7 +546,7 @@ TEST(BiomeWorldPerformance, DirectionalCascadeDepthRebuildAndCacheHardBudget)
 		return static_cast<float>((seed >> 8) % 2001) / 1000.0f - 1.0f;
 	};
 	const auto published = [&]() {
-		return scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+		return scene.view.shadowResultCollection().acquireLatest(gl.surface());
 	};
 	const auto run = [&](const std::shared_ptr<const spk::RenderSnapshot> &snapshot) {
 		return sparkle_test::ShadowPassTiming::measure(*snapshot, gl.renderContext());
@@ -1052,7 +1052,7 @@ namespace
 				const auto selected = scene.view.lightChannel().current();
 				ASSERT_NE(selected, nullptr);
 				ASSERT_EQ(selected->directional.size(), 1u);
-				const auto publishedMap = scene.view.lightChannel().shadowResultCollection().acquireLatest(gl.surface());
+				const auto publishedMap = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 				ASSERT_NE(publishedMap, nullptr);
 				const auto &map = publishedMap->entries.at(selected->directional.front().registrationOrder);
 				const auto &matrix = map.viewProjection[0];
@@ -1077,7 +1077,7 @@ namespace
 		const auto selection = channel.current();
 		ASSERT_NE(selection, nullptr);
 		ASSERT_EQ(selection->directional.size(), 1u);
-		const auto published = channel.shadowResultCollection().acquireLatest(gl.surface());
+		const auto published = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 		ASSERT_NE(published, nullptr);
 		const auto found = published->entries.find(selection->directional.front().registrationOrder);
 		ASSERT_NE(found, published->entries.end());
@@ -1097,14 +1097,14 @@ namespace
 			result.depthBias = variant.depth;
 			result.normalBias = variant.normal;
 			++result.generation;
-			ASSERT_TRUE(channel.publishShadowResult(gl.surface(), result));
+			ASSERT_TRUE(scene.view.shadowResultCollection().publishShadowResult(gl.surface(), result, channel));
 			// Replay the same capture: its static and dynamic depth caches
 			// remain valid, and lighting resolves the newly published biases.
 			snapshot->execute(gl.renderContext());
 			spk::ViewportUniformRenderCommand({.anchor = {0, 0}, .size = terrain::ImageSize}).execute(gl.renderContext());
 			spk::DrawEngineViewCommand(scene.view.output(), {.anchor = {0, 0}, .size = terrain::ImageSize}).execute(gl.renderContext());
 			gl.requireNoErrors();
-			const auto effective = channel.shadowResultCollection().acquireLatest(gl.surface());
+			const auto effective = scene.view.shadowResultCollection().acquireLatest(gl.surface());
 			ASSERT_NE(effective, nullptr);
 			const auto &applied = effective->entries.at(result.registrationOrder);
 			EXPECT_EQ(applied.generation, result.generation);
@@ -1199,7 +1199,7 @@ namespace
 			result.depthBias = originalDepthBias;
 			result.normalBias = originalNormalBias;
 			++result.generation;
-			ASSERT_TRUE(channel.publishShadowResult(gl.surface(), result));
+			ASSERT_TRUE(scene.view.shadowResultCollection().publishShadowResult(gl.surface(), result, channel));
 			snapshot->execute(gl.renderContext());
 			spk::ViewportUniformRenderCommand({.anchor = {0, 0}, .size = terrain::ImageSize}).execute(context);
 			spk::DrawEngineViewCommand(scene.view.output(), {.anchor = {0, 0}, .size = terrain::ImageSize}).execute(context);

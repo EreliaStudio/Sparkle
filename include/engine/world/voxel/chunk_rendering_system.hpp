@@ -113,8 +113,8 @@ namespace spk::World::Voxel
 					continue;
 				}
 				_tracked.erase(coordinate);
-				const bool ownsRenderer = entry.entity().getComponent<spk::Voxel::Renderer>() == nullptr;
-				const bool ownsShadowContributor = entry.entity().getComponent<spk::ShadowMap::Contributor>() == nullptr;
+				const bool ownsRenderer = entry.entity().template getComponent<spk::Voxel::Renderer>() == nullptr;
+				const bool ownsShadowContributor = entry.entity().template getComponent<spk::ShadowMap::Contributor>() == nullptr;
 				auto destruction = entry.entity().subscribeToDestruction([this, coordinate]() {
 					_mark(coordinate);
 				});
@@ -179,14 +179,14 @@ namespace spk::World::Voxel
 				(void)coordinate;
 				if (tracked.ownsShadowContributor && tracked.destruction.isValid())
 				{
-					if (auto *caster = tracked.entity->getComponent<spk::ShadowMap::Contributor>(); caster != nullptr)
+					if (auto *caster = tracked.entity->template getComponent<spk::ShadowMap::Contributor>(); caster != nullptr)
 					{
 						tracked.entity->removeComponent(*caster);
 					}
 				}
 				if (tracked.ownsRenderer && tracked.destruction.isValid())
 				{
-					if (spk::Voxel::Renderer *renderer = tracked.entity->getComponent<spk::Voxel::Renderer>(); renderer != nullptr)
+					if (spk::Voxel::Renderer *renderer = tracked.entity->template getComponent<spk::Voxel::Renderer>(); renderer != nullptr)
 					{
 						tracked.entity->removeComponent(*renderer);
 					}

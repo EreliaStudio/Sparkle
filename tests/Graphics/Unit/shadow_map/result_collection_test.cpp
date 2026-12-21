@@ -18,6 +18,7 @@
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/shadow_map/result.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 #include "gpu/opengl/cube_map.hpp"
 #include "platform/window.hpp"
 #include "simulation/entity3d.hpp"
@@ -162,31 +163,31 @@ TEST(GraphicsShadowResultCollection, TwoSurfacesAndRecreatedSurfaceWithSameNameN
 	EXPECT_TRUE(first.identity().hasRFCVariant());
 	EXPECT_EQ(first.identity().version(), 4u);
 	EXPECT_FALSE(first.identity().isNull());
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(second), nullptr);
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(first), nullptr);
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(second), nullptr);
 
-	ASSERT_TRUE(view.lightChannel().publishShadowResult(first, makeMap(light, 1, selection->captureOrdinal)));
-	auto firstResult = view.lightChannel().shadowResultCollection().acquireLatest(first);
+	ASSERT_TRUE(view.shadowResultCollection().publishShadowResult(first, makeMap(light, 1, selection->captureOrdinal), view.lightChannel()));
+	auto firstResult = view.shadowResultCollection().acquireLatest(first);
 	ASSERT_NE(firstResult, nullptr);
 	ASSERT_EQ(firstResult->entries.size(), 1u);
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(second), nullptr);
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(second), nullptr);
 
-	ASSERT_TRUE(view.lightChannel().publishShadowResult(second, makeMap(light, 2, selection->captureOrdinal)));
-	auto secondResult = view.lightChannel().shadowResultCollection().acquireLatest(second);
+	ASSERT_TRUE(view.shadowResultCollection().publishShadowResult(second, makeMap(light, 2, selection->captureOrdinal), view.lightChannel()));
+	auto secondResult = view.shadowResultCollection().acquireLatest(second);
 	ASSERT_NE(secondResult, nullptr);
 	EXPECT_EQ(secondResult->entries.at(light.registrationOrder).generation, 2u);
 	EXPECT_EQ(firstResult->entries.at(light.registrationOrder).generation, 1u);
 
 	first.destroy();
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
-	ASSERT_NE(view.lightChannel().shadowResultCollection().acquireLatest(second), nullptr);
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(first), nullptr);
+	ASSERT_NE(view.shadowResultCollection().acquireLatest(second), nullptr);
 	HiddenFrame replacementFrame;
 	spk::WindowSurface replacement("same-window-name");
 	replacement.create(replacementFrame.native.window());
 	EXPECT_NE(replacement.identity(), first.identity());
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(replacement), nullptr);
-	EXPECT_FALSE(view.lightChannel().resolveShadowResult(first, light, selection->captureOrdinal).has_value());
-	EXPECT_TRUE(view.lightChannel().resolveShadowResult(second, light, selection->captureOrdinal).has_value());
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(replacement), nullptr);
+	EXPECT_FALSE(view.shadowResultCollection().resolveShadowResult(first, light, selection->captureOrdinal, view.lightChannel()).has_value());
+	EXPECT_TRUE(view.shadowResultCollection().resolveShadowResult(second, light, selection->captureOrdinal, view.lightChannel()).has_value());
 	EXPECT_EQ(firstResult->entries.at(light.registrationOrder).generation, 1u);
 	replacement.destroy();
 	second.destroy();
@@ -209,23 +210,24 @@ TEST(GraphicsShadowResultCollection, CopyMergePreservesOtherLightsAndReadersOfHi
 	spk::WindowSurface surface("merge");
 	surface.create(frame.native.window());
 	auto &channel = view.lightChannel();
-	ASSERT_TRUE(channel.publishShadowResult(surface, makeMap(first, 1, selection->captureOrdinal)));
-	auto held = channel.shadowResultCollection().acquireLatest(surface);
+	auto &results = view.shadowResultCollection();
+	ASSERT_TRUE(results.publishShadowResult(surface, makeMap(first, 1, selection->captureOrdinal), channel));
+	auto held = results.acquireLatest(surface);
 	ASSERT_NE(held, nullptr);
 	ASSERT_EQ(held->entries.size(), 1u);
-	ASSERT_TRUE(channel.publishShadowResult(surface, makeMap(second, 3, selection->captureOrdinal)));
-	auto merged = channel.shadowResultCollection().acquireLatest(surface);
+	ASSERT_TRUE(results.publishShadowResult(surface, makeMap(second, 3, selection->captureOrdinal), channel));
+	auto merged = results.acquireLatest(surface);
 	ASSERT_NE(merged, nullptr);
 	EXPECT_EQ(merged->entries.size(), 2u);
 	EXPECT_EQ(held->entries.size(), 1u);
 	EXPECT_EQ(merged->entries.at(first.registrationOrder).generation, 1u);
 	EXPECT_EQ(merged->entries.at(second.registrationOrder).generation, 3u);
 
-	EXPECT_FALSE(channel.publishShadowResult(surface, makeMap(first, 1, selection->captureOrdinal)));
-	EXPECT_FALSE(channel.publishShadowResult(surface, makeMap(second, 2, selection->captureOrdinal)));
-	EXPECT_EQ(channel.shadowResultCollection().acquireLatest(surface).get(), merged.get());
-	ASSERT_TRUE(channel.publishShadowResult(surface, makeMap(first, 2, selection->captureOrdinal)));
-	auto newer = channel.shadowResultCollection().acquireLatest(surface);
+	EXPECT_FALSE(results.publishShadowResult(surface, makeMap(first, 1, selection->captureOrdinal), channel));
+	EXPECT_FALSE(results.publishShadowResult(surface, makeMap(second, 2, selection->captureOrdinal), channel));
+	EXPECT_EQ(results.acquireLatest(surface).get(), merged.get());
+	ASSERT_TRUE(results.publishShadowResult(surface, makeMap(first, 2, selection->captureOrdinal), channel));
+	auto newer = results.acquireLatest(surface);
 	ASSERT_NE(newer, nullptr);
 	EXPECT_EQ(newer->entries.at(second.registrationOrder).generation, 3u);
 	EXPECT_EQ(merged->entries.at(first.registrationOrder).generation, 1u);
@@ -248,21 +250,22 @@ TEST(GraphicsShadowResultCollection, FutureCaptureIsInvisibleToHistoricalSnapsho
 	spk::WindowSurface surface("historical");
 	surface.create(frame.native.window());
 	auto &channel = view.lightChannel();
+	auto &results = view.shadowResultCollection();
 	const auto futureOrdinal = selection->captureOrdinal + 1;
-	ASSERT_TRUE(channel.publishShadowResult(surface, makeMap(light, 1, futureOrdinal)));
-	EXPECT_FALSE(channel.resolveShadowResult(surface, light, selection->captureOrdinal).has_value());
-	EXPECT_TRUE(channel.resolveShadowResult(surface, light, futureOrdinal).has_value());
+	ASSERT_TRUE(results.publishShadowResult(surface, makeMap(light, 1, futureOrdinal), channel));
+	EXPECT_FALSE(results.resolveShadowResult(surface, light, selection->captureOrdinal, channel).has_value());
+	EXPECT_TRUE(results.resolveShadowResult(surface, light, futureOrdinal, channel).has_value());
 
 	component.setCastsShadows(false);
-	EXPECT_FALSE(channel.resolveShadowResult(surface, light, futureOrdinal).has_value());
-	EXPECT_FALSE(channel.publishShadowResult(surface, makeMap(light, 2, futureOrdinal)));
-	const auto previous = channel.shadowResultCollection().acquireLatest(surface);
+	EXPECT_FALSE(results.resolveShadowResult(surface, light, futureOrdinal, channel).has_value());
+	EXPECT_FALSE(results.publishShadowResult(surface, makeMap(light, 2, futureOrdinal), channel));
+	const auto previous = results.acquireLatest(surface);
 	ASSERT_NE(previous, nullptr);
 	EXPECT_EQ(previous->entries.at(light.registrationOrder).generation, 1u);
 
 	scene.engine.refreshRenderSnapshot();
-	EXPECT_FALSE(channel.publishShadowResult(surface, makeMap(light, 2, futureOrdinal)));
-	EXPECT_EQ(channel.shadowResultCollection().acquireLatest(surface).get(), previous.get());
+	EXPECT_FALSE(results.publishShadowResult(surface, makeMap(light, 2, futureOrdinal), channel));
+	EXPECT_EQ(results.acquireLatest(surface).get(), previous.get());
 	surface.destroy();
 }
 
@@ -287,18 +290,18 @@ TEST(GraphicsShadowResultCollection, ThrowingSurfaceCallbackDoesNotPreventEntryC
 		callbacks.push_back(1);
 		throw std::runtime_error("expected close failure");
 	});
-	ASSERT_TRUE(view.lightChannel().publishShadowResult(first, makeMap(light, 1, selection->captureOrdinal)));
-	ASSERT_TRUE(view.lightChannel().publishShadowResult(second, makeMap(light, 1, selection->captureOrdinal)));
+	ASSERT_TRUE(view.shadowResultCollection().publishShadowResult(first, makeMap(light, 1, selection->captureOrdinal), view.lightChannel()));
+	ASSERT_TRUE(view.shadowResultCollection().publishShadowResult(second, makeMap(light, 1, selection->captureOrdinal), view.lightChannel()));
 	auto next = first.subscribeToDestruction([&] {
 		callbacks.push_back(2);
-		EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
+		EXPECT_EQ(view.shadowResultCollection().acquireLatest(first), nullptr);
 	});
 	EXPECT_THROW(first.destroy(), std::runtime_error);
 	EXPECT_EQ(first.lifeCycle(), spk::WindowLifeCycle::Released);
 	EXPECT_EQ(callbacks, (std::vector<int>{1, 2}));
-	EXPECT_EQ(view.lightChannel().shadowResultCollection().acquireLatest(first), nullptr);
-	EXPECT_FALSE(view.lightChannel().publishShadowResult(first, makeMap(light, 2, selection->captureOrdinal)));
-	EXPECT_NE(view.lightChannel().shadowResultCollection().acquireLatest(second), nullptr);
+	EXPECT_EQ(view.shadowResultCollection().acquireLatest(first), nullptr);
+	EXPECT_FALSE(view.shadowResultCollection().publishShadowResult(first, makeMap(light, 2, selection->captureOrdinal), view.lightChannel()));
+	EXPECT_NE(view.shadowResultCollection().acquireLatest(second), nullptr);
 	EXPECT_NO_THROW(first.destroy());
 	second.destroy();
 }
@@ -309,32 +312,36 @@ TEST(GraphicsShadowResultCollection, RemovingViewClosesChannelWithoutClearingIts
 	auto &view = scene.addView();
 	scene.addDirectional();
 	std::shared_ptr<spk::Light::Channel> captured;
+	std::shared_ptr<spk::ShadowMap::ResultCollection> capturedResults;
 	auto &probe = scene.engine.root().addBehaviour<CaptureProbe>();
 	probe.onCapture = [&](const spk::EngineView::CaptureContext &context) {
 		captured = context.lightChannel;
+		capturedResults = context.shadowResultCollection;
 	};
 	scene.engine.refreshRenderSnapshot();
 	ASSERT_NE(captured, nullptr);
+	ASSERT_NE(capturedResults, nullptr);
 	const auto selected = view.lightChannel().current();
 	ASSERT_NE(selected, nullptr);
 	ASSERT_EQ(selected->directional.size(), 1u);
 	HiddenFrame frame;
 	spk::WindowSurface surface("view-retained");
 	surface.create(frame.native.window());
-	ASSERT_TRUE(captured->publishShadowResult(surface, makeMap(selected->directional.front(), 1, selected->captureOrdinal)));
-	auto held = captured->shadowResultCollection().acquireLatest(surface);
+	ASSERT_TRUE(capturedResults->publishShadowResult(surface, makeMap(selected->directional.front(), 1, selected->captureOrdinal), *captured));
+	auto held = capturedResults->acquireLatest(surface);
 	ASSERT_NE(held, nullptr);
 
 	std::weak_ptr<spk::Light::Channel> weak = captured;
 	scene.engine.removeView("main");
 	EXPECT_TRUE(captured->isClosed());
-	EXPECT_FALSE(captured->publishShadowResult(surface, makeMap(selected->directional.front(), 2, selected->captureOrdinal)));
-	EXPECT_FALSE(captured->resolveShadowResult(surface, selected->directional.front(), selected->captureOrdinal).has_value());
-	EXPECT_EQ(captured->shadowResultCollection().acquireLatest(surface).get(), held.get());
+	EXPECT_FALSE(capturedResults->publishShadowResult(surface, makeMap(selected->directional.front(), 2, selected->captureOrdinal), *captured));
+	EXPECT_FALSE(capturedResults->resolveShadowResult(surface, selected->directional.front(), selected->captureOrdinal, *captured).has_value());
+	EXPECT_EQ(capturedResults->acquireLatest(surface).get(), held.get());
 	EXPECT_EQ(held->entries.size(), 1u);
 
 	scene.engine.refreshRenderSnapshot();
 	captured.reset();
+	capturedResults.reset();
 	EXPECT_TRUE(weak.expired());
 	EXPECT_EQ(held->entries.size(), 1u);
 	surface.destroy();
@@ -369,14 +376,15 @@ TEST(GraphicsShadowResultCollection, PointCubeGenerationsStayIsolatedPerSurfaceA
 		return entry;
 	};
 	auto &channel = view.lightChannel();
-	ASSERT_TRUE(channel.publishShadowResult(first, makePointMap(1)));
-	const auto held = channel.shadowResultCollection().acquireLatest(first);
+	auto &results = view.shadowResultCollection();
+	ASSERT_TRUE(results.publishShadowResult(first, makePointMap(1), channel));
+	const auto held = results.acquireLatest(first);
 	ASSERT_NE(held, nullptr);
-	ASSERT_TRUE(channel.publishShadowResult(second, makePointMap(1)));
-	const auto other = channel.shadowResultCollection().acquireLatest(second);
+	ASSERT_TRUE(results.publishShadowResult(second, makePointMap(1), channel));
+	const auto other = results.acquireLatest(second);
 	ASSERT_NE(other, nullptr);
-	ASSERT_TRUE(channel.publishShadowResult(first, makePointMap(2)));
-	const auto newer = channel.shadowResultCollection().acquireLatest(first);
+	ASSERT_TRUE(results.publishShadowResult(first, makePointMap(2), channel));
+	const auto newer = results.acquireLatest(first);
 	ASSERT_NE(newer, nullptr);
 	EXPECT_EQ(held->entries.at(light.registrationOrder).faceCount, 6u);
 	EXPECT_EQ(held->entries.at(light.registrationOrder).generation, 1u);
@@ -385,14 +393,14 @@ TEST(GraphicsShadowResultCollection, PointCubeGenerationsStayIsolatedPerSurfaceA
 	EXPECT_NE(
 		newer->entries.at(light.registrationOrder).depthTexture.identifier(),
 		held->entries.at(light.registrationOrder).depthTexture.identifier());
-	EXPECT_TRUE(channel.resolveShadowResult(first, light, selection->captureOrdinal).has_value());
-	EXPECT_TRUE(channel.resolveShadowResult(second, light, selection->captureOrdinal).has_value());
-	EXPECT_FALSE(channel.publishShadowResult(first, makePointMap(1)));
+	EXPECT_TRUE(results.resolveShadowResult(first, light, selection->captureOrdinal, channel).has_value());
+	EXPECT_TRUE(results.resolveShadowResult(second, light, selection->captureOrdinal, channel).has_value());
+	EXPECT_FALSE(results.publishShadowResult(first, makePointMap(1), channel));
 
 	point.setCastsShadows(false);
-	EXPECT_FALSE(channel.resolveShadowResult(first, light, selection->captureOrdinal).has_value());
-	EXPECT_FALSE(channel.publishShadowResult(first, makePointMap(3)));
-	EXPECT_EQ(channel.shadowResultCollection().acquireLatest(first).get(), newer.get());
+	EXPECT_FALSE(results.resolveShadowResult(first, light, selection->captureOrdinal, channel).has_value());
+	EXPECT_FALSE(results.publishShadowResult(first, makePointMap(3), channel));
+	EXPECT_EQ(results.acquireLatest(first).get(), newer.get());
 	first.destroy();
 	second.destroy();
 }

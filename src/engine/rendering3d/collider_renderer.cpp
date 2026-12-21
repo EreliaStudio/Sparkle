@@ -1,4 +1,4 @@
-#include "engine/rendering/collider_renderer.hpp"
+#include "engine/rendering3d/collider_renderer.hpp"
 
 #include <algorithm>
 #include <cmath>

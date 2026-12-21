@@ -57,16 +57,20 @@ sparkle_simulation            -> umbrella of the headless modules above
 The graphical modules are split around the rendering core and feature layers:
 
 ```text
-sparkle_engine_lighting       -> sparkle_gpu + sparkle_light
-sparkle_rendering             -> sparkle_application + sparkle_gpu + sparkle_engine_lighting + simulation modules
-sparkle_engine_shadow_map     -> sparkle_rendering + sparkle_engine_lighting
-sparkle_model3d_rendering     -> sparkle_rendering + sparkle_model3d + sparkle_simulation3d
-sparkle_voxel_rendering       -> sparkle_rendering + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_model3d_rendering + sparkle_voxel + sparkle_world + sparkle_engine_runtime
-sparkle_engine_runtime        -> sparkle_rendering + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_simulation_runtime + sparkle_light
+sparkle_shadow_map            -> sparkle_gpu + sparkle_light + sparkle_simulation3d + sparkle_geometry
+sparkle_engine_lighting       -> sparkle_gpu + sparkle_light + sparkle_shadow_map
+sparkle_rendering_core        -> sparkle_application + sparkle_gpu + sparkle_engine_lighting + sparkle_shadow_map + sparkle_collision + simulation modules
+sparkle_rendering2d           -> sparkle_rendering_core + sparkle_simulation2d (interface)
+sparkle_rendering3d           -> sparkle_rendering_core + sparkle_engine_lighting + sparkle_collision + sparkle_simulation3d + sparkle_geometry
+sparkle_rendering             -> interface umbrella of sparkle_rendering_core + sparkle_rendering2d + sparkle_rendering3d
+sparkle_engine_shadow_map     -> sparkle_shadow_map + sparkle_rendering_core + sparkle_engine_lighting
+sparkle_model3d_rendering     -> sparkle_rendering_core + sparkle_rendering3d + sparkle_model3d + sparkle_simulation3d
+sparkle_voxel_rendering       -> sparkle_rendering_core + sparkle_rendering3d + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_model3d_rendering + sparkle_voxel + sparkle_world + sparkle_engine_runtime
+sparkle_engine_runtime        -> sparkle_rendering_core + sparkle_engine_lighting + sparkle_engine_shadow_map + sparkle_simulation_runtime + sparkle_light
 sparkle_engine_widget         -> sparkle_engine_runtime + sparkle_widget
 ```
 
-`sparkle_engine2d` is the umbrella for the 2D stack (`simulation2d` and the 2D rendering layer), `sparkle_engine3d` composes the 3D simulation and graphical modules, and `sparkle_engine` is the umbrella over both. `sparkle_graphics` composes `sparkle_engine`; `sparkle_all` composes all production modules; `sparkle` remains the legacy graphical umbrella.
+`sparkle_engine2d` is the umbrella for the 2D stack (`simulation2d` and `sparkle_rendering2d`), `sparkle_engine3d` composes the 3D simulation and graphical modules (`sparkle_rendering3d` plus the runtime), and `sparkle_engine` is the umbrella over both. `sparkle_rendering` remains the compatibility umbrella over the core, 2D and 3D rendering families. `sparkle_graphics` composes `sparkle_engine`; `sparkle_all` composes all production modules; `sparkle` remains the legacy graphical umbrella.
 
 `Geometry::BVH` is a namespace whose tree implementation is `Geometry::BVH::Instance`. An instance is owned by simulation `Services`, so collision queries no longer keep a private BVH inside `Simulation`. Collision contact notifications are forwarded through a `CollisionContactTracker` service port, keeping collision independent from physics. Light registration is owned by the runtime module. `widget.cpp` stays in Application because Window depends on the base Widget. Window surfaces stay in GPU pending a GPU-only link test.
 

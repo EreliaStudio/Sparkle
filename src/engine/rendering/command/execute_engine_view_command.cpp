@@ -17,14 +17,16 @@ namespace spk
 		Texture::Handle finalTexture,
 		const Camera3D &camera,
 		std::shared_ptr<Light::Channel> lightChannel,
-		std::shared_ptr<const Light::Selection> lightSelection) :
+		std::shared_ptr<const Light::Selection> lightSelection,
+		std::shared_ptr<ShadowMap::ResultCollection> shadowResultCollection) :
 		_snapshot(std::move(snapshot)),
 		_publisher(std::move(publisher)),
 		_targets(std::move(targets)),
 		_finalTexture(std::move(finalTexture)),
 		_camera(camera),
 		_lightChannel(std::move(lightChannel)),
-		_lightSelection(std::move(lightSelection))
+		_lightSelection(std::move(lightSelection)),
+		_shadowResultCollection(std::move(shadowResultCollection))
 	{
 		if (!_snapshot || !_publisher || !_targets || !_finalTexture || !_lightChannel || !_lightSelection)
 		{

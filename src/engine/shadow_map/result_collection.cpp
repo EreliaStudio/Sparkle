@@ -1,4 +1,4 @@
-#include "engine/light/result_collection.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 
 #include <atomic>
 #include <map>
@@ -62,14 +62,14 @@ namespace spk::ShadowMap
 
 	bool ResultCollection::Slot::publish(
 		Result merged,
-		const std::function<bool(const Result::Entry &)> &admissionCurrent)
+		const AdmissionPredicate &admissionCurrent)
 	{
 		if (_entry == nullptr)
 		{
 			return false;
 		}
 		std::erase_if(merged.entries, [&](const auto &item) {
-			return !admissionCurrent(item.second);
+			return !admissionCurrent(item.second.registrationOrder, item.second.admission);
 		});
 		_entry->slot.publish(std::move(merged));
 		return true;
@@ -177,5 +177,40 @@ namespace spk::ShadowMap
 			return nullptr;
 		}
 		return result;
+	}
+
+	std::optional<Result::Entry> ResultCollection::resolveShadowResult(
+		const WindowSurface &surface,
+		const Light::Selection::Entry &capturedLight,
+		std::uint64_t captureOrdinal,
+		const AdmissionPredicate &admissionCurrent) const
+	{
+		if (!capturedLight.castsShadows ||
+			(capturedLight.type == Light::Selection::Type::Point &&
+			 capturedLight.pointShadowStatus != Light::Selection::Entry::PointShadowStatus::Selected))
+		{
+			return std::nullopt;
+		}
+		const auto published = acquireLatest(surface);
+		if (published == nullptr)
+		{
+			return std::nullopt;
+		}
+		const auto it = published->entries.find(capturedLight.registrationOrder);
+		if (it == published->entries.end())
+		{
+			return std::nullopt;
+		}
+		const Result::Entry &result = it->second;
+		if (result.admission != capturedLight.admission ||
+			result.captureOrdinal > captureOrdinal ||
+			result.light.type != capturedLight.type ||
+			!result.depthTexture.valid())
+		{
+			return std::nullopt;
+		}
+		return admissionCurrent(result.registrationOrder, result.admission)
+				   ? std::optional<Result::Entry>{result}
+				   : std::nullopt;
 	}
 }

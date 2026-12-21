@@ -27,6 +27,7 @@
 #include "engine/shadow_map/contributor.hpp"
 #include "engine/shadow_map/point_budget.hpp"
 #include "engine/shadow_map/projection.hpp"
+#include "engine/shadow_map/result_collection.hpp"
 #include "gpu/mesh/vertex_layouts.hpp"
 #include "gpu/opengl/cube_map.hpp"
 #include "gpu/opengl/framebuffer.hpp"
@@ -701,6 +702,7 @@ void main()
 	private:
 		std::shared_ptr<RenderingSystem::State> _state;
 		std::shared_ptr<Light::Channel> _channel;
+		std::shared_ptr<ResultCollection> _results;
 		std::weak_ptr<PointBudget> _budget;
 		std::uint64_t _viewIdentity;
 		std::uint64_t _captureOrdinal;
@@ -713,6 +715,15 @@ void main()
 		std::vector<Caster> _dynamicCasters;
 		std::uint64_t _staticSignature;
 		std::uint64_t _dynamicSignature;
+
+		[[nodiscard]] bool _publish(RenderContext &context, Result::Entry entry) const
+		{
+			if (context.targetSurface == nullptr || !_results || !_channel)
+			{
+				return false;
+			}
+			return _results->publishShadowResult(*context.targetSurface, std::move(entry), *_channel);
+		}
 
 		[[nodiscard]] std::shared_ptr<RenderingSystem::State::SurfaceCache> _surface(WindowSurface &surface) const
 		{
@@ -817,7 +828,7 @@ void main()
 			entry.resolution = light.shadowResolution;
 			entry.depthBias = ShadowMap::Constants::LocalDepthBias;
 			entry.normalBias = ShadowMap::Constants::LocalNormalBias;
-			if (_channel->publishShadowResult(*context.targetSurface, std::move(entry)))
+			if (_publish(context, std::move(entry)))
 			{
 				cache.publishedAdmission = light.admission;
 			}
@@ -991,7 +1002,7 @@ void main()
 			}
 			entry.depthBias = entry.cascadeDepthBias[0];
 			entry.normalBias = entry.cascadeNormalBias[0];
-			if (_channel->publishShadowResult(*context.targetSurface, std::move(entry)))
+			if (_publish(context, std::move(entry)))
 			{
 				cache.publishedAdmission = light.admission;
 			}
@@ -1087,7 +1098,7 @@ void main()
 			entry.resolution = light.shadowResolution;
 			entry.depthBias = ShadowMap::Constants::LocalDepthBias;
 			entry.normalBias = ShadowMap::Constants::LocalNormalBias;
-			if (_channel->publishShadowResult(*context.targetSurface, std::move(entry)))
+			if (_publish(context, std::move(entry)))
 			{
 				cache.publishedAdmission = light.admission;
 			}
@@ -1097,12 +1108,14 @@ void main()
 		DepthCommand(
 			std::shared_ptr<RenderingSystem::State> state,
 			std::shared_ptr<Light::Channel> channel,
+			std::shared_ptr<ResultCollection> results,
 			const EngineView::CaptureContext &view,
 			std::vector<Light::Selection::Entry> lights,
 			std::vector<Caster> staticCasters,
 			std::vector<Caster> dynamicCasters) :
 			_state(std::move(state)),
 			_channel(std::move(channel)),
+			_results(std::move(results)),
 			_budget(view.pointShadowBudget),
 			_viewIdentity(view.identity),
 			_captureOrdinal(view.captureOrdinal),
@@ -1286,7 +1299,7 @@ void main()
 		spk::RenderSnapshot::Builder &builder,
 		const spk::EngineView::CaptureContext &context)
 	{
-		if (!context.lightSelection || !context.lightChannel)
+		if (!context.lightSelection || !context.lightChannel || !context.shadowResultCollection)
 		{
 			return;
 		}
@@ -1361,7 +1374,7 @@ void main()
 		}
 
 		const auto command = std::make_shared<DepthCommand>(
-			_state, context.lightChannel, context, lights, std::move(staticCasters), std::move(dynamicCasters));
+			_state, context.lightChannel, context.shadowResultCollection, context, lights, std::move(staticCasters), std::move(dynamicCasters));
 		if (context.pointShadowBudget)
 		{
 			for (const auto &light : lights)

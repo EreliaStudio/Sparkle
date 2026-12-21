@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -466,88 +465,26 @@ namespace spk::Light
 			   std::ranges::any_of(_state.published->directional, matches);
 	}
 
-	const ShadowMap::ResultCollection &Channel::shadowResultCollection() const noexcept
+	Channel::ShadowAdmissionGuard::ShadowAdmissionGuard(const Channel &channel) :
+		_channel(&channel),
+		_lock(channel._mutex)
 	{
-		return _shadowResultCollection;
 	}
 
-	bool Channel::publishShadowResult(WindowSurface &surface, ShadowMap::Result::Entry result)
+	bool Channel::ShadowAdmissionGuard::isCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
-		if (result.registrationOrder == 0 || result.admission == 0 ||
-			result.light.registrationOrder != result.registrationOrder ||
-			result.light.admission != result.admission || !result.light.castsShadows)
-		{
-			return false;
-		}
-
-		{
-			std::lock_guard lock(_mutex);
-			if (!_isShadowAdmissionCurrentLocked(result.registrationOrder, result.admission))
-			{
-				return false;
-			}
-		}
-
-		// This GPU stream alone produces this Surface's slot. Allocations and
-		// the copy/merge take place outside the Channel and dictionary locks.
-		const std::uint64_t registrationOrder = result.registrationOrder;
-		const std::uint64_t admission = result.admission;
-		auto slot = _shadowResultCollection.prepare(surface);
-		if (!slot)
-		{
-			return false;
-		}
-		auto merged = slot.merge(std::move(result));
-		if (!merged)
-		{
-			return false;
-		}
-
-		// The short Channel lock makes final admission/revocation and publication
-		// indivisible. No GL operation or dictionary lock is taken here.
-		std::lock_guard lock(_mutex);
-		if (!_isShadowAdmissionCurrentLocked(registrationOrder, admission) ||
-			slot.closed() ||
-			surface.lifeCycle() != WindowLifeCycle::Ready)
-		{
-			return false;
-		}
-		return slot.publish(std::move(*merged), [this](const ShadowMap::Result::Entry &item) {
-			return _isShadowAdmissionCurrentLocked(item.registrationOrder, item.admission);
-		});
+		return _channel->_isShadowAdmissionCurrentLocked(registrationOrder, admission);
 	}
 
-	std::optional<ShadowMap::Result::Entry> Channel::resolveShadowResult(
-		const WindowSurface &surface, const Selection::Entry &capturedLight, std::uint64_t captureOrdinal) const
+	bool Channel::isShadowAdmissionCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const
 	{
-		if (!capturedLight.castsShadows ||
-			(capturedLight.type == Selection::Type::Point &&
-			 capturedLight.pointShadowStatus != Selection::Entry::PointShadowStatus::Selected))
-		{
-			return std::nullopt;
-		}
-		const auto published = _shadowResultCollection.acquireLatest(surface);
-		if (published == nullptr)
-		{
-			return std::nullopt;
-		}
-		const auto it = published->entries.find(capturedLight.registrationOrder);
-		if (it == published->entries.end())
-		{
-			return std::nullopt;
-		}
-		const ShadowMap::Result::Entry &result = it->second;
-		if (result.admission != capturedLight.admission ||
-			result.captureOrdinal > captureOrdinal ||
-			result.light.type != capturedLight.type ||
-			!result.depthTexture.valid())
-		{
-			return std::nullopt;
-		}
 		std::lock_guard lock(_mutex);
-		return _isShadowAdmissionCurrentLocked(result.registrationOrder, result.admission)
-				   ? std::optional<ShadowMap::Result::Entry>{result}
-				   : std::nullopt;
+		return _isShadowAdmissionCurrentLocked(registrationOrder, admission);
+	}
+
+	Channel::ShadowAdmissionGuard Channel::lockShadowAdmissions() const
+	{
+		return ShadowAdmissionGuard(*this);
 	}
 
 	bool Channel::isAdmissionCurrent(std::uint64_t registrationOrder, std::uint64_t admission) const

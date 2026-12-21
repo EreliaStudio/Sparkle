@@ -14,7 +14,7 @@
 #include "engine/engine.hpp"
 #include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/color_mesh_3d_renderer.hpp"
+#include "engine/rendering3d/color_mesh_3d_renderer.hpp"
 #include "geometry/primitive_mesh.hpp"
 #include "mesh_preview.hpp"
 #include "runtime/update_context.hpp"

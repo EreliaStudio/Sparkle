@@ -157,7 +157,7 @@ namespace spk::Voxel
 		}
 		const Light::Selection emptySelection;
 		const auto &selection = context.lightSelection ? *context.lightSelection : emptySelection;
-		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal);
+		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal, context.shadowResultCollection);
 		const auto camera = std::make_shared<const CameraUniformRenderCommand>(context.cameraSnapshot);
 		for (auto &bucket : buckets)
 		{

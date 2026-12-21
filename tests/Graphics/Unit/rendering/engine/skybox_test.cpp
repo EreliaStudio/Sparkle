@@ -16,7 +16,7 @@
 #include "container/json/object.hpp"
 #include "engine/engine.hpp"
 #include "engine/engine_widget.hpp"
-#include "engine/rendering/skybox.hpp"
+#include "engine/rendering3d/skybox.hpp"
 #include "engine/voxel/palette.hpp"
 #include "engine/voxel/renderer.hpp"
 #include "engine/voxel/rendering_system.hpp"

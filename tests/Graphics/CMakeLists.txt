@@ -266,11 +266,15 @@ sparkle_add_graphics_test_suite(SparkleEngineLightingTestSuite
     SOURCES ${SPARKLE_ENGINE_LIGHTING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineShadowMapTestSuite
-    LINKS sparkle::engine_shadow_map sparkle::simulation_runtime
+    LINKS sparkle::engine_shadow_map sparkle::rendering3d sparkle::simulation_runtime
     SOURCES ${SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleRenderingTestSuite
-    LINKS sparkle::rendering sparkle::engine_runtime
+    LINKS
+        sparkle::rendering_core
+        sparkle::rendering2d
+        sparkle::rendering3d
+        sparkle::engine_runtime
     SOURCES ${SPARKLE_RENDERING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleModel3DRenderingTestSuite
@@ -288,6 +292,7 @@ sparkle_add_graphics_test_suite(SparkleVoxelRenderingTestSuite
 sparkle_add_graphics_test_suite(SparkleEngineRuntimeTestSuite
     LINKS
         sparkle::engine_runtime
+        sparkle::rendering3d
         sparkle::widget
         sparkle::physics
         sparkle::world

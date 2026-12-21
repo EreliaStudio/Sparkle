@@ -1,4 +1,4 @@
-#include "engine/rendering/color_mesh_3d_renderer.hpp"
+#include "engine/rendering3d/color_mesh_3d_renderer.hpp"
 
 #include <cmath>
 #include <memory>
@@ -122,7 +122,7 @@ namespace spk
 		}
 		const Light::Selection emptySelection;
 		const auto &selection = context.lightSelection ? *context.lightSelection : emptySelection;
-		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal);
+		const auto lighting = std::make_shared<const Lighting::System>(selection, context.ambientRGB, context.lightChannel, context.captureOrdinal, context.shadowResultCollection);
 		builder.renderPass(EngineView::OpaquePassKey).emplace<DrawCommand>(_mesh, _layout, model, context.viewProjectionMatrix, _color, lighting);
 	}
 

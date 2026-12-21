@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/model3d/object.hpp"
-#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering3d/rendering_component.hpp"
 #include "simulation/registry.hpp"
 #include "simulation/transform3d.hpp"
 

@@ -557,7 +557,8 @@ namespace spk
 			finalImage.texture(),
 			context.cameraSnapshot,
 			context.lightChannel,
-			context.lightSelection);
+			context.lightSelection,
+			context.shadowResultCollection);
 	}
 
 	bool Engine::_commitSnapshot(const std::vector<ViewCapture> &views, RenderSnapshot snapshot)

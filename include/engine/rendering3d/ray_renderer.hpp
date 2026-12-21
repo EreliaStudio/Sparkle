@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering3d/rendering_component.hpp"
 #include "geometry/ray.hpp"
 #include "type/color.hpp"
 

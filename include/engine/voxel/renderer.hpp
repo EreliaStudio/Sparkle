@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "engine/rendering/rendering_component.hpp"
+#include "engine/rendering3d/rendering_component.hpp"
 #include "engine/voxel/graphics.hpp"
 #include "simulation/registry.hpp"
 
