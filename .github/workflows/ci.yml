@@ -59,246 +59,12 @@ jobs:
         shell: bash
         run: python -m py_compile tools/ci/*.py
 
-  impact:
-    name: Static Analysis / Impact Analysis
-    runs-on: ubuntu-latest
-    outputs:
-      packages: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.network == 'true' ||
-          steps.filter.outputs.simulation == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.application == 'true' ||
-          steps.filter.outputs.widget == 'true' ||
-          steps.filter.outputs.engine_graphics == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-      core: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.network == 'true' ||
-          steps.filter.outputs.simulation == 'true' ||
-          steps.filter.outputs.test_core == 'true'
-        }}
-      gpu: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.test_gpu == 'true' ||
-          steps.filter.outputs.test_graphics_shared == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-      application: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.application == 'true' ||
-          steps.filter.outputs.test_application == 'true' ||
-          steps.filter.outputs.test_graphics_shared == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-      widget: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.application == 'true' ||
-          steps.filter.outputs.widget == 'true' ||
-          steps.filter.outputs.test_widget == 'true' ||
-          steps.filter.outputs.test_graphics_shared == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-      engine: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.simulation == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.application == 'true' ||
-          steps.filter.outputs.widget == 'true' ||
-          steps.filter.outputs.engine_graphics == 'true' ||
-          steps.filter.outputs.test_engine == 'true' ||
-          steps.filter.outputs.test_graphics_shared == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-      graphics: >-
-        ${{
-          github.event_name == 'workflow_dispatch' ||
-          steps.filter.outputs.build == 'true' ||
-          steps.filter.outputs.core == 'true' ||
-          steps.filter.outputs.simulation == 'true' ||
-          steps.filter.outputs.platform == 'true' ||
-          steps.filter.outputs.gpu == 'true' ||
-          steps.filter.outputs.application == 'true' ||
-          steps.filter.outputs.widget == 'true' ||
-          steps.filter.outputs.engine_graphics == 'true' ||
-          steps.filter.outputs.test_gpu == 'true' ||
-          steps.filter.outputs.test_application == 'true' ||
-          steps.filter.outputs.test_widget == 'true' ||
-          steps.filter.outputs.test_engine == 'true' ||
-          steps.filter.outputs.test_graphics_shared == 'true' ||
-          steps.filter.outputs.test_library_sources == 'true'
-        }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: dorny/paths-filter@v3
-        id: filter
-        if: github.event_name != 'workflow_dispatch'
-        with:
-          filters: |
-            core:
-              - 'include/asset/**'
-              - 'include/base/**'
-              - 'include/container/**'
-              - 'include/contract/**'
-              - 'include/design_pattern/**'
-              - 'include/geometry/**'
-              - 'include/math/**'
-              - 'include/primitive3d/**'
-              - 'include/runtime/**'
-              - 'include/system/**'
-              - 'include/threading/**'
-              - 'include/type/**'
-              - 'include/sparkle_core.hpp'
-              - 'src/asset/**'
-              - 'src/base/**'
-              - 'src/container/**'
-              - 'src/design_pattern/**'
-              - 'src/geometry/**'
-              - 'src/math/**'
-              - 'src/runtime/**'
-              - 'src/primitive3d/**'
-              - 'src/system/**'
-              - 'src/type/**'
-            network:
-              - 'include/network/**'
-              - 'src/network/**'
-            simulation:
-              - 'include/simulation/**'
-              - 'include/sparkle_simulation.hpp'
-              - 'src/simulation/**'
-            platform:
-              - 'include/platform/**'
-              - 'src/platform/**'
-            gpu:
-              - 'include/gpu/**'
-              - 'src/gpu/**'
-              - 'resources/shaders/**'
-            application:
-              - 'include/application/**'
-              - 'src/application/**'
-            widget:
-              - 'include/widget/**'
-              - 'src/widget/**'
-              - 'resources/fonts/**'
-              - 'resources/textures/**'
-              - 'resources/examples/**'
-            engine_graphics:
-              - 'include/engine/**'
-              - 'include/sparkle.hpp'
-              - 'include/sparkle_graphics.hpp'
-              - 'src/engine/**'
-              - 'resources/**'
-            build:
-              - '.github/actions/**'
-              - '.github/workflows/**'
-              - 'CMakeLists.txt'
-              - 'CMakePresets.json'
-              - 'cmake/**'
-              - 'ports/**'
-              - 'tests/CMakeLists.txt'
-              - 'tests/**/CMakeLists.txt'
-              - 'tools/ci/**'
-              - 'tools/resource_builder/**'
-              - 'vcpkg.json'
-              - 'vcpkg-configuration.json'
-            test_core:
-              - 'tests/Core/**'
-            test_application:
-              - 'tests/Graphics/Unit/core/**'
-              - 'tests/Graphics/Unit/input/**'
-              - 'tests/Graphics/Unit/design_pattern/**'
-              - 'tests/Graphics/Unit/type/focus_mode_test.cpp'
-              - 'tests/Graphics/Integration/core/application/**'
-              - 'tests/Graphics/Integration/graphics/opengl/open_gl_test_context_test.cpp'
-              - 'tests/Graphics/Native/core/**'
-              - 'tests/SparkleTestLibrary/tests/**'
-            test_widget:
-              - 'tests/Graphics/Unit/ui/**'
-              - '!tests/Graphics/Unit/ui/widget/engine_widget_type_test.cpp'
-              - 'tests/Graphics/Unit/type/public_types_test.cpp'
-              - 'tests/Graphics/Unit/graphics/texture_resolution_test.cpp'
-              - 'tests/Graphics/Unit/rendering/draw_font_render_command_test.cpp'
-              - 'tests/Graphics/Unit/rendering/nine_slice_render_command_test.cpp'
-              - 'tests/Graphics/Unit/rendering/sprite_render_command_test.cpp'
-              - 'tests/Graphics/Unit/rendering/text_render_command_test.cpp'
-              - 'tests/Graphics/Integration/rendering/render_command_integration_test.cpp'
-              - 'tests/Graphics/Integration/ui/widget/widget_render_integration_test.cpp'
-              - 'tests/Graphics/Golden/ui/widget/widget_golden_render_test.cpp'
-            test_gpu:
-              - 'tests/Graphics/Unit/graphics/**'
-              - '!tests/Graphics/Unit/graphics/texture_resolution_test.cpp'
-              - 'tests/Graphics/Unit/geometry/**'
-              - '!tests/Graphics/Unit/geometry/mesh_buffer_binding_test.cpp'
-              - 'tests/Graphics/Integration/graphics/opengl/**'
-              - '!tests/Graphics/Integration/graphics/opengl/open_gl_test_context_test.cpp'
-              - 'tests/Graphics/Unit/rendering/*.cpp'
-              - '!tests/Graphics/Unit/rendering/camera_uniform_render_command_test.cpp'
-              - '!tests/Graphics/Unit/rendering/draw_font_render_command_test.cpp'
-              - '!tests/Graphics/Unit/rendering/nine_slice_render_command_test.cpp'
-              - '!tests/Graphics/Unit/rendering/sprite_render_command_test.cpp'
-              - '!tests/Graphics/Unit/rendering/text_render_command_test.cpp'
-              - 'tests/Graphics/Integration/rendering/render_to_framebuffer_command_test.cpp'
-            test_engine:
-              - 'tests/Graphics/Unit/shadow_map/**'
-              - 'tests/Graphics/Unit/rendering/engine/**'
-              - 'tests/Graphics/Unit/rendering/camera_uniform_render_command_test.cpp'
-              - 'tests/Graphics/Unit/geometry/mesh_buffer_binding_test.cpp'
-              - 'tests/Graphics/Unit/ui/widget/engine_widget_type_test.cpp'
-              - 'tests/Graphics/Unit/voxel/**'
-              - 'tests/Graphics/Integration/rendering/engine/**'
-              - 'tests/Graphics/Integration/model3d/**'
-              - 'tests/Graphics/Integration/ui/widget/engine_widget_*.cpp'
-              - 'tests/Graphics/Golden/collision/**'
-              - 'tests/Graphics/Golden/model3d/**'
-              - 'tests/Graphics/Golden/rendering/**'
-              - 'tests/Graphics/Golden/shadow_map/**'
-              - 'tests/Graphics/Golden/voxel/**'
-              - 'tests/Graphics/Performance/shadow_map/**'
-              - 'tests/Graphics/Showcase/**'
-            test_graphics_shared:
-              - 'tests/Graphics/helpers/**'
-              - 'tests/Graphics/resources/**'
-            test_library_sources:
-              - 'tests/SparkleTestLibrary/includes/**'
-              - 'tests/SparkleTestLibrary/srcs/**'
-
   # ---------------------------------------------------------------------------
   # Stage 2: Build
   # ---------------------------------------------------------------------------
   package-vcpkg:
     name: Build / Vcpkg package / ${{ matrix.variant }} / ${{ matrix.configuration }}
-    needs: [format, impact]
-    # Production and build changes rebuild packages; test-only changes skip them.
-    if: needs.impact.outputs.packages == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
@@ -347,8 +113,7 @@ jobs:
 
   build-test-release:
     name: Build / Test Release
-    needs: [format, impact]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -382,8 +147,7 @@ jobs:
 
   build-test-release-graphics:
     name: Build / Test Release Graphics
-    needs: [format, impact]
-    if: needs.impact.outputs.graphics == 'true'
+    needs: [format]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -420,8 +184,7 @@ jobs:
   # ---------------------------------------------------------------------------
   test-core:
     name: Test / Core
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -464,8 +227,7 @@ jobs:
 
   test-core-benchmarks:
     name: Test / Core Benchmarks
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -508,8 +270,7 @@ jobs:
 
   test-engine-physics-benchmarks:
     name: Test / Engine Physics Benchmarks
-    needs: [format, impact, build-test-release]
-    if: needs.impact.outputs.core == 'true'
+    needs: [format, build-test-release]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -552,8 +313,7 @@ jobs:
 
   test-gpu:
     name: Test / Gpu
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.gpu == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -598,8 +358,7 @@ jobs:
 
   test-application:
     name: Test / Application
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.application == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -644,8 +403,7 @@ jobs:
 
   test-widget:
     name: Test / Widget
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.widget == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -690,8 +448,7 @@ jobs:
 
   test-engine:
     name: Test / Engine
-    needs: [format, impact, build-test-release-graphics]
-    if: needs.impact.outputs.engine == 'true'
+    needs: [format, build-test-release-graphics]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -735,13 +492,12 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # Stage 4: Coverage, processes the profiles emitted by the selected tests
+  # Stage 4: Coverage, processes the profiles emitted by all test jobs
   # ---------------------------------------------------------------------------
   coverage:
     name: Coverage / Release
     needs:
       - format
-      - impact
       - test-core
       - test-core-benchmarks
       - test-engine-physics-benchmarks
@@ -752,15 +508,13 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.format.result == 'success' &&
-      needs.impact.result == 'success' &&
-      (needs.impact.outputs.core == 'true' || needs.impact.outputs.graphics == 'true') &&
-      (needs.impact.outputs.core != 'true' || needs.test-core.result == 'success') &&
-      (needs.impact.outputs.core != 'true' || needs.test-core-benchmarks.result == 'success') &&
-      (needs.impact.outputs.core != 'true' || needs.test-engine-physics-benchmarks.result == 'success') &&
-      (needs.impact.outputs.gpu != 'true' || needs.test-gpu.result == 'success') &&
-      (needs.impact.outputs.application != 'true' || needs.test-application.result == 'success') &&
-      (needs.impact.outputs.widget != 'true' || needs.test-widget.result == 'success') &&
-      (needs.impact.outputs.engine != 'true' || needs.test-engine.result == 'success')
+      needs.test-core.result == 'success' &&
+      needs.test-core-benchmarks.result == 'success' &&
+      needs.test-engine-physics-benchmarks.result == 'success' &&
+      needs.test-gpu.result == 'success' &&
+      needs.test-application.result == 'success' &&
+      needs.test-widget.result == 'success' &&
+      needs.test-engine.result == 'success'
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -769,55 +523,46 @@ jobs:
         with:
           arch: x64
       - name: Download Core test bundle
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: test-bundle-core
           path: build/coverage/bundles/core
       - name: Download Graphics test bundle
-        if: needs.impact.outputs.graphics == 'true'
         uses: actions/download-artifact@v4
         with:
           name: test-bundle-graphics
           path: build/coverage/bundles/graphics
       - name: Download Core coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-core
           path: build/coverage/profiles/core
       - name: Download Core benchmark coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-core-benchmarks
           path: build/coverage/profiles/core-benchmarks
       - name: Download Engine physics benchmark coverage profiles
-        if: needs.impact.outputs.core == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-engine-physics-benchmarks
           path: build/coverage/profiles/engine-physics-benchmarks
       - name: Download Gpu coverage profiles
-        if: needs.impact.outputs.gpu == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-gpu
           path: build/coverage/profiles/gpu
       - name: Download Application coverage profiles
-        if: needs.impact.outputs.application == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-application
           path: build/coverage/profiles/application
       - name: Download Widget coverage profiles
-        if: needs.impact.outputs.widget == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-widget
           path: build/coverage/profiles/widget
       - name: Download Engine coverage profiles
-        if: needs.impact.outputs.engine == 'true'
         uses: actions/download-artifact@v4
         with:
           name: coverage-profiles-engine
