@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "application/window.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "platform/window.hpp"
