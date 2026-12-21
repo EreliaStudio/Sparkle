@@ -41,6 +41,87 @@ file(GLOB_RECURSE SPARKLE_SIMULATION_TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/MemorySafety/simulation/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/*.cpp"
 )
+set(SPARKLE_SIMULATION_CORE_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/contextualizable_trait_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/entity_attachment_collection_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/entity_attachment_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/entity_category_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/query_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/registry_query_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/registry_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/system_uniqueness_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/threading/void_task_test.cpp"
+)
+set(SPARKLE_SIMULATION2D_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/transform2d_test.cpp"
+)
+set(SPARKLE_SIMULATION3D_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/entity3d_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/entity_life_cycle_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/geometry/mesh_filter_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/transform3d_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/client_entity_hierarchy_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/entity_hierarchy_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/publishable_entity_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/server_entity_hierarchy_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/MemorySafety/simulation/server_entity_hierarchy_tracking_test.cpp"
+)
+file(GLOB_RECURSE SPARKLE_MODEL3D_TEST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/model3d/*.cpp"
+)
+set(SPARKLE_LIGHT_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/light_components_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/light_prioritizer_test.cpp"
+)
+file(GLOB_RECURSE SPARKLE_COLLISION_TEST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/collision/*.cpp"
+)
+list(APPEND SPARKLE_COLLISION_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/geometry/mesh_bvh_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/geometry/mesh_intersection_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/angular_shape_cast_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/mesh_only_shape_cast_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/raycast_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/shape_cast_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/shape_cast_lifecycle_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/collider_lifecycle_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/mesh_only_collision_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/primitive_collider_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/raycast_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/shape_cast_benchmark.cpp"
+)
+set(SPARKLE_PHYSICS_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/capsule_voxel_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/collider_trigger_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/penetration_integration_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/physics_motion_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/capsule_voxel_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/collider_trigger_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/mesh_pair_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/collision/physics_motion_benchmark.cpp"
+)
+file(GLOB_RECURSE SPARKLE_VOXEL_TEST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/voxel/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/voxel/*.cpp"
+)
+list(REMOVE_ITEM SPARKLE_VOXEL_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/voxel/prefab_distribution_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/voxel/biome_generator_test.cpp"
+)
+file(GLOB_RECURSE SPARKLE_WORLD_TEST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/world/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/world/*.cpp"
+)
+list(APPEND SPARKLE_WORLD_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/simulation/voxel/prefab_distribution_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/voxel/biome_generator_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/voxel/biome_generation_benchmark.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Performance/simulation/voxel/chunk_mesher_performance_test.cpp"
+)
+set(SPARKLE_SIMULATION_RUNTIME_TEST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/engine_services_test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Integration/simulation/simulation_test.cpp"
+)
 
 function(sparkle_add_core_test_suite target)
     cmake_parse_arguments(ARG "" "" "SOURCES;LINKS" ${ARGN})
@@ -71,7 +152,16 @@ sparkle_add_core_test_suite(SparkleAssetTestSuite SOURCES ${SPARKLE_ASSET_TEST_S
 sparkle_add_core_test_suite(SparkleSystemTestSuite SOURCES ${SPARKLE_SYSTEM_TEST_SOURCES} LINKS sparkle::system sparkle::type)
 sparkle_add_core_test_suite(SparkleThreadingTestSuite SOURCES ${SPARKLE_THREADING_TEST_SOURCES} LINKS sparkle::threading)
 sparkle_add_core_test_suite(SparkleNetworkTestSuite SOURCES ${SPARKLE_NETWORK_TEST_SOURCES} LINKS sparkle::network)
-sparkle_add_core_test_suite(SparkleSimulationTestSuite SOURCES ${SPARKLE_SIMULATION_TEST_SOURCES} LINKS sparkle::simulation)
+sparkle_add_core_test_suite(SparkleSimulationCoreTestSuite SOURCES ${SPARKLE_SIMULATION_CORE_TEST_SOURCES} LINKS sparkle::simulation_core sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleSimulation2DTestSuite SOURCES ${SPARKLE_SIMULATION2D_TEST_SOURCES} LINKS sparkle::simulation2d)
+sparkle_add_core_test_suite(SparkleSimulation3DTestSuite SOURCES ${SPARKLE_SIMULATION3D_TEST_SOURCES} LINKS sparkle::simulation3d sparkle::simulation2d sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleModel3DTestSuite SOURCES ${SPARKLE_MODEL3D_TEST_SOURCES} LINKS sparkle::model3d)
+sparkle_add_core_test_suite(SparkleLightTestSuite SOURCES ${SPARKLE_LIGHT_TEST_SOURCES} LINKS sparkle::light sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleCollisionTestSuite SOURCES ${SPARKLE_COLLISION_TEST_SOURCES} LINKS sparkle::collision sparkle::voxel sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparklePhysicsTestSuite SOURCES ${SPARKLE_PHYSICS_TEST_SOURCES} LINKS sparkle::physics sparkle::world sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleVoxelTestSuite SOURCES ${SPARKLE_VOXEL_TEST_SOURCES} LINKS sparkle::voxel)
+sparkle_add_core_test_suite(SparkleWorldTestSuite SOURCES ${SPARKLE_WORLD_TEST_SOURCES} LINKS sparkle::world sparkle::simulation_runtime)
+sparkle_add_core_test_suite(SparkleSimulationRuntimeTestSuite SOURCES ${SPARKLE_SIMULATION_RUNTIME_TEST_SOURCES} LINKS sparkle::simulation_runtime)
 
 set(SPARKLE_CORE_FAMILY_TEST_TARGETS
     SparkleBaseTestSuite
@@ -87,10 +177,22 @@ set(SPARKLE_CORE_FAMILY_TEST_TARGETS
     SparkleSystemTestSuite
     SparkleThreadingTestSuite
 )
+set(SPARKLE_SIMULATION_TEST_TARGETS
+    SparkleSimulationCoreTestSuite
+    SparkleSimulation2DTestSuite
+    SparkleSimulation3DTestSuite
+    SparkleModel3DTestSuite
+    SparkleLightTestSuite
+    SparkleCollisionTestSuite
+    SparklePhysicsTestSuite
+    SparkleVoxelTestSuite
+    SparkleWorldTestSuite
+    SparkleSimulationRuntimeTestSuite
+)
 set(SPARKLE_RUNTIME_TEST_TARGETS
     ${SPARKLE_CORE_FAMILY_TEST_TARGETS}
     SparkleNetworkTestSuite
-    SparkleSimulationTestSuite
+    ${SPARKLE_SIMULATION_TEST_TARGETS}
 )
 
 set(SPARKLE_ASSIGNED_TEST_SOURCES
@@ -107,7 +209,16 @@ set(SPARKLE_ASSIGNED_TEST_SOURCES
     ${SPARKLE_SYSTEM_TEST_SOURCES}
     ${SPARKLE_THREADING_TEST_SOURCES}
     ${SPARKLE_NETWORK_TEST_SOURCES}
-    ${SPARKLE_SIMULATION_TEST_SOURCES}
+    ${SPARKLE_SIMULATION_CORE_TEST_SOURCES}
+    ${SPARKLE_SIMULATION2D_TEST_SOURCES}
+    ${SPARKLE_SIMULATION3D_TEST_SOURCES}
+    ${SPARKLE_MODEL3D_TEST_SOURCES}
+    ${SPARKLE_LIGHT_TEST_SOURCES}
+    ${SPARKLE_COLLISION_TEST_SOURCES}
+    ${SPARKLE_PHYSICS_TEST_SOURCES}
+    ${SPARKLE_VOXEL_TEST_SOURCES}
+    ${SPARKLE_WORLD_TEST_SOURCES}
+    ${SPARKLE_SIMULATION_RUNTIME_TEST_SOURCES}
 )
 set(SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES ${SPARKLE_ASSIGNED_TEST_SOURCES})
 list(REMOVE_DUPLICATES SPARKLE_UNIQUE_ASSIGNED_TEST_SOURCES)
@@ -213,7 +324,7 @@ add_executable(SparkleBVHMemoryBenchmark
     BenchmarkInstrumentation/bvh_memory_benchmark.cpp
 )
 target_compile_features(SparkleBVHMemoryBenchmark PRIVATE cxx_std_23)
-target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::simulation GTest::gtest_main)
+target_link_libraries(SparkleBVHMemoryBenchmark PRIVATE sparkle::collision sparkle::simulation_runtime GTest::gtest_main)
 set_target_properties(SparkleBVHMemoryBenchmark PROPERTIES CXX_EXTENSIONS OFF)
 sparkle_discover_category(SparkleBVHMemoryBenchmark Core
     "BVHMemoryBenchmark.*:ColliderLifecycleMemoryBenchmark.*:ShapeCastMemoryBenchmark.*" "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
@@ -224,6 +335,6 @@ add_custom_target(SparkleSimulationTestSuites
     DEPENDS
         SparkleCoreTestSuites
         SparkleNetworkTestSuites
-        SparkleSimulationTestSuite
+        ${SPARKLE_SIMULATION_TEST_TARGETS}
         SparkleBVHMemoryBenchmark
 )

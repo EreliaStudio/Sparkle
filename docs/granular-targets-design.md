@@ -41,14 +41,14 @@ The headless modules are:
 
 ```text
 sparkle_network               -> container + contract + runtime + base
-sparkle_simulation_core       -> sparkle_core
+sparkle_simulation_core       -> sparkle_core + sparkle_network
 sparkle_simulation2d          -> sparkle_simulation_core
 sparkle_simulation3d          -> sparkle_simulation_core
 sparkle_model3d               -> sparkle_core
 sparkle_light                 -> sparkle_simulation3d
 sparkle_collision             -> sparkle_simulation3d + sparkle_model3d
 sparkle_physics               -> sparkle_collision + sparkle_simulation3d
-sparkle_voxel                 -> sparkle_core
+sparkle_voxel                 -> sparkle_core + sparkle_network
 sparkle_world                 -> sparkle_simulation3d + sparkle_voxel
 sparkle_simulation_runtime    -> sparkle_network + sparkle_simulation_core + sparkle_collision + sparkle_light
 sparkle_simulation            -> umbrella of the headless modules above
@@ -88,7 +88,9 @@ The directory tree mirrors the target tree. Former paths are removed completely;
 
 Test targets follow the same family boundaries wherever the existing tests permit it. Core becomes an aggregate of small suites such as `SparkleMathTestSuite`, `SparkleContainerTestSuite`, `SparkleDesignPatternTestSuite`, `SparkleGeometryTestSuite` and `SparkleRuntimeTestSuite`, rather than one monolithic executable. Header-only families still receive real behavioral tests; umbrellas receive aggregate build targets, not empty test executables.
 
-Other module suites include `SparkleNetworkTestSuite`, `SparkleSimulationTestSuite`, `SparkleGpuTestSuite`, `SparkleApplicationTestSuite`, `SparkleWidgetTestSuite`, `SparkleEngineTestSuite` and `SparkleTestLibraryTestSuite`. Native clipboard and allocation-interception suites remain separate when they require a distinct process.
+Simulation splits into `SparkleSimulationCoreTestSuite`, `SparkleSimulation2DTestSuite`, `SparkleSimulation3DTestSuite`, `SparkleModel3DTestSuite`, `SparkleLightTestSuite`, `SparkleCollisionTestSuite`, `SparklePhysicsTestSuite`, `SparkleVoxelTestSuite`, `SparkleWorldTestSuite` and `SparkleSimulationRuntimeTestSuite`. Each links the direct leaf targets required by its sources instead of the `sparkle::simulation` umbrella. Graphical Engine splits into `SparkleRenderingTestSuite`, `SparkleEngineLightingTestSuite`, `SparkleEngineShadowMapTestSuite`, `SparkleModel3DRenderingTestSuite`, `SparkleVoxelRenderingTestSuite`, `SparkleEngineRuntimeTestSuite` and `SparkleEngineWidgetTestSuite`, alongside the existing `SparkleNetworkTestSuite`, `SparkleGpuTestSuite`, `SparkleApplicationTestSuite`, `SparkleWidgetTestSuite` and `SparkleTestLibraryTestSuite`. Native clipboard and allocation-interception suites remain separate when they require a distinct process.
+
+Test executable lists stay aligned with the leaf modules. `SparkleModel3D` no longer reaches into collision internals for mesh BVH preparation: that cache belongs to `Geometry::MeshBVH`, and `sparkle_simulation_core` and `sparkle_voxel` declare their real `sparkle_network` dependency.
 
 Mixed test files are assigned to the lowest target that satisfies all their link dependencies, or split by test case when that is necessary for a meaningful boundary. Coverage is not reduced to make the split pass. CTest labels preserve fast, stress, benchmark, golden and graphics selection. CI bundles, impact analysis and coverage executable lists follow the new targets.
 

@@ -67,6 +67,36 @@ namespace spk::Geometry
 		}
 	}
 
+	Mesh MeshBVH::prepare(Mesh mesh)
+	{
+		if (mesh.indexCount() == 0 || mesh._collisionIndex)
+		{
+			return mesh;
+		}
+		const std::lock_guard lock(mesh._bounds->collisionMutex);
+		auto index = mesh._bounds->collisionIndex.lock();
+		if (!index)
+		{
+			Builder builder;
+			builder.setMesh(mesh);
+			index = std::make_shared<const MeshBVH>(std::move(builder).build());
+			mesh._bounds->collisionIndex = index;
+		}
+		mesh._collisionIndex = std::move(index);
+		return mesh;
+	}
+
+	Mesh MeshBVH::prepare(MeshBVH mesh)
+	{
+		if (mesh.triangleCount() == 0)
+		{
+			return {};
+		}
+		auto source = mesh.mesh();
+		source._collisionIndex = std::make_shared<const MeshBVH>(std::move(mesh));
+		return source;
+	}
+
 	MeshBVH::MeshBVH(Mesh mesh, std::size_t trianglePerLeaf) :
 		_data(std::make_shared<const Data>(std::move(mesh), trianglePerLeaf))
 	{

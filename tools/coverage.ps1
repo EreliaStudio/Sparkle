@@ -125,16 +125,31 @@ $coreTestExecutables = @(
     'SparkleSystemTestSuite.exe',
     'SparkleThreadingTestSuite.exe',
     'SparkleNetworkTestSuite.exe',
-    'SparkleSimulationTestSuite.exe',
+    'SparkleSimulationCoreTestSuite.exe',
+    'SparkleSimulation2DTestSuite.exe',
+    'SparkleSimulation3DTestSuite.exe',
+    'SparkleModel3DTestSuite.exe',
+    'SparkleLightTestSuite.exe',
+    'SparkleCollisionTestSuite.exe',
+    'SparklePhysicsTestSuite.exe',
+    'SparkleVoxelTestSuite.exe',
+    'SparkleWorldTestSuite.exe',
+    'SparkleSimulationRuntimeTestSuite.exe',
     'SparkleBVHMemoryBenchmark.exe'
 ) | ForEach-Object { Join-Path $coverageBuildDirectory "tests/Core/$_" }
 $graphicsTestExecutables = @(
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleApplicationTestSuite.exe"),
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleGpuTestSuite.exe"),
     (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleWidgetTestSuite.exe"),
-    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe")
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineLightingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineShadowMapTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleModel3DRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleVoxelRenderingTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineRuntimeTestSuite.exe"),
+    (Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineWidgetTestSuite.exe")
 )
-$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineTestSuite.exe"
+$graphicsTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleEngineRuntimeTestSuite.exe"
 $clipboardTestExecutable = Join-Path $coverageBuildDirectory "tests/Graphics/SparkleClipboardTestSuite.exe"
 foreach ($testExecutable in @($coreTestExecutables + @($clipboardTestExecutable) + $graphicsTestExecutables)) {
     if (-not (Test-Path -LiteralPath $testExecutable -PathType Leaf)) {

@@ -45,7 +45,16 @@ $executables = if ($Suite -eq 'Core') {
         'SparkleSystemTestSuite.exe',
         'SparkleThreadingTestSuite.exe',
         'SparkleNetworkTestSuite.exe',
-        'SparkleSimulationTestSuite.exe',
+        'SparkleSimulationCoreTestSuite.exe',
+        'SparkleSimulation2DTestSuite.exe',
+        'SparkleSimulation3DTestSuite.exe',
+        'SparkleModel3DTestSuite.exe',
+        'SparkleLightTestSuite.exe',
+        'SparkleCollisionTestSuite.exe',
+        'SparklePhysicsTestSuite.exe',
+        'SparkleVoxelTestSuite.exe',
+        'SparkleWorldTestSuite.exe',
+        'SparkleSimulationRuntimeTestSuite.exe',
         'SparkleBVHMemoryBenchmark.exe'
     )
 }
@@ -55,7 +64,13 @@ else {
         'SparkleTestLibraryTestSuite.exe',
         'SparkleGpuTestSuite.exe',
         'SparkleWidgetTestSuite.exe',
-        'SparkleEngineTestSuite.exe',
+        'SparkleEngineLightingTestSuite.exe',
+        'SparkleEngineShadowMapTestSuite.exe',
+        'SparkleRenderingTestSuite.exe',
+        'SparkleModel3DRenderingTestSuite.exe',
+        'SparkleVoxelRenderingTestSuite.exe',
+        'SparkleEngineRuntimeTestSuite.exe',
+        'SparkleEngineWidgetTestSuite.exe',
         'SparkleClipboardTestSuite.exe'
     )
 }

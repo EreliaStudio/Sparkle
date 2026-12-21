@@ -26,6 +26,7 @@ namespace spk::Geometry
 	class Mesh final : public spk::Mesh<spk::Vector3>
 	{
 	private:
+		friend class MeshBVH;
 		friend struct spk::MeshContact::Traversal;
 
 		struct BoundsCache

@@ -317,32 +317,12 @@ namespace spk::MeshContact
 	{
 		static Geometry::Mesh prepare(Geometry::Mesh mesh)
 		{
-			if (mesh.indexCount() == 0 || mesh._collisionIndex)
-			{
-				return mesh;
-			}
-			const std::lock_guard lock(mesh._bounds->collisionMutex);
-			auto index = mesh._bounds->collisionIndex.lock();
-			if (!index)
-			{
-				Tree::Builder builder;
-				builder.setMesh(mesh);
-				index = std::make_shared<const Tree>(std::move(builder).build());
-				mesh._bounds->collisionIndex = index;
-			}
-			mesh._collisionIndex = std::move(index);
-			return mesh;
+			return Tree::prepare(std::move(mesh));
 		}
 
 		static Geometry::Mesh prepare(Tree index)
 		{
-			if (index.triangleCount() == 0)
-			{
-				return {};
-			}
-			auto mesh = index.mesh();
-			mesh._collisionIndex = std::make_shared<const Tree>(std::move(index));
-			return mesh;
+			return Tree::prepare(std::move(index));
 		}
 
 		static const Tree &index(const Geometry::Mesh &mesh)

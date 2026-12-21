@@ -1,6 +1,6 @@
 #include "simulation/model3d/blueprint.hpp"
 
-#include "../collision/mesh_contact.hpp"
+#include "geometry/mesh_bvh.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -90,7 +90,7 @@ namespace spk::Model3D
 
 	void Blueprint::Element::addCollisionGeometry(Geometry::Mesh geometry)
 	{
-		_collisionGeometries.push_back(MeshContact::prepare(std::move(geometry)));
+		_collisionGeometries.push_back(Geometry::MeshBVH::prepare(std::move(geometry)));
 	}
 
 	const std::vector<Geometry::Mesh> &Blueprint::Element::collisionGeometries() const noexcept

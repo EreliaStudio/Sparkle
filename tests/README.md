@@ -24,11 +24,21 @@ Their sources live under the matching directories in `Core/Unit`, `Core/Stress` 
 ## Network and Simulation
 
 - `SparkleNetworkTestSuite` links `sparkle::network` and covers `Core/Unit/network` and `Core/Integration/network`.
-- `SparkleSimulationTestSuite` links `sparkle::simulation` and covers ECS, collision, physics, Model3D, voxel and world tests under `Core/Unit/simulation` and `Core/Integration/simulation`.
+- `SparkleSimulationCoreTestSuite` links `sparkle::simulation_core` and `sparkle::simulation_runtime` and covers ECS entities, attachments, queries, registries, system uniqueness and service tests.
+- `SparkleSimulation2DTestSuite` links `sparkle::simulation2d`;
+- `SparkleSimulation3DTestSuite` links `sparkle::simulation3d`, `sparkle::simulation2d` and `sparkle::simulation_runtime` and covers typed 3D entities, publishable entities and hierarchy integration;
+- `SparkleModel3DTestSuite` links `sparkle::model3d`;
+- `SparkleLightTestSuite` links `sparkle::light` and `sparkle::simulation_runtime`;
+- `SparkleCollisionTestSuite` links `sparkle::collision`, `sparkle::voxel` and `sparkle::simulation_runtime`;
+- `SparklePhysicsTestSuite` links `sparkle::physics`, `sparkle::world` and `sparkle::simulation_runtime`;
+- `SparkleVoxelTestSuite` links `sparkle::voxel`;
+- `SparkleWorldTestSuite` links `sparkle::world` and `sparkle::simulation_runtime`;
+- `SparkleSimulationRuntimeTestSuite` links `sparkle::simulation_runtime` and covers runtime construction, update and service isolation;
 - `SparkleBVHMemoryBenchmark` remains a separate process because allocation interception must not affect other tests.
-- `SparkleNetworkTestSuites` and `SparkleSimulationTestSuites` are aggregate build targets. The Simulation aggregate includes the Core and Network aggregates, Simulation and the BVH benchmark.
 
-Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable.
+Suites that construct `Simulation` link the `sparkle::simulation_runtime` leaf because the runtime owns its constructor and service wiring. No simulation suite links the `sparkle::simulation` umbrella. `SparkleNetworkTestSuites` and `SparkleSimulationTestSuites` are aggregate build targets; the Simulation aggregate includes the Core and Network aggregates, every Simulation module suite and the BVH benchmark.
+
+Mixed test files are assigned to the lowest suite that satisfies all their link dependencies. This preserves coverage without reintroducing a monolithic executable. `Core/CMakeLists.txt` fails configuration if a Simulation test source is unassigned or assigned to more than one module suite.
 
 ## Graphics
 
@@ -38,8 +48,16 @@ Mixed test files are assigned to the lowest suite that satisfies all their link 
 - `SparkleTestLibraryTestSuite` covers the reusable test utility;
 - `SparkleGpuTestSuite` links `sparkle::gpu` and `sparkle::application`;
 - `SparkleWidgetTestSuite` links `sparkle::widget`;
-- `SparkleEngineTestSuite` links `sparkle::engine`;
+- `SparkleEngineLightingTestSuite` links `sparkle::engine_lighting` and `sparkle::engine_runtime`;
+- `SparkleEngineShadowMapTestSuite` links `sparkle::engine_shadow_map` and `sparkle::simulation_runtime`;
+- `SparkleRenderingTestSuite` links `sparkle::rendering` and `sparkle::engine_runtime`;
+- `SparkleModel3DRenderingTestSuite` links `sparkle::model3d_rendering`, `sparkle::voxel_rendering`, `sparkle::collision` and `sparkle::engine_widget`;
+- `SparkleVoxelRenderingTestSuite` links `sparkle::voxel_rendering` and `sparkle::engine_widget`;
+- `SparkleEngineRuntimeTestSuite` links `sparkle::engine_runtime`, `sparkle::widget`, `sparkle::physics` and `sparkle::world`;
+- `SparkleEngineWidgetTestSuite` links `sparkle::engine_widget`;
 - `SparkleClipboardTestSuite` links `sparkle::application` on Windows.
+
+No graphics suite links the `sparkle::engine` umbrella. `Graphics/CMakeLists.txt` fails configuration if a graphics test source is unassigned or assigned to more than one family.
 
 All graphical suites use `Sparkle::TestLibrary` and GoogleTest. On Windows, native clipboard integration tests use a private window station and desktop before GoogleTest starts, so they never read, replace or restore the interactive user's clipboard. Open-failure behavior is injected deterministically through a test-only internal clipboard hook.
 

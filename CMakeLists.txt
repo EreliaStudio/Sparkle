@@ -185,7 +185,7 @@ list(REMOVE_ITEM SPARKLE_SIMULATION_CORE_SOURCES
     "${SPARKLE_SOURCE_DIR}/simulation/transform3d.cpp"
 )
 sparkle_add_static_module(sparkle_simulation_core simulation_core ${SPARKLE_SIMULATION_CORE_SOURCES})
-target_link_libraries(sparkle_simulation_core PUBLIC sparkle_core)
+target_link_libraries(sparkle_simulation_core PUBLIC sparkle_core sparkle_network)
 
 sparkle_add_static_module(sparkle_simulation2d simulation2d
     "${SPARKLE_SOURCE_DIR}/simulation/behaviour2d.cpp"
@@ -223,7 +223,7 @@ target_link_libraries(sparkle_physics PUBLIC sparkle_collision sparkle_simulatio
 
 file(GLOB_RECURSE SPARKLE_VOXEL_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/voxel/*.cpp")
 sparkle_add_static_module(sparkle_voxel voxel ${SPARKLE_VOXEL_SOURCES})
-target_link_libraries(sparkle_voxel PUBLIC sparkle_core)
+target_link_libraries(sparkle_voxel PUBLIC sparkle_core sparkle_network)
 
 file(GLOB_RECURSE SPARKLE_WORLD_SOURCES CONFIGURE_DEPENDS "${SPARKLE_SOURCE_DIR}/simulation/world/*.cpp")
 sparkle_add_static_module(sparkle_world world ${SPARKLE_WORLD_SOURCES})
