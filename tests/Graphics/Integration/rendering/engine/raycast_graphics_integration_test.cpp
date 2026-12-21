@@ -38,9 +38,9 @@ TEST(RaycastGraphicsIntegrationTest, WidgetPickingRespectsLocalCoordinatesAndVie
 	EXPECT_EQ(first->participant.collider, &nearBox);
 	EXPECT_FALSE(widget.pick({101, 50}));
 	view.setLayers({"raycast-far"});
-	const auto far = widget.pick({50, 50});
-	ASSERT_TRUE(far);
-	EXPECT_EQ(far->participant.collider, &farBox);
+	const auto farHit = widget.pick({50, 50});
+	ASSERT_TRUE(farHit);
+	EXPECT_EQ(farHit->participant.collider, &farBox);
 	widget.setGeometry({.anchor = {40, 20}, .size = {301, 101}});
 	const auto resized = widget.pick({150, 50});
 	ASSERT_TRUE(resized);
