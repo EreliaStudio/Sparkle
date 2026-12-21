@@ -210,7 +210,7 @@ jobs:
   # Stage 2: Build
   # ---------------------------------------------------------------------------
   package-vcpkg:
-    name: Build / Vcpkg package / ${{ matrix.variant }}
+    name: Build / Vcpkg package / ${{ matrix.variant }} / ${{ matrix.configuration }}
     needs: [format, impact]
     # Core changes also select Graphics in the impact analysis, so Graphics covers every packaged variant.
     if: needs.impact.outputs.graphics == 'true'
@@ -220,6 +220,7 @@ jobs:
       fail-fast: false
       matrix:
         variant: [simulation, graphics]
+        configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -229,12 +230,13 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: vcpkg-port-${{ matrix.variant }}
-      - name: Build and export ${{ matrix.variant }} vcpkg package
+          scope: vcpkg-port-${{ matrix.variant }}-${{ matrix.configuration }}
+      - name: Build and export ${{ matrix.variant }} ${{ matrix.configuration }} vcpkg package
         run: >-
           ./tools/ci/build-vcpkg-packages.ps1
           -OutputDirectory build/vcpkg-packages
           -Variant ${{ matrix.variant }}
+          -Configuration ${{ matrix.configuration }}
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
@@ -244,7 +246,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-exports-${{ matrix.variant }}
+          name: vcpkg-exports-${{ matrix.variant }}-${{ matrix.configuration }}
           path: build/vcpkg-packages/exports
           if-no-files-found: error
           retention-days: 7
@@ -252,7 +254,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-cache-${{ matrix.variant }}
+          name: vcpkg-cache-${{ matrix.variant }}-${{ matrix.configuration }}
           path: .vcpkg-cache
           include-hidden-files: true
           if-no-files-found: error

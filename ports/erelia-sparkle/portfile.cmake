@@ -12,6 +12,18 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS SPARKLE_FEATURE_OPTIONS
         test-library SPARKLE_BUILD_TEST_LIBRARY
 )
 
+# The package-build script writes this marker to build one configuration per
+# job. It is also part of the vcpkg ABI hash, so Debug and Release packages
+# keep distinct binary-cache entries while sharing the default triplet cache.
+if(EXISTS "${CURRENT_PORT_DIR}/ci-package-configuration.txt")
+    file(READ "${CURRENT_PORT_DIR}/ci-package-configuration.txt" SPARKLE_PACKAGE_CONFIGURATION)
+    string(STRIP "${SPARKLE_PACKAGE_CONFIGURATION}" SPARKLE_PACKAGE_CONFIGURATION)
+    if(NOT SPARKLE_PACKAGE_CONFIGURATION MATCHES "^(debug|release)$")
+        message(FATAL_ERROR "Invalid ci-package-configuration.txt: ${SPARKLE_PACKAGE_CONFIGURATION}")
+    endif()
+    set(VCPKG_BUILD_TYPE "${SPARKLE_PACKAGE_CONFIGURATION}")
+endif()
+
 # vcpkg scrubs PATH for port builds, so the CI script resolves clang-cl to an
 # absolute path; fall back to a plain lookup for source builds outside vcpkg.
 if(DEFINED ENV{SPARKLE_CLANG_CL} AND NOT "$ENV{SPARKLE_CLANG_CL}" STREQUAL "")
@@ -39,10 +51,19 @@ vcpkg_cmake_configure(
 
 vcpkg_cmake_install()
 
+if(VCPKG_BUILD_TYPE STREQUAL "debug")
+    file(RENAME "${CURRENT_PACKAGES_DIR}/debug/include" "${CURRENT_PACKAGES_DIR}/include")
+    file(MAKE_DIRECTORY "${CURRENT_PACKAGES_DIR}/share/sparkle")
+endif()
+
 vcpkg_cmake_config_fixup(
     PACKAGE_NAME sparkle
     CONFIG_PATH lib/cmake/sparkle
 )
+
+if(VCPKG_BUILD_TYPE STREQUAL "debug" AND EXISTS "${CURRENT_PACKAGES_DIR}/debug/share/sparkle")
+    file(COPY "${CURRENT_PACKAGES_DIR}/debug/share/sparkle/" DESTINATION "${CURRENT_PACKAGES_DIR}/share/sparkle")
+endif()
 
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/share")
