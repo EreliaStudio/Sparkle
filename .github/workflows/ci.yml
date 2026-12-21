@@ -57,16 +57,17 @@ jobs:
           git diff --check "$base" HEAD
       - name: Check Python scripts
         shell: bash
-        run: python -m py_compile tools/ci/*.py
+        run: python -m py_compile tools/ci/*.py tools/ci/tests/*.py
+      - name: Test CI helper scripts
+        shell: bash
+        run: python -m unittest discover -s tools/ci/tests -p 'test_*.py' -v
 
   impact:
     name: Static Analysis / Impact Analysis
     runs-on: ubuntu-latest
     outputs:
+      packages: ${{ steps.decide.outputs.packages }}
       core: ${{ steps.decide.outputs.core }}
-      network: ${{ steps.decide.outputs.network }}
-      simulation: ${{ steps.decide.outputs.simulation }}
-      platform: ${{ steps.decide.outputs.platform }}
       gpu: ${{ steps.decide.outputs.gpu }}
       application: ${{ steps.decide.outputs.application }}
       widget: ${{ steps.decide.outputs.widget }}
@@ -76,135 +77,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: dorny/paths-filter@v3
-        id: filter
+      - name: Collect changed paths
         if: github.event_name != 'workflow_dispatch'
-        with:
-          filters: |
-            core:
-              - 'include/asset/**'
-              - 'include/base/**'
-              - 'include/container/**'
-              - 'include/contract/**'
-              - 'include/design_pattern/**'
-              - 'include/geometry/**'
-              - 'include/math/**'
-              - 'include/primitive3d/**'
-              - 'include/runtime/**'
-              - 'include/system/**'
-              - 'include/threading/**'
-              - 'include/type/**'
-              - 'include/sparkle_core.hpp'
-              - 'src/asset/**'
-              - 'src/base/**'
-              - 'src/container/**'
-              - 'src/design_pattern/**'
-              - 'src/geometry/**'
-              - 'src/math/**'
-              - 'src/runtime/**'
-              - 'src/primitive3d/**'
-              - 'src/system/**'
-              - 'src/type/**'
-              - 'tests/Core/**'
-            network:
-              - 'include/network/**'
-              - 'src/network/**'
-            simulation:
-              - 'include/simulation/**'
-              - 'include/sparkle_simulation.hpp'
-              - 'src/simulation/**'
-            platform:
-              - 'include/platform/**'
-              - 'src/platform/**'
-            gpu:
-              - 'include/gpu/**'
-              - 'src/gpu/**'
-              - 'resources/shaders/**'
-            application:
-              - 'include/application/**'
-              - 'src/application/**'
-            widget:
-              - 'include/widget/**'
-              - 'src/widget/**'
-              - 'resources/fonts/**'
-              - 'resources/textures/**'
-              - 'resources/examples/**'
-            engine_graphics:
-              - 'include/engine/**'
-              - 'include/sparkle.hpp'
-              - 'include/sparkle_graphics.hpp'
-              - 'src/engine/**'
-              - 'tests/Graphics/**'
-              - 'tests/SparkleTestLibrary/**'
-              - 'resources/**'
-            build:
-              - '.github/actions/**'
-              - '.github/workflows/**'
-              - 'CMakeLists.txt'
-              - 'CMakePresets.json'
-              - 'cmake/**'
-              - 'ports/**'
-              - 'tests/CMakeLists.txt'
-              - 'tests/**/CMakeLists.txt'
-              - 'tools/ci/**'
-              - 'tools/resource_builder/**'
-              - 'vcpkg.json'
-              - 'vcpkg-configuration.json'
-      - name: Compose affected layers
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGED_FILES: ${{ runner.temp }}/sparkle-changed-files.txt
+        run: |
+          base="$BASE_SHA"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          git diff --name-only --no-renames "$base...HEAD" > "$CHANGED_FILES"
+      - name: Decide affected jobs
         id: decide
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          CORE: ${{ steps.filter.outputs.core }}
-          NETWORK: ${{ steps.filter.outputs.network }}
-          SIMULATION: ${{ steps.filter.outputs.simulation }}
-          PLATFORM: ${{ steps.filter.outputs.platform }}
-          GPU: ${{ steps.filter.outputs.gpu }}
-          APPLICATION: ${{ steps.filter.outputs.application }}
-          WIDGET: ${{ steps.filter.outputs.widget }}
-          ENGINE_GRAPHICS: ${{ steps.filter.outputs.engine_graphics }}
-          BUILD: ${{ steps.filter.outputs.build }}
+          CHANGED_FILES: ${{ runner.temp }}/sparkle-changed-files.txt
         run: |
-          or_value() { if [[ "$1" == "true" || "$2" == "true" ]]; then echo true; else echo false; fi; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            core=true
-            network=true
-            simulation=true
-            platform=true
-            gpu=true
-            application=true
-            widget=true
-            engine=true
-            graphics=true
+            python3 tools/ci/impact_analysis.py --event workflow_dispatch >> "$GITHUB_OUTPUT"
           else
-            core=$(or_value "$CORE" "$BUILD")
-            core=$(or_value "$core" "$NETWORK")
-            core=$(or_value "$core" "$SIMULATION")
-            network=$(or_value "$NETWORK" "$CORE")
-            network=$(or_value "$network" "$BUILD")
-            simulation=$(or_value "$SIMULATION" "$NETWORK")
-            simulation=$(or_value "$simulation" "$CORE")
-            simulation=$(or_value "$simulation" "$BUILD")
-            platform=$(or_value "$PLATFORM" "$CORE")
-            platform=$(or_value "$platform" "$BUILD")
-            gpu=$(or_value "$GPU" "$PLATFORM")
-            gpu=$(or_value "$gpu" "$CORE")
-            gpu=$(or_value "$gpu" "$BUILD")
-            application=$(or_value "$APPLICATION" "$gpu")
-            widget=$(or_value "$WIDGET" "$application")
-            engine=$(or_value "$ENGINE_GRAPHICS" "$SIMULATION")
-            engine=$(or_value "$engine" "$widget")
-            graphics=$engine
+            python3 tools/ci/impact_analysis.py \
+              --changed-files "$CHANGED_FILES" >> "$GITHUB_OUTPUT"
           fi
-          echo "core=$core" >> "$GITHUB_OUTPUT"
-          echo "network=$network" >> "$GITHUB_OUTPUT"
-          echo "simulation=$simulation" >> "$GITHUB_OUTPUT"
-          echo "platform=$platform" >> "$GITHUB_OUTPUT"
-          echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
-          echo "application=$application" >> "$GITHUB_OUTPUT"
-          echo "widget=$widget" >> "$GITHUB_OUTPUT"
-          echo "engine=$engine" >> "$GITHUB_OUTPUT"
-          echo "graphics=$graphics" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Stage 2: Build
@@ -212,8 +109,8 @@ jobs:
   package-vcpkg:
     name: Build / Vcpkg package / ${{ matrix.variant }} / ${{ matrix.configuration }}
     needs: [format, impact]
-    # Core changes also select Graphics in the impact analysis, so Graphics covers every packaged variant.
-    if: needs.impact.outputs.graphics == 'true'
+    # Production and build changes rebuild packages; test-only changes skip them.
+    if: needs.impact.outputs.packages == 'true'
     runs-on: windows-2022
     timeout-minutes: 60
     strategy:
