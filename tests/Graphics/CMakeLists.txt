@@ -68,6 +68,8 @@ file(GLOB_RECURSE SPARKLE_GPU_TEST_SOURCES
 list(REMOVE_ITEM SPARKLE_GPU_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Unit/graphics/texture_resolution_test.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Integration/graphics/opengl/open_gl_test_context_test.cpp"
+    # Uses MeshVertexLayout::voxel(), which is provided by the graphical Engine target.
+    "${CMAKE_CURRENT_SOURCE_DIR}/Unit/geometry/mesh_buffer_binding_test.cpp"
 )
 file(GLOB SPARKLE_GPU_RENDERING_TEST_SOURCES
     CONFIGURE_DEPENDS
