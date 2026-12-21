@@ -20,7 +20,7 @@ namespace std
 	{
 		[[nodiscard]] std::size_t operator()(const TestRecord &record) const noexcept
 		{
-			return std::hash<int>{}(record.value);
+			return static_cast<std::size_t>(record.value);
 		}
 	};
 }

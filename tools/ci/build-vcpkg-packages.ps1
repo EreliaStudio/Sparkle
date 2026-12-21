@@ -140,22 +140,47 @@ foreach ($packageVariant in $variants) {
     $installedTriplet = Join-Path $installRoot 'x64-windows-static'
     $expected = @(
         'include/sparkle_core.hpp',
-        'share/erelia-sparkle/copyright',
-        'lib/sparkle_core.lib',
-        'lib/sparkle_engine.lib',
-        'debug/lib/sparkle_cored.lib',
-        'debug/lib/sparkle_engined.lib'
+        'include/sparkle_simulation.hpp',
+        'share/erelia-sparkle/copyright'
     )
+    $coreLibraries = @(
+        'sparkle_asset',
+        'sparkle_base',
+        'sparkle_container',
+        'sparkle_design_pattern',
+        'sparkle_diagnostics',
+        'sparkle_geometry',
+        'sparkle_math',
+        'sparkle_network',
+        'sparkle_primitive3d',
+        'sparkle_simulation',
+        'sparkle_system',
+        'sparkle_type'
+    )
+    foreach ($library in $coreLibraries) {
+        $expected += @(
+            "lib/$library.lib",
+            "debug/lib/${library}d.lib"
+        )
+    }
     if ($packageVariant.Graphics) {
         $expected += @(
             'include/sparkle.hpp',
-            'lib/sparkle_gpu.lib',
-            'lib/sparkle_application.lib',
-            'lib/sparkle_widget.lib',
-            'debug/lib/sparkle_gpud.lib',
-            'debug/lib/sparkle_applicationd.lib',
-            'debug/lib/sparkle_widgetd.lib'
+            'include/sparkle_graphics.hpp'
         )
+        $graphicsLibraries = @(
+            'sparkle_application',
+            'sparkle_engine',
+            'sparkle_gpu',
+            'sparkle_platform',
+            'sparkle_widget'
+        )
+        foreach ($library in $graphicsLibraries) {
+            $expected += @(
+                "lib/$library.lib",
+                "debug/lib/${library}d.lib"
+            )
+        }
     }
     foreach ($relative in $expected) {
         if (-not (Test-Path -LiteralPath (Join-Path $installedTriplet $relative))) {
