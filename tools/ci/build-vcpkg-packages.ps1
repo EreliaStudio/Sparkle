@@ -201,8 +201,11 @@ foreach ($packageVariant in $variants) {
             throw "Variant $($packageVariant.Name) ($triplet) is missing $relative"
         }
     }
-    if (-not $packageVariant.Graphics -and (Test-Path -LiteralPath (Join-Path $installedTriplet 'include/sparkle_graphics.hpp'))) {
-        throw "Variant $($packageVariant.Name) ($triplet) unexpectedly contains graphical headers"
+    if (-not $packageVariant.Graphics) {
+        $unexpectedLibrary = Join-Path $installedTriplet "lib/${releasePrefix}sparkle_gpu${releaseSuffix}"
+        if (Test-Path -LiteralPath $unexpectedLibrary) {
+            throw "Variant $($packageVariant.Name) ($triplet) unexpectedly contains graphical libraries"
+        }
     }
 
     $platform = if ($isWindowsHost) { 'windows' } else { 'linux' }
