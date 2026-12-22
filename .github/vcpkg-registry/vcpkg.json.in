@@ -17,7 +17,7 @@
     }
   ],
   "features": {
-    "gui": {
+    "window": {
       "description": "Build Sparkle graphical application, input, UI and OpenGL support",
       "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
       "dependencies": [
@@ -34,7 +34,7 @@
           "name": "erelia-sparkle",
           "default-features": false,
           "features": [
-            "gui"
+            "window"
           ]
         }
       ]

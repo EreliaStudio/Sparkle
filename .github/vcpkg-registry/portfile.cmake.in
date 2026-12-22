@@ -10,12 +10,12 @@ vcpkg_from_github(
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS SPARKLE_FEATURE_OPTIONS
     FEATURES
-        gui SPARKLE_BUILD_GRAPHICS
+        window SPARKLE_BUILD_GRAPHICS
         test-library SPARKLE_BUILD_TEST_LIBRARY
 )
 
 if(NOT VCPKG_TARGET_IS_WINDOWS AND SPARKLE_BUILD_GRAPHICS)
-    message(FATAL_ERROR "erelia-sparkle gui is supported only on Windows x64 static triplets.")
+    message(FATAL_ERROR "erelia-sparkle window is supported only on Windows x64 static triplets.")
 endif()
 
 if(NOT VCPKG_TARGET_IS_WINDOWS AND SPARKLE_BUILD_TEST_LIBRARY)

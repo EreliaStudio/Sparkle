@@ -53,9 +53,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-cpu, os: windows-2022, variant: cpu, triplet: x64-windows-static }
-          - { name: windows-full, os: windows-2022, variant: full, triplet: x64-windows-static }
-          - { name: linux-cpu, os: ubuntu-24.04, variant: cpu, triplet: x64-linux }
+          - { name: window, os: windows-2022, triplet: x64-windows-static }
+          - { name: window-no-gpu, os: windows-2022, triplet: x64-windows-static }
+          - { name: linux, os: ubuntu-24.04, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Windows'
@@ -63,7 +63,7 @@ jobs:
         with:
           arch: x64
       - name: Build vcpkg package
-        run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.variant }} -Triplet ${{ matrix.triplet }}
+        run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.name }} -Triplet ${{ matrix.triplet }}
       - name: Upload vcpkg binary cache
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
@@ -134,8 +134,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-full, os: windows-2022, variant: full, triplet: x64-windows-static }
-          - { name: linux-cpu, os: ubuntu-24.04, variant: cpu, triplet: x64-linux }
+          - { name: window, os: windows-2022, triplet: x64-windows-static }
+          - { name: linux, os: ubuntu-24.04, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Windows'
@@ -154,7 +154,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'sparkle-registry-consumer'
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force $dir | Out-Null
-          $features = if ('${{ matrix.variant }}' -eq 'full') { '"features": ["gui"]' } else { '"features": []' }
+          $features = if ('${{ matrix.name }}' -eq 'window') { '"features": ["window"]' } else { '"features": []' }
           @"
           {
             "name": "sparkle-consumer",
