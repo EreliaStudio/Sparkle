@@ -9,7 +9,7 @@ Read the current canonical documents before designing, implementing or reviewing
 - [CODING_STYLE.md](https://github.com/EreliaStudio/KnowledgeBase/blob/master/CODING_STYLE.md)
 - [ARCHITECTURE_STYLE.md](https://github.com/EreliaStudio/KnowledgeBase/blob/master/ARCHITECTURE_STYLE.md)
 - [WORKFLOW.md](https://github.com/EreliaStudio/KnowledgeBase/blob/master/WORKFLOW.md)
-- [Sparkle Feature Cheat Sheet](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Sparkle/Sparkle%20Feature%20Cheat%20Sheet.md)
+- [Sparkle Feature Cheat Sheet](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Projects/Sparkle/Sparkle%20Feature%20Cheat%20Sheet.md)
 
 Report missing or inaccessible documents. Do not silently use archived rules or treat draft rules as approved. Do not implement C++ changes if the required workflow gate or governing instructions cannot be established.
 
@@ -28,3 +28,16 @@ For project initiation, functional specification, roadmap preparation or changes
 Communicate with the maintainer in French. Write code, technical documentation, commits, issues and pull requests in English.
 
 The archive is historical, not normative. Explicitly approved task-specific exceptions must be recorded.
+
+## Sparkle-specific contributor rules
+
+These rules supplement the canonical rules above. In case of conflict, follow the current KnowledgeBase workflow and report the conflict.
+
+- Read the current task or pull request's acceptance criteria and relevant source before editing. A specific task contract takes precedence over general style.
+- Favor explicit behavior, meaningful single-responsibility objects/traits, and smaller cohesive designs rather than unnecessary wrappers or speculative generic abstractions.
+- Ask the maintainer about significant unresolved architecture decisions rather than silently choosing between materially different designs.
+- Keep changes inside the agreed scope, preserve existing public contracts unless an API change is authorized, and report unrelated improvements separately.
+- Add appropriate public-API, failure-path, lifecycle, and concurrency tests. Do not claim tests or CI passed unless they were run against the changed head.
+- Never introduce `detail`, `details`, or capitalization variants as namespaces. Use private class members, anonymous namespaces in source files, or meaningfully named domain APIs. Keep reusable expert-level APIs public; do not hide them in generic implementation namespaces or rename a prohibited namespace to a synonym.
+- Apply the repository's pinned clang-format configuration to changed C++ code.
+- Keep technical documentation in the Erelia Studio KnowledgeBase, not in the Sparkle repository. The Sparkle README is limited to build and usage instructions.
