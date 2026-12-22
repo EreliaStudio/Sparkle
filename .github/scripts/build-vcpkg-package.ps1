@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('window', 'window-no-gpu', 'linux')][string]$Variant = 'window-no-gpu',
+    [ValidateSet('windows', 'windows-no-gpu', 'linux')][string]$Variant = 'windows-no-gpu',
     [string]$Triplet = 'x64-windows-static'
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force $cache, $manifest | Out-Null
 & $python .github/scripts/vcpkg_registry.py generate-port --repo . --ref $env:GITHUB_SHA --output $overlay
 if ($LASTEXITCODE -ne 0) { throw 'Port generation failed' }
 
-$features = if ($Variant -eq 'window') { ',"features":["window"]' } else { '' }
+$features = if ($Variant -eq 'windows') { ',"features":["windows"]' } else { '' }
 $json = '{"name":"sparkle-package","version-string":"0","dependencies":[{"name":"erelia-sparkle","default-features":false' + $features + '}]}'
 [System.IO.File]::WriteAllText((Join-Path $manifest 'vcpkg.json'), $json)
 
