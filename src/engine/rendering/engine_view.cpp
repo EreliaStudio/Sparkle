@@ -4,12 +4,12 @@
 #include <cmath>
 #include <utility>
 
-#include "base/exception.hpp"
-#include "gpu/render_context.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/entity.hpp"
-#include "simulation/entity_attachment.hpp"
-#include "simulation/services.hpp"
+#include "core/base/exception.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/entity.hpp"
+#include "engine/ecs/entity_attachment.hpp"
+#include "engine/ecs/services.hpp"
 
 namespace spk
 {

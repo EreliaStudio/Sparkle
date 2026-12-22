@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <utility>
 
-#include "base/exception.hpp"
-#include "simulation/model3d/object_base.hpp"
+#include "core/base/exception.hpp"
+#include "engine/model3d/object_base.hpp"
 
 namespace
 {

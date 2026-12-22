@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 
-#include "application/widget.hpp"
-#include "base/exception.hpp"
+#include "application/widget/widget.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "runtime/update_context.hpp"
+#include "core/runtime/update_context.hpp"
 #include "sparkle_test.hpp"
 
 namespace

@@ -14,22 +14,22 @@
 #include <utility>
 #include <vector>
 
-#include "runtime/update_context.hpp"
-#include "simulation/component3d.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
-#include "simulation/world/chunk.hpp"
-#include "simulation/world/chunk_collection.hpp"
-#include "simulation/world/chunk_filter.hpp"
-#include "simulation/world/chunk_interest.hpp"
-#include "simulation/world/chunk_requester.hpp"
-#include "simulation/world/generator.hpp"
-#include "simulation/world/local_chunk_requester.hpp"
-#include "simulation/world/world_observer.hpp"
-#include "simulation/world/world_streaming_system.hpp"
-#include "threading/task.hpp"
-#include "threading/worker_pool.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/ecs3d/component3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/chunk_filter.hpp"
+#include "engine/world/chunk_interest.hpp"
+#include "engine/world/chunk_requester.hpp"
+#include "engine/world/generator.hpp"
+#include "engine/world/local_chunk_requester.hpp"
+#include "engine/world/world_observer.hpp"
+#include "engine/world/world_streaming_system.hpp"
+#include "core/threading/task.hpp"
+#include "core/threading/worker_pool.hpp"
 
 namespace
 {

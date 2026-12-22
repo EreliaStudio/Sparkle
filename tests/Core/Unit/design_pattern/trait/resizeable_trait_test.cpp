@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "design_pattern/trait/resizeable_trait.hpp"
+#include "core/patterns/trait/resizeable_trait.hpp"
 
 #include <limits>
 #include <utility>

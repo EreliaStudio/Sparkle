@@ -1,7 +1,7 @@
-#include "base/exception.hpp"
-#include "network/client.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/client.hpp"
 #include "network_test_utils.hpp"
-#include "simulation/publishable_entity3d.hpp"
+#include "engine/ecs3d/publishable_entity3d.hpp"
 #include "test_server_entity_hierarchy.hpp"
 
 #include <gtest/gtest.h>

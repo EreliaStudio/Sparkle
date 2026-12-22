@@ -11,8 +11,8 @@
 #include "sparkle_test/paths.hpp"
 #include <chrono>
 
-#include "runtime/update_context.hpp"
-#include "widget/widget/animation_label.hpp"
+#include "core/runtime/update_context.hpp"
+#include "ui/widget/animation_label.hpp"
 
 namespace
 {

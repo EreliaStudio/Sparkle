@@ -1,7 +1,7 @@
-#include "network/internal/transfer_response.hpp"
+#include "engine/network/internal/transfer_response.hpp"
 
-#include "base/exception.hpp"
-#include "network/internal/frame.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/internal/frame.hpp"
 
 #include <gtest/gtest.h>
 

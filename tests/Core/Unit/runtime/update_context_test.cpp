@@ -2,7 +2,7 @@
 
 #include <gtest/gtest.h>
 
-#include "runtime/update_context.hpp"
+#include "core/runtime/update_context.hpp"
 
 TEST(UpdateContextTest, CarriesTimingAndDefaultProfiler)
 {

@@ -1,10 +1,10 @@
-#include "base/exception.hpp"
-#include "network/client.hpp"
-#include "network/internal/handshake.hpp"
-#include "network/internal/incoming_frame_validator.hpp"
-#include "network/internal/page_scheduler.hpp"
-#include "network/internal/socket.hpp"
-#include "network/server.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/internal/handshake.hpp"
+#include "engine/network/internal/incoming_frame_validator.hpp"
+#include "engine/network/internal/page_scheduler.hpp"
+#include "kernel/network/internal/socket.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
 
 #include <gtest/gtest.h>

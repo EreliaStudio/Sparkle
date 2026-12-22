@@ -1,10 +1,10 @@
 #include "byte_stream_test_utils.hpp"
-#include "network/client.hpp"
-#include "network/internal/handshake.hpp"
-#include "network/internal/page.hpp"
-#include "network/internal/socket.hpp"
-#include "network/internal/transfer_response.hpp"
-#include "network/server.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/internal/handshake.hpp"
+#include "engine/network/internal/page.hpp"
+#include "kernel/network/internal/socket.hpp"
+#include "engine/network/internal/transfer_response.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
 
 #include <gtest/gtest.h>

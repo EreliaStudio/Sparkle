@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "design_pattern/trait/name_trait.hpp"
+#include "core/patterns/trait/name_trait.hpp"
 
 #include <string>
 #include <vector>

@@ -13,20 +13,20 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "container/json/object.hpp"
-#include "engine/engine.hpp"
-#include "engine/engine_widget.hpp"
-#include "engine/voxel/palette.hpp"
-#include "engine/voxel/renderer.hpp"
-#include "engine/voxel/rendering_system.hpp"
+#include "core/base/exception.hpp"
+#include "core/container/json/object.hpp"
+#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/rendering/voxel/palette.hpp"
+#include "engine/rendering/voxel/renderer.hpp"
+#include "engine/rendering/voxel/rendering_system.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "platform/window.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/light/directional.hpp"
-#include "simulation/transform3d.hpp"
-#include "simulation/voxel/mesher.hpp"
+#include "kernel/window/window.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/ecs3d/transform3d.hpp"
+#include "engine/voxel/mesher.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -303,10 +303,10 @@ TEST(VoxelViewMaterialTest, FirstFrameAlsoProducesBothViewsOnIndependentSurface)
 	Scene scene;
 	scene.configure(atlas);
 	const auto snapshot = scene.capture();
-	spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryVoxelViewSource");
+	spk::Kernel::Window::Class windowClass("Sparkle_SecondaryVoxelViewSource");
 	spk::Window::Native native("secondary material native");
 	spk::WindowSurface surface("secondary material surface");
-	spk::WinAPI::Window::CreationInfo creation;
+	spk::Kernel::Window::CreationInfo creation;
 	creation.title = "Sparkle material source test";
 	creation.width = static_cast<int>(ImageSize.x);
 	creation.height = static_cast<int>(ImageSize.y);

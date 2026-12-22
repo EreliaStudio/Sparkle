@@ -1,6 +1,6 @@
 #pragma once
 
-#include "container/byte_stream.hpp"
+#include "core/container/byte_stream.hpp"
 
 namespace sparkle_test
 {

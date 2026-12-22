@@ -1,8 +1,8 @@
-#include "network/client.hpp"
-#include "network/internal/server_handshake.hpp"
-#include "network/internal/server_send_admission.hpp"
-#include "network/internal/transfer_sender.hpp"
-#include "network/server.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/internal/server_handshake.hpp"
+#include "engine/network/internal/server_send_admission.hpp"
+#include "engine/network/internal/transfer_sender.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
 
 #include <gtest/gtest.h>

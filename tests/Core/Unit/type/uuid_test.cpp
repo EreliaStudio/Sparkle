@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "type/uuid.hpp"
+#include "core/base/uuid.hpp"
 
 namespace
 {

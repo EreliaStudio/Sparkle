@@ -1,4 +1,4 @@
-#include "simulation/voxel/cell.hpp"
+#include "engine/voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include <array>
@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "simulation/voxel/volume.hpp"
+#include "core/base/exception.hpp"
+#include "engine/voxel/volume.hpp"
 
 namespace
 {

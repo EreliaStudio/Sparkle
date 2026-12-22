@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "geometry/bvh.hpp"
+#include "core/geometry/bvh.hpp"
 
 namespace
 {

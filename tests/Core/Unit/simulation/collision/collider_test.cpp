@@ -7,13 +7,13 @@
 #include <vector>
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
-#include "design_pattern/trait/updatable_trait.hpp"
-#include "simulation/collision/collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
+#include "core/patterns/trait/updatable_trait.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

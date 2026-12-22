@@ -9,13 +9,13 @@
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../../Common/collision/shape_cast_voxel_fixture.hpp"
-#include "geometry/primitive_mesh.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/collision/model_3d_collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
+#include "core/geometry/primitive_mesh.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/model_3d_collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "container/named_mask.hpp"
-#include "simulation/entity.hpp"
+#include "core/container/named_mask.hpp"
+#include "engine/ecs/entity.hpp"
 
 TEST(NamedMaskRegistryTest, SingleAndMultipleNamesShareTheSameMapping)
 {

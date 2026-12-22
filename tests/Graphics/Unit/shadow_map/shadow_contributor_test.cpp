@@ -5,16 +5,16 @@
 #include <vector>
 
 #include "engine/rendering/engine_view.hpp"
-#include "engine/rendering3d/rendering_component.hpp"
-#include "engine/shadow_map/contributor.hpp"
-#include "engine/shadow_map/mesh_filter.hpp"
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/texture_mesh_3d.hpp"
-#include "math/vector4.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/rendering/3d/rendering_component.hpp"
+#include "engine/shadow/contributor.hpp"
+#include "engine/shadow/mesh_filter.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/texture_mesh_3d.hpp"
+#include "core/math/vector4.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

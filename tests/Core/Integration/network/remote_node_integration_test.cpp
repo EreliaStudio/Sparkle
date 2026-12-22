@@ -1,10 +1,10 @@
 #include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "network/client.hpp"
-#include "network/node_router.hpp"
-#include "network/remote_node.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/node_router.hpp"
+#include "engine/network/remote_node.hpp"
 #include "network_test_utils.hpp"
 
 #include <algorithm>

@@ -1,6 +1,6 @@
 #include "gpu/rendering/render_pass.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/rendering/render_command.hpp"
 
 #include <utility>

@@ -2,12 +2,12 @@
 
 #include <utility>
 
-#include "simulation/entity2d.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform2d.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/ecs2d/entity2d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs2d/transform2d.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 TEST(Entity3DTest, ConstructsAnOwnedTransformAndSupportsConstAndMutableAccess)
 {

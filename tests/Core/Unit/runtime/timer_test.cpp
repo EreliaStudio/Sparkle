@@ -1,14 +1,14 @@
-#include "runtime/chronometer.hpp"
+#include "core/runtime/chronometer.hpp"
 #include <gtest/gtest.h>
 
 #include <chrono>
 #include <thread>
 #include <type_traits>
 
-#include "base/exception.hpp"
-#include "runtime/controlled_timer.hpp"
-#include "runtime/system_timer.hpp"
-#include "runtime/timer.hpp"
+#include "core/base/exception.hpp"
+#include "core/runtime/controlled_timer.hpp"
+#include "core/runtime/system_timer.hpp"
+#include "core/runtime/timer.hpp"
 
 namespace
 {

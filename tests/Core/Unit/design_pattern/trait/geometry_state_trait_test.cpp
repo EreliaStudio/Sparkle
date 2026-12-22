@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "design_pattern/trait/geometry_state_trait.hpp"
+#include "core/patterns/trait/geometry_state_trait.hpp"
 
 namespace
 {

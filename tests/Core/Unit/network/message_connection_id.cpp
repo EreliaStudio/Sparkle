@@ -1,4 +1,4 @@
-#include "network/message.hpp"
+#include "engine/network/message.hpp"
 
 #include <gtest/gtest.h>
 #include <utility>

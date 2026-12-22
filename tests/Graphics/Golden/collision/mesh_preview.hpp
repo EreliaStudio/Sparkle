@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <utility>
 
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_3d.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_3d.hpp"
 
 namespace sparkle_test::collision
 {

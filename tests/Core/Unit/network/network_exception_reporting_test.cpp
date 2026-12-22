@@ -1,9 +1,9 @@
-#include "base/exception.hpp"
-#include "network/client.hpp"
-#include "network/internal/transfer_completion.hpp"
-#include "network/server.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/internal/transfer_completion.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
-#include "runtime/logger.hpp"
+#include "core/runtime/logger.hpp"
 
 #include <gtest/gtest.h>
 

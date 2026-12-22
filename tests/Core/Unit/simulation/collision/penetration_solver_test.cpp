@@ -2,7 +2,7 @@
 
 #include <limits>
 
-#include "simulation/collision/penetration_solver.hpp"
+#include "engine/collision/penetration_solver.hpp"
 
 namespace
 {

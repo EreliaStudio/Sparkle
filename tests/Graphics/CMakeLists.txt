@@ -258,49 +258,49 @@ sparkle_add_graphics_test_suite(SparkleGpuTestSuite
     SOURCES ${SPARKLE_GPU_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleWidgetTestSuite
-    LINKS sparkle::widget
+    LINKS sparkle::ui::widget
     SOURCES ${SPARKLE_WIDGET_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineLightingTestSuite
-    LINKS sparkle::engine_lighting sparkle::engine_runtime
+    LINKS sparkle::engine::lighting sparkle::engine::engine_runtime
     SOURCES ${SPARKLE_ENGINE_LIGHTING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineShadowMapTestSuite
-    LINKS sparkle::engine_shadow_map sparkle::rendering3d sparkle::simulation_runtime
+    LINKS sparkle::engine::shadow sparkle::engine::rendering sparkle::engine::runtime
     SOURCES ${SPARKLE_ENGINE_SHADOW_MAP_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleRenderingTestSuite
     LINKS
-        sparkle::rendering_core
-        sparkle::rendering2d
-        sparkle::rendering3d
-        sparkle::engine_runtime
+        sparkle::engine::rendering
+        sparkle::engine::rendering
+        sparkle::engine::rendering
+        sparkle::engine::engine_runtime
     SOURCES ${SPARKLE_RENDERING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleModel3DRenderingTestSuite
     LINKS
-        sparkle::model3d_rendering
-        sparkle::voxel_rendering
-        sparkle::collision
-        sparkle::engine_widget
+        sparkle::engine::rendering
+        sparkle::engine::rendering
+        sparkle::engine::collision
+        sparkle::engine::engine_widget
     SOURCES ${SPARKLE_MODEL3D_RENDERING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleVoxelRenderingTestSuite
-    LINKS sparkle::voxel_rendering sparkle::engine_widget
+    LINKS sparkle::engine::rendering sparkle::engine::engine_widget
     SOURCES ${SPARKLE_VOXEL_RENDERING_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineRuntimeTestSuite
     LINKS
-        sparkle::engine_runtime
-        sparkle::rendering3d
-        sparkle::widget
-        sparkle::physics
-        sparkle::world
-        sparkle::primitive3d
+        sparkle::engine::engine_runtime
+        sparkle::engine::rendering
+        sparkle::ui::widget
+        sparkle::engine::physics
+        sparkle::engine::world
+        sparkle::core::geometry
     SOURCES ${SPARKLE_ENGINE_RUNTIME_TEST_SOURCES}
 )
 sparkle_add_graphics_test_suite(SparkleEngineWidgetTestSuite
-    LINKS sparkle::engine_widget sparkle::rendering3d sparkle::primitive3d
+    LINKS sparkle::engine::engine_widget sparkle::engine::rendering sparkle::core::geometry
     SOURCES ${SPARKLE_ENGINE_WIDGET_TEST_SOURCES}
 )
 

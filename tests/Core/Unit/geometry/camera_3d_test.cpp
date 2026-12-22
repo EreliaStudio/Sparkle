@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "geometry/camera_3d.hpp"
+#include "core/geometry/camera_3d.hpp"
 
 namespace
 {

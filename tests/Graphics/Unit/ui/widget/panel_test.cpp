@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/panel.hpp"
+#include "ui/widget/panel.hpp"
 
 TEST(PanelTest, DefaultStyleProvidesNineSliceAndIntrinsicCornerHint)
 {

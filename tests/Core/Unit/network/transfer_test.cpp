@@ -1,5 +1,5 @@
-#include "network/internal/transfer_completion.hpp"
-#include "network/transfer.hpp"
+#include "engine/network/internal/transfer_completion.hpp"
+#include "engine/network/transfer.hpp"
 
 #include <gtest/gtest.h>
 

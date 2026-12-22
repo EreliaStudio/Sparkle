@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "application/widget.hpp"
+#include "application/widget/widget.hpp"
 #include "gpu/rendering/command/nine_slice_render_command.hpp"
 #include "render_command_test_utils.hpp"
 

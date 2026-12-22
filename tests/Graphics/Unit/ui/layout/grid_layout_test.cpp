@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
-#include "application/widget.hpp"
-#include "widget/layout/grid_layout.hpp"
-#include "widget/layout/linear_layout.hpp"
+#include "application/widget/widget.hpp"
+#include "ui/layout/grid_layout.hpp"
+#include "ui/layout/linear_layout.hpp"
 
 TEST(GridLayoutTest, SparseGrowthOverwriteAndCellAccessAreObservable)
 {

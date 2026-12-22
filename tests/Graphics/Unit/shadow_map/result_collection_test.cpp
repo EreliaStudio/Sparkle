@@ -12,19 +12,19 @@
 #include <utility>
 #include <vector>
 
-#include "application/window.hpp"
-#include "engine/engine.hpp"
+#include "application/window/window.hpp"
+#include "engine/engine_runtime/engine.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "engine/shadow_map/result.hpp"
-#include "engine/shadow_map/result_collection.hpp"
+#include "engine/shadow/result.hpp"
+#include "engine/shadow/result_collection.hpp"
 #include "gpu/opengl/cube_map.hpp"
-#include "platform/window.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/light/directional.hpp"
-#include "simulation/light/point.hpp"
-#include "simulation/light/selection.hpp"
+#include "kernel/window/window.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/selection.hpp"
 
 namespace
 {
@@ -37,12 +37,12 @@ namespace
 
 	struct HiddenFrame
 	{
-		spk::WinAPI::Window::Class registration{uniqueClassName()};
+		spk::Kernel::Window::Class registration{uniqueClassName()};
 		spk::Window::Native native{"shadow-results-frame"};
 
 		HiddenFrame()
 		{
-			spk::WinAPI::Window::CreationInfo info;
+			spk::Kernel::Window::CreationInfo info;
 			info.title = "Shadow result surface";
 			info.width = 32;
 			info.height = 32;

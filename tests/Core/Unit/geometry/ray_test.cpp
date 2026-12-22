@@ -2,7 +2,7 @@
 
 #include <limits>
 
-#include "geometry/ray.hpp"
+#include "core/geometry/ray.hpp"
 
 namespace
 {

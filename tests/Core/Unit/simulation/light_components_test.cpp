@@ -8,18 +8,18 @@
 #include <numbers>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "geometry/camera_3d.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/light/contributor.hpp"
-#include "simulation/light/directional.hpp"
-#include "simulation/light/frustum.hpp"
-#include "simulation/light/point.hpp"
-#include "simulation/light/spot.hpp"
-#include "simulation/reference_frame.hpp"
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
+#include "core/base/exception.hpp"
+#include "core/geometry/camera_3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/light/contributor.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/light/frustum.hpp"
+#include "engine/light/point.hpp"
+#include "engine/light/spot.hpp"
+#include "engine/ecs/reference_frame.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

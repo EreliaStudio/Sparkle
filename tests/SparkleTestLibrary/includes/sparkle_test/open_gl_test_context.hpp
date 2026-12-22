@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "gpu/opengl/texture.hpp"
-#include "gpu/render_context.hpp"
-#include "math/vector2.hpp"
-#include "type/color.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "core/math/vector2.hpp"
+#include "core/base/color.hpp"
 
 namespace sparkle_test
 {

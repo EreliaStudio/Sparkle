@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "container/byte_stream.hpp"
-#include "container/byte_view.hpp"
+#include "core/container/byte_stream.hpp"
+#include "core/container/byte_view.hpp"
 
 #include <array>
 #include <cstdint>

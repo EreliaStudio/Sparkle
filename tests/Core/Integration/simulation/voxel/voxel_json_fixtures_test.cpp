@@ -8,9 +8,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "container/json/object.hpp"
-#include "simulation/voxel/cell.hpp"
+#include "core/base/exception.hpp"
+#include "core/container/json/object.hpp"
+#include "engine/voxel/cell.hpp"
 
 namespace
 {

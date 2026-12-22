@@ -2,8 +2,8 @@
 
 #include <limits>
 
-#include "widget/layout/linear_layout.hpp"
-#include "widget/widget/spacer_widget.hpp"
+#include "ui/layout/linear_layout.hpp"
+#include "ui/widget/spacer_widget.hpp"
 
 TEST(SpacerWidgetTest, DefaultStateIsActiveAndExpandsWithoutVisualContent)
 {

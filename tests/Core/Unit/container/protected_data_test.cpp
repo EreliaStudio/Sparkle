@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "container/protected_data.hpp"
+#include "core/container/protected_data.hpp"
 
 #include <atomic>
 #include <chrono>

@@ -6,9 +6,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
-#include "geometry/texture_mesh_3d.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_bvh.hpp"
+#include "core/geometry/texture_mesh_3d.hpp"
 
 namespace
 {

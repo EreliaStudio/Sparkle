@@ -1,9 +1,9 @@
 #include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
-#include "network/client.hpp"
-#include "network/local_node.hpp"
-#include "network/node_router.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/local_node.hpp"
+#include "engine/network/node_router.hpp"
 #include "network_test_utils.hpp"
 
 #include <array>

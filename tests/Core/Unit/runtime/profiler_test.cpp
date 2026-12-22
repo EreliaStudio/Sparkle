@@ -5,9 +5,9 @@
 #include <thread>
 #include <vector>
 
-#include "threading/worker_pool.hpp"
+#include "core/threading/worker_pool.hpp"
 
-#include "runtime/profiler.hpp"
+#include "core/runtime/profiler.hpp"
 
 namespace
 {

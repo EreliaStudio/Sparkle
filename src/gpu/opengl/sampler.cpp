@@ -3,7 +3,7 @@
 #include <stdexcept>
 
 #include "gpu/opengl/texture.hpp"
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 
 namespace spk
 {

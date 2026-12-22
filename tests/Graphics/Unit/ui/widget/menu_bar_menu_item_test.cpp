@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "widget/widget/menu_bar.hpp"
+#include "ui/widget/menu_bar.hpp"
 
 TEST(MenuBarMenuItemTest, ClickInvokesActionAndClosesOwnerMenu)
 {

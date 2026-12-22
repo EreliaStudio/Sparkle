@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "container/rolling_statistic.hpp"
+#include "core/container/rolling_statistic.hpp"
 
 namespace
 {

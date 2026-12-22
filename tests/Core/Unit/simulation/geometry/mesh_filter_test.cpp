@@ -5,14 +5,14 @@
 #include <memory>
 #include <type_traits>
 
-#include "base/exception.hpp"
-#include "engine/shadow_map/mesh_filter.hpp"
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_filter.hpp"
-#include "math/vector4.hpp"
+#include "core/base/exception.hpp"
+#include "engine/shadow/mesh_filter.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_filter.hpp"
+#include "core/math/vector4.hpp"
 #include "mesh_test_utils.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

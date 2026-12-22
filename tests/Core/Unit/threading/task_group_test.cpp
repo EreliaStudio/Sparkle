@@ -1,6 +1,6 @@
-#include <threading/task.hpp>
-#include <threading/task_group.hpp>
-#include <threading/worker_pool.hpp>
+#include <core/threading/task.hpp>
+#include <core/threading/task_group.hpp>
+#include <core/threading/worker_pool.hpp>
 
 #include <gtest/gtest.h>
 

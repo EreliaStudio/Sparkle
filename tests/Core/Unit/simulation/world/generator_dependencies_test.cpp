@@ -1,5 +1,5 @@
-#include "simulation/world/generator.hpp"
-#include "threading/worker_pool.hpp"
+#include "engine/world/generator.hpp"
+#include "core/threading/worker_pool.hpp"
 #include <array>
 #include <chrono>
 #include <future>

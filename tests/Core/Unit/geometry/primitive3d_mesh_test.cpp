@@ -6,7 +6,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "primitive3d/mesh.hpp"
+#include "core/geometry/primitive/mesh.hpp"
 
 namespace
 {

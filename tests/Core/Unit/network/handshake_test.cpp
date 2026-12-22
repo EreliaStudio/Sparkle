@@ -1,7 +1,7 @@
-#include "network/internal/handshake.hpp"
-#include "network/internal/handshake_deadline.hpp"
+#include "engine/network/internal/handshake.hpp"
+#include "engine/network/internal/handshake_deadline.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

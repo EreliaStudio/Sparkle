@@ -9,11 +9,11 @@
 #include <vector>
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
-#include "runtime/update_context.hpp"
-#include "simulation/physics/physics_component3d.hpp"
-#include "simulation/physics/physics_system3d.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

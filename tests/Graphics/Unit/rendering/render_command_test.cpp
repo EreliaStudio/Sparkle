@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 
 namespace

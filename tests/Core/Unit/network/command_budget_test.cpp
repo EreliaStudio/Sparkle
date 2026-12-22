@@ -1,6 +1,6 @@
-#include "network/internal/command_budget.hpp"
+#include "engine/network/internal/command_budget.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

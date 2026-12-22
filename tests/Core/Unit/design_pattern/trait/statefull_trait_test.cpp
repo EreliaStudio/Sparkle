@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "design_pattern/trait/statefull_trait.hpp"
+#include "core/patterns/trait/statefull_trait.hpp"
 
 #include <optional>
 #include <string>

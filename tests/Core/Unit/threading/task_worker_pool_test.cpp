@@ -1,7 +1,7 @@
-#include <threading/task.hpp>
-#include <threading/worker_pool.hpp>
+#include <core/threading/task.hpp>
+#include <core/threading/worker_pool.hpp>
 
-#include <base/exception.hpp>
+#include <core/base/exception.hpp>
 #include <gtest/gtest.h>
 
 #include <atomic>

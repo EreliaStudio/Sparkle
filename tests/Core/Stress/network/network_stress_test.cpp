@@ -1,10 +1,10 @@
 #include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "network/client.hpp"
-#include "network/internal/page_scheduler.hpp"
-#include "network/server.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/internal/page_scheduler.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-#include "design_pattern/trait/inherence_trait.hpp"
+#include "core/patterns/trait/inherence_trait.hpp"
 
 #include <gtest/gtest.h>
 

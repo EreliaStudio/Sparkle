@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "network/local_node.hpp"
+#include "engine/network/local_node.hpp"
 
 #include <cstdint>
 #include <vector>

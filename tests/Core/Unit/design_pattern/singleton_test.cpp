@@ -1,6 +1,6 @@
-#include <design_pattern/singleton.hpp>
+#include <core/patterns/singleton.hpp>
 
-#include <base/exception.hpp>
+#include <core/base/exception.hpp>
 #include <gtest/gtest.h>
 
 #include <atomic>

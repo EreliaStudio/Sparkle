@@ -3,10 +3,10 @@
 #include <cmath>
 #include <cstddef>
 
-#include "math/vector4.hpp"
-#include "simulation/entity2d.hpp"
-#include "simulation/reference_frame.hpp"
-#include "simulation/transform2d.hpp"
+#include "core/math/vector4.hpp"
+#include "engine/ecs2d/entity2d.hpp"
+#include "engine/ecs/reference_frame.hpp"
+#include "engine/ecs2d/transform2d.hpp"
 
 namespace
 {

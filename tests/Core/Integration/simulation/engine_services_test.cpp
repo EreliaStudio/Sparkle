@@ -8,11 +8,11 @@
 #include <utility>
 
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
-#include "threading/worker_pool.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "core/threading/worker_pool.hpp"
 
 static_assert(std::is_same_v<decltype(spk::services()), spk::Services>);
 static_assert(std::is_copy_constructible_v<spk::Services>);

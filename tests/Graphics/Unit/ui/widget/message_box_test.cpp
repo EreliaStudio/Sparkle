@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/message_box.hpp"
+#include "ui/widget/message_box.hpp"
 
 TEST(MessageBoxTest, TextButtonsMinimumWidthAndComposedAccessorsRoundTrip)
 {

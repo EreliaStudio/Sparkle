@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/tab_widget.hpp"
+#include "ui/widget/tab_widget.hpp"
 
 TEST(TabWidgetTest, PagesSelectRemoveAndExposeActiveContent)
 {

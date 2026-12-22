@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "geometry/primitive_mesh.hpp"
+#include "core/geometry/primitive_mesh.hpp"
 
 namespace
 {

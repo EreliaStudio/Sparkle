@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "gpu/render_context.hpp"
+#include "core/base/exception.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/rendering/render_pass.hpp"
 

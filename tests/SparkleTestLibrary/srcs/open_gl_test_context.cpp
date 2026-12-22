@@ -12,9 +12,9 @@
 
 #include <stb_image_write.h>
 
-#include "application/window.hpp"
+#include "application/window/window.hpp"
 #include "gpu/opengl/framebuffer.hpp"
-#include "platform/window.hpp"
+#include "kernel/window/window.hpp"
 
 namespace
 {
@@ -33,7 +33,7 @@ namespace sparkle_test
 {
 	struct OpenGLTestContext::Impl
 	{
-		spk::WinAPI::Window::Class windowClass{uniqueWindowClassName()};
+		spk::Kernel::Window::Class windowClass{uniqueWindowClassName()};
 		spk::Window::Native native{"OpenGL test native window"};
 		spk::WindowSurface surface{"OpenGL test surface"};
 		spk::RenderContext renderContext{surface};
@@ -42,7 +42,7 @@ namespace sparkle_test
 
 		Impl()
 		{
-			spk::WinAPI::Window::CreationInfo creation;
+			spk::Kernel::Window::CreationInfo creation;
 			creation.title = "Sparkle OpenGL tests";
 			creation.width = FramebufferWidth;
 			creation.height = FramebufferHeight;

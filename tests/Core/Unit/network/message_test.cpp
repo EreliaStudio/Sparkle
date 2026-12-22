@@ -1,8 +1,8 @@
 #include "byte_stream_test_utils.hpp"
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "network/message.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/message.hpp"
 
 #include <array>
 #include <bit>

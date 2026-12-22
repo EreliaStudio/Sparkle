@@ -10,11 +10,11 @@
 #include <type_traits>
 #include <vector>
 
-#include "application/window.hpp"
-#include "base/exception.hpp"
+#include "application/window/window.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/framebuffer.hpp"
-#include "gpu/render_context.hpp"
-#include "platform/window.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "kernel/window/window.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::WindowSurface>);
 static_assert(!std::is_copy_assignable_v<spk::WindowSurface>);
@@ -33,14 +33,14 @@ namespace
 	class HiddenNativeWindow
 	{
 	private:
-		spk::WinAPI::Window::Class _class{uniqueClassName()};
+		spk::Kernel::Window::Class _class{uniqueClassName()};
 
 	public:
 		spk::Window::Native native{"surface-test-native"};
 
 		HiddenNativeWindow()
 		{
-			spk::WinAPI::Window::CreationInfo info;
+			spk::Kernel::Window::CreationInfo info;
 			info.title = "Sparkle surface test";
 			info.width = 32;
 			info.height = 32;

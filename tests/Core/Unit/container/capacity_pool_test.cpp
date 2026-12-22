@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "container/capacity_pool.hpp"
+#include "core/container/capacity_pool.hpp"
 
 #include <cstddef>
 #include <thread>

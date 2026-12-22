@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-#include "geometry/texture_mesh_2d.hpp"
+#include "core/geometry/texture_mesh_2d.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/sampler.hpp"
 #include "gpu/rendering/render_command.hpp"

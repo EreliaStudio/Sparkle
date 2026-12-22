@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "contract/contract_provider.hpp"
+#include "core/base/contract_provider.hpp"
 
 #include <atomic>
 #include <chrono>

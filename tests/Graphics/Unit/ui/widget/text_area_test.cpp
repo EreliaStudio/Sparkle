@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/text_area.hpp"
+#include "ui/widget/text_area.hpp"
 
 TEST(TextAreaTest, WrappedMultilineSizingRespondsToWidthAndLinePadding)
 {

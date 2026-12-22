@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "simulation/query/query.hpp"
+#include "engine/ecs/query/query.hpp"
 
 namespace
 {

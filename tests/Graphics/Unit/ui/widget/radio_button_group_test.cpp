@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "widget/widget/radio_button.hpp"
+#include "ui/widget/radio_button.hpp"
 
 TEST(RadioButtonGroupTest, SparseInsertionSelectionAndAccessPreserveInsertionOrder)
 {

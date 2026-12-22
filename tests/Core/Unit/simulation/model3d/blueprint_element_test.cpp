@@ -5,8 +5,8 @@
 #include <type_traits>
 #include <utility>
 
-#include "base/exception.hpp"
-#include "simulation/model3d/blueprint.hpp"
+#include "core/base/exception.hpp"
+#include "engine/model3d/blueprint.hpp"
 
 namespace
 {

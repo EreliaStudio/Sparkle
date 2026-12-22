@@ -14,15 +14,15 @@
 #include <vector>
 
 #include "../../Common/collision/mesh_fixtures.hpp"
-#include "geometry/bvh.hpp"
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
-#include "simulation/collision/collider.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/collision/mesh_intersection.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
+#include "core/geometry/bvh.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_bvh.hpp"
+#include "engine/collision/collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/mesh_intersection.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

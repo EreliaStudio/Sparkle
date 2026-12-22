@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "container/priority_queue.hpp"
+#include "core/container/priority_queue.hpp"
 
 TEST(PriorityQueueTest, SingleInsertMaintainsAscendingOrderWithoutDeduplication)
 {

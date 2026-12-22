@@ -6,11 +6,11 @@
 #include <vector>
 
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/sprite_sheet.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "widget/widget/image_label.hpp"
+#include "ui/widget/image_label.hpp"
 
 namespace
 {

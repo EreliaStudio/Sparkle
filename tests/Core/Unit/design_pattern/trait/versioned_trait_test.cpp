@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "design_pattern/trait/versioned_trait.hpp"
+#include "core/patterns/trait/versioned_trait.hpp"
 
 namespace
 {

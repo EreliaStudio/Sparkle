@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 

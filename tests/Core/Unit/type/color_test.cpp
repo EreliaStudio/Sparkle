@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-#include "type/color.hpp"
+#include "core/base/color.hpp"
 
 namespace
 {

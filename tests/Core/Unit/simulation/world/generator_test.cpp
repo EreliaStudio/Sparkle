@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "simulation/world/chunk.hpp"
-#include "simulation/world/chunk_collection.hpp"
-#include "simulation/world/generator.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/generator.hpp"
 
 namespace
 {

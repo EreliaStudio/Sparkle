@@ -1,6 +1,6 @@
-#include "network/internal/page_scheduler.hpp"
+#include "engine/network/internal/page_scheduler.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

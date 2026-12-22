@@ -1,6 +1,6 @@
-#include "simulation/services.hpp"
-#include "threading/task_group.hpp"
-#include "threading/worker_pool.hpp"
+#include "engine/ecs/services.hpp"
+#include "core/threading/task_group.hpp"
+#include "core/threading/worker_pool.hpp"
 #include <future>
 #include <gtest/gtest.h>
 

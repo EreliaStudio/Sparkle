@@ -1,6 +1,6 @@
-#include "network/internal/reassembly_budget.hpp"
+#include "engine/network/internal/reassembly_budget.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

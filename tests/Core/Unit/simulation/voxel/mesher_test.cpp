@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "container/json/object.hpp"
-#include "simulation/voxel/mesher.hpp"
+#include "core/base/exception.hpp"
+#include "core/container/json/object.hpp"
+#include "engine/voxel/mesher.hpp"
 
 namespace
 {

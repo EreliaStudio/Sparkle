@@ -3,8 +3,8 @@
 #include <cstdlib>
 #include <set>
 
-#include "widget/model_view.hpp"
-#include "widget/text_model_view.hpp"
+#include "ui/view/model_view.hpp"
+#include "ui/view/text_model_view.hpp"
 
 namespace
 {

@@ -1,6 +1,6 @@
-#include "application/widget.hpp"
-#include "base/exception.hpp"
-#include "gpu/sprite_sheet.hpp"
+#include "application/widget/widget.hpp"
+#include "core/base/exception.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 #include <gtest/gtest.h>
 
 namespace

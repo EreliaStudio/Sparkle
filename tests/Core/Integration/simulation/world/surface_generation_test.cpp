@@ -10,14 +10,14 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/grid_2d.hpp"
+#include "core/geometry/grid_2d.hpp"
 
-#include "simulation/world/height_map.hpp"
-#include "simulation/world/pass/surface_biome_distribution_pass.hpp"
-#include "simulation/world/pass/surface_height_combination_pass.hpp"
-#include "simulation/world/surface_biome.hpp"
-#include "simulation/world/voxel/biome_generation_data.hpp"
-#include "threading/worker_pool.hpp"
+#include "engine/world/height_map.hpp"
+#include "engine/world/pass/surface_biome_distribution_pass.hpp"
+#include "engine/world/pass/surface_height_combination_pass.hpp"
+#include "engine/world/surface_biome.hpp"
+#include "engine/world/voxel/biome_generation_data.hpp"
+#include "core/threading/worker_pool.hpp"
 
 namespace
 {

@@ -119,7 +119,7 @@ int main(int argc, char **argv)
 			   << "#pragma once\n\n"
 			   << "#include <optional>\n"
 			   << "#include <string_view>\n\n"
-			   << "#include \"gpu/resources.hpp\"\n\n"
+			   << "#include \"gpu/resources/resources.hpp\"\n\n"
 			   << "namespace spk::resources::" << name << "\n{\n"
 			   << "\t[[nodiscard]] std::optional<::spk::resources::Data> find(std::string_view path) noexcept;\n"
 			   << "\t[[nodiscard]] ::spk::resources::Data get(std::string_view path);\n"

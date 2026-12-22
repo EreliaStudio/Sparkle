@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "simulation/contextualizable_trait.hpp"
+#include "engine/ecs/contextualizable_trait.hpp"
 
 namespace
 {

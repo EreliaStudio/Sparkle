@@ -1,8 +1,8 @@
-#include "network/internal/page_reassembler.hpp"
-#include "network/internal/page_scheduler.hpp"
-#include "network/internal/reassembly_budget.hpp"
+#include "engine/network/internal/page_reassembler.hpp"
+#include "engine/network/internal/page_scheduler.hpp"
+#include "engine/network/internal/reassembly_budget.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

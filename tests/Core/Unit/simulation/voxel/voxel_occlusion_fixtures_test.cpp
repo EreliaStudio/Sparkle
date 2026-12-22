@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "container/json/object.hpp"
-#include "simulation/voxel/occlusion/cache.hpp"
+#include "core/container/json/object.hpp"
+#include "engine/voxel/occlusion/cache.hpp"
 
 namespace
 {

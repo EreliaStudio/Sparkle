@@ -7,11 +7,11 @@
 #include <type_traits>
 #include <utility>
 
-#include "geometry/color_mesh_2d.hpp"
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh.hpp"
-#include "geometry/texture_mesh_2d.hpp"
-#include "geometry/texture_mesh_3d.hpp"
+#include "core/geometry/color_mesh_2d.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh.hpp"
+#include "core/geometry/texture_mesh_2d.hpp"
+#include "core/geometry/texture_mesh_3d.hpp"
 
 namespace
 {

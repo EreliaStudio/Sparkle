@@ -13,8 +13,8 @@
 #include <thread>
 #include <vector>
 
-#include "math/domain_warp.hpp"
-#include "math/perlin.hpp"
+#include "core/math/domain_warp.hpp"
+#include "core/math/perlin.hpp"
 
 namespace
 {

@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "application/widget.hpp"
+#include "application/widget/widget.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/draw_color_mesh_render_command.hpp"
 #include "gpu/rendering/command/draw_font_render_command.hpp"
@@ -13,7 +13,7 @@
 #include "gpu/rendering/command/text_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "platform/window.hpp"
+#include "kernel/window/window.hpp"
 #include "sparkle_test.hpp"
 
 namespace
@@ -158,10 +158,10 @@ TEST(RenderCommandIntegrationTest, SnapshotResourcesRecreateAfterReleaseAndInInd
 	snapshot.execute(shared.renderContext());
 	EXPECT_EQ(shared.capture().pixels, first.pixels);
 	{
-		spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryRenderIntegrationContext");
+		spk::Kernel::Window::Class windowClass("Sparkle_SecondaryRenderIntegrationContext");
 		spk::Window::Native native("SecondaryNative");
 		spk::WindowSurface surface("SecondarySurface");
-		spk::WinAPI::Window::CreationInfo creation;
+		spk::Kernel::Window::CreationInfo creation;
 		creation.title = "Sparkle hidden integration test";
 		creation.width = 640;
 		creation.height = 480;

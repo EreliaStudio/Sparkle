@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "type/orientation.hpp"
+#include "core/base/orientation.hpp"
 
 #include <sstream>
 #include <string>

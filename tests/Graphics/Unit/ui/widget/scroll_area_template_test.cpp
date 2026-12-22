@@ -2,8 +2,8 @@
 
 #include <type_traits>
 
-#include "widget/widget/scroll_area.hpp"
-#include "widget/widget/spacer_widget.hpp"
+#include "ui/widget/scroll_area.hpp"
+#include "ui/widget/spacer_widget.hpp"
 
 namespace
 {

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "design_pattern/trait/inherence_trait.hpp"
+#include "core/patterns/trait/inherence_trait.hpp"
 
 #include <memory>
 #include <stdexcept>

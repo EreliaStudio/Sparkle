@@ -4,8 +4,8 @@
 #include <limits>
 #include <type_traits>
 
-#include "simulation/world/biome.hpp"
-#include "simulation/world/surface_biome.hpp"
+#include "engine/world/biome.hpp"
+#include "engine/world/surface_biome.hpp"
 
 namespace
 {

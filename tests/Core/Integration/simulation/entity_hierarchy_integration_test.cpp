@@ -1,6 +1,6 @@
 #include "network_test_utils.hpp"
-#include "simulation/client_entity_hierarchy.hpp"
-#include "simulation/publishable_entity3d.hpp"
+#include "engine/ecs/client_entity_hierarchy.hpp"
+#include "engine/ecs3d/publishable_entity3d.hpp"
 #include "test_server_entity_hierarchy.hpp"
 
 #include <gtest/gtest.h>

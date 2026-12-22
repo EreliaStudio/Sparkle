@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gpu/rendering/command/image_render_command.hpp"
-#include "gpu/sprite_sheet.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 
 namespace spk
 {

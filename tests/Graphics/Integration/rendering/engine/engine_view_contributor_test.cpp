@@ -10,12 +10,12 @@
 #include "engine/rendering/rendering_entity.hpp"
 #include "engine/rendering/rendering_object_trait.hpp"
 #include "engine/rendering/rendering_system.hpp"
-#include "engine/rendering2d/rendering_behaviour.hpp"
-#include "engine/rendering2d/rendering_component.hpp"
-#include "engine/rendering2d/rendering_entity.hpp"
-#include "engine/rendering3d/rendering_behaviour.hpp"
-#include "engine/rendering3d/rendering_component.hpp"
-#include "engine/rendering3d/rendering_entity.hpp"
+#include "engine/rendering/2d/rendering_behaviour.hpp"
+#include "engine/rendering/2d/rendering_component.hpp"
+#include "engine/rendering/2d/rendering_entity.hpp"
+#include "engine/rendering/3d/rendering_behaviour.hpp"
+#include "engine/rendering/3d/rendering_component.hpp"
+#include "engine/rendering/3d/rendering_entity.hpp"
 
 namespace
 {

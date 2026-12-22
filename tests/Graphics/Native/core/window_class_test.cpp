@@ -5,10 +5,11 @@
 #include <atomic>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <system_error>
 #include <type_traits>
 
-#include "platform/window.hpp"
+#include "kernel/window/window.hpp"
 
 namespace
 {
@@ -24,9 +25,9 @@ namespace
 		return text.find(fragment) != std::string_view::npos;
 	}
 
-	spk::WinAPI::Window::CreationInfo hiddenWindowInfo()
+	spk::Kernel::Window::CreationInfo hiddenWindowInfo()
 	{
-		spk::WinAPI::Window::CreationInfo info;
+		spk::Kernel::Window::CreationInfo info;
 		info.title = "WindowClassTest";
 		info.width = 160;
 		info.height = 90;
@@ -35,32 +36,32 @@ namespace
 	}
 }
 
-static_assert(!std::is_copy_constructible_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_move_constructible_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_copy_assignable_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_move_assignable_v<spk::WinAPI::Window::Class>);
+static_assert(!std::is_copy_constructible_v<spk::Kernel::Window::Class>);
+static_assert(!std::is_move_constructible_v<spk::Kernel::Window::Class>);
+static_assert(!std::is_copy_assignable_v<spk::Kernel::Window::Class>);
+static_assert(!std::is_move_assignable_v<spk::Kernel::Window::Class>);
 
 TEST(WindowClassTest, StandardUsageRegistersCreatesAndReleasesClass)
 {
 	const std::string identifier = uniqueIdentifier("Sparkle_WindowClass_");
 	{
-		spk::WinAPI::Window::Class windowClass(identifier);
-		spk::WinAPI::Window window;
+		spk::Kernel::Window::Class windowClass(identifier);
+		spk::Kernel::Window window;
 		window.create(windowClass, hiddenWindowInfo());
-		ASSERT_NE(window.handle(), nullptr);
+		ASSERT_NE(window.nativeHandle(), 0u);
 		window.destroy();
 	}
 
-	EXPECT_NO_THROW({ spk::WinAPI::Window::Class reused(identifier); });
+	EXPECT_NO_THROW({ spk::Kernel::Window::Class reused(identifier); });
 }
 
 TEST(WindowClassTest, UnicodeIdentifierCanCreateWindow)
 {
 	const std::string identifier = uniqueIdentifier("Sparkle_Classe_") + "_\xC3\xA9\xE7\xAA\x97";
-	spk::WinAPI::Window::Class windowClass(identifier);
-	spk::WinAPI::Window window;
+	spk::Kernel::Window::Class windowClass(identifier);
+	spk::Kernel::Window window;
 	EXPECT_NO_THROW(window.create(windowClass, hiddenWindowInfo()));
-	ASSERT_NE(window.handle(), nullptr);
+	ASSERT_NE(window.nativeHandle(), 0u);
 	window.destroy();
 }
 
@@ -69,21 +70,21 @@ TEST(WindowClassTest, LongIdentifierCanCreateWindow)
 	std::string identifier = uniqueIdentifier("Sparkle_LongClass_");
 	identifier.append(160, 'x');
 
-	spk::WinAPI::Window::Class windowClass(identifier);
-	spk::WinAPI::Window window;
+	spk::Kernel::Window::Class windowClass(identifier);
+	spk::Kernel::Window window;
 	EXPECT_NO_THROW(window.create(windowClass, hiddenWindowInfo()));
-	ASSERT_NE(window.handle(), nullptr);
+	ASSERT_NE(window.nativeHandle(), 0u);
 	window.destroy();
 }
 
 TEST(WindowClassTest, DuplicateRegistrationReportsWin32Error)
 {
 	const std::string identifier = uniqueIdentifier("Sparkle_Duplicate_");
-	spk::WinAPI::Window::Class first(identifier);
+	spk::Kernel::Window::Class first(identifier);
 
 	try
 	{
-		spk::WinAPI::Window::Class second(identifier);
+		spk::Kernel::Window::Class second(identifier);
 		FAIL() << "Expected std::system_error";
 	} catch (const std::system_error &exception)
 	{
@@ -94,14 +95,14 @@ TEST(WindowClassTest, DuplicateRegistrationReportsWin32Error)
 
 TEST(WindowClassTest, MultipleIndependentClassesCanCoexist)
 {
-	spk::WinAPI::Window::Class first(uniqueIdentifier("Sparkle_ClassA_"));
-	spk::WinAPI::Window::Class second(uniqueIdentifier("Sparkle_ClassB_"));
-	spk::WinAPI::Window firstWindow;
-	spk::WinAPI::Window secondWindow;
+	spk::Kernel::Window::Class first(uniqueIdentifier("Sparkle_ClassA_"));
+	spk::Kernel::Window::Class second(uniqueIdentifier("Sparkle_ClassB_"));
+	spk::Kernel::Window firstWindow;
+	spk::Kernel::Window secondWindow;
 
 	EXPECT_NO_THROW(firstWindow.create(first, hiddenWindowInfo()));
 	EXPECT_NO_THROW(secondWindow.create(second, hiddenWindowInfo()));
-	EXPECT_NE(firstWindow.handle(), secondWindow.handle());
+	EXPECT_NE(firstWindow.nativeHandle(), secondWindow.nativeHandle());
 
 	firstWindow.destroy();
 	secondWindow.destroy();

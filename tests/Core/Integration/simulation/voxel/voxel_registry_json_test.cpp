@@ -1,4 +1,4 @@
-#include "simulation/voxel/cell.hpp"
+#include "engine/voxel/cell.hpp"
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -11,9 +11,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "base/exception.hpp"
-#include "simulation/voxel/definition.hpp"
-#include "simulation/voxel/volume.hpp"
+#include "core/base/exception.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/voxel/volume.hpp"
 
 namespace
 {

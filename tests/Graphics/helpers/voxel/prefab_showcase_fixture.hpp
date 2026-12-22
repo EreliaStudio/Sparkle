@@ -1,5 +1,5 @@
 #pragma once
-#include "simulation/world/voxel/prefab_distribution.hpp"
+#include "engine/world/voxel/prefab_distribution.hpp"
 #include "voxel_world_fixture.hpp"
 #include <map>
 

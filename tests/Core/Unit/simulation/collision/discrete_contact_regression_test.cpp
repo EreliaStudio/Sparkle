@@ -4,8 +4,8 @@
 
 #include "../../../../Common/collision/mesh_fixtures.hpp"
 #include "../../../../Common/collision/shape_cast_oracles.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/simulation.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

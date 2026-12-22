@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "gpu/image.hpp"
-#include "gpu/sprite_sheet.hpp"
+#include "gpu/resources/image.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 
 namespace
 {

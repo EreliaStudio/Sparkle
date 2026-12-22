@@ -9,10 +9,10 @@
 #include <utility>
 #include <vector>
 
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
-#include "simulation/world/chunk_collection.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
+#include "engine/world/chunk_collection.hpp"
 
 namespace
 {

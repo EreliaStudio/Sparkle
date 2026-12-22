@@ -3,7 +3,7 @@
 #include <chrono>
 #include <stdexcept>
 
-#include "widget/widget/tooltip.hpp"
+#include "ui/widget/tooltip.hpp"
 
 TEST(TooltipTest, ManualLifecycleRequiresTargetAndTextAndCoordinatesOnePerRoot)
 {

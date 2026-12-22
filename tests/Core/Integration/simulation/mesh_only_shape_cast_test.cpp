@@ -3,11 +3,11 @@
 #include <cmath>
 #include <numbers>
 
-#include "simulation/collision/composite_collider.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
+#include "engine/collision/composite_collider.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

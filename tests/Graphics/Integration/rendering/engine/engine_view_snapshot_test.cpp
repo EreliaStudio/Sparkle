@@ -3,10 +3,10 @@
 #include <string>
 #include <vector>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "engine_view_test_utils.hpp"
-#include "runtime/update_context.hpp"
-#include "simulation/transform3d.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

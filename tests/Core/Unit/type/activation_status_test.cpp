@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "type/activation_status.hpp"
+#include "core/base/activation_status.hpp"
 
 #include <sstream>
 #include <string>

@@ -6,9 +6,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/gpu_resource_collection.hpp"
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 
 namespace spk
 {

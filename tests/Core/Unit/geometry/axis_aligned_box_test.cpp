@@ -3,7 +3,7 @@
 #include <cmath>
 #include <limits>
 
-#include "geometry/axis_aligned_box.hpp"
+#include "core/geometry/axis_aligned_box.hpp"
 
 namespace
 {

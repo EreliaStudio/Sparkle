@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "network/server.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/server.hpp"
 
 #include <chrono>
 

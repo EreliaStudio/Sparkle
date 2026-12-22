@@ -4,8 +4,8 @@
 
 #include <memory>
 
-#include "simulation/entity.hpp"
-#include "simulation/entity_attachment.hpp"
+#include "engine/ecs/entity.hpp"
+#include "engine/ecs/entity_attachment.hpp"
 
 namespace
 {

@@ -13,10 +13,10 @@
 #include <utility>
 #include <vector>
 
-#include "simulation/world/local_chunk_requester.hpp"
-#include "simulation/world/voxel/biome_generator.hpp"
-#include "simulation/world/voxel/chunk.hpp"
-#include "threading/worker_pool.hpp"
+#include "engine/world/local_chunk_requester.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/chunk.hpp"
+#include "core/threading/worker_pool.hpp"
 
 namespace
 {

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "container/thread_safe_fifo.hpp"
+#include "core/container/thread_safe_fifo.hpp"
 
 #include <algorithm>
 #include <chrono>

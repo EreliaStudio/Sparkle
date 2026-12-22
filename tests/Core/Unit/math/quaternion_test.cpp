@@ -3,8 +3,8 @@
 #include <cmath>
 #include <numbers>
 
-#include "math/matrix.hpp"
-#include "math/quaternion.hpp"
+#include "core/math/matrix.hpp"
+#include "core/math/quaternion.hpp"
 
 namespace
 {

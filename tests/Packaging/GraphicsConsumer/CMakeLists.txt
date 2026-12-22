@@ -5,16 +5,22 @@ find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
 
 foreach(required_target IN ITEMS
         sparkle::core
+        sparkle::core::base
+        sparkle::kernel
+        sparkle::kernel::window
         sparkle::gpu
+        sparkle::gpu::opengl
         sparkle::application
+        sparkle::application::runtime
+        sparkle::ui
+        sparkle::ui::widget
         sparkle::widget
         sparkle::engine
-        sparkle::shadow_map
-        sparkle::rendering
-        sparkle::rendering_core
-        sparkle::rendering2d
-        sparkle::rendering3d
+        sparkle::engine::engine_runtime
+        sparkle::engine::shadow
+        sparkle::engine::rendering
         sparkle::all
+        sparkle::no-gpu
         sparkle::sparkle)
     if(NOT TARGET ${required_target})
         message(FATAL_ERROR "The default installation is missing ${required_target}")

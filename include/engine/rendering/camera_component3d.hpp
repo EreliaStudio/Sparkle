@@ -2,12 +2,12 @@
 
 #include <optional>
 
-#include "contract/contract_provider.hpp"
+#include "core/base/contract_provider.hpp"
 #include <string>
 
-#include "container/cached_data.hpp"
-#include "geometry/camera_3d.hpp"
-#include "simulation/component3d.hpp"
+#include "core/container/cached_data.hpp"
+#include "core/geometry/camera_3d.hpp"
+#include "engine/ecs3d/component3d.hpp"
 
 namespace spk
 {

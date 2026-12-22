@@ -6,12 +6,12 @@
 #include <utility>
 #include <vector>
 
-#include "engine/engine.hpp"
+#include "engine/engine_runtime/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "simulation/entity3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
 
 namespace sparkle_test::engine_view
 {

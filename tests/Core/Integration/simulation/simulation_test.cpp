@@ -5,13 +5,13 @@
 #include <memory>
 #include <type_traits>
 
-#include "math/vector3.hpp"
-#include "runtime/update_context.hpp"
-#include "simulation/behaviour.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/system.hpp"
-#include "simulation/transform3d.hpp"
+#include "core/math/vector3.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/ecs/behaviour.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs/system.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace
 {

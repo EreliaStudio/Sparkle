@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "container/pool.hpp"
-#include "contract/life_cycle.hpp"
+#include "core/container/pool.hpp"
+#include "core/base/life_cycle.hpp"
 
 namespace
 {

@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/gpu_resource.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 

@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "simulation/simulation.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

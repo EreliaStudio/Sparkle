@@ -1,5 +1,5 @@
-#include "network/internal/page_scheduler.hpp"
-#include "network/internal/transfer_reception.hpp"
+#include "engine/network/internal/page_scheduler.hpp"
+#include "engine/network/internal/transfer_reception.hpp"
 
 #include <gtest/gtest.h>
 

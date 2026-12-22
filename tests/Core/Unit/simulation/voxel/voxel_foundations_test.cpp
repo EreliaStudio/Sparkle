@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "runtime/logger.hpp"
-#include "simulation/voxel/cell.hpp"
+#include "core/base/exception.hpp"
+#include "core/runtime/logger.hpp"
+#include "engine/voxel/cell.hpp"
 
 namespace
 {

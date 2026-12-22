@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/color_mesh_2d.hpp"
-#include "geometry/texture_mesh_2d.hpp"
+#include "core/geometry/color_mesh_2d.hpp"
+#include "core/geometry/texture_mesh_2d.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"

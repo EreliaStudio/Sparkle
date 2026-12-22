@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
-#include "application/platform/clipboard.hpp"
-#include "runtime/update_context.hpp"
-#include "widget/widget/text_edit.hpp"
+#include "application/clipboard/clipboard.hpp"
+#include "core/runtime/update_context.hpp"
+#include "ui/widget/text_edit.hpp"
 #include <chrono>
 #include <limits>
 

@@ -15,19 +15,19 @@
 #include <utility>
 #include <vector>
 
-#include "engine/engine.hpp"
+#include "engine/engine_runtime/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/rendering/command/draw_engine_view_command.hpp"
-#include "engine/shadow_map/rendering_system.hpp"
-#include "engine/world/voxel/chunk_rendering_system.hpp"
+#include "engine/backend/command/draw_engine_view_command.hpp"
+#include "engine/shadow/rendering_system.hpp"
+#include "engine/rendering/voxel/chunk_rendering_system.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/light/directional.hpp"
-#include "simulation/transform3d.hpp"
-#include "simulation/world/chunk_collection.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/light/directional.hpp"
+#include "engine/ecs3d/transform3d.hpp"
+#include "engine/world/chunk_collection.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
-#include "widget/widget/text_label.hpp"
+#include "ui/widget/text_label.hpp"
 
 #include "biome_showcase_fixture.hpp"
 

@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "base/file_utils.hpp"
+#include "core/base/exception.hpp"
+#include "core/base/file_utils.hpp"
 #include "temporary_directory.hpp"
 
 #include <filesystem>

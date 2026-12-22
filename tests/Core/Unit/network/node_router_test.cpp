@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "network/local_node.hpp"
-#include "network/node_router.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/local_node.hpp"
+#include "engine/network/node_router.hpp"
 
 #include <vector>
 

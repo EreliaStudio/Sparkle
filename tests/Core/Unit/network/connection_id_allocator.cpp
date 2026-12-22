@@ -1,8 +1,8 @@
-#include "network/client.hpp"
-#include "network/server.hpp"
+#include "engine/network/client.hpp"
+#include "engine/network/server.hpp"
 
-#include "base/exception.hpp"
-#include "network/internal/connection_id.hpp"
+#include "core/base/exception.hpp"
+#include "engine/network/internal/connection_id.hpp"
 
 #include <gtest/gtest.h>
 

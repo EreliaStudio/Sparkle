@@ -5,23 +5,32 @@ erelia-sparkle installs Sparkle Core and the simulation Engine by default:
 
 Enable the windows feature to install the remaining graphical layers:
 
-    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine Gpu Application Widget)
+    find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine Gpu Application Ui)
     target_link_libraries(main PRIVATE sparkle::engine)
 
-Each layer is available as its own target:
+Targets use the sparkle::<layer>::<module> convention:
 
-- sparkle::core         generic utilities only
-- sparkle::engine       simulation engine always; also graphical engine, rendering,
-                        lighting, shadows, voxel rendering and EngineWidget when windows is enabled
-- sparkle::gpu          OpenGL/GPU resources, surfaces and base render commands
-- sparkle::application  application runtimes, windows, events, input and Widget base
-- sparkle::widget       UI widgets, custom default style and embedded widget resources
+- sparkle::core::*        portable core modules (base, container, math, runtime,
+                          patterns, geometry, threading, asset, cli)
+- sparkle::kernel::*      OS and OpenGL abstraction (window, event, opengl,
+                          clipboard, network)
+- sparkle::gpu::*         OpenGL resources and rendering primitives
+- sparkle::application::* application runtime, window, event, input, widget and clipboard
+- sparkle::engine::*      headless simulation plus graphical rendering, lighting,
+                          shadows, backend, engine runtime and EngineWidget
+- sparkle::ui::*          concrete widgets, layouts, views and style
+
+Layer umbrellas are also available:
+
+- sparkle::core, sparkle::kernel, sparkle::gpu, sparkle::application,
+  sparkle::engine and sparkle::ui
+- sparkle::no-gpu         complete headless subset
 
 For all available layers, use either umbrella target:
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS All)
     target_link_libraries(main PRIVATE sparkle::all)
-    # or, in a windows-enabled installation, the legacy sparkle::sparkle target
+    # or, in a windows-enabled installation, sparkle::sparkle
 
 The optional test-library feature also enables windows and provides reusable test utilities:
 

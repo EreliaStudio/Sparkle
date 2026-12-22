@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "widget/widget/toggle_switch.hpp"
+#include "ui/widget/toggle_switch.hpp"
 
 TEST(ToggleSwitchTest, StateAnimationAndZeroDurationNotifyOnce)
 {

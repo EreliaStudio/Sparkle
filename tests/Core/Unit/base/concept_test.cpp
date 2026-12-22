@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-#include "base/concept.hpp"
+#include "core/base/concept.hpp"
 
 struct TestRecord
 {

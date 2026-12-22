@@ -2,8 +2,8 @@
 
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "geometry/grid_2d.hpp"
+#include "core/base/exception.hpp"
+#include "core/geometry/grid_2d.hpp"
 
 TEST(Grid2DTest, StoresElementsByCoordinateAndIteratesInRowMajorOrder)
 {

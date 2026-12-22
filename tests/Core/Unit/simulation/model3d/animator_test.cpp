@@ -6,14 +6,14 @@
 
 #include <gtest/gtest.h>
 
-#include "base/exception.hpp"
-#include "math/vector2.hpp"
-#include "math/vector3.hpp"
-#include "math/vector4.hpp"
-#include "simulation/model3d/animation.hpp"
-#include "simulation/model3d/animator.hpp"
-#include "simulation/model3d/blueprint.hpp"
-#include "simulation/model3d/object_base.hpp"
+#include "core/base/exception.hpp"
+#include "core/math/vector2.hpp"
+#include "core/math/vector3.hpp"
+#include "core/math/vector4.hpp"
+#include "engine/model3d/animation.hpp"
+#include "engine/model3d/animator.hpp"
+#include "engine/model3d/blueprint.hpp"
+#include "engine/model3d/object_base.hpp"
 
 namespace
 {

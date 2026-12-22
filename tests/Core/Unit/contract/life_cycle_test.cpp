@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "contract/life_cycle.hpp"
+#include "core/base/life_cycle.hpp"
 
 namespace
 {

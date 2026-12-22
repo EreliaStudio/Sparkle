@@ -6,7 +6,7 @@
 #include <ranges>
 #include <utility>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 namespace spk::Light
 {

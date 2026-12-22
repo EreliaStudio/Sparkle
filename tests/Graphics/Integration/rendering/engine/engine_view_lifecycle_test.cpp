@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "engine/rendering/engine_view.hpp"
 #include "engine_view_test_utils.hpp"
 

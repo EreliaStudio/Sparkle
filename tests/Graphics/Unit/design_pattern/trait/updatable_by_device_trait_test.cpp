@@ -6,8 +6,8 @@
 #include "application/input/device_context.hpp"
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
-#include "design_pattern/trait/updatable_by_device_trait.hpp"
-#include "runtime/update_context.hpp"
+#include "core/patterns/trait/updatable_by_device_trait.hpp"
+#include "core/runtime/update_context.hpp"
 
 namespace
 {

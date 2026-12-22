@@ -3,7 +3,7 @@
 #include <memory>
 #include <utility>
 
-#include "simulation/world/chunk.hpp"
+#include "engine/world/chunk.hpp"
 
 namespace
 {

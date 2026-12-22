@@ -1,6 +1,6 @@
 #pragma once
 
-#include "simulation/server_entity_hierarchy.hpp"
+#include "engine/ecs/server_entity_hierarchy.hpp"
 
 #include <functional>
 #include <utility>

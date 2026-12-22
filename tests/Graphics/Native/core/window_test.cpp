@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "application/window.hpp"
-#include "gpu/window_surface.hpp"
+#include "application/window/window.hpp"
+#include "gpu/rendering/window_surface.hpp"
 
 namespace
 {

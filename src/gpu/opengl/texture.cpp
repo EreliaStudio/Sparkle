@@ -11,9 +11,9 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
-#include "base/exception.hpp"
-#include "gpu/image.hpp"
-#include "gpu/render_context.hpp"
+#include "core/base/exception.hpp"
+#include "gpu/resources/image.hpp"
+#include "gpu/rendering/render_context.hpp"
 
 namespace spk
 {

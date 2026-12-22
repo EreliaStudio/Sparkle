@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <utility>
 
-#include "base/exception.hpp"
-#include "geometry/geometric_mesh.hpp"
+#include "core/base/exception.hpp"
+#include "core/geometry/geometric_mesh.hpp"
 #include "mesh_test_utils.hpp"
 
 namespace

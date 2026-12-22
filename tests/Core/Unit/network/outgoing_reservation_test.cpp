@@ -1,6 +1,6 @@
-#include "network/internal/outgoing_reservation.hpp"
+#include "engine/network/internal/outgoing_reservation.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

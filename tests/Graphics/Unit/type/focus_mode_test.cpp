@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "type/focus_mode.hpp"
+#include "core/base/focus_mode.hpp"
 
 #include <sstream>
 #include <string>

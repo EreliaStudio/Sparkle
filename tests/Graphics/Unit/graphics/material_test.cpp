@@ -5,11 +5,11 @@
 #include <stdexcept>
 #include <string>
 
-#include "asset/manager.hpp"
-#include "base/exception.hpp"
-#include "container/json/object.hpp"
-#include "gpu/image.hpp"
-#include "gpu/material.hpp"
+#include "core/asset/manager.hpp"
+#include "core/base/exception.hpp"
+#include "core/container/json/object.hpp"
+#include "gpu/resources/image.hpp"
+#include "gpu/resources/material.hpp"
 
 namespace
 {

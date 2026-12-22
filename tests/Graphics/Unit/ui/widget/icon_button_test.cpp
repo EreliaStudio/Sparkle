@@ -9,7 +9,7 @@
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "widget/widget/icon_button.hpp"
+#include "ui/widget/icon_button.hpp"
 
 namespace
 {

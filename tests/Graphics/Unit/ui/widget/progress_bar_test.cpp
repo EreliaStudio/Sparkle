@@ -3,7 +3,7 @@
 #include <limits>
 #include <vector>
 
-#include "widget/widget/progress_bar.hpp"
+#include "ui/widget/progress_bar.hpp"
 
 TEST(ProgressBarTest, RatioClampsAndNotifiesOnlyForEffectiveChanges)
 {

@@ -1,8 +1,8 @@
-#include "base/exception.hpp"
-#include "simulation/publishable_behaviour.hpp"
-#include "simulation/publishable_component.hpp"
-#include "simulation/publishable_entity2d.hpp"
-#include "simulation/publishable_entity3d.hpp"
+#include "core/base/exception.hpp"
+#include "engine/ecs/publishable_behaviour.hpp"
+#include "engine/ecs/publishable_component.hpp"
+#include "engine/ecs2d/publishable_entity2d.hpp"
+#include "engine/ecs3d/publishable_entity3d.hpp"
 
 #include <gtest/gtest.h>
 

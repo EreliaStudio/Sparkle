@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "type/alignment.hpp"
+#include "core/base/alignment.hpp"
 
 #include <sstream>
 #include <string>

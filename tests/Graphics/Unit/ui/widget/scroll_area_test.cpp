@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/scroll_area.hpp"
+#include "ui/widget/scroll_area.hpp"
 
 TEST(IScrollAreaTest, OversizedContentShowsBothBarsAndTracksOffsets)
 {

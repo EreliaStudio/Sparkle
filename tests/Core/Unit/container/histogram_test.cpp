@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "container/histogram.hpp"
+#include "core/container/histogram.hpp"
 
 namespace
 {

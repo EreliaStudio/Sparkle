@@ -5,7 +5,7 @@
 #include <limits>
 #include <string>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"

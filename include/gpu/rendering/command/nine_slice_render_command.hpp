@@ -2,13 +2,13 @@
 
 #include <cstddef>
 
-#include "geometry/texture_mesh_2d.hpp"
+#include "core/geometry/texture_mesh_2d.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/sampler.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "gpu/sprite_sheet.hpp"
-#include "math/rect2d.hpp"
-#include "math/vector4.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
+#include "core/math/rect2d.hpp"
+#include "core/math/vector4.hpp"
 
 namespace spk
 {

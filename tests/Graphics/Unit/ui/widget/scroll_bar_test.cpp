@@ -3,7 +3,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "widget/widget/scroll_bar.hpp"
+#include "ui/widget/scroll_bar.hpp"
 
 TEST(ScrollBarTest, OrientationRangeScaleRatioAndGeometryAreForwarded)
 {

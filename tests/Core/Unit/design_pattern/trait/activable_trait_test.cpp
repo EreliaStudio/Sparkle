@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "design_pattern/trait/activable_trait.hpp"
+#include "core/patterns/trait/activable_trait.hpp"
 
 TEST(ActivableTraitTest, StandardUsageActivatesDeactivatesTogglesAndNotifies)
 {

@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "widget/widget/push_button.hpp"
+#include "ui/widget/push_button.hpp"
 
 namespace
 {

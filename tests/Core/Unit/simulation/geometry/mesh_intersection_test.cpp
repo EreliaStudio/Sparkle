@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "geometry/primitive_mesh.hpp"
-#include "simulation/collision/mesh_intersection.hpp"
+#include "core/geometry/primitive_mesh.hpp"
+#include "engine/collision/mesh_intersection.hpp"
 
 namespace
 {

@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include "design_pattern/trait/query_source_trait.hpp"
+#include "core/patterns/trait/query_source_trait.hpp"
 
 namespace
 {

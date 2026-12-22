@@ -8,10 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
-#include "geometry/primitive_mesh.hpp"
-#include "simulation/collision/mesh_collider.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_bvh.hpp"
+#include "core/geometry/primitive_mesh.hpp"
+#include "engine/collision/mesh_collider.hpp"
 
 namespace
 {

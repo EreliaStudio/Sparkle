@@ -1,6 +1,6 @@
 #include "byte_stream_test_utils.hpp"
-#include "container/byte_stream.hpp"
-#include "network/message.hpp"
+#include "core/container/byte_stream.hpp"
+#include "engine/network/message.hpp"
 
 #include <cstdint>
 #include <gtest/gtest.h>

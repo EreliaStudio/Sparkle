@@ -1,5 +1,5 @@
-#include "base/exception.hpp"
-#include "design_pattern/publishable.hpp"
+#include "core/base/exception.hpp"
+#include "core/patterns/publishable.hpp"
 
 #include <gtest/gtest.h>
 

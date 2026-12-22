@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-#include "application/widget.hpp"
+#include "application/widget/widget.hpp"
 
 namespace
 {

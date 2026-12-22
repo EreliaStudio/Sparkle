@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <unordered_set>
 
-#include "math/vector4.hpp"
+#include "core/math/vector4.hpp"
 
 namespace
 {

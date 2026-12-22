@@ -3,10 +3,10 @@ project(SparkleCoreConsumer LANGUAGES CXX)
 
 find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)
 
-if(NOT TARGET sparkle::core)
-    message(FATAL_ERROR "The Core component did not expose sparkle::core")
+if(NOT TARGET sparkle::core OR NOT TARGET sparkle::core::base)
+    message(FATAL_ERROR "The Core component did not expose the core module targets")
 endif()
-if(NOT TARGET sparkle::simulation OR NOT TARGET sparkle::all)
+if(NOT TARGET sparkle::simulation OR NOT TARGET sparkle::all OR NOT TARGET sparkle::no-gpu)
     message(FATAL_ERROR "The Engine component did not expose the simulation engine targets")
 endif()
 if(TARGET sparkle::gpu OR TARGET sparkle::application OR TARGET sparkle::widget OR

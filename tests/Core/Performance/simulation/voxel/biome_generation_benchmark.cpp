@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "../../../../Common/voxel/biome_showcase_generation.hpp"
-#include "threading/worker_pool.hpp"
+#include "core/threading/worker_pool.hpp"
 
 namespace
 {

@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "widget/widget/progress_bar.hpp"
+#include "ui/widget/progress_bar.hpp"
 
 TEST(LabeledProgressBarTest, DefaultAndCustomPredicatesRefreshAfterRatioChanges)
 {

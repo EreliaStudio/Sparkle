@@ -1,5 +1,5 @@
-#include "container/flags.hpp"
-#include "design_pattern/publishable.hpp"
+#include "core/container/flags.hpp"
+#include "core/patterns/publishable.hpp"
 
 #include <gtest/gtest.h>
 

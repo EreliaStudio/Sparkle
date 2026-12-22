@@ -3,9 +3,9 @@
 #include <exception>
 #include <filesystem>
 
-#include "base/exception.hpp"
-#include "container/json/reader.hpp"
-#include "gpu/image.hpp"
+#include "core/base/exception.hpp"
+#include "core/container/json/reader.hpp"
+#include "gpu/resources/image.hpp"
 
 namespace spk::Asset
 {

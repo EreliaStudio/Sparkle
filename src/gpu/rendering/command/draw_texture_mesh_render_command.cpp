@@ -5,13 +5,13 @@
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/mesh/vertex_layouts.hpp"
+#include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/state.hpp"
 #include "gpu/opengl/texture.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "gpu/resources.hpp"
+#include "gpu/resources/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

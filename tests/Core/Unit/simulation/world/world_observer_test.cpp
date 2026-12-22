@@ -6,15 +6,15 @@
 #include <type_traits>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "simulation/component3d.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
-#include "simulation/world/chunk.hpp"
-#include "simulation/world/chunk_interest.hpp"
-#include "simulation/world/world_observer.hpp"
+#include "core/base/exception.hpp"
+#include "engine/ecs3d/component3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_interest.hpp"
+#include "engine/world/world_observer.hpp"
 
 namespace
 {

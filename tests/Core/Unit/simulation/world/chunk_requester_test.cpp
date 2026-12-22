@@ -13,14 +13,14 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "simulation/world/chunk.hpp"
-#include "simulation/world/chunk_collection.hpp"
-#include "simulation/world/chunk_requester.hpp"
-#include "simulation/world/generator.hpp"
-#include "simulation/world/local_chunk_requester.hpp"
-#include "threading/task.hpp"
-#include "threading/worker_pool.hpp"
+#include "core/base/exception.hpp"
+#include "engine/world/chunk.hpp"
+#include "engine/world/chunk_collection.hpp"
+#include "engine/world/chunk_requester.hpp"
+#include "engine/world/generator.hpp"
+#include "engine/world/local_chunk_requester.hpp"
+#include "core/threading/task.hpp"
+#include "core/threading/worker_pool.hpp"
 
 namespace
 {

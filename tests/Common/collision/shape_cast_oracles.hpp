@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "mesh_fixtures.hpp"
-#include "simulation/collision/shape_cast.hpp"
+#include "engine/collision/shape_cast.hpp"
 
 namespace sparkle_test::collision
 {

@@ -1,5 +1,5 @@
-#include "simulation/world/voxel/biome.hpp"
-#include "simulation/world/voxel/prefab_distribution.hpp"
+#include "engine/world/voxel/biome.hpp"
+#include "engine/world/voxel/prefab_distribution.hpp"
 #include <algorithm>
 #include <gtest/gtest.h>
 

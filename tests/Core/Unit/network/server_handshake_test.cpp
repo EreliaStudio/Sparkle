@@ -1,6 +1,6 @@
-#include "network/internal/server_handshake.hpp"
+#include "engine/network/internal/server_handshake.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 #include <gtest/gtest.h>
 

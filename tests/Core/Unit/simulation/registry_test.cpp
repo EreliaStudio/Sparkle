@@ -5,7 +5,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "simulation/registry.hpp"
+#include "engine/ecs/registry.hpp"
 
 namespace
 {

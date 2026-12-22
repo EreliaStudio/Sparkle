@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "simulation/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
 #include "voxel_world_fixture.hpp"
 
 namespace sparkle_test::biome_world

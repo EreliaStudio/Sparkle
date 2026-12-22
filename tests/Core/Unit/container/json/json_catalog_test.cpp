@@ -1,8 +1,8 @@
-#include <container/json/catalog.hpp>
+#include <core/container/json/catalog.hpp>
 
-#include <base/exception.hpp>
+#include <core/base/exception.hpp>
 #include <gtest/gtest.h>
-#include <type/uuid.hpp>
+#include <core/base/uuid.hpp>
 
 #include <cstdint>
 #include <filesystem>

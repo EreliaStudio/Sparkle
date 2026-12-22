@@ -12,14 +12,14 @@
 #include <thread>
 #include <type_traits>
 
-#include "application/application.hpp"
-#include "application/widget.hpp"
-#include "base/exception.hpp"
-#include "gpu/render_context.hpp"
+#include "application/runtime/application.hpp"
+#include "application/widget/widget.hpp"
+#include "core/base/exception.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "runtime/logger.hpp"
-#include "runtime/update_context.hpp"
+#include "core/runtime/logger.hpp"
+#include "core/runtime/update_context.hpp"
 #include "sparkle_test.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::Application>);

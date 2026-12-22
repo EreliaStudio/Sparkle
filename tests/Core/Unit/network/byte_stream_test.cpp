@@ -1,8 +1,8 @@
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "byte_stream_test_utils.hpp"
-#include "container/byte_stream.hpp"
-#include "container/byte_view.hpp"
-#include "network/message.hpp"
+#include "core/container/byte_stream.hpp"
+#include "core/container/byte_view.hpp"
+#include "engine/network/message.hpp"
 
 #include <array>
 #include <cstddef>

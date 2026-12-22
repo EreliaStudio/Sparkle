@@ -1,6 +1,6 @@
-#include "network/client.hpp"
-#include "network/internal/socket.hpp"
-#include "network/server.hpp"
+#include "engine/network/client.hpp"
+#include "kernel/network/internal/socket.hpp"
+#include "engine/network/server.hpp"
 #include "network_test_utils.hpp"
 
 #include <gtest/gtest.h>

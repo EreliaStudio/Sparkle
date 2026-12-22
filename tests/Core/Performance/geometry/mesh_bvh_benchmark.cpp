@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "geometry/geometric_mesh.hpp"
-#include "geometry/mesh_bvh.hpp"
+#include "core/geometry/geometric_mesh.hpp"
+#include "core/geometry/mesh_bvh.hpp"
 
 TEST(BVHBenchmark, MeshBVHAutomaticTraversal)
 {

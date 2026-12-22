@@ -11,17 +11,17 @@
 #include <utility>
 #include <vector>
 
-#include "base/exception.hpp"
-#include "engine/engine.hpp"
-#include "engine/engine_widget.hpp"
+#include "core/base/exception.hpp"
+#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine_widget/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/state.hpp"
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "simulation/entity3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"

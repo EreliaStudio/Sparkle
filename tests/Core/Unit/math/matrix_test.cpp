@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "math/matrix.hpp"
+#include "core/math/matrix.hpp"
 
 namespace
 {

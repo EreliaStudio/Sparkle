@@ -4,8 +4,8 @@
 
 #include <Windows.h>
 
-#include "application/platform/clipboard.hpp"
-#include "application/platform/clipboard_internal.hpp"
+#include "application/clipboard/clipboard.hpp"
+#include "kernel/clipboard/win32/clipboard_internal.hpp"
 
 namespace
 {

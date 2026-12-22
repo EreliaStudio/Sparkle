@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "gpu/rendering/command/draw_font_render_command.hpp"
-#include "type/alignment.hpp"
+#include "core/base/alignment.hpp"
 
 namespace spk
 {

@@ -3,11 +3,11 @@
 #include <chrono>
 #include <iostream>
 
-#include "geometry/primitive_mesh.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
+#include "core/geometry/primitive_mesh.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
 
 TEST(MeshBoundsBenchmark, RecomputeWorldBounds)
 {

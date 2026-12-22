@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "simulation/entity_attachment_collection.hpp"
-#include "simulation/simulation.hpp"
+#include "engine/ecs/entity_attachment_collection.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

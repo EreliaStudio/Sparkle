@@ -1,9 +1,9 @@
-#include <system/translator.hpp>
+#include <core/cli/translator.hpp>
 
-#include <base/exception.hpp>
+#include <core/base/exception.hpp>
 #include <gtest/gtest.h>
-#include <runtime/logger.hpp>
-#include <type/uuid.hpp>
+#include <core/runtime/logger.hpp>
+#include <core/base/uuid.hpp>
 
 #include <atomic>
 #include <filesystem>

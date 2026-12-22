@@ -6,11 +6,11 @@
 #include <type_traits>
 #include <unordered_map>
 
-#include "simulation/query/operations.hpp"
-#include "simulation/query/query.hpp"
-#include "simulation/query/query_operations.hpp"
-#include "simulation/registry.hpp"
-#include "simulation/simulation.hpp"
+#include "engine/ecs/query/operations.hpp"
+#include "engine/ecs/query/query.hpp"
+#include "engine/ecs/query/query_operations.hpp"
+#include "engine/ecs/registry.hpp"
+#include "engine/ecs/simulation.hpp"
 
 namespace
 {

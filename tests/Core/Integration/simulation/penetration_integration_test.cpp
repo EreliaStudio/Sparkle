@@ -1,13 +1,13 @@
 #include <gtest/gtest.h>
 
-#include "geometry/primitive_mesh.hpp"
-#include "runtime/update_context.hpp"
-#include "simulation/collision/mesh_collider.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/physics/physics_component3d.hpp"
-#include "simulation/physics/physics_system3d.hpp"
-#include "simulation/services.hpp"
-#include "simulation/simulation.hpp"
+#include "core/geometry/primitive_mesh.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/collision/mesh_collider.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/ecs/simulation.hpp"
 
 TEST(PenetrationIntegrationTest, SeparatesCrossingSurfacesAndKeepsRestingContact)
 {

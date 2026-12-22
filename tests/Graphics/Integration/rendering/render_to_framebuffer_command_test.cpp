@@ -8,14 +8,14 @@
 #include <stdexcept>
 #include <vector>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/render_to_framebuffer_command.hpp"
 #include "gpu/rendering/command/scissor_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/window_surface_render_target.hpp"
+#include "gpu/rendering/window_surface_render_target.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

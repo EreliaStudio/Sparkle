@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "simulation/model3d/animator.hpp"
+#include "engine/model3d/animator.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,27 +11,27 @@
 #include <string>
 #include <utility>
 
-#include "engine/engine.hpp"
-#include "engine/engine_widget.hpp"
-#include "engine/model3d/object.hpp"
+#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/rendering/model3d/object.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/engine_view.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "geometry/texture_mesh_3d.hpp"
-#include "gpu/mesh/vertex_layouts.hpp"
+#include "core/geometry/texture_mesh_3d.hpp"
+#include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "simulation/entity3d.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/keyframe_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
-#include "type/color.hpp"
+#include "core/base/color.hpp"
 
 namespace
 {

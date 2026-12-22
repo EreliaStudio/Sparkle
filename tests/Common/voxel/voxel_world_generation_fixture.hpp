@@ -4,11 +4,11 @@
 #include <filesystem>
 #include <string>
 
-#include "container/json/object.hpp"
-#include "math/perlin.hpp"
-#include "simulation/voxel/definition.hpp"
-#include "simulation/world/voxel/biome_generator.hpp"
-#include "simulation/world/voxel/chunk.hpp"
+#include "core/container/json/object.hpp"
+#include "core/math/perlin.hpp"
+#include "engine/voxel/definition.hpp"
+#include "engine/world/voxel/biome_generator.hpp"
+#include "engine/world/voxel/chunk.hpp"
 
 namespace sparkle_test::voxel_world
 {

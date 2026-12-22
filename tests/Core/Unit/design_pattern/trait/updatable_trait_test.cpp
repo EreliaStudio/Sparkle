@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "design_pattern/trait/updatable_trait.hpp"
-#include "runtime/update_context.hpp"
+#include "core/patterns/trait/updatable_trait.hpp"
+#include "core/runtime/update_context.hpp"
 
 namespace
 {

@@ -6,9 +6,9 @@
 
 #include "../../../Common/collision/capsule_terrain_fixture.hpp"
 #include "../../../Common/collision/mesh_fixtures.hpp"
-#include "runtime/update_context.hpp"
-#include "simulation/physics/physics_component3d.hpp"
-#include "simulation/physics/physics_system3d.hpp"
+#include "core/runtime/update_context.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 
 namespace
 {

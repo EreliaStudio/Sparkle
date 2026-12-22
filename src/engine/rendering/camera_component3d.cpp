@@ -3,9 +3,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "engine/rendering/engine_view.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace spk
 {
