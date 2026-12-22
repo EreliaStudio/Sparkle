@@ -29,15 +29,19 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
       - name: Configure
         shell: pwsh
         run: |
           $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
           cmake --preset testRelease
+
       - name: Build
         run: cmake --build --preset testRelease --parallel 4
+
       - name: Install software OpenGL
         run: ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/tests/Graphics
+        
       - name: Test
         run: ctest --preset ci
 
@@ -49,9 +53,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-simulation, os: windows-2022, variant: '', triplet: x64-windows-static }
-          - { name: windows-graphics, os: windows-2022, variant: '[graphics]', triplet: x64-windows-static }
-          - { name: linux-simulation, os: ubuntu-24.04, variant: '', triplet: x64-linux }
+          - { name: windows-simulation, os: windows-2022, variant: simulation, triplet: x64-windows-static }
+          - { name: windows-graphics, os: windows-2022, variant: graphics, triplet: x64-windows-static }
+          - { name: linux-simulation, os: ubuntu-24.04, variant: simulation, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Windows'
@@ -59,30 +63,7 @@ jobs:
         with:
           arch: x64
       - name: Build vcpkg package
-        shell: pwsh
-        run: |
-          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
-          $vcpkg = Join-Path $vcpkgRoot $(if ($env:RUNNER_OS -eq 'Windows') { 'vcpkg.exe' } else { 'vcpkg' })
-          if (-not (Test-Path $vcpkg)) { $vcpkg = 'vcpkg' }
-          $python = if ($env:RUNNER_OS -eq 'Windows') { 'python' } else { 'python3' }
-          $cache = Join-Path $env:GITHUB_WORKSPACE '.vcpkg-cache'
-          New-Item -ItemType Directory -Force $cache | Out-Null
-          $env:VCPKG_BINARY_SOURCES = "clear;files,$cache,readwrite"
-          if ($env:RUNNER_OS -eq 'Windows') {
-            $env:SPARKLE_CLANG_CL = (Get-Command clang-cl).Source
-            $env:VCPKG_KEEP_ENV_VARS = 'SPARKLE_CLANG_CL'
-          }
-          & $python .github/scripts/vcpkg_registry.py generate-port --repo . --ref $env:GITHUB_SHA --output build/overlay
-          $manifestDir = Join-Path $env:GITHUB_WORKSPACE 'build/manifest'
-          New-Item -ItemType Directory -Force $manifestDir | Out-Null
-          $dependency = [ordered]@{ name = 'erelia-sparkle'; 'default-features' = $false }
-          if ('${{ matrix.variant }}' -eq '[graphics]') { $dependency['features'] = @('graphics') }
-          $manifest = [ordered]@{ name = 'sparkle-package'; 'version-string' = '0'; dependencies = @($dependency) }
-          [System.IO.File]::WriteAllText((Join-Path $manifestDir 'vcpkg.json'), ($manifest | ConvertTo-Json -Depth 5))
-          Push-Location $manifestDir
-          & $vcpkg install --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --overlay-ports="$env:GITHUB_WORKSPACE/build/overlay" --x-install-root="$manifestDir/installed" --no-print-usage
-          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed' }
-          Pop-Location
+        run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.variant }} -Triplet ${{ matrix.triplet }}
       - name: Upload vcpkg binary cache
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
