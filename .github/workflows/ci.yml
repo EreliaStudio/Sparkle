@@ -66,7 +66,7 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.name }} -Triplet ${{ matrix.triplet }}
       - name: Upload vcpkg binary cache
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: vcpkg-cache-${{ matrix.name }}
@@ -78,11 +78,7 @@ jobs:
   deploy:
     name: Deploy VPS
     needs: [tests, packages]
-    if: >-
-      always() && !cancelled() &&
-      needs.tests.result == 'success' &&
-      needs.packages.result == 'success' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') || github.event_name == 'workflow_dispatch')
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -94,20 +90,14 @@ jobs:
           path: deploy/vcpkg-cache
           merge-multiple: true
       - name: Publish cache and vcpkg registry
-        shell: bash
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
-          VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_ROOT: ${{ secrets.VPS_ROOT }}
         run: bash .github/scripts/deploy-vps.sh
 
   verify:
     name: Verify / ${{ matrix.name }}
     needs: [deploy]
-    if: needs.deploy.result == 'success'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:

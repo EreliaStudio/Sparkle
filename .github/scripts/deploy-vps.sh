@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+host="${VPS_HOST:-217.182.162.137}"
+user="${VPS_USER:-sparkle-ci}"
 port="${VPS_PORT:-22}"
 root="${VPS_ROOT:-/srv/sparkle}"
 root="${root%/}"
@@ -12,10 +14,10 @@ printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known"
 ssh_opts="-i $key -p $port -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes"
 export GIT_SSH_COMMAND="ssh $ssh_opts"
 
-ssh $ssh_opts "$VPS_USER@$VPS_HOST" "mkdir -p '$root/vcpkg'"
-rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" deploy/vcpkg-cache/ "$VPS_USER@$VPS_HOST:$root/vcpkg/"
+ssh $ssh_opts "$user@$host" "mkdir -p '$root/vcpkg'"
+rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" deploy/vcpkg-cache/ "$user@$host:$root/vcpkg/"
 
-git clone "ssh://$VPS_USER@$VPS_HOST:$port$root/vcpkg-registry.git" deploy/vcpkg-registry
+git clone "ssh://$user@$host:$port$root/vcpkg-registry.git" deploy/vcpkg-registry
 python3 .github/scripts/vcpkg_registry.py update-registry --repo "$GITHUB_WORKSPACE" --ref "$GITHUB_SHA" --registry deploy/vcpkg-registry
 git -C deploy/vcpkg-registry add -A
 if ! git -C deploy/vcpkg-registry diff --cached --quiet; then
