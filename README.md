@@ -126,10 +126,7 @@ Or pin any previously published registry commit.
 
 ### Precompiled packages
 
-Validated CI runs on `v0.1.6` build and publish the precompiled packages and binary-cache entries to the VPS under `https://erelia-studio.com/vcpkg/`:
-
-- Binary cache: `https://erelia-studio.com/vcpkg/{sha}.zip`
-- Exported archives: `https://erelia-studio.com/vcpkg/exports/`
+Validated CI runs on `v0.1.6` build and publish the precompiled packages and binary-cache entries to the VPS under `https://erelia-studio.com/vcpkg/`.
 
 Configure vcpkg to read the VPS binary cache (PowerShell), then install:
 
@@ -151,10 +148,6 @@ Use the installed package through the normal CMake interface:
 find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
 target_link_libraries(my_target PRIVATE sparkle::engine)
 ```
-
-### Prebuilt Windows packages
-
-Revision-pinned prebuilt Windows packages are published on revision-specific GitHub Releases named `sparkle-v<version>-g<full-commit>`, together with a matching `.sha256` file. They are separate from the `erelia-sparkle` vcpkg port.
 
 ## License
 

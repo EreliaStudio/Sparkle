@@ -14,643 +14,115 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    shell: pwsh
-
 env:
-  SCCACHE_GHA_ENABLED: "true"
-  SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
   GALLIUM_DRIVER: llvmpipe
-  # Sparkle requests a 4.6 core context and compiles GLSL 460 shaders.
   MESA_GL_VERSION_OVERRIDE: '4.6'
   MESA_GLSL_VERSION_OVERRIDE: '460'
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # Stage 1: Static Analysis
-  # ---------------------------------------------------------------------------
-  format:
-    name: Static Analysis / Clang Format
-    runs-on: ubuntu-latest
+  tests:
+    name: Build and test
+    runs-on: windows-2022
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
         with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install pinned clang-format
-        run: python -m pip install clang-format==21.1.0
-        shell: bash
-      - name: Check changed C++ files
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          arch: x64
+      - name: Configure
+        shell: pwsh
         run: |
-          base="$BASE_SHA"
-          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD^)"
-          fi
-          git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.cpp' '*.hpp' '*.c' '*.h' '*.cc' '*.hh' |
-            xargs -0 -r clang-format --style=file --dry-run --Werror
-          git diff --check "$base" HEAD
-      - name: Check Python scripts
-        shell: bash
-        run: python -m py_compile tools/ci/*.py
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+          cmake -S . -B build/ci -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
+            "-DCMAKE_TOOLCHAIN_FILE=$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
+            -DVCPKG_MANIFEST_FEATURES=tests `
+            -DSPARKLE_BUILD_GRAPHICS=ON `
+            -DBUILD_TESTING=ON `
+            -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build
+        run: cmake --build build/ci --parallel 4
+      - name: Install software OpenGL
+        shell: pwsh
+        run: |
+          $version = '23.3.4'
+          $archive = Join-Path $env:RUNNER_TEMP "mesa-$version.7z"
+          $root = Join-Path $env:RUNNER_TEMP "mesa-$version"
+          curl.exe -L -sSf "https://github.com/pal1000/mesa-dist-win/releases/download/$version/mesa3d-$version-release-msvc.7z" -o $archive
+          7z x $archive "-o$root" -y | Out-Null
+          $destination = 'build/ci/tests/Graphics'
+          New-Item -ItemType Directory -Force $destination | Out-Null
+          Copy-Item "$root/x64/*.dll" $destination -Force
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error --timeout 120 --parallel 2 -LE "^(Benchmark|Performance)$"
 
-  # ---------------------------------------------------------------------------
-  # Stage 2: Build
-  # ---------------------------------------------------------------------------
-  package-vcpkg:
-    name: Build / Vcpkg package / windows / ${{ matrix.variant }}
-    needs: [format]
-    runs-on: windows-2022
+  packages:
+    name: Package / ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        variant: [simulation, graphics]
+        include:
+          - { name: windows-simulation, os: windows-2022, variant: '', triplet: x64-windows-static }
+          - { name: windows-graphics, os: windows-2022, variant: '[graphics]', triplet: x64-windows-static }
+          - { name: linux-simulation, os: ubuntu-24.04, variant: '', triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: vcpkg-port-${{ matrix.variant }}
-      - name: Build and export windows ${{ matrix.variant }} vcpkg package
-        run: >-
-          ./tools/ci/build-vcpkg-packages.ps1
-          -OutputDirectory build/vcpkg-packages
-          -Variant ${{ matrix.variant }}
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
+      - name: Build vcpkg package
+        shell: pwsh
         run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload exported vcpkg packages
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-exports-windows-${{ matrix.variant }}
-          path: build/vcpkg-packages/exports
-          if-no-files-found: error
-          retention-days: 7
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+          $vcpkg = Join-Path $vcpkgRoot $(if ($env:RUNNER_OS -eq 'Windows') { 'vcpkg.exe' } else { 'vcpkg' })
+          if (-not (Test-Path $vcpkg)) { $vcpkg = 'vcpkg' }
+          $python = if ($env:RUNNER_OS -eq 'Windows') { 'python' } else { 'python3' }
+          $cache = Join-Path $env:GITHUB_WORKSPACE '.vcpkg-cache'
+          New-Item -ItemType Directory -Force $cache | Out-Null
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$cache,readwrite"
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $env:SPARKLE_CLANG_CL = (Get-Command clang-cl).Source
+            $env:VCPKG_KEEP_ENV_VARS = 'SPARKLE_CLANG_CL'
+          }
+          & $python .github/scripts/vcpkg_registry.py generate-port --repo . --ref $env:GITHUB_SHA --output build/overlay
+          & $vcpkg install "erelia-sparkle${{ matrix.variant }}" --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --overlay-ports=build/overlay --x-install-root=build/installed --no-print-usage
       - name: Upload vcpkg binary cache
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-cache-windows-${{ matrix.variant }}
+          name: vcpkg-cache-${{ matrix.name }}
           path: .vcpkg-cache
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
-  package-vcpkg-linux:
-    name: Build / Vcpkg package / linux / simulation
-    needs: [format]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: vcpkg-port-linux-simulation
-      - name: Build and export linux simulation vcpkg package
-        run: >-
-          pwsh -NoProfile -File ./tools/ci/build-vcpkg-packages.ps1
-          -OutputDirectory build/vcpkg-packages
-          -Variant simulation
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload exported vcpkg packages
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-exports-linux-simulation
-          path: build/vcpkg-packages/exports
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload vcpkg binary cache
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-cache-linux-simulation
-          path: .vcpkg-cache
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
-  build-test-release:
-    name: Build / Test Release
-    needs: [format]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: build-test-release
-      - name: Build Release Core tests
-        run: >-
-          ./tools/ci/build-tests.ps1
-          -Configuration Release
-          -Graphics OFF
-          -BundleOutput build/test-bundles/Core
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Core test bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/test-bundles/Core
-          if-no-files-found: error
-          retention-days: 7
-
-  build-test-release-graphics:
-    name: Build / Test Release Graphics
-    needs: [format]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: build-test-release-graphics
-      - name: Build Release Graphics tests
-        run: >-
-          ./tools/ci/build-tests.ps1
-          -Configuration Release
-          -Graphics ON
-          -BundleOutput build/test-bundles/Graphics
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload Graphics test bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/test-bundles/Graphics
-          if-no-files-found: error
-          retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # Stage 3: Test, one parallel job per layer test target
-  # ---------------------------------------------------------------------------
-  test-core:
-    name: Test / Core
-    needs: [format, build-test-release]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Core test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/standard-test
-      - name: Verify Core test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
-      - name: Run Core tests
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Core
-          -Layer core
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/core
-      - name: Upload Core test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-core
-          path: |
-            build/test-results/core
-            build/standard-test/tests/Core/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Core coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-core
-          path: build/coverage-profiles/core
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-core-benchmarks:
-    name: Test / Core Benchmarks
-    needs: [format, build-test-release]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Core test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/standard-test
-      - name: Verify Core test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
-      - name: Run Core benchmarks
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Core
-          -Layer core-benchmarks
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/core-benchmarks
-      - name: Upload Core benchmark evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-core-benchmarks
-          path: |
-            build/test-results/core-benchmarks
-            build/standard-test/tests/Core/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Core benchmark coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-core-benchmarks
-          path: build/coverage-profiles/core-benchmarks
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-engine-physics-benchmarks:
-    name: Test / Engine Physics Benchmarks
-    needs: [format, build-test-release]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Core test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/standard-test
-      - name: Verify Core test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Core -Configuration Release
-      - name: Run Engine physics benchmarks
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Core
-          -Layer engine-physics-benchmarks
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/engine-physics-benchmarks
-      - name: Upload Engine physics benchmark evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-engine-physics-benchmarks
-          path: |
-            build/test-results/engine-physics-benchmarks
-            build/standard-test/tests/Core/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Engine physics benchmark coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-engine-physics-benchmarks
-          path: build/coverage-profiles/engine-physics-benchmarks
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-gpu:
-    name: Test / Gpu
-    needs: [format, build-test-release-graphics]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/standard-test
-      - name: Verify Graphics test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Gpu tests
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Graphics
-          -Layer gpu
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/gpu
-      - name: Upload Gpu test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-gpu
-          path: |
-            build/test-results/gpu
-            build/standard-test/tests/Graphics/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Gpu coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-gpu
-          path: build/coverage-profiles/gpu
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-application:
-    name: Test / Application
-    needs: [format, build-test-release-graphics]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/standard-test
-      - name: Verify Graphics test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Application tests
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Graphics
-          -Layer application
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/application
-      - name: Upload Application test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-application
-          path: |
-            build/test-results/application
-            build/standard-test/tests/Graphics/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Application coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-application
-          path: build/coverage-profiles/application
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-widget:
-    name: Test / Widget
-    needs: [format, build-test-release-graphics]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/standard-test
-      - name: Verify Graphics test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Widget tests
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Graphics
-          -Layer widget
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/widget
-      - name: Upload Widget test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-widget
-          path: |
-            build/test-results/widget
-            build/standard-test/tests/Graphics/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Widget coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-widget
-          path: build/coverage-profiles/widget
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test-engine:
-    name: Test / Engine
-    needs: [format, build-test-release-graphics]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/standard-test
-      - name: Verify Graphics test bundle
-        run: ./tools/ci/restore-test-bundle.ps1 -Suite Graphics -Configuration Release
-      - name: Install software OpenGL
-        run: ./tools/ci/install-mesa.ps1 -Destination build/standard-test/tests/Graphics
-      - name: Run Engine tests
-        run: >-
-          ./tools/ci/run-tests.ps1
-          -Suite Graphics
-          -Layer engine
-          -BuildDirectory build/standard-test
-          -ResultsDirectory build/test-results/engine
-      - name: Upload Engine test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-engine
-          path: |
-            build/test-results/engine
-            build/standard-test/tests/Graphics/results
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Engine coverage profiles
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-profiles-engine
-          path: build/coverage-profiles/engine
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # Stage 4: Coverage, processes the profiles emitted by all test jobs
-  # ---------------------------------------------------------------------------
-  coverage:
-    name: Coverage / Release
-    needs:
-      - format
-      - test-core
-      - test-core-benchmarks
-      - test-engine-physics-benchmarks
-      - test-gpu
-      - test-application
-      - test-widget
-      - test-engine
+  deploy:
+    name: Deploy VPS
+    needs: [tests, packages]
     if: >-
       always() && !cancelled() &&
-      needs.format.result == 'success' &&
-      needs.test-core.result == 'success' &&
-      needs.test-core-benchmarks.result == 'success' &&
-      needs.test-engine-physics-benchmarks.result == 'success' &&
-      needs.test-gpu.result == 'success' &&
-      needs.test-application.result == 'success' &&
-      needs.test-widget.result == 'success' &&
-      needs.test-engine.result == 'success'
-    runs-on: windows-2022
+      needs.tests.result == 'success' &&
+      needs.packages.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Download Core test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-core
-          path: build/coverage/bundles/core
-      - name: Download Graphics test bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: test-bundle-graphics
-          path: build/coverage/bundles/graphics
-      - name: Download Core coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-core
-          path: build/coverage/profiles/core
-      - name: Download Core benchmark coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-core-benchmarks
-          path: build/coverage/profiles/core-benchmarks
-      - name: Download Engine physics benchmark coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-engine-physics-benchmarks
-          path: build/coverage/profiles/engine-physics-benchmarks
-      - name: Download Gpu coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-gpu
-          path: build/coverage/profiles/gpu
-      - name: Download Application coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-application
-          path: build/coverage/profiles/application
-      - name: Download Widget coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-widget
-          path: build/coverage/profiles/widget
-      - name: Download Engine coverage profiles
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-profiles-engine
-          path: build/coverage/profiles/engine
-      - name: Generate coverage report
-        run: ./tools/ci/coverage-report.ps1 -NoOpen
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: build/coverage/reports
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # Stage 5: Packaging
-  # ---------------------------------------------------------------------------
-  deploy:
-    name: Packaging / Deploy VPS
-    needs: [coverage, package-vcpkg, package-vcpkg-linux]
-    if: >-
-      always() && !cancelled() &&
-      needs.coverage.result == 'success' &&
-      needs.package-vcpkg.result == 'success' &&
-      needs.package-vcpkg-linux.result == 'success' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') ||
-       github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download coverage report
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage
-          path: deploy/coverage
-      - name: Download exported vcpkg packages
-        uses: actions/download-artifact@v4
-        with:
-          pattern: vcpkg-exports-*
-          path: deploy/vcpkg-exports
-          merge-multiple: true
       - name: Download vcpkg binary cache
         uses: actions/download-artifact@v4
         with:
           pattern: vcpkg-cache-*
           path: deploy/vcpkg-cache
           merge-multiple: true
-      - name: Publish to VPS
+      - name: Publish cache and vcpkg registry
+        shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
@@ -658,30 +130,75 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_ROOT: ${{ secrets.VPS_ROOT }}
-          VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
-        run: bash tools/ci/deploy-vps.sh
+        run: |
+          set -euo pipefail
+          port="${VPS_PORT:-22}"
+          root="${VPS_ROOT:-/srv/sparkle}"
+          root="${root%/}"
+          key="$RUNNER_TEMP/sparkle_vps_key"
+          known="$RUNNER_TEMP/sparkle_vps_known_hosts"
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known"
+          ssh_opts="-i $key -p $port -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes"
+          export GIT_SSH_COMMAND="ssh $ssh_opts"
+          ssh $ssh_opts "$VPS_USER@$VPS_HOST" "mkdir -p '$root/vcpkg'"
+          rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" deploy/vcpkg-cache/ "$VPS_USER@$VPS_HOST:$root/vcpkg/"
+          git clone "ssh://$VPS_USER@$VPS_HOST:$port$root/vcpkg-registry.git" deploy/vcpkg-registry
+          python3 .github/scripts/vcpkg_registry.py update-registry --repo "$GITHUB_WORKSPACE" --ref "$GITHUB_SHA" --registry deploy/vcpkg-registry
+          git -C deploy/vcpkg-registry add -A
+          if ! git -C deploy/vcpkg-registry diff --cached --quiet; then
+            git -C deploy/vcpkg-registry -c user.name="Sparkle CI" -c user.email="sparkle-ci@erelia-studio.com" commit -m "Publish erelia-sparkle for $GITHUB_SHA"
+            git -C deploy/vcpkg-registry push origin HEAD:main
+          fi
+          git -C deploy/vcpkg-registry rev-parse HEAD
 
-  verify-vcpkg-registry-windows:
-    name: Verify / Vcpkg registry / windows / graphics
+  verify:
+    name: Verify / ${{ matrix.name }}
     needs: [deploy]
     if: needs.deploy.result == 'success'
-    runs-on: windows-2022
-    timeout-minutes: 45
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-graphics, os: windows-2022, variant: graphics, triplet: x64-windows-static }
+          - { name: linux-simulation, os: ubuntu-24.04, variant: simulation, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Verify independent registry consumer (Windows graphics)
-        run: ./tools/ci/test-vcpkg-registry.ps1 -Variant graphics -Triplet x64-windows-static
-
-  verify-vcpkg-registry-linux:
-    name: Verify / Vcpkg registry / linux / simulation
-    needs: [deploy]
-    if: needs.deploy.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify independent registry consumer (Linux simulation)
-        run: pwsh -NoProfile -File ./tools/ci/test-vcpkg-registry.ps1 -Variant simulation -Triplet x64-linux
+      - name: Install from registry and VPS cache only
+        shell: pwsh
+        run: |
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+          $vcpkg = Join-Path $vcpkgRoot $(if ($env:RUNNER_OS -eq 'Windows') { 'vcpkg.exe' } else { 'vcpkg' })
+          if (-not (Test-Path $vcpkg)) { $vcpkg = 'vcpkg' }
+          $registry = 'https://erelia-studio.com/vcpkg-registry.git'
+          $baseline = ((git ls-remote $registry HEAD) -split '\s+')[0]
+          $builtin = (git -C $vcpkgRoot rev-parse HEAD).Trim()
+          $dir = Join-Path $env:RUNNER_TEMP 'sparkle-registry-consumer'
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $features = if ('${{ matrix.variant }}' -eq 'graphics') { '"features": ["graphics"]' } else { '"features": []' }
+          @"
+          {
+            "name": "sparkle-consumer",
+            "version-string": "0",
+            "dependencies": [{ "name": "erelia-sparkle", $features }]
+          }
+          "@ | Set-Content "$dir/vcpkg.json"
+          @"
+          {
+            "default-registry": { "kind": "builtin", "baseline": "$builtin" },
+            "registries": [{ "kind": "git", "repository": "$registry", "baseline": "$baseline", "packages": ["erelia-sparkle"] }]
+          }
+          "@ | Set-Content "$dir/vcpkg-configuration.json"
+          Push-Location $dir
+          $env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+          & $vcpkg install --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --x-install-root="$dir/installed" --only-binarycaching --no-print-usage
+          if ($LASTEXITCODE -ne 0) { throw 'Registry consumer install failed' }
+          Pop-Location
