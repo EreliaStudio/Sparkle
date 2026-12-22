@@ -88,7 +88,17 @@ Features:
 - `graphics` - adds GPU, application, widget and graphical engine layers.
 - `test-library` - adds the reusable test utilities and implies `graphics`.
 
-Declare the dependency in `vcpkg.json`:
+### Published packages on the VPS
+
+Validated CI runs on `v0.1.6` publish the vcpkg binary-cache entries and exported packages to the Sparkle VPS:
+
+- Binary cache: `http://217.182.162.137/vcpkg/`
+- Exported packages: `http://217.182.162.137/vcpkg/exports/`
+- Latest validated artifacts: `http://217.182.162.137/latest/`
+
+### Using the port with vcpkg and the VPS cache
+
+1. Declare the dependency in your project's `vcpkg.json`:
 
 ```json
 {
@@ -102,7 +112,7 @@ Declare the dependency in `vcpkg.json`:
 }
 ```
 
-Point vcpkg at the repository's overlay ports directory in `vcpkg-configuration.json`:
+2. Point vcpkg at the overlay port in your Sparkle checkout from `vcpkg-configuration.json`:
 
 ```json
 {
@@ -110,14 +120,22 @@ Point vcpkg at the repository's overlay ports directory in `vcpkg-configuration.
 }
 ```
 
-Adjust the relative path to your checkout, or pass `--overlay-ports=<path-to-Sparkle>/ports` on the vcpkg command line. Then use the package through the normal CMake interface:
+Adjust the relative path to your checkout, or pass `--overlay-ports=<path-to-Sparkle>/ports` on the vcpkg command line. The port definition is still needed locally; the VPS is the binary package source.
+
+3. Configure vcpkg to read the VPS binary cache before installing (PowerShell):
+
+```powershell
+$env:VCPKG_BINARY_SOURCES = 'clear;http,http://217.182.162.137/vcpkg/{sha}.zip,read'
+```
+
+vcpkg then restores matching packages from `http://217.182.162.137/vcpkg/{sha}.zip` instead of rebuilding them. Standalone exported archives are also available at `http://217.182.162.137/vcpkg/exports/` (`erelia-sparkle-debug.zip`, `erelia-sparkle-release.zip`, and their `-graphics` variants).
+
+4. Use the package through the normal CMake interface:
 
 ```cmake
 find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
 target_link_libraries(my_target PRIVATE sparkle::engine)
 ```
-
-Validated CI runs publish vcpkg export archives and binary-cache entries under `/vcpkg/` on the Sparkle VPS. See the repository CI workflow for the current host and binary-cache configuration.
 
 ### Prebuilt Windows packages
 
