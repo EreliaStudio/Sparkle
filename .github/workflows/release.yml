@@ -64,42 +64,6 @@ jobs:
             build/package-check/**/CMakeConfigureLog.yaml
             build/package-check/**/consumer-fixture
 
-  vcpkg-port:
-    name: Package / vcpkg / ${{ matrix.component }}
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:full'
-    runs-on: windows-2022
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        component: [Core, Graphics, TestLibrary]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Set up compilation and dependency caches
-        uses: ./.github/actions/build-cache
-        continue-on-error: true
-        with:
-          scope: vcpkg-port-${{ matrix.component }}
-      - name: Validate erelia-sparkle overlay port
-        run: ./tools/ci/test-vcpkg-port.ps1 -Configuration Release -Component ${{ matrix.component }}
-      - name: Report compiler cache statistics
-        if: always()
-        continue-on-error: true
-        run: |
-          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
-      - name: Upload vcpkg evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-port-${{ matrix.component }}
-          path: |
-            build/vcpkg-port-check/verification.log
-            build/vcpkg-port-check/**/CMakeConfigureLog.yaml
-            build/vcpkg-port-check/**/Testing
-
   showcase:
     name: Showcase / Biomes / Windows
     if: github.event_name != 'pull_request' || github.event.label.name == 'ci:full'

@@ -62,7 +62,7 @@ def render_port(repo: Path, ref: str, sha512: str, output: Path) -> str:
     manifest = manifest.replace("@SPARKLE_VERSION_STRING@", version_string)
     (port_dir / "vcpkg.json").write_text(manifest, encoding="utf-8", newline="\n")
 
-    usage = (repo / "ports" / PORT_NAME / "usage").read_text(encoding="utf-8")
+    usage = (TEMPLATE_DIR / "usage").read_text(encoding="utf-8")
     (port_dir / "usage").write_text(usage, encoding="utf-8", newline="\n")
     return version_string
 

@@ -2,13 +2,6 @@ cmake_minimum_required(VERSION 3.25)
 
 file(READ "${CMAKE_CURRENT_LIST_DIR}/vcpkg.json" SPARKLE_VCPKG_MANIFEST)
 string(JSON SPARKLE_VERSION GET "${SPARKLE_VCPKG_MANIFEST}" version)
-file(READ "${CMAKE_CURRENT_LIST_DIR}/ports/erelia-sparkle/vcpkg.json" SPARKLE_PORT_VCPKG_MANIFEST)
-string(JSON SPARKLE_PORT_VERSION GET "${SPARKLE_PORT_VCPKG_MANIFEST}" version)
-if(NOT SPARKLE_PORT_VERSION STREQUAL SPARKLE_VERSION)
-    message(FATAL_ERROR
-        "Sparkle version mismatch: vcpkg.json is ${SPARKLE_VERSION} "
-        "but ports/erelia-sparkle/vcpkg.json is ${SPARKLE_PORT_VERSION}")
-endif()
 
 project(
     sparkle
