@@ -41,7 +41,7 @@ jobs:
 
       - name: Install software OpenGL
         run: ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/tests/Graphics
-        
+
       - name: Test
         run: ctest --preset ci
 
