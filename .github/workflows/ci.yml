@@ -32,20 +32,10 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
-          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
-          cmake -S . -B build/ci -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_CXX_COMPILER=clang-cl `
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
-            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
-            "-DCMAKE_TOOLCHAIN_FILE=$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
-            -DVCPKG_MANIFEST_FEATURES=tests `
-            -DSPARKLE_BUILD_GRAPHICS=ON `
-            -DBUILD_TESTING=ON `
-            -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+          $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+          cmake --preset testRelease
       - name: Build
-        run: cmake --build build/ci --parallel 4
+        run: cmake --build --preset testRelease --parallel 4
       - name: Install software OpenGL
         shell: pwsh
         run: |
@@ -54,11 +44,11 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP "mesa-$version"
           curl.exe -L -sSf "https://github.com/pal1000/mesa-dist-win/releases/download/$version/mesa3d-$version-release-msvc.7z" -o $archive
           7z x $archive "-o$root" -y | Out-Null
-          $destination = 'build/ci/tests/Graphics'
+          $destination = 'build/testRelease/tests/Graphics'
           New-Item -ItemType Directory -Force $destination | Out-Null
           Copy-Item "$root/x64/*.dll" $destination -Force
       - name: Test
-        run: ctest --test-dir build/ci --output-on-failure --no-tests=error --timeout 120 --parallel 2 -LE "^(Benchmark|Performance)$"
+        run: ctest --preset ci
 
   packages:
     name: Package / ${{ matrix.name }}
@@ -92,7 +82,16 @@ jobs:
             $env:VCPKG_KEEP_ENV_VARS = 'SPARKLE_CLANG_CL'
           }
           & $python .github/scripts/vcpkg_registry.py generate-port --repo . --ref $env:GITHUB_SHA --output build/overlay
-          & $vcpkg install "erelia-sparkle${{ matrix.variant }}" --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --overlay-ports=build/overlay --x-install-root=build/installed --no-print-usage
+          $manifestDir = Join-Path $env:GITHUB_WORKSPACE 'build/manifest'
+          New-Item -ItemType Directory -Force $manifestDir | Out-Null
+          $dependency = [ordered]@{ name = 'erelia-sparkle'; 'default-features' = $false }
+          if ('${{ matrix.variant }}' -eq '[graphics]') { $dependency['features'] = @('graphics') }
+          $manifest = [ordered]@{ name = 'sparkle-package'; 'version-string' = '0'; dependencies = @($dependency) }
+          [System.IO.File]::WriteAllText((Join-Path $manifestDir 'vcpkg.json'), ($manifest | ConvertTo-Json -Depth 5))
+          Push-Location $manifestDir
+          & $vcpkg install --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --overlay-ports="$env:GITHUB_WORKSPACE/build/overlay" --x-install-root="$manifestDir/installed" --no-print-usage
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed' }
+          Pop-Location
       - name: Upload vcpkg binary cache
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
