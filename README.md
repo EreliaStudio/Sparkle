@@ -65,20 +65,7 @@ Main targets:
 
 Public umbrella headers follow the package layers: `sparkle_core.hpp` (Core), `sparkle_simulation.hpp` (Core, Network and Simulation), `sparkle_graphics.hpp` (graphics) and `sparkle.hpp` (graphical package). The extensionless headers `sparkle`, `sparkle_core`, `sparkle_simulation` and `sparkle_graphics` are compatibility forwarding headers for their `.hpp` counterparts.
 
-### Embedded resources
-
-Graphical installations expose embedded resources through `<spk_widget_resources.hpp>` and `<spk_gpu_resources.hpp>`:
-
-```cpp
-#include <spk_gpu_resources.hpp>
-#include <spk_widget_resources.hpp>
-
-auto iconBytes = spk::resources::widget::get("textures/default_iconset.png");
-bool hasFont = spk::resources::widget::contains("fonts/liberation_sans_regular.ttf");
-auto shader = spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl");
-```
-
-`get` returns `std::span<const std::uint8_t>` and throws on an unknown path, `find` returns `std::optional<Data>`, `contains` checks availability, and `text` returns a `std::string_view`.
+Graphical installations also provide embedded widget and shader resources through `<spk_widget_resources.hpp>` and `<spk_gpu_resources.hpp>`.
 
 ### TestLibrary
 
