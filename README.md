@@ -36,6 +36,14 @@ cmake --workflow --preset testRelease
 
 Use `testDebug` for a Debug build with tests enabled. Both workflows configure with `BUILD_TESTING=ON` and the root manifest's `tests` feature, build, and run the suites.
 
+Tests are built as one executable per module (`sparkle_tests_<layer>_<module>`) and registered with a module label such as `module-core-base` or `module-engine-rendering`. Run a single module locally with:
+
+```powershell
+ctest --test-dir build/testRelease --output-on-failure --parallel 4 -L "^module-core-base$" -LE "^(Benchmark|Performance)$"
+```
+
+`tests/TestModules.json` is the CI matrix manifest; `.github/scripts/test-matrix.py` converts it into the GitHub Actions module matrix. Each matrix job builds only its module test target and runs its labelled tests in parallel.
+
 ## Using Sparkle
 
 Consume the installed CMake package:
