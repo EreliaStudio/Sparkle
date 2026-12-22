@@ -37,16 +37,7 @@ jobs:
       - name: Build
         run: cmake --build --preset testRelease --parallel 4
       - name: Install software OpenGL
-        shell: pwsh
-        run: |
-          $version = '23.3.4'
-          $archive = Join-Path $env:RUNNER_TEMP "mesa-$version.7z"
-          $root = Join-Path $env:RUNNER_TEMP "mesa-$version"
-          curl.exe -L -sSf "https://github.com/pal1000/mesa-dist-win/releases/download/$version/mesa3d-$version-release-msvc.7z" -o $archive
-          7z x $archive "-o$root" -y | Out-Null
-          $destination = 'build/testRelease/tests/Graphics'
-          New-Item -ItemType Directory -Force $destination | Out-Null
-          Copy-Item "$root/x64/*.dll" $destination -Force
+        run: ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/tests/Graphics
       - name: Test
         run: ctest --preset ci
 
