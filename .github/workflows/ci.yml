@@ -4,7 +4,6 @@ on:
   push:
     branches: [v0.1.6]
   pull_request:
-    branches: [v0.1.6]
   workflow_dispatch:
 
 permissions:
