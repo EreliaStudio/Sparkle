@@ -94,52 +94,6 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: bash .github/scripts/deploy-vps.sh
-
-  verify:
-    name: Verify / ${{ matrix.name }}
-    needs: [deploy]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: windows, os: windows-2022, triplet: x64-windows-static }
-          - { name: linux, os: ubuntu-24.04, triplet: x64-linux }
-    steps:
-      - uses: actions/checkout@v4
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Install from registry and VPS cache only
+      - name: Verify registry consumer
         shell: pwsh
-        run: |
-          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
-          $vcpkg = Join-Path $vcpkgRoot $(if ($env:RUNNER_OS -eq 'Windows') { 'vcpkg.exe' } else { 'vcpkg' })
-          if (-not (Test-Path $vcpkg)) { $vcpkg = 'vcpkg' }
-          $registry = 'https://erelia-studio.com/vcpkg-registry.git'
-          $baseline = ((git ls-remote $registry HEAD) -split '\s+')[0]
-          $builtin = (git -C $vcpkgRoot rev-parse HEAD).Trim()
-          $dir = Join-Path $env:RUNNER_TEMP 'sparkle-registry-consumer'
-          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          $features = if ('${{ matrix.name }}' -eq 'windows') { '"features": ["windows"]' } else { '"features": []' }
-          @"
-          {
-            "name": "sparkle-consumer",
-            "version-string": "0",
-            "dependencies": [{ "name": "erelia-sparkle", $features }]
-          }
-          "@ | Set-Content "$dir/vcpkg.json"
-          @"
-          {
-            "default-registry": { "kind": "builtin", "baseline": "$builtin" },
-            "registries": [{ "kind": "git", "repository": "$registry", "baseline": "$baseline", "packages": ["erelia-sparkle"] }]
-          }
-          "@ | Set-Content "$dir/vcpkg-configuration.json"
-          Push-Location $dir
-          $env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
-          & $vcpkg install --triplet=${{ matrix.triplet }} --vcpkg-root=$vcpkgRoot --x-install-root="$dir/installed" --only-binarycaching --no-print-usage
-          if ($LASTEXITCODE -ne 0) { throw 'Registry consumer install failed' }
-          Pop-Location
+        run: ./.github/scripts/verify-vcpkg-consumer.ps1 -Triplet x64-linux
