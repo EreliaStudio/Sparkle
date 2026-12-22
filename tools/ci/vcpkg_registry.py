@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 import urllib.request
@@ -63,7 +62,8 @@ def render_port(repo: Path, ref: str, sha512: str, output: Path) -> str:
     manifest = manifest.replace("@SPARKLE_VERSION_STRING@", version_string)
     (port_dir / "vcpkg.json").write_text(manifest, encoding="utf-8", newline="\n")
 
-    shutil.copyfile(repo / "ports" / PORT_NAME / "usage", port_dir / "usage")
+    usage = (repo / "ports" / PORT_NAME / "usage").read_text(encoding="utf-8")
+    (port_dir / "usage").write_text(usage, encoding="utf-8", newline="\n")
     return version_string
 
 

@@ -162,11 +162,15 @@ if ($Variant -eq 'graphics') {
     $required += @('include/sparkle_graphics.hpp')
 }
 if ($isWindowsHost) {
-    $required += 'lib/sparkle_core.lib'
-    $required += 'debug/lib/sparkle_cored.lib'
+    $required += 'lib/sparkle_base.lib'
+    $required += 'debug/lib/sparkle_based.lib'
+    if ($Variant -eq 'graphics') {
+        $required += 'lib/sparkle_gpu.lib'
+        $required += 'debug/lib/sparkle_gpud.lib'
+    }
 } else {
-    $required += 'lib/libsparkle_core.a'
-    $required += 'debug/lib/libsparkle_cored.a'
+    $required += 'lib/libsparkle_base.a'
+    $required += 'debug/lib/libsparkle_based.a'
 }
 foreach ($relative in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $installed $relative))) {
