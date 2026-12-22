@@ -14,8 +14,13 @@ printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known"
 ssh_opts="-i $key -p $port -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes"
 export GIT_SSH_COMMAND="ssh $ssh_opts"
 
+flat=deploy/vcpkg-cache-flat
+rm -rf "$flat"
+mkdir -p "$flat"
+find deploy/vcpkg-cache -type f -name '*.zip' -exec cp {} "$flat/" \;
+
 ssh $ssh_opts "$user@$host" "mkdir -p '$root/vcpkg'"
-rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" deploy/vcpkg-cache/ "$user@$host:$root/vcpkg/"
+rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" "$flat/" "$user@$host:$root/vcpkg/"
 
 git clone "ssh://$user@$host:$port$root/vcpkg-registry.git" deploy/vcpkg-registry
 python3 .github/scripts/vcpkg_registry.py update-registry --repo "$GITHUB_WORKSPACE" --ref "$GITHUB_SHA" --registry deploy/vcpkg-registry
