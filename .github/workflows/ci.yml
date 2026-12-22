@@ -53,9 +53,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-simulation, os: windows-2022, variant: simulation, triplet: x64-windows-static }
-          - { name: windows-graphics, os: windows-2022, variant: graphics, triplet: x64-windows-static }
-          - { name: linux-simulation, os: ubuntu-24.04, variant: simulation, triplet: x64-linux }
+          - { name: windows-cpu, os: windows-2022, variant: cpu, triplet: x64-windows-static }
+          - { name: windows-full, os: windows-2022, variant: full, triplet: x64-windows-static }
+          - { name: linux-cpu, os: ubuntu-24.04, variant: cpu, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Windows'
@@ -134,8 +134,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-graphics, os: windows-2022, variant: graphics, triplet: x64-windows-static }
-          - { name: linux-simulation, os: ubuntu-24.04, variant: simulation, triplet: x64-linux }
+          - { name: windows-full, os: windows-2022, variant: full, triplet: x64-windows-static }
+          - { name: linux-cpu, os: ubuntu-24.04, variant: cpu, triplet: x64-linux }
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Windows'
@@ -154,7 +154,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'sparkle-registry-consumer'
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force $dir | Out-Null
-          $features = if ('${{ matrix.variant }}' -eq 'graphics') { '"features": ["graphics"]' } else { '"features": []' }
+          $features = if ('${{ matrix.variant }}' -eq 'full') { '"features": ["gui"]' } else { '"features": []' }
           @"
           {
             "name": "sparkle-consumer",

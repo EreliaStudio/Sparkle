@@ -91,7 +91,7 @@ Declare the dependency in `vcpkg.json`:
   "dependencies": [
     {
       "name": "erelia-sparkle",
-      "features": ["graphics"]
+      "features": ["gui"]
     }
   ]
 }
@@ -139,8 +139,8 @@ When the package ABI matches a published cache entry, vcpkg restores the precomp
 
 Supported configurations:
 
-- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `graphics`, `test-library`.
-- Linux x64 (`x64-linux`): default (Core + Simulation). `graphics` and `test-library` are Windows-only for now.
+- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `gui`, `test-library`.
+- Linux x64 (`x64-linux`): default (Core + Simulation). `gui` and `test-library` are Windows-only for now.
 
 Use the installed package through the normal CMake interface:
 
