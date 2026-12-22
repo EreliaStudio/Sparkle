@@ -92,9 +92,8 @@ Features:
 
 Validated CI runs on `v0.1.6` publish the vcpkg binary-cache entries and exported packages to the Sparkle VPS:
 
-- Binary cache: `http://217.182.162.137/vcpkg/`
-- Exported packages: `http://217.182.162.137/vcpkg/exports/`
-- Latest validated artifacts: `http://217.182.162.137/latest/`
+- Binary cache: `https://erelia-studio.com/vcpkg/`
+- Exported packages: `https://erelia-studio.com/vcpkg/exports/`
 
 ### Using the port with vcpkg and the VPS cache
 
@@ -125,10 +124,10 @@ Adjust the relative path to your checkout, or pass `--overlay-ports=<path-to-Spa
 3. Configure vcpkg to read the VPS binary cache before installing (PowerShell):
 
 ```powershell
-$env:VCPKG_BINARY_SOURCES = 'clear;http,http://217.182.162.137/vcpkg/{sha}.zip,read'
+$env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
 ```
 
-vcpkg then restores matching packages from `http://217.182.162.137/vcpkg/{sha}.zip` instead of rebuilding them. Standalone exported archives are also available at `http://217.182.162.137/vcpkg/exports/` (`erelia-sparkle-debug.zip`, `erelia-sparkle-release.zip`, and their `-graphics` variants).
+vcpkg then restores matching packages from `https://erelia-studio.com/vcpkg/{sha}.zip` instead of rebuilding them. Standalone exported archives are also available at `https://erelia-studio.com/vcpkg/exports/` (`erelia-sparkle-debug.zip`, `erelia-sparkle-release.zip`, and their `-graphics` variants).
 
 4. Use the package through the normal CMake interface:
 
