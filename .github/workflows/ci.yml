@@ -63,6 +63,7 @@ jobs:
         with:
           arch: x64
       - name: Build vcpkg package
+        shell: pwsh
         run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.name }} -Triplet ${{ matrix.triplet }}
       - name: Upload vcpkg binary cache
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
