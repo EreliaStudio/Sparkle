@@ -27,6 +27,14 @@ fi
 sudo install -d -m 755 -o sparkle-ci -g sparkle-ci \
   /srv/sparkle /srv/sparkle/artifacts /srv/sparkle/vcpkg
 
+if [ ! -d /srv/sparkle/vcpkg-registry.git ]; then
+  sudo -u sparkle-ci git init --bare --initial-branch=main /srv/sparkle/vcpkg-registry.git
+fi
+sudo git --git-dir=/srv/sparkle/vcpkg-registry.git config http.receivepack true
+if ! sudo git config --system --get-all safe.directory | grep -Fxq /srv/sparkle/vcpkg-registry.git; then
+  sudo git config --system --add safe.directory /srv/sparkle/vcpkg-registry.git
+fi
+
 sudo tee /etc/nginx/sites-available/sparkle >/dev/null <<'EOF'
 server {
     listen 80;

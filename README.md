@@ -80,56 +80,72 @@ The TestLibrary does not require GoogleTest. Its OpenGL capture utilities requir
 
 ## vcpkg
 
-The vcpkg port name is `erelia-sparkle`. It is staged in this repository as an overlay port at `ports/erelia-sparkle` while preparation for submission to the official vcpkg registry is completed.
+The vcpkg port name is `erelia-sparkle`. It is published in the Sparkle Git registry hosted at `https://erelia-studio.com/vcpkg-registry.git`. No overlay or local Sparkle checkout is required.
 
-Features:
+### Registry configuration
 
-- default (no features) - headless Core + Simulation package.
-- `graphics` - adds GPU, application, widget and graphical engine layers.
-- `test-library` - adds the reusable test utilities and implies `graphics`.
-
-### Published packages on the VPS
-
-Validated CI runs on `v0.1.6` publish the vcpkg binary-cache entries and exported packages to the Sparkle VPS:
-
-- Binary cache: `https://erelia-studio.com/vcpkg/`
-- Exported packages: `https://erelia-studio.com/vcpkg/exports/`
-
-### Using the port with vcpkg and the VPS cache
-
-1. Declare the dependency in your project's `vcpkg.json`:
+Declare the dependency in `vcpkg.json`:
 
 ```json
 {
   "dependencies": [
     {
       "name": "erelia-sparkle",
-      "default-features": false,
       "features": ["graphics"]
     }
   ]
 }
 ```
 
-2. Point vcpkg at the overlay port in your Sparkle checkout from `vcpkg-configuration.json`:
+Configure the registry in `vcpkg-configuration.json`:
 
 ```json
 {
-  "overlay-ports": ["../Sparkle/ports"]
+  "default-registry": {
+    "kind": "builtin",
+    "baseline": "<vcpkg-builtin-baseline>"
+  },
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "https://erelia-studio.com/vcpkg-registry.git",
+      "baseline": "<registry-commit-sha>",
+      "packages": ["erelia-sparkle"]
+    }
+  ]
 }
 ```
 
-Adjust the relative path to your checkout, or pass `--overlay-ports=<path-to-Sparkle>/ports` on the vcpkg command line. The port definition is still needed locally; the VPS is the binary package source.
-
-3. Configure vcpkg to read the VPS binary cache before installing (PowerShell):
+`default-registry` is required by vcpkg whenever a custom registry is configured. Set its `baseline` to the builtin vcpkg baseline of your vcpkg checkout (`git -C <vcpkg-root> rev-parse HEAD`). Use the current Sparkle registry HEAD as `<registry-commit-sha>`:
 
 ```powershell
-$env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+git ls-remote https://erelia-studio.com/vcpkg-registry.git HEAD
 ```
 
-vcpkg then restores matching packages from `https://erelia-studio.com/vcpkg/{sha}.zip` instead of rebuilding them. Standalone exported archives are also available at `https://erelia-studio.com/vcpkg/exports/` (`erelia-sparkle-debug.zip`, `erelia-sparkle-release.zip`, and their `-graphics` variants).
+Or pin any previously published registry commit.
 
-4. Use the package through the normal CMake interface:
+### Precompiled packages
+
+Validated CI runs on `v0.1.6` build and publish the precompiled packages and binary-cache entries to the VPS under `https://erelia-studio.com/vcpkg/`:
+
+- Binary cache: `https://erelia-studio.com/vcpkg/{sha}.zip`
+- Exported archives: `https://erelia-studio.com/vcpkg/exports/`
+
+Configure vcpkg to read the VPS binary cache (PowerShell), then install:
+
+```powershell
+$env:VCPKG_BINARY_SOURCES = 'default,readwrite;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+vcpkg install
+```
+
+When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
+
+Supported configurations:
+
+- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `graphics`, `test-library`.
+- Linux x64 (`x64-linux`): default (Core + Simulation). `graphics` and `test-library` are Windows-only for now.
+
+Use the installed package through the normal CMake interface:
 
 ```cmake
 find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)

@@ -6,7 +6,7 @@
   "description": "Sparkle C++23 engine core with optional UI, OpenGL rendering, and application runtime",
   "homepage": "https://github.com/EreliaStudio/Sparkle",
   "license": "MIT AND OFL-1.1",
-  "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
+  "supports": "(windows & x64 & static & !uwp & !mingw & !xbox) | (linux & x64 & !uwp & !xbox)",
   "dependencies": [
     {
       "name": "vcpkg-cmake",
@@ -20,6 +20,7 @@
   "features": {
     "graphics": {
       "description": "Build Sparkle graphical application, input, UI and OpenGL support",
+      "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
       "dependencies": [
         "glew",
         "opengl",
@@ -28,6 +29,7 @@
     },
     "test-library": {
       "description": "Install reusable image comparison and Windows/OpenGL test utilities",
+      "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
       "dependencies": [
         {
           "name": "erelia-sparkle",

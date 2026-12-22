@@ -9,11 +9,13 @@ set -euo pipefail
 
 VPS_PORT="${VPS_PORT:-22}"
 VPS_ROOT="${VPS_ROOT:-/srv/sparkle}"
+VPS_ROOT="${VPS_ROOT%/}"
 PUBLIC_URL="${VPS_PUBLIC_URL:-http://${VPS_HOST}}"
 PUBLIC_URL="${PUBLIC_URL%/}"
 COVERAGE_DIR="${COVERAGE_DIR:-deploy/coverage}"
 VCPKG_CACHE_DIR="${VCPKG_CACHE_DIR:-deploy/vcpkg-cache}"
 VCPKG_EXPORTS_DIR="${VCPKG_EXPORTS_DIR:-deploy/vcpkg-exports}"
+REGISTRY_DIR="${REGISTRY_DIR:-$(pwd)/deploy/vcpkg-registry}"
 STAGE_DIR="${STAGE_DIR:-$(pwd)/deploy/stage}"
 TMP_DIR="${RUNNER_TEMP:-/tmp}"
 KEY_FILE="${TMP_DIR}/sparkle-vps-key"
@@ -101,5 +103,30 @@ rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "$RSYNC_SSH" \
   "$STAGE_DIR/index.html" \
   "$VPS_USER@$VPS_HOST:$VPS_ROOT/index.html"
 "${SSH_COMMAND[@]}" "ln -sfn 'artifacts/$GITHUB_SHA' '$VPS_ROOT/latest'"
+
+REGISTRY_URL="ssh://${VPS_USER}@${VPS_HOST}:${VPS_PORT}${VPS_ROOT}/vcpkg-registry.git"
+GIT_SSH_COMMAND="ssh -i ${KEY_FILE} -p ${VPS_PORT} -o UserKnownHostsFile=${KNOWN_HOSTS_FILE} -o StrictHostKeyChecking=yes"
+export GIT_SSH_COMMAND
+rm -rf "$REGISTRY_DIR"
+if ! git clone "$REGISTRY_URL" "$REGISTRY_DIR"; then
+  echo "Cannot clone the vcpkg registry repository at $REGISTRY_URL" >&2
+  exit 1
+fi
+python3 tools/ci/vcpkg_registry.py update-registry \
+  --repo "$(pwd)" \
+  --ref "$GITHUB_SHA" \
+  --registry "$REGISTRY_DIR"
+git -C "$REGISTRY_DIR" add -A
+if ! git -C "$REGISTRY_DIR" diff --cached --quiet; then
+  git -C "$REGISTRY_DIR" \
+    -c user.name="Sparkle CI" \
+    -c user.email="sparkle-ci@erelia-studio.com" \
+    commit -m "Publish erelia-sparkle for ${GITHUB_SHA}"
+  git -C "$REGISTRY_DIR" push origin HEAD:main
+else
+  echo "vcpkg registry already up to date for $GITHUB_SHA"
+fi
+REGISTRY_BASELINE="$(git -C "$REGISTRY_DIR" rev-parse HEAD)"
+echo "Published vcpkg registry baseline $REGISTRY_BASELINE"
 
 echo "Published $GITHUB_SHA to $PUBLIC_URL/latest/"

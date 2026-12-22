@@ -15,12 +15,6 @@ function Invoke-Checked([string]$Program, [string[]]$Arguments) {
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 $root = Join-Path $repo 'build/vcpkg-port-check'
 $overlay = Join-Path $repo 'ports'
-# The port references the local checkout. Its ABI must depend on every
-# packaged input, but not unrelated CI/test/documentation changes.
-if ($env:GITHUB_ACTIONS -eq 'true') {
-    $fingerprint = & "$PSScriptRoot/package-source-fingerprint.ps1"
-    Set-Content -LiteralPath (Join-Path $overlay 'erelia-sparkle/ci-source-tree.txt') -Value $fingerprint -Encoding ascii
-}
 # vcpkg scrubs PATH for port builds: hand the port the resolved clang-cl path.
 $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
 if (-not $clangCl) {

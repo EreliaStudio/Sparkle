@@ -63,15 +63,14 @@ jobs:
   # Stage 2: Build
   # ---------------------------------------------------------------------------
   package-vcpkg:
-    name: Build / Vcpkg package / ${{ matrix.variant }} / ${{ matrix.configuration }}
+    name: Build / Vcpkg package / windows / ${{ matrix.variant }}
     needs: [format]
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         variant: [simulation, graphics]
-        configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -81,13 +80,12 @@ jobs:
         uses: ./.github/actions/build-cache
         continue-on-error: true
         with:
-          scope: vcpkg-port-${{ matrix.variant }}-${{ matrix.configuration }}
-      - name: Build and export ${{ matrix.variant }} ${{ matrix.configuration }} vcpkg package
+          scope: vcpkg-port-${{ matrix.variant }}
+      - name: Build and export windows ${{ matrix.variant }} vcpkg package
         run: >-
           ./tools/ci/build-vcpkg-packages.ps1
           -OutputDirectory build/vcpkg-packages
           -Variant ${{ matrix.variant }}
-          -Configuration ${{ matrix.configuration }}
       - name: Report compiler cache statistics
         if: always()
         continue-on-error: true
@@ -97,7 +95,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-exports-${{ matrix.variant }}-${{ matrix.configuration }}
+          name: vcpkg-exports-windows-${{ matrix.variant }}
           path: build/vcpkg-packages/exports
           if-no-files-found: error
           retention-days: 7
@@ -105,7 +103,47 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
         uses: actions/upload-artifact@v4
         with:
-          name: vcpkg-cache-${{ matrix.variant }}-${{ matrix.configuration }}
+          name: vcpkg-cache-windows-${{ matrix.variant }}
+          path: .vcpkg-cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  package-vcpkg-linux:
+    name: Build / Vcpkg package / linux / simulation
+    needs: [format]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up compilation and dependency caches
+        uses: ./.github/actions/build-cache
+        continue-on-error: true
+        with:
+          scope: vcpkg-port-linux-simulation
+      - name: Build and export linux simulation vcpkg package
+        run: >-
+          pwsh -NoProfile -File ./tools/ci/build-vcpkg-packages.ps1
+          -OutputDirectory build/vcpkg-packages
+          -Variant simulation
+      - name: Report compiler cache statistics
+        if: always()
+        continue-on-error: true
+        run: |
+          if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+      - name: Upload exported vcpkg packages
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-exports-linux-simulation
+          path: build/vcpkg-packages/exports
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload vcpkg binary cache
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6')
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-cache-linux-simulation
           path: .vcpkg-cache
           include-hidden-files: true
           if-no-files-found: error
@@ -583,15 +621,16 @@ jobs:
   # ---------------------------------------------------------------------------
   deploy:
     name: Packaging / Deploy VPS
-    needs: [coverage, package-vcpkg]
+    needs: [coverage, package-vcpkg, package-vcpkg-linux]
     if: >-
       always() && !cancelled() &&
       needs.coverage.result == 'success' &&
       needs.package-vcpkg.result == 'success' &&
+      needs.package-vcpkg-linux.result == 'success' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/v0.1.6') ||
        github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Download coverage report
@@ -621,3 +660,28 @@ jobs:
           VPS_ROOT: ${{ secrets.VPS_ROOT }}
           VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
         run: bash tools/ci/deploy-vps.sh
+
+  verify-vcpkg-registry-windows:
+    name: Verify / Vcpkg registry / windows / graphics
+    needs: [deploy]
+    if: needs.deploy.result == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Verify independent registry consumer (Windows graphics)
+        run: ./tools/ci/test-vcpkg-registry.ps1 -Variant graphics -Triplet x64-windows-static
+
+  verify-vcpkg-registry-linux:
+    name: Verify / Vcpkg registry / linux / simulation
+    needs: [deploy]
+    if: needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify independent registry consumer (Linux simulation)
+        run: pwsh -NoProfile -File ./tools/ci/test-vcpkg-registry.ps1 -Variant simulation -Triplet x64-linux
