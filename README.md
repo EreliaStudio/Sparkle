@@ -41,7 +41,7 @@ target_link_libraries(my_target
 
 Consumers should use the installed package rather than add Sparkle's source tree as a subdirectory.
 
-Public umbrella headers follow the package layers: `sparkle_core.hpp` covers the Core families, `sparkle_simulation.hpp` adds networking and simulation, `sparkle_graphics.hpp` adds platform, GPU, application, widget and graphical engine headers, and `sparkle.hpp` includes the graphical package. The extensionless headers `sparkle`, `sparkle_core`, `sparkle_graphics` and `sparkle_simulation` are compatibility forwarding headers for their `.hpp` counterparts. See [public header migrations](docs/public-header-migrations.md) for the v0.1.6 header moves.
+Public umbrella headers follow the package layers: `sparkle_core.hpp` covers the Core families, `sparkle_simulation.hpp` adds networking and simulation, `sparkle_graphics.hpp` adds platform, GPU, application, widget and graphical engine headers, and `sparkle.hpp` includes the graphical package. The extensionless headers `sparkle`, `sparkle_core`, `sparkle_graphics` and `sparkle_simulation` are compatibility forwarding headers for their `.hpp` counterparts. See [public header migrations](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Projects/Sparkle/Docs/public-header-migrations.md) for the v0.1.6 header moves.
 
 ## Embedded resources
 
@@ -102,7 +102,7 @@ The TestLibrary remains independent from GoogleTest. Its OpenGL capture utilitie
 
 Sparkle also publishes revision-pinned Windows prebuilt packages for controlled downstream CI. These packages are separate from the public vcpkg distribution model and are useful for projects that want to avoid rebuilding Sparkle for every CI run.
 
-See [docs/prebuilt-windows-package.md](docs/prebuilt-windows-package.md).
+See [prebuilt Windows package documentation](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Projects/Sparkle/Docs/prebuilt-windows-package.md).
 
 ## Building Sparkle
 
@@ -121,7 +121,7 @@ cmake --workflow --preset testRelease
 
 ## Contributing
 
-See [AGENTS.md](AGENTS.md) for repository development instructions and [tests/README.md](tests/README.md) for test organization.
+See [AGENTS.md](AGENTS.md) for repository development instructions and [test organization](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Projects/Sparkle/Tests/README.md).
 Internal design records and historical plans are maintained separately by Erelia Studio.
 
 ## License
@@ -132,4 +132,4 @@ The bundled Liberation Sans default font is distributed under the SIL Open Font 
 
 ## Network message subscriptions
 
-Clients, servers, and routed node endpoints expose typed `messageDispatcher()` subscriptions. Call `treatMessages()` from the owning update loop to process received messages. See [network message dispatch](docs/network-message-dispatch.md) for callbacks, reply routing, and lifetime rules.
+Clients, servers, and routed node endpoints expose typed `messageDispatcher()` subscriptions. Call `treatMessages()` from the owning update loop to process received messages. See [network message dispatch](https://github.com/EreliaStudio/KnowledgeBase/blob/master/Projects/Sparkle/Docs/network-message-dispatch.md) for callbacks, reply routing, and lifetime rules.

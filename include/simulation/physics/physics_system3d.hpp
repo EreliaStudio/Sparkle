@@ -66,8 +66,9 @@ namespace spk
 		};
 
 		// State and mutation paths for these working sets are documented in
-		// docs/physics-system3d-working-sets.md. Keep reverse indexes event-driven;
-		// remove one only with representative benchmark evidence.
+		// KnowledgeBase Projects/Sparkle/Docs/physics-system3d-working-sets.md.
+		// Keep reverse indexes event-driven; remove one only with representative
+		// benchmark evidence.
 		struct PiecewiseMotionState
 		{
 			std::unordered_set<std::uint64_t> colliders;
