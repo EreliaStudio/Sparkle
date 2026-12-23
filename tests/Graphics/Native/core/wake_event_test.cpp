@@ -1,18 +1,34 @@
 #include <gtest/gtest.h>
 
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
 
-#include <atomic>
+#	include "platform/win32/wake_event.hpp"
+#endif
+
+#include <chrono>
+#include <cstdint>
 #include <future>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <type_traits>
 
+#include "platform/message_queue.hpp"
 #include "platform/wake_event.hpp"
 
 namespace
 {
+	void ensureThreadQueueExists()
+	{
+#ifdef _WIN32
+		MSG message{};
+		::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+#endif
+	}
+
+#ifdef _WIN32
 	BOOL WINAPI failSetEvent(HANDLE)
 	{
 		::SetLastError(ERROR_INVALID_HANDLE);
@@ -29,43 +45,62 @@ namespace
 	{
 		return text.find(fragment) != std::string_view::npos;
 	}
+#endif
 }
 
-static_assert(!std::is_copy_constructible_v<spk::WinAPI::WakeEvent>);
-static_assert(!std::is_move_constructible_v<spk::WinAPI::WakeEvent>);
-static_assert(!std::is_copy_assignable_v<spk::WinAPI::WakeEvent>);
-static_assert(!std::is_move_assignable_v<spk::WinAPI::WakeEvent>);
+static_assert(!std::is_copy_constructible_v<spk::Platform::WakeEvent>);
+static_assert(!std::is_move_constructible_v<spk::Platform::WakeEvent>);
+static_assert(!std::is_copy_assignable_v<spk::Platform::WakeEvent>);
+static_assert(!std::is_move_assignable_v<spk::Platform::WakeEvent>);
 
 TEST(WakeEventTest, StandardUsage)
 {
-	spk::WinAPI::WakeEvent event;
-	ASSERT_NE(event.handle(), nullptr);
-	EXPECT_NE(event.handle(), INVALID_HANDLE_VALUE);
+	spk::Platform::WakeEvent event;
+	ASSERT_NE(event.handle(), 0u);
+#ifdef _WIN32
+	EXPECT_NE(event.handle(), reinterpret_cast<std::uintptr_t>(INVALID_HANDLE_VALUE));
+#endif
 
-	std::promise<DWORD> resultPromise;
+	std::promise<void> entered;
+	std::promise<void> returned;
 	std::thread waiter([&] {
-		resultPromise.set_value(::WaitForSingleObject(event.handle(), 5000));
+		ensureThreadQueueExists();
+		entered.set_value();
+		spk::Platform::MessageQueue::waitForActivity(event);
+		returned.set_value();
 	});
 
+	entered.get_future().wait();
 	event.notify();
-	EXPECT_EQ(resultPromise.get_future().get(), WAIT_OBJECT_0);
+	EXPECT_EQ(returned.get_future().wait_for(std::chrono::seconds(5)), std::future_status::ready);
 	waiter.join();
-
-	EXPECT_EQ(::WaitForSingleObject(event.handle(), 0), WAIT_TIMEOUT);
 }
 
 TEST(WakeEventTest, AutoResetRequiresAnotherNotification)
 {
-	spk::WinAPI::WakeEvent event;
+	spk::Platform::WakeEvent event;
+	ensureThreadQueueExists();
 	event.notify();
-	EXPECT_EQ(::WaitForSingleObject(event.handle(), 1000), WAIT_OBJECT_0);
-	EXPECT_EQ(::WaitForSingleObject(event.handle(), 0), WAIT_TIMEOUT);
+	spk::Platform::MessageQueue::waitForActivity(event);
 
+	std::promise<void> entered;
+	std::promise<void> returned;
+	std::future<void> returnedFuture = returned.get_future();
+	std::thread waiter([&] {
+		ensureThreadQueueExists();
+		entered.set_value();
+		spk::Platform::MessageQueue::waitForActivity(event);
+		returned.set_value();
+	});
+
+	entered.get_future().wait();
+	EXPECT_EQ(returnedFuture.wait_for(std::chrono::milliseconds(100)), std::future_status::timeout);
 	event.notify();
-	EXPECT_EQ(::WaitForSingleObject(event.handle(), 1000), WAIT_OBJECT_0);
-	EXPECT_EQ(::WaitForSingleObject(event.handle(), 0), WAIT_TIMEOUT);
+	EXPECT_EQ(returnedFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+	waiter.join();
 }
 
+#ifdef _WIN32
 TEST(WakeEventTest, SetEventFailureReportsCodeAndOperation)
 {
 	spk::WinAPI::WakeEvent event(&failSetEvent);
@@ -93,3 +128,4 @@ TEST(WakeEventTest, CreateEventFailureReportsCodeAndOperation)
 		EXPECT_TRUE(contains(exception.what(), "CreateEventW"));
 	}
 }
+#endif

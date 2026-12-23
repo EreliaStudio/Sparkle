@@ -103,6 +103,13 @@ sparkle_add_static_module(sparkle_math math
 )
 target_link_libraries(sparkle_math PUBLIC sparkle_container sparkle_base)
 
+sparkle_add_static_module(sparkle_interface interface
+    "src/interface/input/controller.cpp"
+    "src/interface/input/keyboard.cpp"
+    "src/interface/input/mouse.cpp"
+)
+target_link_libraries(sparkle_interface PUBLIC sparkle_math)
+
 sparkle_add_static_module(sparkle_runtime runtime
     "src/runtime/exception_logging.cpp"
     "src/runtime/logger.cpp"
@@ -174,6 +181,7 @@ set(SPARKLE_CORE_LEAF_TARGETS
     sparkle_base
     sparkle_design_pattern
     sparkle_geometry
+    sparkle_interface
     sparkle_math
     sparkle_primitive3d
     sparkle_runtime
@@ -399,14 +407,32 @@ if(SPARKLE_BUILD_GRAPHICS)
     add_subdirectory(tools/resource_builder)
     include(cmake/EmbedResources.cmake)
 
-    sparkle_add_static_module(sparkle_platform platform
-        "src/platform/message_queue.cpp"
-        "src/platform/window.cpp"
-    )
-    target_link_libraries(sparkle_platform PUBLIC sparkle_math sparkle_base)
     if(WIN32)
-        target_link_libraries(sparkle_platform PRIVATE user32)
+        sparkle_add_static_module(sparkle_platform_win32 platform_win32
+            "src/platform/win32/message_queue.cpp"
+            "src/platform/win32/platform_window.cpp"
+            "src/platform/win32/wake_event.cpp"
+            "src/platform/win32/window.cpp"
+        )
+        target_link_libraries(sparkle_platform_win32 PUBLIC sparkle_interface PRIVATE user32)
+        set(SPARKLE_PLATFORM_BACKEND sparkle_platform_win32)
+        set(SPARKLE_WINDOW_SURFACE_SOURCE "src/gpu/window_surface_win32.cpp")
+    elseif(UNIX AND NOT APPLE)
+        find_package(X11 REQUIRED)
+        sparkle_add_static_module(sparkle_platform_x11 platform_x11
+            "src/platform/x11/connection.cpp"
+            "src/platform/x11/message_queue.cpp"
+            "src/platform/x11/wake_event.cpp"
+            "src/platform/x11/window.cpp"
+        )
+        target_link_libraries(sparkle_platform_x11 PUBLIC sparkle_interface PRIVATE X11::X11)
+        set(SPARKLE_PLATFORM_BACKEND sparkle_platform_x11)
+        set(SPARKLE_WINDOW_SURFACE_SOURCE "src/gpu/window_surface_x11.cpp")
+    else()
+        message(FATAL_ERROR "Unsupported platform for Sparkle graphics")
     endif()
+    sparkle_add_interface_module(sparkle_platform platform)
+    target_link_libraries(sparkle_platform INTERFACE ${SPARKLE_PLATFORM_BACKEND})
 
     sparkle_add_static_module(sparkle_gpu gpu
         "src/gpu/font.cpp"
@@ -448,7 +474,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/rendering/render_snapshot.cpp"
         "src/gpu/sprite_sheet.cpp"
         "src/gpu/sprite_sheet_factory.cpp"
-        "src/gpu/window_surface.cpp"
+        "${SPARKLE_WINDOW_SURFACE_SOURCE}"
         "src/gpu/window_surface_render_target.cpp"
     )
     target_include_directories(sparkle_gpu PRIVATE ${Stb_INCLUDE_DIR})
@@ -469,6 +495,9 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
     if(WIN32)
         target_link_libraries(sparkle_gpu PRIVATE user32)
+    endif()
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(sparkle_gpu PRIVATE OpenGL::GL X11::X11)
     endif()
 
     sparkle_embed_resources(
@@ -507,15 +536,13 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/application/application_update_runtime.cpp"
         "src/application/event/event.cpp"
         "src/application/event/event_dispatcher.cpp"
-        "src/application/input/keyboard.cpp"
-        "src/application/input/mouse.cpp"
         "src/application/platform/clipboard.cpp"
         "src/application/widget.cpp"
         "src/application/window.cpp"
         "src/application/window_native.cpp"
         "src/application/window_state.cpp"
     )
-    target_link_libraries(sparkle_application PUBLIC sparkle_gpu sparkle_platform sparkle_threading)
+    target_link_libraries(sparkle_application PUBLIC sparkle_gpu sparkle_platform sparkle_threading sparkle_interface)
     if(WIN32)
         target_link_libraries(sparkle_application PRIVATE user32)
     endif()
@@ -788,6 +815,7 @@ set(SPARKLE_CORE_COMPILED_TARGETS
     sparkle_base
     sparkle_design_pattern
     sparkle_geometry
+    sparkle_interface
     sparkle_math
     sparkle_primitive3d
     sparkle_runtime
@@ -829,7 +857,7 @@ install(
 if(SPARKLE_BUILD_GRAPHICS)
     install(
         TARGETS
-            sparkle_platform
+            ${SPARKLE_PLATFORM_BACKEND}
             sparkle_gpu
             sparkle_application
             sparkle_widget
@@ -849,6 +877,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
     install(
         TARGETS
+            sparkle_platform
             sparkle_model3d_rendering
             sparkle_rendering
             sparkle_rendering2d

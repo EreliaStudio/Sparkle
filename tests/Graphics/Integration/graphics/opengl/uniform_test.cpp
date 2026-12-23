@@ -73,7 +73,7 @@ void main() { outputColor = vec4(1.0); }
 	class SecondaryOpenGLContext
 	{
 	private:
-		spk::WinAPI::Window::Class _windowClass{"Sparkle_Uniform_Secondary_Context"};
+		spk::Platform::Window::Class _windowClass{"Sparkle_Uniform_Secondary_Context"};
 		spk::Window::Native _native{"UniformSecondaryNative"};
 		spk::WindowSurface _surface{"UniformSecondarySurface"};
 		spk::RenderContext _context{_surface};
@@ -81,7 +81,7 @@ void main() { outputColor = vec4(1.0); }
 	public:
 		SecondaryOpenGLContext()
 		{
-			spk::WinAPI::Window::CreationInfo creation;
+			spk::Platform::Window::CreationInfo creation;
 			creation.title = "Sparkle uniform secondary context";
 			creation.width = 64;
 			creation.height = 64;

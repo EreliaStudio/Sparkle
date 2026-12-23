@@ -5,9 +5,9 @@
 
 #include "container/flags.hpp"
 
-#include "application/input/device_context.hpp"
 #include "application/widget.hpp"
 #include "engine/engine.hpp"
+#include "platform/input/device_context.hpp"
 
 namespace spk
 {

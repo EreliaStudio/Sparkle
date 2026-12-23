@@ -5,19 +5,19 @@
 #include <utility>
 #include <variant>
 
-#include "application/input/device_context.hpp"
-#include "application/input/input_state.hpp"
-#include "application/input/keyboard.hpp"
-#include "application/input/mouse.hpp"
 #include "application/widget.hpp"
 #include "base/exception.hpp"
+#include "platform/input/device_context.hpp"
+#include "platform/input/input_state.hpp"
+#include "platform/input/keyboard.hpp"
+#include "platform/input/mouse.hpp"
 
 #include <iostream>
 
 namespace spk
 {
 	Application::UpdateRuntime::UpdateRuntime(
-		WinAPI::WakeEvent &wakeEvent,
+		Platform::WakeEvent &wakeEvent,
 		spk::ThreadSafeFIFO<PlatformRequest>::Producer platformRequestProducer,
 		spk::ThreadSafeFIFO<EventRecord>::Consumer eventRecordConsumer,
 		spk::ThreadSafeFIFO<UpdateRequest>::Consumer updateRequestConsumer) :
@@ -344,7 +344,8 @@ namespace spk
 	{
 		DeviceContext deviceContext{
 			.keyboard = state.keyboard(),
-			.mouse = state.mouse()};
+			.mouse = state.mouse(),
+			.controller = state.controller()};
 
 		state.root().updateState(context);
 		state.root().updateState(context, deviceContext);

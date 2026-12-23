@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <GL/glew.h>
-#include <Windows.h>
 
 #include <atomic>
 #include <cstdint>
@@ -31,18 +30,17 @@ namespace
 	[[nodiscard]] std::string uniqueClassName()
 	{
 		static std::atomic_uint64_t counter = 0;
-		return "Sparkle_ResultCollection_" + std::to_string(::GetCurrentProcessId()) + "_" +
-			   std::to_string(counter.fetch_add(1));
+		return "Sparkle_ResultCollection_" + std::to_string(counter.fetch_add(1));
 	}
 
 	struct HiddenFrame
 	{
-		spk::WinAPI::Window::Class registration{uniqueClassName()};
+		spk::Platform::Window::Class registration{uniqueClassName()};
 		spk::Window::Native native{"shadow-results-frame"};
 
 		HiddenFrame()
 		{
-			spk::WinAPI::Window::CreationInfo info;
+			spk::Platform::Window::CreationInfo info;
 			info.title = "Shadow result surface";
 			info.width = 32;
 			info.height = 32;

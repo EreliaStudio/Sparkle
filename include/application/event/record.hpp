@@ -4,9 +4,9 @@
 
 #include "application/event/event.hpp"
 
-#include "application/input/keyboard.hpp"
-#include "application/input/mouse.hpp"
 #include "application/window.hpp"
+#include "platform/input/keyboard.hpp"
+#include "platform/input/mouse.hpp"
 
 namespace spk
 {

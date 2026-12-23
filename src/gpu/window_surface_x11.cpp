@@ -2,15 +2,15 @@
 #include "platform/window.hpp"
 
 #include <GL/glew.h>
-#include <Windows.h>
+#include <GL/glx.h>
 
 #include <atomic>
+#include <cstdint>
 #include <exception>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 #include "gpu/opengl/gpu_resource_collection.hpp"
@@ -19,9 +19,7 @@ namespace spk
 {
 	struct WindowSurface::Impl
 	{
-		using CreateContextAttribs = HGLRC(WINAPI *)(HDC, HGLRC, const int *);
-		static constexpr int OpenGLMajorVersion = 4;
-		static constexpr int OpenGLMinorVersion = 6;
+		using CreateContextAttribs = GLXContext (*)(Display *, GLXFBConfig, GLXContext, Bool, const int *);
 		static constexpr int ContextMajorVersionAttribute = 0x2091;
 		static constexpr int ContextMinorVersionAttribute = 0x2092;
 		static constexpr int ContextFlagsAttribute = 0x2094;
@@ -33,9 +31,9 @@ namespace spk
 		const UUID identity;
 		std::atomic<LifeCycle> lifeCycle = LifeCycle::Pending;
 		std::unique_ptr<GPUResourceCollection> _gpuResources;
-		HWND windowHandle = nullptr;
-		HDC deviceContext = nullptr;
-		HGLRC renderingContext = nullptr;
+		Display *display = nullptr;
+		GLXDrawable drawable = 0;
+		GLXContext renderingContext = nullptr;
 		spk::Rect2D geometry;
 		Profiler *profiler = nullptr;
 		ContractProvider<> destructionSubscribers;
@@ -49,116 +47,94 @@ namespace spk
 		{
 		}
 
-		[[noreturn]] static void throwLastError(std::string_view operation)
+		void acquireWindow(const Platform::Window &frame)
 		{
-			throw std::system_error(static_cast<int>(::GetLastError()), std::system_category(), std::string(operation));
-		}
-
-		[[nodiscard]] static bool isValidProcedure(PROC procedure) noexcept
-		{
-			return procedure != nullptr && procedure != reinterpret_cast<PROC>(1) &&
-				   procedure != reinterpret_cast<PROC>(2) && procedure != reinterpret_cast<PROC>(3) &&
-				   procedure != reinterpret_cast<PROC>(-1);
-		}
-
-		[[nodiscard]] static PIXELFORMATDESCRIPTOR pixelFormatDescriptor() noexcept
-		{
-			PIXELFORMATDESCRIPTOR result{};
-			result.nSize = sizeof(result);
-			result.nVersion = 1;
-			result.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
-			result.iPixelType = PFD_TYPE_RGBA;
-			result.cColorBits = 32;
-			result.cDepthBits = 24;
-			result.cStencilBits = 8;
-			result.iLayerType = PFD_MAIN_PLANE;
-			return result;
-		}
-
-		void acquireDeviceContext(const WinAPI::Window &frame)
-		{
-			windowHandle = frame.handle();
-			if (windowHandle == nullptr)
+			display = static_cast<Display *>(frame.nativeDisplay());
+			const std::uintptr_t handle = frame.handle();
+			if (display == nullptr || handle == 0)
 			{
 				throw std::logic_error("Cannot create an OpenGL surface without a native window");
 			}
-			deviceContext = ::GetDC(windowHandle);
-			if (deviceContext == nullptr)
-			{
-				throwLastError("GetDC");
-			}
+			drawable = static_cast<GLXDrawable>(handle);
 		}
 
-		void setPixelFormat()
+		static GLXFBConfig chooseFBConfig(Display *x11Display, int screen)
 		{
-			const PIXELFORMATDESCRIPTOR descriptor = pixelFormatDescriptor();
-			const int format = ::ChoosePixelFormat(deviceContext, &descriptor);
-			if (format == 0)
+			int major = 0;
+			int minor = 0;
+			if (glXQueryVersion(x11Display, &major, &minor) == False ||
+				major < 1 || (major == 1 && minor < 3))
 			{
-				throwLastError("ChoosePixelFormat");
+				throw std::runtime_error("GLX 1.3 or newer is required");
 			}
-			if (::SetPixelFormat(deviceContext, format, &descriptor) == FALSE)
+
+			const int attributes[] = {
+				GLX_X_RENDERABLE, True, GLX_DRAWABLE_TYPE, GLX_WINDOW_BIT, GLX_RENDER_TYPE, GLX_RGBA_BIT, GLX_DOUBLEBUFFER, True, GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8, GLX_BLUE_SIZE, 8, GLX_DEPTH_SIZE, 24, GLX_STENCIL_SIZE, 8, None};
+			int count = 0;
+			GLXFBConfig *configs = glXChooseFBConfig(x11Display, screen, attributes, &count);
+			if (configs == nullptr || count == 0)
 			{
-				throwLastError("SetPixelFormat");
+				if (configs != nullptr)
+				{
+					XFree(configs);
+				}
+				throw std::runtime_error("No compatible GLX framebuffer configuration");
 			}
+
+			const VisualID defaultVisual = XVisualIDFromVisual(DefaultVisual(x11Display, screen));
+			const int defaultDepth = DefaultDepth(x11Display, screen);
+			GLXFBConfig selected = nullptr;
+			for (int index = 0; index < count; ++index)
+			{
+				XVisualInfo *info = glXGetVisualFromFBConfig(x11Display, configs[index]);
+				if (info == nullptr)
+				{
+					continue;
+				}
+				const bool matches = info->visualid == defaultVisual && info->depth == defaultDepth;
+				XFree(info);
+				if (matches)
+				{
+					selected = configs[index];
+					break;
+				}
+			}
+			XFree(configs);
+			if (selected == nullptr)
+			{
+				throw std::runtime_error("No GLX framebuffer configuration matches the window visual");
+			}
+			return selected;
 		}
 
-		[[nodiscard]] HGLRC createBootstrapContext()
+		static CreateContextAttribs loadContextFactory()
 		{
-			HGLRC result = ::wglCreateContext(deviceContext);
-			if (result == nullptr)
+			const auto procedure = glXGetProcAddressARB(reinterpret_cast<const GLubyte *>("glXCreateContextAttribsARB"));
+			if (procedure == nullptr)
 			{
-				throwLastError("wglCreateContext");
-			}
-			if (::wglMakeCurrent(deviceContext, result) == FALSE)
-			{
-				::wglDeleteContext(result);
-				throwLastError("wglMakeCurrent");
-			}
-			return result;
-		}
-
-		[[nodiscard]] static CreateContextAttribs loadContextFactory()
-		{
-			const PROC procedure = ::wglGetProcAddress("wglCreateContextAttribsARB");
-			if (!isValidProcedure(procedure))
-			{
-				throw std::runtime_error("WGL_ARB_create_context is not supported");
+				throw std::runtime_error("GLX_ARB_create_context is not supported");
 			}
 			return reinterpret_cast<CreateContextAttribs>(procedure);
 		}
 
-		[[nodiscard]] HGLRC createRenderingContext(CreateContextAttribs factory)
+		GLXContext createRenderingContext(GLXFBConfig configuration, CreateContextAttribs factory)
 		{
 #ifdef _DEBUG
 			constexpr int flags = ContextDebugBit;
 #else
 			constexpr int flags = 0;
 #endif
-			const int attributes[] = {ContextMajorVersionAttribute, OpenGLMajorVersion, ContextMinorVersionAttribute, OpenGLMinorVersion, ContextProfileMaskAttribute, ContextCoreProfileBit, ContextFlagsAttribute, flags, 0};
-			HGLRC result = factory(deviceContext, nullptr, attributes);
-			if (result == nullptr)
+			constexpr int versions[][2] = {{4, 6}, {4, 5}, {4, 3}};
+			for (const auto &version : versions)
 			{
-				throwLastError("wglCreateContextAttribsARB");
+				const int attributes[] = {
+					ContextMajorVersionAttribute, version[0], ContextMinorVersionAttribute, version[1], ContextProfileMaskAttribute, ContextCoreProfileBit, ContextFlagsAttribute, flags, 0};
+				if (GLXContext context = factory(display, configuration, nullptr, True, attributes))
+				{
+					return context;
+				}
 			}
-			return result;
-		}
-
-		static void deleteContext(HGLRC context)
-		{
-			if (context != nullptr && ::wglDeleteContext(context) == FALSE)
-			{
-				throwLastError("wglDeleteContext");
-			}
-		}
-
-		void destroyBootstrapContext(HGLRC context)
-		{
-			if (::wglMakeCurrent(nullptr, nullptr) == FALSE)
-			{
-				throwLastError("wglMakeCurrent");
-			}
-			deleteContext(context);
+			throw std::runtime_error("glXCreateContextAttribsARB failed to create an OpenGL core context");
 		}
 
 		void recordDestructionError(std::exception_ptr error)
@@ -177,48 +153,38 @@ namespace spk
 				return;
 			}
 
-			if (::wglGetCurrentContext() != renderingContext)
+			if (glXGetCurrentContext() != renderingContext)
 			{
-				if (::wglMakeCurrent(deviceContext, renderingContext) == FALSE)
+				if (glXMakeCurrent(display, drawable, renderingContext) == False)
 				{
-					throwLastError("wglMakeCurrent");
+					throw std::runtime_error("glXMakeCurrent failed while releasing the OpenGL context");
 				}
 			}
 
 			_gpuResources->clear();
 
-			if (::wglMakeCurrent(nullptr, nullptr) == FALSE)
+			if (glXMakeCurrent(display, None, nullptr) == False)
 			{
-				throwLastError("wglMakeCurrent");
+				throw std::runtime_error("glXMakeCurrent failed while detaching the OpenGL context");
 			}
 
-			deleteContext(renderingContext);
+			glXDestroyContext(display, renderingContext);
 			renderingContext = nullptr;
 		}
 
-		void releaseDeviceContext() noexcept
+		void cleanupAfterCreationFailure() noexcept
 		{
-			if (deviceContext != nullptr && windowHandle != nullptr)
+			if (display != nullptr)
 			{
-				::ReleaseDC(windowHandle, deviceContext);
-			}
-			deviceContext = nullptr;
-		}
-
-		void cleanupAfterCreationFailure(HGLRC bootstrap) noexcept
-		{
-			::wglMakeCurrent(nullptr, nullptr);
-			if (renderingContext != nullptr)
-			{
-				::wglDeleteContext(renderingContext);
-			}
-			if (bootstrap != nullptr)
-			{
-				::wglDeleteContext(bootstrap);
+				glXMakeCurrent(display, None, nullptr);
+				if (renderingContext != nullptr)
+				{
+					glXDestroyContext(display, renderingContext);
+				}
 			}
 			renderingContext = nullptr;
-			releaseDeviceContext();
-			windowHandle = nullptr;
+			drawable = 0;
+			display = nullptr;
 		}
 	};
 
@@ -267,22 +233,19 @@ namespace spk
 		::glCullFace(GL_BACK);
 	}
 
-	void WindowSurface::create(const WinAPI::Window &frame)
+	void WindowSurface::create(const Platform::Window &frame)
 	{
 		if (_impl->lifeCycle != LifeCycle::Pending)
 		{
 			throw std::logic_error("The OpenGL surface cannot be created in its current state");
 		}
-		HGLRC bootstrap = nullptr;
 		try
 		{
 			_impl->geometry = frame.geometry();
-			_impl->acquireDeviceContext(frame);
-			_impl->setPixelFormat();
-			bootstrap = _impl->createBootstrapContext();
-			_impl->renderingContext = _impl->createRenderingContext(Impl::loadContextFactory());
-			_impl->destroyBootstrapContext(bootstrap);
-			bootstrap = nullptr;
+			_impl->acquireWindow(frame);
+			const int screen = DefaultScreen(_impl->display);
+			const GLXFBConfig configuration = Impl::chooseFBConfig(_impl->display, screen);
+			_impl->renderingContext = _impl->createRenderingContext(configuration, Impl::loadContextFactory());
 			makeCurrent();
 
 			initializeGLEW();
@@ -291,7 +254,7 @@ namespace spk
 			_impl->lifeCycle = LifeCycle::Ready;
 		} catch (...)
 		{
-			_impl->cleanupAfterCreationFailure(bootstrap);
+			_impl->cleanupAfterCreationFailure();
 			throw;
 		}
 	}
@@ -323,8 +286,8 @@ namespace spk
 		{
 			_impl->recordDestructionError(std::current_exception());
 		}
-		_impl->releaseDeviceContext();
-		_impl->windowHandle = nullptr;
+		_impl->drawable = 0;
+		_impl->display = nullptr;
 		_impl->lifeCycle = LifeCycle::Released;
 		if (_impl->firstDestructionError)
 		{
@@ -360,13 +323,13 @@ namespace spk
 		{
 			throw std::logic_error("Cannot activate an uninitialized OpenGL surface");
 		}
-		if (::wglGetCurrentContext() == _impl->renderingContext && ::wglGetCurrentDC() == _impl->deviceContext)
+		if (glXGetCurrentContext() == _impl->renderingContext && glXGetCurrentDrawable() == _impl->drawable)
 		{
 			return;
 		}
-		if (::wglMakeCurrent(_impl->deviceContext, _impl->renderingContext) == FALSE)
+		if (glXMakeCurrent(_impl->display, _impl->drawable, _impl->renderingContext) == False)
 		{
-			Impl::throwLastError("wglMakeCurrent");
+			throw std::runtime_error("glXMakeCurrent failed");
 		}
 	}
 
@@ -396,13 +359,10 @@ namespace spk
 
 	void WindowSurface::present()
 	{
-		if (_impl->deviceContext == nullptr)
+		if (_impl->renderingContext == nullptr || _impl->display == nullptr || _impl->drawable == 0)
 		{
 			throw std::logic_error("Cannot present an uninitialized OpenGL surface");
 		}
-		if (::SwapBuffers(_impl->deviceContext) == FALSE)
-		{
-			Impl::throwLastError("SwapBuffers");
-		}
+		glXSwapBuffers(_impl->display, _impl->drawable);
 	}
 }

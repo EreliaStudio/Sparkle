@@ -57,9 +57,10 @@ namespace
 	{
 		spk::Keyboard keyboard;
 		spk::Mouse mouse;
+		spk::Controller controller;
 		mouse.position = position;
 		spk::UpdateContext context{.time = {}, .deltaTime = std::chrono::milliseconds(milliseconds)};
-		spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+		spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 		widget.updateState(context);
 		widget.updateState(context, deviceContext);
 	}

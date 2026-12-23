@@ -40,7 +40,7 @@ namespace spk
 
 		[[nodiscard]] LifeCycle lifeCycle() const noexcept;
 		[[nodiscard]] UUID identity() const noexcept;
-		void create(const WinAPI::Window &window);
+		void create(const Platform::Window &window);
 		void destroy();
 		void makeCurrent();
 		void present();

@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#endif
+
 #include <fstream>
 #include <type_traits>
 
@@ -92,6 +95,7 @@ TEST(FontTest, MissingEmptyMalformedAndLockedFilesReportExactDiagnostics)
 		(void)spk::Font::fromRawData(spk::Font::Data(256, 0));
 	},
 					"Font data is not a valid TrueType font");
+#ifdef _WIN32
 	const auto locked = directory.file("locked.ttf");
 	directory.write("locked.ttf", std::string(256, 'x'));
 	const HANDLE handle = CreateFileW(locked.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -101,6 +105,7 @@ TEST(FontTest, MissingEmptyMalformedAndLockedFilesReportExactDiagnostics)
 	},
 					"Font: failed to open file: " + locked.string());
 	EXPECT_TRUE(CloseHandle(handle));
+#endif
 	spk::Font empty;
 	EXPECT_THROW((void)empty.atlas({16}), std::logic_error);
 }

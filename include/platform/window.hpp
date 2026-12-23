@@ -1,25 +1,19 @@
 #pragma once
 
-#ifndef NOMINMAX
-#	define NOMINMAX
-#endif
-#include <Windows.h>
-
 #include <cstdint>
-#include <exception>
 #include <functional>
-#include <stdexcept>
+#include <memory>
 #include <string>
-#include <string_view>
 
 #include "math/rect2d.hpp"
+#include "platform/event.hpp"
 
-namespace spk::WinAPI
+namespace spk::Platform
 {
 	class Window final
 	{
 	public:
-		using MessageHandler = std::function<LRESULT(HWND, UINT, WPARAM, LPARAM)>;
+		using MessageHandler = std::function<void(const WindowEvent &)>;
 
 		struct CreationInfo
 		{
@@ -37,11 +31,8 @@ namespace spk::WinAPI
 			friend class Window;
 
 		private:
-			HINSTANCE _instance = nullptr;
-			std::wstring _identifier;
-			ATOM _atom = 0;
-
-			void _register();
+			struct Impl;
+			std::unique_ptr<Impl> _impl;
 
 		public:
 			explicit Class(std::string identifier);
@@ -54,63 +45,26 @@ namespace spk::WinAPI
 		};
 
 	private:
-		static constexpr DWORD Style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
-
-		HWND _handle = nullptr;
-		bool _destroying = false;
-		bool _closureRequested = false;
-		bool _closureDispatched = false;
-		MessageHandler _messageHandler;
-		std::exception_ptr _pendingException = nullptr;
-
-		[[noreturn]] static void _throwLastError(std::string_view operation);
-		[[nodiscard]] static int _wideSize(std::string_view value);
-		static void _writeWide(std::string_view value, std::wstring &result);
-		[[nodiscard]] static std::wstring _toWide(std::string_view value);
-		[[nodiscard]] static SIZE _outerSize(const CreationInfo &info);
-		[[nodiscard]] static Window *_instance(HWND handle) noexcept;
-		[[nodiscard]] static Window *_bind(HWND handle, LPARAM parameter) noexcept;
-		LRESULT _process(HWND handle, UINT message, WPARAM wParam, LPARAM lParam);
-		LRESULT _processDestruction(HWND handle, UINT message, WPARAM wParam, LPARAM lParam) noexcept;
-		static LRESULT CALLBACK _procedure(HWND handle, UINT message, WPARAM wParam, LPARAM lParam) noexcept;
-		void _createHandle(const Class &windowClass, const CreationInfo &info, SIZE size);
+		struct Impl;
+		std::unique_ptr<Impl> _impl;
 
 	public:
-		Window() = default;
+		Window();
 		Window(const Window &) = delete;
 		Window(Window &&) = delete;
-		~Window() = default;
+		~Window();
 
 		Window &operator=(const Window &) = delete;
 		Window &operator=(Window &&) = delete;
 
 		void create(const Class &windowClass, const CreationInfo &info);
 		void destroy();
+		void setMousePosition(const spk::Vector2Int &position);
 		[[nodiscard]] bool consumeClosureRequest() noexcept;
-		[[nodiscard]] HWND handle() const noexcept
-		{
-			return _handle;
-		}
 		void rethrowPendingException();
 
-		[[nodiscard]] spk::Rect2D geometry() const
-		{
-			if (_handle == nullptr)
-			{
-				throw std::logic_error("Cannot retrieve the geometry of an uninitialized WinAPI frame");
-			}
-
-			RECT area{};
-			if (::GetClientRect(_handle, &area) == FALSE)
-			{
-				_throwLastError("GetClientRect");
-			}
-
-			return spk::Rect2D{
-				.anchor = {area.left, area.top},
-				.size = {
-					static_cast<std::uint32_t>(area.right - area.left),
-					static_cast<std::uint32_t>(area.bottom - area.top)}};
-		}
+		[[nodiscard]] std::uintptr_t handle() const noexcept;
+		[[nodiscard]] void *nativeDisplay() const noexcept;
+		[[nodiscard]] spk::Rect2D geometry() const;
 	};
 }

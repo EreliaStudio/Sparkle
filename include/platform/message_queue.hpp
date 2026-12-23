@@ -1,16 +1,13 @@
 #pragma once
 
-#ifndef NOMINMAX
-#	define NOMINMAX
-#endif
-#include <Windows.h>
+#include "platform/wake_event.hpp"
 
-namespace spk::WinAPI
+namespace spk::Platform
 {
 	class MessageQueue final
 	{
 	public:
 		static void dispatchPending() noexcept;
-		static void waitForActivity(HANDLE wakeEvent);
+		static void waitForActivity(const WakeEvent &wakeEvent);
 	};
 }

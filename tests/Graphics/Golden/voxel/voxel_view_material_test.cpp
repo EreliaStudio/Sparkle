@@ -303,10 +303,10 @@ TEST(VoxelViewMaterialTest, FirstFrameAlsoProducesBothViewsOnIndependentSurface)
 	Scene scene;
 	scene.configure(atlas);
 	const auto snapshot = scene.capture();
-	spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryVoxelViewSource");
+	spk::Platform::Window::Class windowClass("Sparkle_SecondaryVoxelViewSource");
 	spk::Window::Native native("secondary material native");
 	spk::WindowSurface surface("secondary material surface");
-	spk::WinAPI::Window::CreationInfo creation;
+	spk::Platform::Window::CreationInfo creation;
 	creation.title = "Sparkle material source test";
 	creation.width = static_cast<int>(ImageSize.x);
 	creation.height = static_cast<int>(ImageSize.y);

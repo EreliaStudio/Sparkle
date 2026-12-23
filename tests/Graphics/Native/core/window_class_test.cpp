@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#endif
 
 #include <atomic>
 #include <string>
@@ -15,8 +17,7 @@ namespace
 	std::string uniqueIdentifier(std::string_view prefix)
 	{
 		static std::atomic_uint64_t counter = 0;
-		return std::string(prefix) + std::to_string(::GetCurrentProcessId()) + "_" +
-			   std::to_string(::GetTickCount64()) + "_" + std::to_string(counter.fetch_add(1));
+		return std::string(prefix) + std::to_string(counter.fetch_add(1));
 	}
 
 	bool contains(std::string_view text, std::string_view fragment)
@@ -24,9 +25,9 @@ namespace
 		return text.find(fragment) != std::string_view::npos;
 	}
 
-	spk::WinAPI::Window::CreationInfo hiddenWindowInfo()
+	spk::Platform::Window::CreationInfo hiddenWindowInfo()
 	{
-		spk::WinAPI::Window::CreationInfo info;
+		spk::Platform::Window::CreationInfo info;
 		info.title = "WindowClassTest";
 		info.width = 160;
 		info.height = 90;
@@ -35,32 +36,32 @@ namespace
 	}
 }
 
-static_assert(!std::is_copy_constructible_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_move_constructible_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_copy_assignable_v<spk::WinAPI::Window::Class>);
-static_assert(!std::is_move_assignable_v<spk::WinAPI::Window::Class>);
+static_assert(!std::is_copy_constructible_v<spk::Platform::Window::Class>);
+static_assert(!std::is_move_constructible_v<spk::Platform::Window::Class>);
+static_assert(!std::is_copy_assignable_v<spk::Platform::Window::Class>);
+static_assert(!std::is_move_assignable_v<spk::Platform::Window::Class>);
 
 TEST(WindowClassTest, StandardUsageRegistersCreatesAndReleasesClass)
 {
 	const std::string identifier = uniqueIdentifier("Sparkle_WindowClass_");
 	{
-		spk::WinAPI::Window::Class windowClass(identifier);
-		spk::WinAPI::Window window;
+		spk::Platform::Window::Class windowClass(identifier);
+		spk::Platform::Window window;
 		window.create(windowClass, hiddenWindowInfo());
-		ASSERT_NE(window.handle(), nullptr);
+		ASSERT_NE(window.handle(), 0u);
 		window.destroy();
 	}
 
-	EXPECT_NO_THROW({ spk::WinAPI::Window::Class reused(identifier); });
+	EXPECT_NO_THROW({ spk::Platform::Window::Class reused(identifier); });
 }
 
 TEST(WindowClassTest, UnicodeIdentifierCanCreateWindow)
 {
-	const std::string identifier = uniqueIdentifier("Sparkle_Classe_") + "_\xC3\xA9\xE7\xAA\x97";
-	spk::WinAPI::Window::Class windowClass(identifier);
-	spk::WinAPI::Window window;
+	const std::string identifier = uniqueIdentifier("Sparkle_Classe_") + "_\xC3\xA9\xC3\xA7";
+	spk::Platform::Window::Class windowClass(identifier);
+	spk::Platform::Window window;
 	EXPECT_NO_THROW(window.create(windowClass, hiddenWindowInfo()));
-	ASSERT_NE(window.handle(), nullptr);
+	ASSERT_NE(window.handle(), 0u);
 	window.destroy();
 }
 
@@ -69,21 +70,22 @@ TEST(WindowClassTest, LongIdentifierCanCreateWindow)
 	std::string identifier = uniqueIdentifier("Sparkle_LongClass_");
 	identifier.append(160, 'x');
 
-	spk::WinAPI::Window::Class windowClass(identifier);
-	spk::WinAPI::Window window;
+	spk::Platform::Window::Class windowClass(identifier);
+	spk::Platform::Window window;
 	EXPECT_NO_THROW(window.create(windowClass, hiddenWindowInfo()));
-	ASSERT_NE(window.handle(), nullptr);
+	ASSERT_NE(window.handle(), 0u);
 	window.destroy();
 }
 
+#ifdef _WIN32
 TEST(WindowClassTest, DuplicateRegistrationReportsWin32Error)
 {
 	const std::string identifier = uniqueIdentifier("Sparkle_Duplicate_");
-	spk::WinAPI::Window::Class first(identifier);
+	spk::Platform::Window::Class first(identifier);
 
 	try
 	{
-		spk::WinAPI::Window::Class second(identifier);
+		spk::Platform::Window::Class second(identifier);
 		FAIL() << "Expected std::system_error";
 	} catch (const std::system_error &exception)
 	{
@@ -91,13 +93,14 @@ TEST(WindowClassTest, DuplicateRegistrationReportsWin32Error)
 		EXPECT_TRUE(contains(exception.what(), "RegisterClassExW"));
 	}
 }
+#endif
 
 TEST(WindowClassTest, MultipleIndependentClassesCanCoexist)
 {
-	spk::WinAPI::Window::Class first(uniqueIdentifier("Sparkle_ClassA_"));
-	spk::WinAPI::Window::Class second(uniqueIdentifier("Sparkle_ClassB_"));
-	spk::WinAPI::Window firstWindow;
-	spk::WinAPI::Window secondWindow;
+	spk::Platform::Window::Class first(uniqueIdentifier("Sparkle_ClassA_"));
+	spk::Platform::Window::Class second(uniqueIdentifier("Sparkle_ClassB_"));
+	spk::Platform::Window firstWindow;
+	spk::Platform::Window secondWindow;
 
 	EXPECT_NO_THROW(firstWindow.create(first, hiddenWindowInfo()));
 	EXPECT_NO_THROW(secondWindow.create(second, hiddenWindowInfo()));

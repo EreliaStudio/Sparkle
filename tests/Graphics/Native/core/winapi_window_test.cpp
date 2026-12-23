@@ -12,7 +12,7 @@
 #include <system_error>
 #include <vector>
 
-#include "platform/window.hpp"
+#include "platform/win32/window.hpp"
 
 namespace
 {

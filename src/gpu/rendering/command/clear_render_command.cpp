@@ -1,7 +1,6 @@
 #include "gpu/rendering/command/clear_render_command.hpp"
 
-#include <Windows.h>
-#include <gl/gl.h>
+#include <GL/glew.h>
 
 namespace spk
 {

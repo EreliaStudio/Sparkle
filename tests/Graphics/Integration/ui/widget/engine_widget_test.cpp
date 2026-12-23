@@ -125,9 +125,10 @@ TEST(EngineWidgetTest, NullEngineUpdateAndSnapshotAreNoOps)
 	widget.activate();
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
+	spk::Controller controller;
 	spk::UpdateContext context{.time = {}, .deltaTime = std::chrono::milliseconds(16)};
 	EXPECT_NO_THROW(widget.updateState(context));
-	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 	EXPECT_NO_THROW(widget.updateState(context, deviceContext));
 	spk::RenderSnapshot::Builder builder;
 	EXPECT_NO_THROW(widget.buildRenderSnapshot(builder));

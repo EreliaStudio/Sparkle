@@ -1,7 +1,6 @@
 #include "sparkle_test/open_gl_test_context.hpp"
 
 #include <GL/glew.h>
-#include <Windows.h>
 
 #include <algorithm>
 #include <atomic>
@@ -24,8 +23,7 @@ namespace
 	[[nodiscard]] std::string uniqueWindowClassName()
 	{
 		static std::atomic_uint64_t counter = 0;
-		return "Sparkle_OpenGLTestContext_" + std::to_string(::GetCurrentProcessId()) + "_" +
-			   std::to_string(::GetTickCount64()) + "_" + std::to_string(counter.fetch_add(1));
+		return "Sparkle_OpenGLTestContext_" + std::to_string(counter.fetch_add(1));
 	}
 }
 
@@ -33,7 +31,7 @@ namespace sparkle_test
 {
 	struct OpenGLTestContext::Impl
 	{
-		spk::WinAPI::Window::Class windowClass{uniqueWindowClassName()};
+		spk::Platform::Window::Class windowClass{uniqueWindowClassName()};
 		spk::Window::Native native{"OpenGL test native window"};
 		spk::WindowSurface surface{"OpenGL test surface"};
 		spk::RenderContext renderContext{surface};
@@ -42,7 +40,7 @@ namespace sparkle_test
 
 		Impl()
 		{
-			spk::WinAPI::Window::CreationInfo creation;
+			spk::Platform::Window::CreationInfo creation;
 			creation.title = "Sparkle OpenGL tests";
 			creation.width = FramebufferWidth;
 			creation.height = FramebufferHeight;

@@ -3,8 +3,6 @@
 #include "application/application.hpp"
 #include "base/exception.hpp"
 
-#include <Windows.h>
-
 #include <atomic>
 #include <chrono>
 #include <exception>
@@ -40,12 +38,12 @@ namespace spk
 	{
 	private:
 		spk::ThreadSafeFIFO<PlatformRequest>::Producer _producer;
-		WinAPI::WakeEvent &_wakeEvent;
+		Platform::WakeEvent &_wakeEvent;
 
 	public:
 		PlatformRequestProducer(
 			spk::ThreadSafeFIFO<PlatformRequest>::Producer producer,
-			WinAPI::WakeEvent &wakeEvent) :
+			Platform::WakeEvent &wakeEvent) :
 			_producer(std::move(producer)),
 			_wakeEvent(wakeEvent)
 		{
@@ -185,13 +183,11 @@ namespace spk
 	class Application::PlatformRuntime final : public Runtime<Window::Native>
 	{
 	private:
-		using MessageResult = std::optional<LRESULT>;
 		using ClosureRequest = std::function<void(const WindowIdentifier &)>;
 		static constexpr std::string_view ClassIdentifier = "sparkle.class";
 
-		WinAPI::Window::Class _windowClass;
-		WinAPI::WakeEvent &_wakeEvent;
-		std::unordered_set<WindowIdentifier> _mouseInsideWindows;
+		Platform::Window::Class _windowClass;
+		Platform::WakeEvent &_wakeEvent;
 		spk::ThreadSafeFIFO<PlatformRequest>::Consumer _platformRequestConsumer;
 		spk::ThreadSafeFIFO<EventRecord>::Producer _eventRecordProducer;
 		spk::ThreadSafeFIFO<RenderRequest>::Producer _renderRequestProducer;
@@ -203,30 +199,11 @@ namespace spk
 		template <typename TRecord>
 		void _publish(const Identifier &identifier, TRecord record);
 
-		[[nodiscard]] static spk::Vector2Int _mousePosition(LPARAM lParam) noexcept;
-		[[nodiscard]] static spk::Mouse::Button _mouseButton(UINT message) noexcept;
-		[[nodiscard]] static spk::Keyboard::Key _key(WPARAM wParam, LPARAM lParam) noexcept;
 		void _consume(const NativeRegistrationRequest &request);
 		void _consume(const NativeDeletionRequest &request);
 		void _consume(const MousePositionRequest &request);
 		void _consumeRequests();
-		[[nodiscard]] MessageResult _processWindowMessage(const Identifier &identifier, UINT message, LPARAM lParam);
-		void _trackMouseLeave(HWND handle);
-		void _processMouseMove(const Identifier &identifier, HWND handle, LPARAM lParam);
-		void _processMouseWheel(const Identifier &identifier, WPARAM wParam, bool horizontal);
-
-		template <typename TRecord>
-		void _publishMouseButton(const Identifier &identifier, UINT message);
-
-		void _processMouseLeave(const Identifier &identifier);
-		[[nodiscard]] MessageResult _processMouseButtonMessage(const Identifier &identifier, HWND handle, UINT message, WPARAM wParam);
-		[[nodiscard]] MessageResult _processMouseMessage(const Identifier &identifier, HWND handle, UINT message, WPARAM wParam, LPARAM lParam);
-
-		template <typename TRecord>
-		void _publishKey(const Identifier &identifier, WPARAM wParam, LPARAM lParam);
-
-		[[nodiscard]] MessageResult _processKeyboardMessage(const Identifier &identifier, HWND handle, UINT message, WPARAM wParam, LPARAM lParam);
-		LRESULT _processMessage(const Identifier &identifier, HWND handle, UINT message, WPARAM wParam, LPARAM lParam);
+		void _applyEvent(const Identifier &identifier, const Platform::WindowEvent &event);
 		void _pullEvents();
 
 	protected:
@@ -237,7 +214,7 @@ namespace spk
 
 	public:
 		PlatformRuntime(
-			WinAPI::WakeEvent &wakeEvent,
+			Platform::WakeEvent &wakeEvent,
 			spk::ThreadSafeFIFO<PlatformRequest>::Consumer platformRequestConsumer,
 			spk::ThreadSafeFIFO<EventRecord>::Producer eventRecordProducer,
 			spk::ThreadSafeFIFO<RenderRequest>::Producer renderRequestProducer,
@@ -245,7 +222,7 @@ namespace spk
 
 		void waitForActivity()
 		{
-			WinAPI::MessageQueue::waitForActivity(_wakeEvent.handle());
+			Platform::MessageQueue::waitForActivity(_wakeEvent);
 		}
 	};
 
@@ -323,7 +300,7 @@ namespace spk
 
 	public:
 		UpdateRuntime(
-			WinAPI::WakeEvent &wakeEvent,
+			Platform::WakeEvent &wakeEvent,
 			spk::ThreadSafeFIFO<PlatformRequest>::Producer platformRequestProducer,
 			spk::ThreadSafeFIFO<EventRecord>::Consumer eventRecordConsumer,
 			spk::ThreadSafeFIFO<UpdateRequest>::Consumer updateRequestConsumer);
@@ -365,7 +342,7 @@ namespace spk
 
 	public:
 		RenderRuntime(
-			WinAPI::WakeEvent &wakeEvent,
+			Platform::WakeEvent &wakeEvent,
 			spk::ThreadSafeFIFO<RenderRequest>::Consumer renderRequestConsumer,
 			spk::ThreadSafeFIFO<PlatformRequest>::Producer platformRequestProducer);
 	};
@@ -373,7 +350,7 @@ namespace spk
 	class Application::Impl
 	{
 	private:
-		WinAPI::WakeEvent _platformWakeEvent;
+		Platform::WakeEvent _platformWakeEvent;
 		std::unordered_map<WindowIdentifier, std::unique_ptr<Window>> _windows;
 		struct WindowClosureOperation
 		{

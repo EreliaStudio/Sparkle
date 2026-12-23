@@ -17,8 +17,9 @@ namespace spk
 	class WindowSurface;
 	struct Keyboard;
 	struct Mouse;
+	struct Controller;
 
-	namespace WinAPI
+	namespace Platform
 	{
 		class Window;
 	}
@@ -56,8 +57,8 @@ namespace spk
 			Native &operator=(Native &&) = delete;
 
 			[[nodiscard]] LifeCycle lifeCycle() const noexcept;
-			[[nodiscard]] WinAPI::Window &window() noexcept;
-			[[nodiscard]] const WinAPI::Window &window() const noexcept;
+			[[nodiscard]] Platform::Window &window() noexcept;
+			[[nodiscard]] const Platform::Window &window() const noexcept;
 
 			void markReady() noexcept;
 			void beginRelease() noexcept;
@@ -100,6 +101,8 @@ namespace spk
 			[[nodiscard]] const spk::Keyboard &keyboard() const noexcept;
 			[[nodiscard]] spk::Mouse &mouse() noexcept;
 			[[nodiscard]] const spk::Mouse &mouse() const noexcept;
+			[[nodiscard]] spk::Controller &controller() noexcept;
+			[[nodiscard]] const spk::Controller &controller() const noexcept;
 			[[nodiscard]] Profiler &profiler() noexcept;
 			[[nodiscard]] const Profiler &profiler() const noexcept;
 		};

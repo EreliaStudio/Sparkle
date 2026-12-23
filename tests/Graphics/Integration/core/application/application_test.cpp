@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -288,6 +290,7 @@ TEST(ApplicationTest, QuitWhileRunIsActiveStopsAndJoinsAllRuntimes)
 	EXPECT_TRUE(quitRequested.load());
 }
 
+#ifdef _WIN32
 TEST(ApplicationTest, EventRoutingTargetsOnlyTheMatchingWindow)
 {
 	spk::Application application;
@@ -326,6 +329,7 @@ TEST(ApplicationTest, EventRoutingTargetsOnlyTheMatchingWindow)
 	EXPECT_TRUE(helperSucceeded.load());
 	EXPECT_EQ(second.keyCalls.load(), 0u);
 }
+#endif
 
 TEST(ApplicationTest, WorkerExceptionsAreLoggedBeforeCrossingTheRunBoundary)
 {

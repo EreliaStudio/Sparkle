@@ -1,4 +1,4 @@
-#include "application/input/mouse.hpp"
+#include "platform/input/mouse.hpp"
 
 namespace spk
 {

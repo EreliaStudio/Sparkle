@@ -9,7 +9,7 @@
 namespace spk
 {
 	Application::RenderRuntime::RenderRuntime(
-		WinAPI::WakeEvent &wakeEvent,
+		Platform::WakeEvent &wakeEvent,
 		spk::ThreadSafeFIFO<RenderRequest>::Consumer renderRequestConsumer,
 		spk::ThreadSafeFIFO<PlatformRequest>::Producer platformRequestProducer) :
 		Runtime("render"),

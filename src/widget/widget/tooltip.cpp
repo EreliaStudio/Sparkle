@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include "application/input/device_context.hpp"
+#include "platform/input/device_context.hpp"
 #include "runtime/update_context.hpp"
 
 namespace

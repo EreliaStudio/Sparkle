@@ -10,7 +10,7 @@ namespace spk
 	{
 		WindowIdentifier windowID;
 		std::atomic<LifeCycle> lifeCycle = LifeCycle::Pending;
-		WinAPI::Window window;
+		Platform::Window window;
 
 		explicit Impl(WindowIdentifier windowID) :
 			windowID(std::move(windowID))
@@ -29,12 +29,12 @@ namespace spk
 		return _impl->lifeCycle.load();
 	}
 
-	WinAPI::Window &Window::Native::window() noexcept
+	Platform::Window &Window::Native::window() noexcept
 	{
 		return _impl->window;
 	}
 
-	const WinAPI::Window &Window::Native::window() const noexcept
+	const Platform::Window &Window::Native::window() const noexcept
 	{
 		return _impl->window;
 	}

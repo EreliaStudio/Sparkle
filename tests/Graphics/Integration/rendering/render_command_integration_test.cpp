@@ -158,10 +158,10 @@ TEST(RenderCommandIntegrationTest, SnapshotResourcesRecreateAfterReleaseAndInInd
 	snapshot.execute(shared.renderContext());
 	EXPECT_EQ(shared.capture().pixels, first.pixels);
 	{
-		spk::WinAPI::Window::Class windowClass("Sparkle_SecondaryRenderIntegrationContext");
+		spk::Platform::Window::Class windowClass("Sparkle_SecondaryRenderIntegrationContext");
 		spk::Window::Native native("SecondaryNative");
 		spk::WindowSurface surface("SecondarySurface");
-		spk::WinAPI::Window::CreationInfo creation;
+		spk::Platform::Window::CreationInfo creation;
 		creation.title = "Sparkle hidden integration test";
 		creation.width = 640;
 		creation.height = 480;

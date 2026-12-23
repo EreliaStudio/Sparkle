@@ -8,8 +8,8 @@ set(SPARKLE_CLIPBOARD_TEST_SOURCE "Native/core/clipboard_test.cpp")
 set(SPARKLE_APPLICATION_TEST_SOURCES
     "Integration/core/application/application_test.cpp"
     "Native/core/message_queue_test.cpp"
+    "Native/core/platform_window_test.cpp"
     "Native/core/wake_event_test.cpp"
-    "Native/core/winapi_window_test.cpp"
     "Native/core/window_class_test.cpp"
     "Native/core/window_native_test.cpp"
     "Native/core/window_state_test.cpp"
@@ -24,6 +24,12 @@ set(SPARKLE_APPLICATION_TEST_SOURCES
     "Unit/input/mouse_test.cpp"
     "Unit/type/focus_mode_test.cpp"
 )
+
+if(WIN32)
+    list(APPEND SPARKLE_APPLICATION_TEST_SOURCES
+        "Native/core/winapi_window_test.cpp"
+    )
+endif()
 
 set(SPARKLE_WIDGET_TEST_SOURCES
     "Golden/ui/widget/widget_golden_render_test.cpp"
