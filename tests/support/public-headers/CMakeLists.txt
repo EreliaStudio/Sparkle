@@ -385,7 +385,7 @@ set(SPARKLE_PUBLIC_HEADERS
 
 if(NOT SPARKLE_BUILD_GRAPHICS)
     list(FILTER SPARKLE_PUBLIC_HEADERS EXCLUDE REGEX
-        "^(application/|ui/|gpu/|kernel/|engine/(backend|lighting|shadow|rendering|engine_runtime|engine_widget)/|engine/light/system\\.hpp$|sparkle_graphics|sparkle(\\.hpp)?$)")
+        "^(application/|ui/|gpu/|kernel/|engine/(backend|lighting|shadow|rendering|engine_runtime|engine_widget)/|engine/engine\\.hpp$|engine/engine_widget\\.hpp$|engine/light/system\\.hpp$|sparkle_graphics|sparkle(\\.hpp)?$)")
 endif()
 
 set(sparkle_header_check_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
