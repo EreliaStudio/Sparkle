@@ -14,11 +14,7 @@
       "dependencies": [
         "glew",
         "opengl",
-        "stb",
-        {
-          "name": "libx11",
-          "platform": "!windows"
-        }
+        "stb"
       ]
     },
     "tests": {
