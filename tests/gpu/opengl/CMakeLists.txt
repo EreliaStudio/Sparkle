@@ -1,7 +1,7 @@
 sparkle_add_graphics_test_suite(sparkle_tests_gpu_opengl
     MODULE_LABEL module-gpu-opengl
     PREFIX Gpu.Opengl
-    LINKS sparkle::gpu sparkle::application
+    LINKS sparkle::gpu sparkle::application sparkle::engine::rendering
     SOURCES
         buffer_resources_test.cpp
         framebuffer_test.cpp
