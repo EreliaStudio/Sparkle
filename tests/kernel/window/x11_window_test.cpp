@@ -2,16 +2,15 @@
 
 #include <X11/Xlib.h>
 
-#include <chrono>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include "kernel/event/event.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/window.hpp"
+#include "kernel/window/x11/window_internal.hpp"
 
 namespace
 {
@@ -20,34 +19,6 @@ namespace
 		static int counter = 0;
 		return std::string(prefix) + std::to_string(++counter);
 	}
-
-	class DisplayConnection
-	{
-	private:
-		Display *_display = nullptr;
-
-	public:
-		DisplayConnection()
-		{
-			_display = ::XOpenDisplay(nullptr);
-		}
-
-		DisplayConnection(const DisplayConnection &) = delete;
-		DisplayConnection &operator=(const DisplayConnection &) = delete;
-
-		~DisplayConnection()
-		{
-			if (_display != nullptr)
-			{
-				::XCloseDisplay(_display);
-			}
-		}
-
-		[[nodiscard]] Display *get() const noexcept
-		{
-			return _display;
-		}
-	};
 
 	bool hasDisplay()
 	{
@@ -159,9 +130,8 @@ TEST(WindowTest, UnicodeTitleIsExposedAsNetWmName)
 		GTEST_SKIP() << "X11 display is not available";
 		return;
 	}
-	DisplayConnection connection;
-	ASSERT_NE(connection.get(), nullptr);
-	Display *display = connection.get();
+	Display *display = spk::Kernel::Platform::ensureDisplay();
+	ASSERT_NE(display, nullptr);
 	const Atom netWmName = ::XInternAtom(display, "_NET_WM_NAME", False);
 	const Atom utf8String = ::XInternAtom(display, "UTF8_STRING", False);
 	const std::string title = "Fen\xC3\xAAtre \xE2\x98\x85";
@@ -171,43 +141,34 @@ TEST(WindowTest, UnicodeTitleIsExposedAsNetWmName)
 	auto creation = hiddenWindowInfo(title);
 	window.create(windowClass, creation);
 
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-	bool matched = false;
-	while (std::chrono::steady_clock::now() < deadline && !matched)
+	Atom actualType = None;
+	int actualFormat = 0;
+	unsigned long itemCount = 0;
+	unsigned long bytesAfter = 0;
+	unsigned char *data = nullptr;
+	const int status = ::XGetWindowProperty(
+		display,
+		static_cast<::Window>(window.nativeHandle()),
+		netWmName,
+		0,
+		1024,
+		False,
+		utf8String,
+		&actualType,
+		&actualFormat,
+		&itemCount,
+		&bytesAfter,
+		&data);
+	EXPECT_EQ(status, Success);
+	EXPECT_EQ(actualType, utf8String);
+	EXPECT_EQ(actualFormat, 8);
+	ASSERT_NE(data, nullptr);
+	EXPECT_EQ(std::string(reinterpret_cast<const char *>(data), itemCount), title);
+	if (data != nullptr)
 	{
-		Atom actualType = None;
-		int actualFormat = 0;
-		unsigned long itemCount = 0;
-		unsigned long bytesAfter = 0;
-		unsigned char *data = nullptr;
-		const int status = ::XGetWindowProperty(
-			display,
-			static_cast<::Window>(window.nativeHandle()),
-			netWmName,
-			0,
-			1024,
-			False,
-			utf8String,
-			&actualType,
-			&actualFormat,
-			&itemCount,
-			&bytesAfter,
-			&data);
-		if (status == Success && actualType == utf8String && actualFormat == 8 && data != nullptr)
-		{
-			matched = std::string(reinterpret_cast<const char *>(data), itemCount) == title;
-		}
-		if (data != nullptr)
-		{
-			::XFree(data);
-		}
-		if (!matched)
-		{
-			std::this_thread::yield();
-		}
+		::XFree(data);
 	}
 	window.destroy();
-	EXPECT_TRUE(matched);
 }
 
 TEST(WindowTest, DeleteWindowMessageRequestsClosure)
@@ -217,9 +178,8 @@ TEST(WindowTest, DeleteWindowMessageRequestsClosure)
 		GTEST_SKIP() << "X11 display is not available";
 		return;
 	}
-	DisplayConnection connection;
-	ASSERT_NE(connection.get(), nullptr);
-	Display *display = connection.get();
+	Display *display = spk::Kernel::Platform::ensureDisplay();
+	ASSERT_NE(display, nullptr);
 
 	spk::Kernel::Window::Class windowClass(uniqueIdentifier("Sparkle_DeleteWindow_"));
 	spk::Kernel::Window window;
@@ -233,20 +193,10 @@ TEST(WindowTest, DeleteWindowMessageRequestsClosure)
 	event.xclient.data.l[0] = static_cast<long>(::XInternAtom(display, "WM_DELETE_WINDOW", False));
 	event.xclient.data.l[1] = CurrentTime;
 	ASSERT_TRUE(::XSendEvent(display, static_cast<::Window>(window.nativeHandle()), False, NoEventMask, &event) != 0);
-	::XFlush(display);
+	::XSync(display, False);
 
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-	bool closureRequested = false;
-	while (std::chrono::steady_clock::now() < deadline && !closureRequested)
-	{
-		spk::Kernel::MessageQueue::dispatchPending();
-		closureRequested = window.consumeClosureRequest();
-		if (!closureRequested)
-		{
-			std::this_thread::yield();
-		}
-	}
-	EXPECT_TRUE(closureRequested);
+	spk::Kernel::MessageQueue::dispatchPending();
+	EXPECT_TRUE(window.consumeClosureRequest());
 	EXPECT_FALSE(window.consumeClosureRequest());
 	window.destroy();
 }
