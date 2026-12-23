@@ -1,7 +1,11 @@
 #include "sparkle_test/open_gl_test_context.hpp"
 
 #include <GL/glew.h>
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#else
+#	include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -24,8 +28,13 @@ namespace
 	[[nodiscard]] std::string uniqueWindowClassName()
 	{
 		static std::atomic_uint64_t counter = 0;
+#ifdef _WIN32
 		return "Sparkle_OpenGLTestContext_" + std::to_string(::GetCurrentProcessId()) + "_" +
 			   std::to_string(::GetTickCount64()) + "_" + std::to_string(counter.fetch_add(1));
+#else
+		return "Sparkle_OpenGLTestContext_" + std::to_string(::getpid()) + "_" +
+			   std::to_string(counter.fetch_add(1));
+#endif
 	}
 }
 

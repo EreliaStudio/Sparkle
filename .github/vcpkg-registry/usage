@@ -3,7 +3,7 @@ erelia-sparkle installs Sparkle Core and the simulation Engine by default:
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)
     target_link_libraries(main PRIVATE sparkle::engine)
 
-Enable the windows feature to install the remaining graphical layers:
+Enable the graphics feature to install the remaining graphical layers:
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine Gpu Application Ui)
     target_link_libraries(main PRIVATE sparkle::engine)
@@ -31,7 +31,7 @@ For all available layers:
     find_package(sparkle CONFIG REQUIRED COMPONENTS All)
     target_link_libraries(main PRIVATE sparkle::all)
 
-The optional test-library feature also enables windows and provides reusable test utilities:
+The optional test-library feature also enables graphics and provides reusable test utilities:
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS Core Application TestLibrary)
     target_link_libraries(tests PRIVATE Sparkle::TestLibrary)

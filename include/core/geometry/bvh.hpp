@@ -128,6 +128,10 @@ namespace spk::Geometry::BVH
 	{
 		friend class Leaf;
 
+	public:
+		using Object = ::spk::Geometry::BVH::Object;
+
+	private:
 		Object *_root = nullptr;
 		std::vector<std::unique_ptr<BranchPack>> _branchPackContainer;
 		std::vector<BranchPack *> _availableBranchPackContainer;
@@ -149,7 +153,6 @@ namespace spk::Geometry::BVH
 	public:
 		using Filter = ::spk::Geometry::BVH::Filter;
 		using Leaf = ::spk::Geometry::BVH::Leaf;
-		using Object = ::spk::Geometry::BVH::Object;
 
 		Instance();
 		~Instance();

@@ -1,14 +1,14 @@
 # Sparkle
 
-Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources and application runtime infrastructure. The validated target is x64 desktop Windows with OpenGL.
+Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources and application runtime infrastructure. Supported targets are x64 desktop Windows and Linux/X11 with OpenGL.
 
 ## Requirements
 
-- C++23 compiler (validated with clang-cl using the MSVC ABI)
+- C++23 compiler (clang-cl/MSVC on Windows, GCC on Linux)
 - CMake 3.25 or newer
 - Ninja
 - vcpkg, available through the `VCPKG_ROOT` environment variable
-- OpenGL, GLEW and stb for graphical builds
+- OpenGL, GLEW, stb and X11 development libraries (Linux) for graphical builds
 
 ## Building from source
 
@@ -87,7 +87,7 @@ Declare the dependency in `vcpkg.json`:
   "dependencies": [
     {
       "name": "erelia-sparkle",
-      "features": ["windows"]
+      "features": ["graphics"]
     }
   ]
 }
@@ -135,8 +135,8 @@ When the package ABI matches a published cache entry, vcpkg restores the precomp
 
 Supported configurations:
 
-- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `windows`, `test-library`.
-- Linux x64 (`x64-linux`): default (Core + Simulation). `windows` and `test-library` are Windows-only for now.
+- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `graphics`, `test-library`.
+- Linux x64 (`x64-linux`): default (Core + Simulation), `graphics`, `test-library`.
 
 Use the installed package through the normal CMake interface:
 

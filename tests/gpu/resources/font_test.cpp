@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <Windows.h>
 #include <fstream>
 #include <type_traits>
 

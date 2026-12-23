@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <GL/glew.h>
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#else
+#	include <GL/glx.h>
+#	include <unistd.h>
+#endif
 
 #include <array>
 #include <atomic>
@@ -23,10 +28,23 @@ static_assert(!std::is_move_assignable_v<spk::WindowSurface>);
 
 namespace
 {
+#ifdef _WIN32
+	using NativeContext = HGLRC;
+	[[nodiscard]] NativeContext currentNativeContext() noexcept { return currentNativeContext(); }
+#else
+	using NativeContext = GLXContext;
+	[[nodiscard]] NativeContext currentNativeContext() noexcept { return ::glXGetCurrentContext(); }
+#endif
+
 	[[nodiscard]] std::string uniqueClassName()
 	{
 		static std::atomic_uint64_t counter = 0;
-		return "Sparkle_WindowSurfaceTest_" + std::to_string(::GetCurrentProcessId()) + "_" +
+#ifdef _WIN32
+		const auto processId = ::GetCurrentProcessId();
+#else
+		const auto processId = ::getpid();
+#endif
+		return "Sparkle_WindowSurfaceTest_" + std::to_string(processId) + "_" +
 			   std::to_string(counter.fetch_add(1));
 	}
 
@@ -159,12 +177,12 @@ TEST(WindowSurfaceTest, StandardNativeCreationMakeCurrentPresentAndDestroy)
 	surface.create(frame.native.window());
 	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Ready);
 	EXPECT_NO_THROW(surface.makeCurrent());
-	EXPECT_NE(::wglGetCurrentContext(), nullptr);
+	EXPECT_NE(currentNativeContext(), nullptr);
 	EXPECT_NO_THROW(surface._gpuResources().reclaimReleased());
 	EXPECT_NO_THROW(surface.present());
 	surface.destroy();
 	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
-	EXPECT_EQ(::wglGetCurrentContext(), nullptr);
+	EXPECT_EQ(currentNativeContext(), nullptr);
 }
 
 TEST(WindowSurfaceTest, RepeatedSuccessfulCreateIsRejected)
@@ -207,7 +225,7 @@ TEST(WindowSurfaceTest, DestructionNotifiesEveryoneAndRethrowsFirstErrorAfterRel
 	}
 	EXPECT_EQ(events, (std::vector<int>{1, 2, 3}));
 	EXPECT_EQ(surface.lifeCycle(), spk::WindowLifeCycle::Released);
-	EXPECT_EQ(::wglGetCurrentContext(), nullptr);
+	EXPECT_EQ(currentNativeContext(), nullptr);
 	EXPECT_FALSE(first.isValid());
 	EXPECT_FALSE(second.isValid());
 	EXPECT_FALSE(third.isValid());
@@ -256,9 +274,9 @@ TEST(WindowSurfaceTest, IndependentSurfacesNeverShareRenderTargetPixelContent)
 		glClear(GL_COLOR_BUFFER_BIT);
 	};
 	clear(first, firstContext, 1.0f);
-	const HGLRC firstNativeContext = ::wglGetCurrentContext();
+	const NativeContext firstNativeContext = currentNativeContext();
 	clear(second, secondContext, 0.0f);
-	const HGLRC secondNativeContext = ::wglGetCurrentContext();
+	const NativeContext secondNativeContext = currentNativeContext();
 	EXPECT_NE(firstNativeContext, secondNativeContext);
 	std::array<unsigned char, 4> pixel{};
 	first.makeCurrent();
@@ -271,10 +289,10 @@ TEST(WindowSurfaceTest, IndependentSurfacesNeverShareRenderTargetPixelContent)
 	EXPECT_EQ(pixel[0], 0);
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 	first.makeCurrent();
-	EXPECT_EQ(::wglGetCurrentContext(), firstNativeContext);
+	EXPECT_EQ(currentNativeContext(), firstNativeContext);
 	first._gpuResources().reclaimReleased();
 	second.makeCurrent();
-	EXPECT_EQ(::wglGetCurrentContext(), secondNativeContext);
+	EXPECT_EQ(currentNativeContext(), secondNativeContext);
 	second._gpuResources().reclaimReleased();
 	first.destroy();
 	second.destroy();

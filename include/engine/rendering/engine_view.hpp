@@ -70,10 +70,10 @@ namespace spk
 			struct Targets
 			{
 				Vector2UInt resolution;
-				Texture::Handle hdr;
-				Texture::Handle depth;
-				Texture::Handle accumulation;
-				Texture::Handle revealage;
+				spk::Texture::Handle hdr;
+				spk::Texture::Handle depth;
+				spk::Texture::Handle accumulation;
+				spk::Texture::Handle revealage;
 				Framebuffer::Handle opaque;
 				Framebuffer::Handle transparent;
 			};
@@ -81,7 +81,7 @@ namespace spk
 		private:
 			struct SurfaceFrame
 			{
-				Texture::Handle texture;
+				spk::Texture::Handle texture;
 				WindowSurface::DestructionContract destruction;
 			};
 
@@ -89,16 +89,16 @@ namespace spk
 			std::unordered_map<WindowSurface *, SurfaceFrame> _frames;
 			std::vector<std::shared_ptr<Targets>> _targets;
 			DetachedOutputPolicy _policy = DetachedOutputPolicy::Invalid;
-			Texture::Handle _fallback;
+			spk::Texture::Handle _fallback;
 			bool _detached = false;
 
 			void _discard(WindowSurface *surface) noexcept;
 
 		public:
 			[[nodiscard]] std::shared_ptr<Targets> acquireTargets(Vector2UInt resolution);
-			void publish(WindowSurface &surface, Texture::Handle texture);
-			[[nodiscard]] Texture::Handle latest(WindowSurface &surface) const;
-			void setDetached(bool detached, DetachedOutputPolicy policy, Texture::Handle fallback);
+			void publish(WindowSurface &surface, spk::Texture::Handle texture);
+			[[nodiscard]] spk::Texture::Handle latest(WindowSurface &surface) const;
+			void setDetached(bool detached, DetachedOutputPolicy policy, spk::Texture::Handle fallback);
 		};
 
 		class Texture final : public spk::Texture

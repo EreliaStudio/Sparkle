@@ -11,9 +11,7 @@ set(SPARKLE_APPLICATION_LAYER_TEST_TARGETS
     sparkle_tests_application_input
     sparkle_tests_application_widget
 )
-if(WIN32)
-    add_subdirectory(clipboard)
-    list(APPEND SPARKLE_APPLICATION_LAYER_TEST_TARGETS sparkle_tests_application_clipboard)
-endif()
+add_subdirectory(clipboard)
+list(APPEND SPARKLE_APPLICATION_LAYER_TEST_TARGETS sparkle_tests_application_clipboard)
 
 add_custom_target(SparkleApplicationTests DEPENDS ${SPARKLE_APPLICATION_LAYER_TEST_TARGETS})

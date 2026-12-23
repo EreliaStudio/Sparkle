@@ -191,28 +191,54 @@ if(SPARKLE_BUILD_GRAPHICS)
     find_package(GLEW REQUIRED)
     find_package(OpenGL REQUIRED)
     find_package(Stb REQUIRED)
+    if(UNIX AND NOT APPLE)
+        find_package(X11 REQUIRED)
+    endif()
 
     add_subdirectory(tools/resource_builder)
 
+    if(WIN32)
+        set(SPARKLE_KERNEL_WINDOW_SOURCE "src/kernel/window/win32/window.cpp")
+        set(SPARKLE_KERNEL_EVENT_SOURCES
+            "src/kernel/event/win32/message_queue.cpp"
+            "src/kernel/event/win32/wake_event.cpp"
+        )
+        set(SPARKLE_KERNEL_OPENGL_SOURCE "src/kernel/opengl/win32/context.cpp")
+        set(SPARKLE_KERNEL_CLIPBOARD_SOURCE "src/kernel/clipboard/win32/clipboard.cpp")
+    elseif(UNIX AND NOT APPLE)
+        set(SPARKLE_KERNEL_WINDOW_SOURCE "src/kernel/window/x11/window.cpp")
+        set(SPARKLE_KERNEL_EVENT_SOURCES
+            "src/kernel/event/linux/message_queue.cpp"
+            "src/kernel/event/linux/wake_event.cpp"
+        )
+        set(SPARKLE_KERNEL_OPENGL_SOURCE "src/kernel/opengl/glx/context.cpp")
+        set(SPARKLE_KERNEL_CLIPBOARD_SOURCE "src/kernel/clipboard/x11/clipboard.cpp")
+    else()
+        message(FATAL_ERROR "Sparkle graphics currently supports Windows and Linux/X11 only")
+    endif()
+
     sparkle_add_static_module(sparkle_kernel_window kernel::window
-        "src/kernel/window/win32/window.cpp"
+        ${SPARKLE_KERNEL_WINDOW_SOURCE}
     )
     target_link_libraries(sparkle_kernel_window PUBLIC sparkle_core)
     if(WIN32)
         target_link_libraries(sparkle_kernel_window PRIVATE user32)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(sparkle_kernel_window PRIVATE X11::X11)
     endif()
 
     sparkle_add_static_module(sparkle_kernel_event kernel::event
-        "src/kernel/event/win32/message_queue.cpp"
-        "src/kernel/event/win32/wake_event.cpp"
+        ${SPARKLE_KERNEL_EVENT_SOURCES}
     )
     target_link_libraries(sparkle_kernel_event PUBLIC sparkle_core)
     if(WIN32)
         target_link_libraries(sparkle_kernel_event PRIVATE user32)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(sparkle_kernel_event PRIVATE sparkle_kernel_window X11::X11)
     endif()
 
     sparkle_add_static_module(sparkle_kernel_opengl kernel::opengl
-        "src/kernel/opengl/win32/context.cpp"
+        ${SPARKLE_KERNEL_OPENGL_SOURCE}
     )
     target_link_libraries(sparkle_kernel_opengl
         PUBLIC
@@ -223,14 +249,18 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
     if(WIN32)
         target_link_libraries(sparkle_kernel_opengl PRIVATE user32 gdi32)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(sparkle_kernel_opengl PRIVATE X11::X11)
     endif()
 
     sparkle_add_static_module(sparkle_kernel_clipboard kernel::clipboard
-        "src/kernel/clipboard/win32/clipboard.cpp"
+        ${SPARKLE_KERNEL_CLIPBOARD_SOURCE}
     )
     target_link_libraries(sparkle_kernel_clipboard PUBLIC sparkle_core)
     if(WIN32)
         target_link_libraries(sparkle_kernel_clipboard PRIVATE user32)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(sparkle_kernel_clipboard PRIVATE X11::X11)
     endif()
 endif()
 
@@ -473,6 +503,7 @@ if(SPARKLE_BUILD_GRAPHICS)
             GLEW::GLEW
             OpenGL::GL
     )
+    target_include_directories(sparkle_gpu_opengl PRIVATE ${Stb_INCLUDE_DIR})
     if(WIN32)
         target_link_libraries(sparkle_gpu_opengl PRIVATE user32)
     endif()

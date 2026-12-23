@@ -98,6 +98,9 @@ function(sparkle_add_graphics_test_suite target)
                 GTest::gtest
         )
     endif()
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(${target} PRIVATE X11::X11)
+    endif()
     target_include_directories(${target} PRIVATE
         ${Stb_INCLUDE_DIR}
         ${SPARKLE_TESTS_HELPERS_DIR}

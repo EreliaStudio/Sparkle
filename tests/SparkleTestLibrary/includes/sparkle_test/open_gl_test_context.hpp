@@ -24,7 +24,7 @@ namespace sparkle_test
 	 * Owns the hidden native window and OpenGL surface shared by GPU tests.
 	 *
 	 * The instance is created lazily, so CPU-only test runs do not initialize
-	 * OpenGL. Calls must be made from the test runner thread because a WGL
+	 * OpenGL. Calls must be made from the test runner thread because an OpenGL
 	 * context can only be current on one thread at a time.
 	 */
 	class OpenGLTestContext final

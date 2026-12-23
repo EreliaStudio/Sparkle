@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <GL/glew.h>
-#include <Windows.h>
+#ifdef _WIN32
+#	include <Windows.h>
+#else
+#	include <unistd.h>
+#endif
 
 #include <atomic>
 #include <cstdint>
@@ -31,8 +35,13 @@ namespace
 	[[nodiscard]] std::string uniqueClassName()
 	{
 		static std::atomic_uint64_t counter = 0;
+#ifdef _WIN32
 		return "Sparkle_ResultCollection_" + std::to_string(::GetCurrentProcessId()) + "_" +
 			   std::to_string(counter.fetch_add(1));
+#else
+		return "Sparkle_ResultCollection_" + std::to_string(::getpid()) + "_" +
+			   std::to_string(counter.fetch_add(1));
+#endif
 	}
 
 	struct HiddenFrame
