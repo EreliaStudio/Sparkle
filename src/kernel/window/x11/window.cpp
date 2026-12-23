@@ -58,7 +58,6 @@ namespace spk::Kernel
 			return display;
 		}
 
-
 		Event::MouseButton mouseButton(unsigned int button) noexcept
 		{
 			switch (button)
@@ -384,11 +383,11 @@ namespace spk::Kernel
 					}
 					else if (button == 6u)
 					{
-						value = {1.0f, 0.0f};
+						value = {-1.0f, 0.0f};
 					}
 					else
 					{
-						value = {-1.0f, 0.0f};
+						value = {1.0f, 0.0f};
 					}
 					dispatch(Event::MouseWheelScrolled{.value = value});
 					break;
@@ -603,6 +602,20 @@ namespace spk::Kernel
 				EnterWindowMask |
 				LeaveWindowMask);
 		::XStoreName(display, handle, info.title.c_str());
+		const Atom netWmName = ::XInternAtom(display, "_NET_WM_NAME", False);
+		const Atom utf8String = ::XInternAtom(display, "UTF8_STRING", False);
+		if (netWmName != None && utf8String != None)
+		{
+			::XChangeProperty(
+				display,
+				handle,
+				netWmName,
+				utf8String,
+				8,
+				PropModeReplace,
+				reinterpret_cast<const unsigned char *>(info.title.data()),
+				static_cast<int>(info.title.size()));
+		}
 
 		XClassHint classHint{};
 		classHint.res_name = const_cast<char *>(windowClass._impl->identifier.c_str());

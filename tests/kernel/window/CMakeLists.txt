@@ -14,7 +14,7 @@ sparkle_add_graphics_test_suite(sparkle_tests_kernel_window
     PREFIX Kernel.Window
     MAIN basic_main.cpp
     NO_TEST_LIBRARY
-    LINKS sparkle::core::base sparkle::kernel::window
+    LINKS sparkle::core::base sparkle::kernel::event sparkle::kernel::window
     SOURCES
         ${SPARKLE_KERNEL_WINDOW_TEST_SOURCES}
 )

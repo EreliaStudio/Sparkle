@@ -1,12 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <X11/Xlib.h>
+
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "kernel/event/event.hpp"
+#include "kernel/event/message_queue.hpp"
 #include "kernel/window.hpp"
+#include "kernel/window/x11/window_internal.hpp"
 
 namespace
 {
@@ -116,5 +120,83 @@ TEST(WindowTest, VisibleCreationWorks)
 	creation.visible = true;
 	window.create(windowClass, creation);
 	ASSERT_NE(window.nativeHandle(), 0u);
+	window.destroy();
+}
+
+TEST(WindowTest, UnicodeTitleIsExposedAsNetWmName)
+{
+	if (!hasDisplay())
+	{
+		GTEST_SKIP() << "X11 display is not available";
+		return;
+	}
+	Display *display = spk::Kernel::Platform::ensureDisplay();
+	ASSERT_NE(display, nullptr);
+	const Atom netWmName = ::XInternAtom(display, "_NET_WM_NAME", False);
+	const Atom utf8String = ::XInternAtom(display, "UTF8_STRING", False);
+	const std::string title = "Fen\xC3\xAAtre \xE2\x98\x85";
+
+	spk::Kernel::Window::Class windowClass(uniqueIdentifier("Sparkle_UnicodeTitle_"));
+	spk::Kernel::Window window;
+	auto creation = hiddenWindowInfo(title);
+	window.create(windowClass, creation);
+
+	Atom actualType = None;
+	int actualFormat = 0;
+	unsigned long itemCount = 0;
+	unsigned long bytesAfter = 0;
+	unsigned char *data = nullptr;
+	const int status = ::XGetWindowProperty(
+		display,
+		static_cast<::Window>(window.nativeHandle()),
+		netWmName,
+		0,
+		1024,
+		False,
+		utf8String,
+		&actualType,
+		&actualFormat,
+		&itemCount,
+		&bytesAfter,
+		&data);
+	EXPECT_EQ(status, Success);
+	EXPECT_EQ(actualType, utf8String);
+	EXPECT_EQ(actualFormat, 8);
+	ASSERT_NE(data, nullptr);
+	EXPECT_EQ(std::string(reinterpret_cast<const char *>(data), itemCount), title);
+	if (data != nullptr)
+	{
+		::XFree(data);
+	}
+	window.destroy();
+}
+
+TEST(WindowTest, DeleteWindowMessageRequestsClosure)
+{
+	if (!hasDisplay())
+	{
+		GTEST_SKIP() << "X11 display is not available";
+		return;
+	}
+	Display *display = spk::Kernel::Platform::ensureDisplay();
+	ASSERT_NE(display, nullptr);
+
+	spk::Kernel::Window::Class windowClass(uniqueIdentifier("Sparkle_DeleteWindow_"));
+	spk::Kernel::Window window;
+	window.create(windowClass, hiddenWindowInfo());
+
+	XEvent event{};
+	event.xclient.type = ClientMessage;
+	event.xclient.window = static_cast<::Window>(window.nativeHandle());
+	event.xclient.message_type = ::XInternAtom(display, "WM_PROTOCOLS", False);
+	event.xclient.format = 32;
+	event.xclient.data.l[0] = static_cast<long>(::XInternAtom(display, "WM_DELETE_WINDOW", False));
+	event.xclient.data.l[1] = CurrentTime;
+	ASSERT_TRUE(::XSendEvent(display, static_cast<::Window>(window.nativeHandle()), False, NoEventMask, &event) != 0);
+	::XSync(display, False);
+
+	spk::Kernel::MessageQueue::dispatchPending();
+	EXPECT_TRUE(window.consumeClosureRequest());
+	EXPECT_FALSE(window.consumeClosureRequest());
 	window.destroy();
 }
