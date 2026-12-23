@@ -1,4 +1,4 @@
-#include "core/geometry/primitive/mesh.hpp"
+#include "core/geometry/primitive3d_mesh.hpp"
 #include "core/geometry/primitive_mesh.hpp"
 
 #include <array>

@@ -10,8 +10,8 @@
 #include <utility>
 
 #include "gpu/opengl/gpu_resource_collection.hpp"
-#include "kernel/opengl/context.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/context.hpp"
+#include "kernel/window.hpp"
 
 namespace spk
 {

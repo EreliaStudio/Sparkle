@@ -4,8 +4,8 @@
 #include <stdexcept>
 
 #include "../../common/collision/mesh_fixtures.hpp"
-#include "engine/engine_runtime/engine.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
 #include "engine/rendering/3d/ray_renderer.hpp"

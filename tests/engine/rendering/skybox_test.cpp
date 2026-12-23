@@ -14,8 +14,8 @@
 
 #include "core/base/exception.hpp"
 #include "core/container/json/object.hpp"
-#include "engine/engine_runtime/engine.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/3d/skybox.hpp"
 #include "engine/rendering/voxel/palette.hpp"
 #include "engine/rendering/voxel/renderer.hpp"

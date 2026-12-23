@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <memory>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "core/threading/task.hpp"
 
 namespace spk

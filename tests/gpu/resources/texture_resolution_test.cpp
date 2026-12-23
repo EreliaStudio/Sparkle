@@ -1,4 +1,4 @@
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "core/base/exception.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
 #include <gtest/gtest.h>

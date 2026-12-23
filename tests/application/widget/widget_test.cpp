@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "core/base/exception.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "core/runtime/update_context.hpp"

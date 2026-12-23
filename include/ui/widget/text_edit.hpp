@@ -6,8 +6,8 @@
 #include <string>
 #include <string_view>
 
-#include "application/clipboard/clipboard.hpp"
-#include "application/widget/widget.hpp"
+#include "application/clipboard.hpp"
+#include "application/widget.hpp"
 #include "core/base/contract_provider.hpp"
 #include "gpu/resources/font.hpp"
 #include "gpu/resources/sprite_sheet.hpp"

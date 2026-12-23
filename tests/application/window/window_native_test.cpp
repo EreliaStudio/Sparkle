@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::Window::Native>);
 static_assert(!std::is_copy_assignable_v<spk::Window::Native>);

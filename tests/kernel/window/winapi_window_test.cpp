@@ -13,7 +13,7 @@
 #include <variant>
 
 #include "kernel/event/event.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 namespace
 {

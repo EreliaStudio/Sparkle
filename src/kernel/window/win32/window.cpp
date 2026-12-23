@@ -1,4 +1,4 @@
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 #ifndef NOMINMAX
 #	define NOMINMAX

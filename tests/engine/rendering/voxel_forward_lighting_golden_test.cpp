@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "core/container/json/object.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/camera_uniform_render_command.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
@@ -25,7 +25,7 @@
 #include "gpu/opengl/state.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 #include "engine/ecs3d/entity3d.hpp"
 #include "engine/light/directional.hpp"
 #include "engine/light/point.hpp"

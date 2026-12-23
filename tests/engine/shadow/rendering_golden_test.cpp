@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "core/container/json/object.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
 #include "engine/shadow/contributor.hpp"

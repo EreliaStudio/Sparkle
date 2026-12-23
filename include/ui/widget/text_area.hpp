@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/resources/font.hpp"
 #include "core/base/alignment.hpp"
 #include "core/base/color.hpp"

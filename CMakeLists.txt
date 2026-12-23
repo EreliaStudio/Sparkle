@@ -131,7 +131,7 @@ sparkle_add_static_module(sparkle_core_geometry core::geometry
     "src/core/geometry/camera_3d.cpp"
     "src/core/geometry/mesh_bvh.cpp"
     "src/core/geometry/mesh_optimizer.cpp"
-    "src/core/geometry/primitive/mesh.cpp"
+    "src/core/geometry/primitive3d_mesh.cpp"
 )
 target_link_libraries(sparkle_core_geometry
     PUBLIC
@@ -144,7 +144,7 @@ sparkle_add_interface_module(sparkle_core_threading core::threading)
 target_link_libraries(sparkle_core_threading INTERFACE sparkle_core_base)
 
 sparkle_add_static_module(sparkle_core_asset core::asset
-    "src/core/asset/manager.cpp"
+    "src/core/asset_manager.cpp"
 )
 target_link_libraries(sparkle_core_asset PUBLIC sparkle_core_base sparkle_core_container)
 
@@ -429,7 +429,7 @@ target_link_libraries(sparkle_engine_world
 )
 
 sparkle_add_static_module(sparkle_engine_runtime engine::runtime
-    "src/engine/runtime/simulation_runtime.cpp"
+    "src/engine/simulation_runtime.cpp"
 )
 target_link_libraries(sparkle_engine_runtime
     PUBLIC
@@ -575,7 +575,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_application_widget application::widget
-        "src/application/widget/widget.cpp"
+        "src/application/widget.cpp"
     )
     target_link_libraries(sparkle_application_widget
         PUBLIC
@@ -685,7 +685,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/engine/rendering/3d/bounding_box_renderer.cpp"
         "src/engine/rendering/3d/collider_renderer.cpp"
         "src/engine/rendering/3d/color_mesh_3d_renderer.cpp"
-        "src/engine/rendering/3d/command/draw_skybox_command.cpp"
+        "src/engine/rendering/3d/draw_skybox_command.cpp"
         "src/engine/rendering/3d/line_renderer_3d.cpp"
         "src/engine/rendering/3d/ray_renderer.cpp"
         "src/engine/rendering/3d/shape_cast_renderer.cpp"
@@ -723,7 +723,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_engine_engine_runtime engine::engine_runtime
-        "src/engine/engine_runtime/engine.cpp"
+        "src/engine/engine.cpp"
     )
     target_link_libraries(sparkle_engine_engine_runtime
         PUBLIC
@@ -740,7 +740,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_engine_engine_widget engine::engine_widget
-        "src/engine/engine_widget/engine_widget.cpp"
+        "src/engine/engine_widget.cpp"
     )
     target_link_libraries(sparkle_engine_engine_widget
         PUBLIC
@@ -764,7 +764,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_ui_style ui::style
-        "src/ui/style/widget_style.cpp"
+        "src/ui/widget_style.cpp"
     )
     target_link_libraries(sparkle_ui_style
         PUBLIC
@@ -789,7 +789,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_resource("examples/hello.txt" ui style)
 
     sparkle_add_static_module(sparkle_ui_view ui::view
-        "src/ui/view/text_model_view.cpp"
+        "src/ui/text_model_view.cpp"
     )
     target_link_libraries(sparkle_ui_view
         PUBLIC

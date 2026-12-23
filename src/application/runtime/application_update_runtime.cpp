@@ -9,7 +9,7 @@
 #include "application/input/input_state.hpp"
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "core/base/exception.hpp"
 
 #include <iostream>

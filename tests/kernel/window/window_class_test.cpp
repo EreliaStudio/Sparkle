@@ -9,7 +9,7 @@
 #include <system_error>
 #include <type_traits>
 
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 namespace
 {

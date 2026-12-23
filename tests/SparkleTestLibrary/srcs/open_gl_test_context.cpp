@@ -12,9 +12,9 @@
 
 #include <stb_image_write.h>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "gpu/opengl/framebuffer.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 namespace
 {

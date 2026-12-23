@@ -1,8 +1,8 @@
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 
 #include <utility>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/rendering/window_surface.hpp"
 
 namespace spk

@@ -7,8 +7,8 @@
 #include "gpu/opengl/gpu_resource.hpp"
 #include "gpu/opengl/gpu_resource_collection.hpp"
 #include "core/math/rect2d.hpp"
-#include "kernel/window/window.hpp"
-#include "kernel/window/window_types.hpp"
+#include "kernel/window.hpp"
+#include "kernel/window_types.hpp"
 #include "core/runtime/profiler.hpp"
 #include "core/base/uuid.hpp"
 

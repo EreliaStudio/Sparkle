@@ -5,7 +5,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 
 namespace
 {

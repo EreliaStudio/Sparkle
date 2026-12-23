@@ -11,13 +11,13 @@
 #include <vector>
 
 #include "../../common/collision/shape_cast_voxel_fixture.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
 #include "engine/rendering/3d/color_mesh_3d_renderer.hpp"
 #include "engine/rendering/3d/ray_renderer.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "core/geometry/primitive/mesh.hpp"
+#include "core/geometry/primitive3d_mesh.hpp"
 #include "engine/collision/mesh_collider.hpp"
 #include "engine/collision/spatial_query_services.hpp"
 #include "engine/ecs3d/entity3d.hpp"

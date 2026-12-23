@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "ui/layout/form_layout.hpp"
 
 TEST(FormLayoutTest, AddsRowsWithDefaultPoliciesAlignmentAndGeometry)

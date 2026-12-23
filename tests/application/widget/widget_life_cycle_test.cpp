@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 
 TEST(WidgetLifeCycleTest, NotifiesDirectlyThroughLifeCycle)
 {

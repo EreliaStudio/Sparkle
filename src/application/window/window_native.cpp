@@ -1,5 +1,5 @@
-#include "application/window/window.hpp"
-#include "kernel/window/window.hpp"
+#include "application/window.hpp"
+#include "kernel/window.hpp"
 
 #include <atomic>
 #include <utility>

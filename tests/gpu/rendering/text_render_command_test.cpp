@@ -9,7 +9,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/rendering/command/text_render_command.hpp"
 #include "render_command_test_utils.hpp"
 #include "sparkle_test.hpp"

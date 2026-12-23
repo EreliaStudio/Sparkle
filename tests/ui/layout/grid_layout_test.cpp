@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "ui/layout/grid_layout.hpp"
 #include "ui/layout/linear_layout.hpp"
 

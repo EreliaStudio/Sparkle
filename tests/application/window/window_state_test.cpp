@@ -2,8 +2,8 @@
 
 #include <type_traits>
 
-#include "application/widget/widget.hpp"
-#include "application/window/window.hpp"
+#include "application/widget.hpp"
+#include "application/window.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 

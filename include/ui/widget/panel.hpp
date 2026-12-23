@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
 
 namespace spk

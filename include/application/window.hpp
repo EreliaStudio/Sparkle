@@ -5,7 +5,7 @@
 #include <string>
 
 #include "core/math/rect2d.hpp"
-#include "kernel/window/window_types.hpp"
+#include "kernel/window_types.hpp"
 #include "core/runtime/profiler.hpp"
 #include "core/base/color.hpp"
 #include "core/base/focus_mode.hpp"

@@ -13,7 +13,7 @@
 #include "application/event/render_request.hpp"
 #include "application/event/update_request.hpp"
 #include "application/input/device_context.hpp"
-#include "application/window/view_region.hpp"
+#include "application/view_region.hpp"
 #include "gpu/opengl/padding.hpp"
 #include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"

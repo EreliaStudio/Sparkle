@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "core/base/exception.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/rendering/render_command.hpp"

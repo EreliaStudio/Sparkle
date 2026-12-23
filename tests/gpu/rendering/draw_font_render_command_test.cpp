@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/rendering/command/draw_font_render_command.hpp"
 #include "render_command_test_utils.hpp"
 

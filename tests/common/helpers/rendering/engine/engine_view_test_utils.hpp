@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/rendering/render_context.hpp"

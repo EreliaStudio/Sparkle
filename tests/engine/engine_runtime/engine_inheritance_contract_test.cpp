@@ -10,7 +10,7 @@
 #include "application/input/device_context.hpp"
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/rendering/rendering_system.hpp"

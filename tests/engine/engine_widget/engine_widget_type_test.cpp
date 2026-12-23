@@ -6,8 +6,8 @@
 #include <type_traits>
 
 #include "core/base/exception.hpp"
-#include "engine/engine_runtime/engine.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "core/runtime/update_context.hpp"

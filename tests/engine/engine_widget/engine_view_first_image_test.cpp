@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "core/base/exception.hpp"
-#include "engine/engine_runtime/engine.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/opengl/framebuffer.hpp"

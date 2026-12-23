@@ -8,10 +8,10 @@
 #include <type_traits>
 #include <utility>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/uniform.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

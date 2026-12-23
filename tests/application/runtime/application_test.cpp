@@ -12,8 +12,8 @@
 #include <thread>
 #include <type_traits>
 
-#include "application/runtime/application.hpp"
-#include "application/widget/widget.hpp"
+#include "application/application.hpp"
+#include "application/widget.hpp"
 #include "core/base/exception.hpp"
 #include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"

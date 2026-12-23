@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "application/clipboard/clipboard.hpp"
+#include "application/clipboard.hpp"
 #include "core/runtime/update_context.hpp"
 #include "ui/widget/text_edit.hpp"
 #include <chrono>

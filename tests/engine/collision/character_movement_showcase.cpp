@@ -9,10 +9,10 @@
 #include <utility>
 #include <vector>
 
-#include "application/runtime/application.hpp"
+#include "application/application.hpp"
 #include "application/input/device_context.hpp"
-#include "engine/engine_runtime/engine.hpp"
-#include "engine/engine_widget/engine_widget.hpp"
+#include "engine/engine.hpp"
+#include "engine/engine_widget.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/3d/color_mesh_3d_renderer.hpp"
 #include "core/geometry/primitive_mesh.hpp"

@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/resources/font.hpp"
 #include "gpu/rendering/command/text_render_command.hpp"
 #include "core/base/alignment.hpp"

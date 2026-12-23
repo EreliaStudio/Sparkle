@@ -1,6 +1,6 @@
-#include "kernel/opengl/context.hpp"
+#include "kernel/context.hpp"
 
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 #ifndef NOMINMAX
 #	define NOMINMAX

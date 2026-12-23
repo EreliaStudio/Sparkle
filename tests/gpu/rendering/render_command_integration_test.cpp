@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 #include <gtest/gtest.h>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/draw_color_mesh_render_command.hpp"
 #include "gpu/rendering/command/draw_font_render_command.hpp"
@@ -13,7 +13,7 @@
 #include "gpu/rendering/command/text_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 #include "sparkle_test.hpp"
 
 namespace

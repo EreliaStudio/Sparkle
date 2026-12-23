@@ -1,6 +1,6 @@
 #pragma once
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "core/container/data_model.hpp"
 
 namespace spk

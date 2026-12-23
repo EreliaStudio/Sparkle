@@ -1,4 +1,4 @@
-#include "kernel/clipboard/clipboard.hpp"
+#include "kernel/clipboard.hpp"
 
 #ifdef _WIN32
 #	include <Windows.h>

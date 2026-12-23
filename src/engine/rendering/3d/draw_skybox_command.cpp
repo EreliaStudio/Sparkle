@@ -1,4 +1,4 @@
-#include "engine/rendering/3d/command/draw_skybox_command.hpp"
+#include "engine/rendering/3d/draw_skybox_command.hpp"
 
 #include <array>
 #include <cstddef>

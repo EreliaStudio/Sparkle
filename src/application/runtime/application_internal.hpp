@@ -1,6 +1,6 @@
 #pragma once
 
-#include "application/runtime/application.hpp"
+#include "application/application.hpp"
 #include "core/base/exception.hpp"
 
 #include <atomic>
@@ -22,7 +22,7 @@
 #include "application/event/record.hpp"
 #include "application/event/render_request.hpp"
 #include "application/event/update_request.hpp"
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "core/container/thread_safe_fifo.hpp"
 #include "core/container/thread_safe_slot.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
@@ -30,7 +30,7 @@
 #include "kernel/event/event.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/event/wake_event.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 #include "core/runtime/update_context.hpp"
 
 namespace spk

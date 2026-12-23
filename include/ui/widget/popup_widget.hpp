@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "core/base/contract_provider.hpp"
 #include "core/base/alignment.hpp"
 

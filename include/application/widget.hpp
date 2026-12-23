@@ -9,7 +9,7 @@
 
 #include "application/event/event_dispatcher.hpp"
 #include "application/event/record.hpp"
-#include "application/window/view_region.hpp"
+#include "application/view_region.hpp"
 #include "core/container/cached_data.hpp"
 #include "core/base/life_cycle.hpp"
 #include "core/patterns/trait/activable_trait.hpp"

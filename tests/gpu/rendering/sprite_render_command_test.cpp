@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 #include "gpu/rendering/command/sprite_render_command.hpp"
 #include "render_command_test_utils.hpp"
 

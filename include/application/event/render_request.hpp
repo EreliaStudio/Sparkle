@@ -3,7 +3,7 @@
 #include <memory>
 #include <variant>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "core/container/thread_safe_slot.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "core/threading/task.hpp"

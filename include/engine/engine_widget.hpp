@@ -6,8 +6,8 @@
 #include "core/container/flags.hpp"
 
 #include "application/input/device_context.hpp"
-#include "application/widget/widget.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "application/widget.hpp"
+#include "engine/engine.hpp"
 
 namespace spk
 {

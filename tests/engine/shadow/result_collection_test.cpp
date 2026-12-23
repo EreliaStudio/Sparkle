@@ -12,15 +12,15 @@
 #include <utility>
 #include <vector>
 
-#include "application/window/window.hpp"
-#include "engine/engine_runtime/engine.hpp"
+#include "application/window.hpp"
+#include "engine/engine.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/shadow/result.hpp"
 #include "engine/shadow/result_collection.hpp"
 #include "gpu/opengl/cube_map.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 #include "engine/ecs3d/entity3d.hpp"
 #include "engine/light/directional.hpp"
 #include "engine/light/point.hpp"

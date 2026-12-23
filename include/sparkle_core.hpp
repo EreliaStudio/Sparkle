@@ -59,7 +59,7 @@
 #include "core/math/vector2.hpp"
 #include "core/math/vector3.hpp"
 #include "core/math/vector4.hpp"
-#include "core/geometry/primitive/mesh.hpp"
+#include "core/geometry/primitive3d_mesh.hpp"
 #include "core/runtime/chronometer.hpp"
 #include "core/runtime/controlled_timer.hpp"
 #include "core/runtime/logger.hpp"

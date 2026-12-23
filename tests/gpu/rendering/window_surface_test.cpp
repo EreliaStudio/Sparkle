@@ -10,11 +10,11 @@
 #include <type_traits>
 #include <vector>
 
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 #include "core/base/exception.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/rendering/render_context.hpp"
-#include "kernel/window/window.hpp"
+#include "kernel/window.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::WindowSurface>);
 static_assert(!std::is_copy_assignable_v<spk::WindowSurface>);

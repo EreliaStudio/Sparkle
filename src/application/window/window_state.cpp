@@ -1,4 +1,4 @@
-#include "application/window/window.hpp"
+#include "application/window.hpp"
 
 #include <array>
 #include <atomic>
@@ -8,7 +8,7 @@
 
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
-#include "application/widget/widget.hpp"
+#include "application/widget.hpp"
 
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "gpu/rendering/command/scissor_render_command.hpp"

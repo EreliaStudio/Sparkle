@@ -1,4 +1,4 @@
-#include "application/runtime/application.hpp"
+#include "application/application.hpp"
 
 #include "application/runtime/application_internal.hpp"
 

@@ -63,8 +63,6 @@ Linkable targets:
 
 Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
 
-Graphical installations also provide embedded widget and shader resources through `<spk_ui_style_resources.hpp>` and `<spk_gpu_resources.hpp>`.
-
 ### TestLibrary
 
 Enable `SPARKLE_BUILD_TEST_LIBRARY` when building from source, or the `test-library` vcpkg feature, to install reusable test utilities:
