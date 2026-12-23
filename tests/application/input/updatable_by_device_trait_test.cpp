@@ -50,10 +50,12 @@ TEST(UpdatableByDeviceTraitTest, RunsIndependentTwoContextLifecycle)
 {
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
+	spk::Controller controller;
 	spk::UpdateContext updateContext{};
 	spk::DeviceContext deviceContext{
 		.keyboard = keyboard,
-		.mouse = mouse};
+		.mouse = mouse,
+		.controller = controller};
 	DeviceProbe probe;
 
 	probe.updateState(updateContext, deviceContext);

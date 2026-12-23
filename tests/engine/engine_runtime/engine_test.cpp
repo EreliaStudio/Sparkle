@@ -134,10 +134,12 @@ TEST(RenderingEngineTest, GraphicalExtensionsReuseTheCoreEngineObjects)
 
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
+	spk::Controller inputController;
 	spk::UpdateContext updateContext{};
 	spk::DeviceContext deviceContext{
 		.keyboard = keyboard,
-		.mouse = mouse};
+		.mouse = mouse,
+		.controller = inputController};
 
 	engine.updateState(updateContext, deviceContext);
 
@@ -227,7 +229,8 @@ TEST(RenderingEngineTest, SystemTraversalRemainsStableDuringMutation)
 	spk::UpdateContext updateContext{};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+	spk::Controller inputController;
+	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = inputController};
 	engine.updateState(updateContext, deviceContext);
 
 	ASSERT_NE(added, nullptr);
@@ -258,7 +261,8 @@ TEST(RenderingEngineTest, InactiveObjectsAreSkippedByGraphicalContracts)
 	spk::UpdateContext updateContext{};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+	spk::Controller inputController;
+	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = inputController};
 	engine.updateState(updateContext, deviceContext);
 
 	std::vector<std::string> log;

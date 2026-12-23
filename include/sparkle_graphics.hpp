@@ -9,6 +9,7 @@
 #include "application/event/record.hpp"
 #include "application/event/render_request.hpp"
 #include "application/event/update_request.hpp"
+#include "application/input/controller.hpp"
 #include "application/input/device_context.hpp"
 #include "application/input/input_state.hpp"
 #include "application/input/keyboard.hpp"

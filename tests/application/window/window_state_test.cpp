@@ -30,6 +30,7 @@ TEST(WindowStateTest, StandardRootDevicesBackgroundFocusAndLifecycleUsage)
 	EXPECT_EQ(&constState.root(), root);
 	EXPECT_EQ(static_cast<const void *>(&constState.keyboard()), static_cast<const void *>(&state.keyboard()));
 	EXPECT_EQ(static_cast<const void *>(&constState.mouse()), static_cast<const void *>(&state.mouse()));
+	EXPECT_EQ(static_cast<const void *>(&constState.controller()), static_cast<const void *>(&state.controller()));
 
 	EXPECT_NO_THROW(state.setBackgroundColor(spk::Color{0.2f, 0.3f, 0.4f, 1.0f}));
 
