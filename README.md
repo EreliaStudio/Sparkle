@@ -72,7 +72,7 @@ find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
 target_link_libraries(my_tests PRIVATE Sparkle::TestLibrary)
 ```
 
-The TestLibrary does not require GoogleTest. Its OpenGL capture utilities require Windows/WGL.
+The TestLibrary does not require GoogleTest. Its OpenGL capture utilities require a graphical Windows/WGL or Linux/X11/GLX context.
 
 ## vcpkg
 
