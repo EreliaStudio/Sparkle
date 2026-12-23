@@ -12,9 +12,13 @@ namespace
 	{
 		sparkle_test::FramebufferImage result;
 		result.size = {2, 2};
-		for (int index = 0; index < 4; ++index)
+		result.pixels.resize(16);
+		for (std::size_t index = 0; index < result.pixels.size(); index += 4)
 		{
-			result.pixels.insert(result.pixels.end(), {r, g, b, 255});
+			result.pixels[index] = r;
+			result.pixels[index + 1] = g;
+			result.pixels[index + 2] = b;
+			result.pixels[index + 3] = 255;
 		}
 		return result;
 	}
@@ -68,7 +72,7 @@ TEST(GifComparisonTest, MissingReferenceNeverSkipsAndStillWritesPreview)
 	const auto missing = dir / "does_not_exist.gif";
 	const auto actual = dir / "missing_actual.gif";
 	std::filesystem::remove(missing);
-	EXPECT_THROW(sparkle_test::compareAnimationGif({solidFrame(255, 0, 0)}, missing, actual, dir / "missing"), std::runtime_error);
+	EXPECT_THROW((void)sparkle_test::compareAnimationGif({solidFrame(255, 0, 0)}, missing, actual, dir / "missing"), std::runtime_error);
 	EXPECT_TRUE(std::filesystem::exists(actual));
 }
 
