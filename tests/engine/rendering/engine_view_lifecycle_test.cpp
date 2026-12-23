@@ -18,7 +18,7 @@ namespace
 TEST(EngineViewLifecycleTest, NoViewIsImplicitlyCreated)
 {
 	Fixture fixture;
-	EXPECT_THROW(fixture.engine.view("main"), spk::Exception);
+	EXPECT_THROW((void)fixture.engine.view("main"), spk::Exception);
 	fixture.engine.refreshRenderSnapshot();
 	ASSERT_NE(fixture.engine.latestRenderSnapshot(), nullptr);
 	EXPECT_NO_THROW(fixture.executeLatest());
@@ -54,7 +54,7 @@ TEST(EngineViewLifecycleTest, DuplicateNamePreservesOriginalView)
 TEST(EngineViewLifecycleTest, UnknownViewAndRemovalThrow)
 {
 	Fixture fixture;
-	EXPECT_THROW(fixture.engine.view("missing"), spk::Exception);
+	EXPECT_THROW((void)fixture.engine.view("missing"), spk::Exception);
 	EXPECT_THROW(fixture.engine.removeView("missing"), spk::Exception);
 }
 
@@ -63,7 +63,7 @@ TEST(EngineViewLifecycleTest, RemoveFreesNameWithoutReusingIdentity)
 	Fixture fixture;
 	const auto firstIdentity = fixture.addView("monitor").identity();
 	fixture.engine.removeView("monitor");
-	EXPECT_THROW(fixture.engine.view("monitor"), spk::Exception);
+	EXPECT_THROW((void)fixture.engine.view("monitor"), spk::Exception);
 	EXPECT_NE(fixture.addView("monitor").identity(), firstIdentity);
 }
 
@@ -86,7 +86,7 @@ TEST(EngineViewLifecycleTest, InvalidResolutionHasStrongExceptionGuarantee)
 	EXPECT_THROW(view.setResolution({50, 0}), spk::Exception);
 	EXPECT_EQ(view.resolution(), spk::Vector2UInt(128, 96));
 	EXPECT_THROW(fixture.engine.addView("bad", &fixture.camera, {0, 0}), spk::Exception);
-	EXPECT_THROW(fixture.engine.view("bad"), spk::Exception);
+	EXPECT_THROW((void)fixture.engine.view("bad"), spk::Exception);
 }
 
 TEST(EngineViewLifecycleTest, CameraCanBeDetachedAndReattached)
@@ -175,7 +175,7 @@ TEST(EngineViewLifecycleTest, CameraCanRetrieveOnlyViewsThatReferenceIt)
 	EXPECT_EQ(&fixture.camera.view("monitor"), &view);
 	EXPECT_EQ(&std::as_const(fixture.camera).view("monitor"), &view);
 	view.detachCamera();
-	EXPECT_THROW(fixture.camera.view("monitor"), spk::Exception);
+	EXPECT_THROW((void)fixture.camera.view("monitor"), spk::Exception);
 	view.setCamera(&fixture.camera);
 	EXPECT_EQ(&fixture.camera.view("monitor"), &view);
 }
@@ -187,15 +187,15 @@ TEST(EngineViewLifecycleTest, CameraLookupRejectsUnknownOrWrongCamera)
 	spk::Entity3D otherEntity("other");
 	auto &otherCamera = otherEntity.addComponent<spk::CameraComponent3D>();
 	fixture.engine.addEntity(&otherEntity);
-	EXPECT_THROW(fixture.camera.view("missing"), spk::Exception);
-	EXPECT_THROW(otherCamera.view("monitor"), spk::Exception);
+	EXPECT_THROW((void)fixture.camera.view("missing"), spk::Exception);
+	EXPECT_THROW((void)otherCamera.view("monitor"), spk::Exception);
 	fixture.engine.removeEntity(&otherEntity);
 }
 
 TEST(EngineViewLifecycleTest, UnattachedCameraCannotResolveView)
 {
 	spk::CameraComponent3D camera;
-	EXPECT_THROW(camera.view("missing"), spk::Exception);
+	EXPECT_THROW((void)camera.view("missing"), spk::Exception);
 }
 
 TEST(EngineViewLifecycleTest, EveryViewOwnsAnIndependentAmbientLight)

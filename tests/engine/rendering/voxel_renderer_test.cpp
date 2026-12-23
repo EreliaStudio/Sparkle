@@ -754,7 +754,7 @@ TEST(VoxelRendererTest, ModelElementsBakeVolumesOnceAndShareGeometryAcrossInstan
 	foreignRoot.addAttachmentPoint("joint");
 	EXPECT_THROW(builder.attach(foreignRoot, "joint", "other", volume), spk::Exception);
 	const auto blueprint = builder.build();
-	EXPECT_THROW(builder.build(), spk::Exception);
+	EXPECT_THROW((void)builder.build(), spk::Exception);
 	EXPECT_THROW(builder.attach(part, "tip", "late", volume), spk::Exception);
 	const auto &geometry = blueprint.element<spk::Voxel::Model3DElement>("part").geometry();
 	ASSERT_FALSE(geometry.opaqueMesh().empty());

@@ -74,6 +74,6 @@ TEST(CoreLightPrioritizer, ZeroLimitAndDirectionalNotConsideredLocal)
 
 TEST(CoreLightPrioritizer, BadScoresAndHysteresisAreRejected)
 {
-	EXPECT_THROW(spk::Light::Prioritizer::select({local(1, -1)}, {}, 1, 0.1f, false), spk::Exception);
-	EXPECT_THROW(spk::Light::Prioritizer::select({local(1, 1)}, {}, 1, std::numeric_limits<float>::quiet_NaN(), false), spk::Exception);
+	EXPECT_THROW((void)spk::Light::Prioritizer::select({local(1, -1)}, {}, 1, 0.1f, false), spk::Exception);
+	EXPECT_THROW((void)spk::Light::Prioritizer::select({local(1, 1)}, {}, 1, std::numeric_limits<float>::quiet_NaN(), false), spk::Exception);
 }

@@ -283,7 +283,7 @@ TEST(GraphicsLightChannel, PreviousSnapshotOwnsSelectionAndChannelAfterViewRemov
 	EXPECT_TRUE(capturedChannel->isClosed());
 	EXPECT_EQ(retained->directional.size(), 1u);
 	EXPECT_EQ(capturedSelection->directional.size(), 1u);
-	EXPECT_THROW(capturedChannel->acquire(scene.camera.captureCamera(), 100), spk::Exception);
+	EXPECT_THROW((void)capturedChannel->acquire(scene.camera.captureCamera(), 100), spk::Exception);
 	EXPECT_NE(scene.engine.latestRenderSnapshot(), nullptr);
 	scene.engine.refreshRenderSnapshot();
 	EXPECT_NE(scene.engine.latestRenderSnapshot(), nullptr);
@@ -317,7 +317,7 @@ TEST(GraphicsLightChannel, FailedReconstructionDoesNotPoisonChannel)
 	scene.addLight<spk::Light::Point>();
 	const auto capturedCamera = scene.camera.captureCamera();
 	scene.lights.front()->transform().place({std::numeric_limits<float>::quiet_NaN(), 0.0f, -5.0f});
-	EXPECT_THROW(view.lightChannel().acquire(capturedCamera, 5), spk::Exception);
+	EXPECT_THROW((void)view.lightChannel().acquire(capturedCamera, 5), spk::Exception);
 	scene.lights.front()->transform().place({0.0f, 0.0f, -5.0f});
 	EXPECT_NO_THROW(static_cast<void>(view.lightChannel().acquire(capturedCamera, 6)));
 }

@@ -1,7 +1,7 @@
 sparkle_add_graphics_test_suite(sparkle_tests_engine_backend
     MODULE_LABEL module-engine-backend
     PREFIX Engine.Backend
-    LINKS sparkle::engine::backend sparkle::engine::engine_runtime
+    LINKS sparkle::engine::engine_runtime sparkle::engine::backend
     SOURCES
         camera_uniform_render_command_test.cpp
 )

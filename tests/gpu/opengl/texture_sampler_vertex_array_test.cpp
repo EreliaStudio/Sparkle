@@ -80,10 +80,10 @@ TEST(TextureTest, PixelSectionsUseTexelCentersAndValidateBounds)
 	EXPECT_GT(oneTexel.size.y, 0.0f);
 	EXPECT_LT(oneTexel.anchor.x + oneTexel.size.x, 1.0f);
 
-	EXPECT_THROW(Section::fromPixels({0, 8}, {0, 0}, {1, 1}), std::invalid_argument);
-	EXPECT_THROW(Section::fromPixels({8, 8}, {0, 0}, {0, 1}), std::invalid_argument);
-	EXPECT_THROW(Section::fromPixels({8, 8}, {7, 0}, {2, 1}), std::out_of_range);
-	EXPECT_THROW(Section::fromPixels({8, 8}, {0, 8}, {1, 1}), std::out_of_range);
+	EXPECT_THROW((void)Section::fromPixels({0, 8}, {0, 0}, {1, 1}), std::invalid_argument);
+	EXPECT_THROW((void)Section::fromPixels({8, 8}, {0, 0}, {0, 1}), std::invalid_argument);
+	EXPECT_THROW((void)Section::fromPixels({8, 8}, {7, 0}, {2, 1}), std::out_of_range);
+	EXPECT_THROW((void)Section::fromPixels({8, 8}, {0, 8}, {1, 1}), std::out_of_range);
 }
 
 TEST(TextureTest, FormatDescriptorsAndClassifiersCoverEveryPublicFormat)

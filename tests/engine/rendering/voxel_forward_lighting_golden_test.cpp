@@ -660,7 +660,7 @@ TEST(VoxelForwardLightingIntegration, CharacterYawChangesWorldSpaceLighting)
 TEST(VoxelForwardLightingIntegration, StationaryArticulatedNormalsRespondToLightChange)
 {
 	Scene scene(false);
-	addArticulatedCharacter(scene);
+	(void)addArticulatedCharacter(scene);
 	scene.view.ambientLight().setIntensity(SoftFillAmbientIntensity);
 	auto &left = scene.addLight<spk::Light::Point>(
 		{-3.5f, 3.8f, 3}, {0, 1.5f, 0}, {1, 0.2f, 0.1f}, 6.0f, 10.0f);

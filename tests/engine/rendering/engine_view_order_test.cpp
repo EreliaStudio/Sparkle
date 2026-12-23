@@ -91,7 +91,7 @@ TEST(EngineViewOrderTest, DuplicateOrderAtCreationHasStrongGuarantee)
 	auto &first = fixture.addView("first", 7);
 	EXPECT_THROW(fixture.addView("other", 7), spk::Exception);
 	EXPECT_EQ(first.order(), std::optional<Order>{7});
-	EXPECT_THROW(fixture.engine.view("other"), spk::Exception);
+	EXPECT_THROW((void)fixture.engine.view("other"), spk::Exception);
 }
 
 TEST(EngineViewOrderTest, DuplicateOrderAtMutationDoesNotChangeEitherView)

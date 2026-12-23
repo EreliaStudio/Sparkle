@@ -56,6 +56,17 @@ jobs:
           cmake --build build/${{ matrix.preset }} --target SparkleAllTests --parallel 4 2>&1 | Tee-Object -FilePath build-${{ matrix.preset }}.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check compiler warnings
+        shell: pwsh
+        run: |
+          $warnings = Select-String -Path "build-${{ matrix.preset }}.log" -Pattern 'warning:' -CaseSensitive:$false
+          if ($warnings) {
+            $warnings | Select-Object -First 50 | ForEach-Object {
+              Write-Output "::error title=Compiler warning::$($_.Line)"
+            }
+            throw "Compiler warnings found in build log"
+          }
+
       - name: Install software OpenGL
         if: runner.os == 'Windows' && matrix.graphics
         shell: pwsh
