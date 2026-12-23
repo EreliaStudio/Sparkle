@@ -446,7 +446,7 @@ sparkle_add_graphics_test_suite(sparkle_tests_test_library
 sparkle_add_graphics_test_suite(sparkle_tests_public_types
     MODULE_LABEL module-public-types
     PREFIX Public.Types
-    LINKS sparkle::sparkle
+    LINKS sparkle::all
     SOURCES ${SPARKLE_TEST_PUBLIC_TYPES_TEST_SOURCES}
 )
 
@@ -655,7 +655,7 @@ endif()
 target_include_directories(SparkleBiomeShowcase PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers/voxel
 )
-target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::sparkle Sparkle::TestLibrary)
+target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::all Sparkle::TestLibrary)
 
 # Interactive validation scene; not discovered by CTest or included in coverage.
 add_executable(SparkleCharacterMovementShowcase
@@ -669,4 +669,4 @@ endif()
 target_include_directories(SparkleCharacterMovementShowcase PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Golden/collision
 )
-target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::sparkle)
+target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::all)

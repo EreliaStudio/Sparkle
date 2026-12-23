@@ -22,7 +22,7 @@ cmake --install build/release
 
 Build options:
 
-- `SPARKLE_BUILD_GRAPHICS` (default `ON`) builds the GPU, application, UI and graphical engine layers alongside the headless subset. Set it to `OFF` for a headless `sparkle::no-gpu` build.
+- `SPARKLE_BUILD_GRAPHICS` (default `ON`) builds the graphical layers: GPU, application, UI and graphical engine. Set it to `OFF` for a headless `sparkle::no-gpu` build.
 - `SPARKLE_BUILD_TEST_LIBRARY` (default `OFF`) installs reusable test utilities.
 - `BUILD_TESTING` (default `OFF`) builds the unit test suites.
 
@@ -36,18 +36,6 @@ cmake --workflow --preset testRelease
 
 Use `testDebug` for a Debug build with tests enabled. Both workflows configure with `BUILD_TESTING=ON` and the root manifest's `tests` feature, build, and run the suites.
 
-Tests are built as one executable per module (`sparkle_tests_<layer>_<module>`). Each test also gets a module label (`module-core-base`, `module-engine-rendering`, ...) and a layer label (`layer-core`, `layer-engine`, `layer-gpu`, ...). Layer aggregate targets (`SparkleCoreTests`, `SparkleKernelTests`, `SparkleGpuTests`, `SparkleApplicationTests`, `SparkleEngineTests`, `SparkleUiTests`, `SparkleSupportTests`) build their module executables, and `SparkleAllTests` builds every layer.
-
-Run one module, one layer, or the full suite:
-
-```powershell
-ctest --test-dir build/testRelease -j8 -L "^module-core-base$" -LE "^(Benchmark|Performance)$"
-ctest --test-dir build/testRelease -j8 -L "^layer-engine$" -LE "^(Benchmark|Performance)$"
-ctest --test-dir build/testRelease -j8 -LE "^(Benchmark|Performance)$"
-```
-
-The CI test job builds `SparkleAllTests` and runs the complete suite with `ctest -j8`.
-
 ## Using Sparkle
 
 Consume the installed CMake package:
@@ -57,11 +45,11 @@ find_package(sparkle CONFIG REQUIRED)
 
 target_link_libraries(my_target
     PRIVATE
-        sparkle::engine   # graphical build; use sparkle::simulation for a headless build
+        sparkle::engine   # graphical build; use sparkle::no-gpu for a headless build
 )
 ```
 
-Layer and module targets use the `sparkle::<layer>::<module>` naming pattern:
+Linkable targets:
 
 - Core: `sparkle::core::base`, `sparkle::core::container`, `sparkle::core::math`, `sparkle::core::runtime`, `sparkle::core::patterns`, `sparkle::core::geometry`, `sparkle::core::threading`, `sparkle::core::asset`, `sparkle::core::cli`.
 - Kernel: `sparkle::kernel::window`, `sparkle::kernel::event`, `sparkle::kernel::opengl`, `sparkle::kernel::clipboard`, `sparkle::kernel::network`.
@@ -69,20 +57,11 @@ Layer and module targets use the `sparkle::<layer>::<module>` naming pattern:
 - Application: `sparkle::application::runtime`, `sparkle::application::window`, `sparkle::application::event`, `sparkle::application::input`, `sparkle::application::widget`, `sparkle::application::clipboard`.
 - Engine: `sparkle::engine::ecs`, `sparkle::engine::ecs2d`, `sparkle::engine::ecs3d`, `sparkle::engine::runtime`, `sparkle::engine::collision`, `sparkle::engine::physics`, `sparkle::engine::light`, `sparkle::engine::lighting`, `sparkle::engine::shadow`, `sparkle::engine::model3d`, `sparkle::engine::voxel`, `sparkle::engine::world`, `sparkle::engine::network`, `sparkle::engine::backend`, `sparkle::engine::rendering`, `sparkle::engine::engine_runtime`, `sparkle::engine::engine_widget`.
 - UI: `sparkle::ui::widget`, `sparkle::ui::layout`, `sparkle::ui::view`, `sparkle::ui::style`.
-
-Layer umbrellas and package entry points:
-
-- `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui` — each layer's complete module set.
-- `sparkle::no-gpu` — complete headless subset (`sparkle::no-gpu` is also available as `sparkle::no_gpu`).
-- `sparkle::simulation` — legacy headless umbrella.
-- `sparkle::widget` — legacy UI umbrella.
-- `sparkle::graphics` — complete graphical module graph.
-- `sparkle::all` — every available production module.
-- `sparkle::sparkle` — complete graphical library target when graphics is enabled.
+- Umbrellas: `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui`, `sparkle::no-gpu`, `sparkle::graphics`, `sparkle::all`.
 
 `find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)` limits the requested package components. Use `COMPONENTS Core Graphics` for a graphical installation or `COMPONENTS All` for every available layer.
 
-Public umbrella headers follow the package layers: `sparkle_core.hpp` (Core), `sparkle_simulation.hpp` (Core, Network and headless Engine), `sparkle_no_gpu.hpp` (headless subset), `sparkle_graphics.hpp` (graphics) and `sparkle.hpp` (graphical package). The extensionless headers are compatibility forwarding headers for their `.hpp` counterparts.
+Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
 
 Graphical installations also provide embedded widget and shader resources through `<spk_widget_resources.hpp>` and `<spk_gpu_resources.hpp>`.
 

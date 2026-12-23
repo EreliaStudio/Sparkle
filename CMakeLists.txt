@@ -869,7 +869,7 @@ if(SPARKLE_BUILD_GRAPHICS)
 endif()
 
 # ---------------------------------------------------------------------------
-# Umbrella targets and compatibility aliases
+# Umbrella targets
 # ---------------------------------------------------------------------------
 
 sparkle_add_interface_module(sparkle_engine_headless engine::headless)
@@ -900,21 +900,12 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 endif()
 
-sparkle_add_interface_module(sparkle_simulation simulation)
-target_link_libraries(sparkle_simulation INTERFACE
-    sparkle_core
-    sparkle_kernel_network
-    sparkle_engine_headless
-)
-
 sparkle_add_interface_module(sparkle_no_gpu no-gpu)
 target_link_libraries(sparkle_no_gpu INTERFACE
     sparkle_core
     sparkle_kernel_network
     sparkle_engine_headless
 )
-sparkle_add_interface_module(sparkle_no_gpu_alias no_gpu)
-target_link_libraries(sparkle_no_gpu_alias INTERFACE sparkle_no_gpu)
 
 sparkle_add_interface_module(sparkle_all all)
 target_link_libraries(sparkle_all INTERFACE sparkle_no_gpu)
@@ -929,57 +920,6 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     target_link_libraries(sparkle_all INTERFACE sparkle_graphics)
-
-    # Existing package umbrella name: sparkle::widget covers the full UI layer.
-    sparkle_add_interface_module(sparkle_widget widget)
-    target_link_libraries(sparkle_widget INTERFACE sparkle_ui)
-
-    sparkle_add_interface_module(sparkle sparkle)
-    target_link_libraries(sparkle INTERFACE
-        sparkle_graphics
-        sparkle_simulation
-    )
-endif()
-
-# Legacy module aliases kept for source-compatible test targets.
-# These aliases are only needed in the build tree.
-add_library(sparkle::base ALIAS sparkle_core_base)
-add_library(sparkle::type ALIAS sparkle_core_base)
-add_library(sparkle::contract ALIAS sparkle_core_base)
-add_library(sparkle::container ALIAS sparkle_core_container)
-add_library(sparkle::math ALIAS sparkle_core_math)
-add_library(sparkle::runtime ALIAS sparkle_core_runtime)
-add_library(sparkle::design_pattern ALIAS sparkle_core_patterns)
-add_library(sparkle::geometry ALIAS sparkle_core_geometry)
-add_library(sparkle::primitive3d ALIAS sparkle_core_geometry)
-add_library(sparkle::asset ALIAS sparkle_core_asset)
-add_library(sparkle::system ALIAS sparkle_core_cli)
-add_library(sparkle::threading ALIAS sparkle_core_threading)
-add_library(sparkle::network ALIAS sparkle_engine_network)
-add_library(sparkle::simulation_core ALIAS sparkle_engine_ecs)
-add_library(sparkle::simulation2d ALIAS sparkle_engine_ecs2d)
-add_library(sparkle::simulation3d ALIAS sparkle_engine_ecs3d)
-add_library(sparkle::simulation_runtime ALIAS sparkle_engine_runtime)
-add_library(sparkle::model3d ALIAS sparkle_engine_model3d)
-add_library(sparkle::light ALIAS sparkle_engine_light)
-add_library(sparkle::collision ALIAS sparkle_engine_collision)
-add_library(sparkle::physics ALIAS sparkle_engine_physics)
-add_library(sparkle::voxel ALIAS sparkle_engine_voxel)
-add_library(sparkle::world ALIAS sparkle_engine_world)
-if(SPARKLE_BUILD_GRAPHICS)
-    add_library(sparkle::engine_lighting ALIAS sparkle_engine_lighting)
-    add_library(sparkle::engine_runtime ALIAS sparkle_engine_engine_runtime)
-    add_library(sparkle::engine_widget ALIAS sparkle_engine_engine_widget)
-    add_library(sparkle::shadow_map ALIAS sparkle_engine_shadow)
-    add_library(sparkle::rendering ALIAS sparkle_engine_rendering)
-    add_library(sparkle::rendering2d ALIAS sparkle_engine_rendering)
-    add_library(sparkle::rendering3d ALIAS sparkle_engine_rendering)
-    add_library(sparkle::rendering_core ALIAS sparkle_engine_rendering)
-    add_library(sparkle::engine_shadow_map ALIAS sparkle_engine_shadow)
-    add_library(sparkle::model3d_rendering ALIAS sparkle_engine_rendering)
-    add_library(sparkle::voxel_rendering ALIAS sparkle_engine_rendering)
-    add_library(sparkle::engine2d ALIAS sparkle_engine_ecs2d)
-    add_library(sparkle::engine3d ALIAS sparkle_engine)
 endif()
 
 if(SPARKLE_BUILD_TEST_LIBRARY AND NOT SPARKLE_BUILD_GRAPHICS)
@@ -1026,9 +966,7 @@ set(SPARKLE_INTERFACE_TARGETS
     sparkle_kernel
     sparkle_engine_headless
     sparkle_engine
-    sparkle_simulation
     sparkle_no_gpu
-    sparkle_no_gpu_alias
     sparkle_all
 )
 if(SPARKLE_BUILD_GRAPHICS)
@@ -1061,9 +999,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         sparkle_application
         sparkle_application_clipboard
         sparkle_ui
-        sparkle_widget
         sparkle_graphics
-        sparkle
     )
 endif()
 

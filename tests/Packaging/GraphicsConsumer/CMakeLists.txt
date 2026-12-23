@@ -14,14 +14,13 @@ foreach(required_target IN ITEMS
         sparkle::application::runtime
         sparkle::ui
         sparkle::ui::widget
-        sparkle::widget
         sparkle::engine
         sparkle::engine::engine_runtime
         sparkle::engine::shadow
         sparkle::engine::rendering
+        sparkle::graphics
         sparkle::all
-        sparkle::no-gpu
-        sparkle::sparkle)
+        sparkle::no-gpu)
     if(NOT TARGET ${required_target})
         message(FATAL_ERROR "The default installation is missing ${required_target}")
     endif()
@@ -31,7 +30,7 @@ if(TARGET Sparkle::TestLibrary OR sparkle_TestLibrary_FOUND)
 endif()
 
 add_executable(default-consumer main.cpp)
-target_link_libraries(default-consumer PRIVATE sparkle::sparkle)
+target_link_libraries(default-consumer PRIVATE sparkle::graphics)
 
 add_executable(all-consumer main.cpp)
 target_link_libraries(all-consumer PRIVATE sparkle::all)

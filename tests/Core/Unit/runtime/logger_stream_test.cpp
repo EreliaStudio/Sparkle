@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#include <sparkle_core>
+#include <sparkle_core.hpp>
 
 namespace
 {

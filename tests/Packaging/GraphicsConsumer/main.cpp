@@ -1,4 +1,4 @@
-#include <sparkle>
+#include <sparkle.hpp>
 #include <spk_gpu_resources.hpp>
 #include <spk_widget_resources.hpp>
 

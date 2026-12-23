@@ -7,7 +7,7 @@
 #include <streambuf>
 #include <string>
 
-#include <sparkle_core>
+#include <sparkle_core.hpp>
 
 namespace
 {

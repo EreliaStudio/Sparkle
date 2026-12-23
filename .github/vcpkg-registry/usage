@@ -26,11 +26,10 @@ Layer umbrellas are also available:
   sparkle::engine and sparkle::ui
 - sparkle::no-gpu         complete headless subset
 
-For all available layers, use either umbrella target:
+For all available layers:
 
     find_package(sparkle CONFIG REQUIRED COMPONENTS All)
     target_link_libraries(main PRIVATE sparkle::all)
-    # or, in a windows-enabled installation, sparkle::sparkle
 
 The optional test-library feature also enables windows and provides reusable test utilities:
 
