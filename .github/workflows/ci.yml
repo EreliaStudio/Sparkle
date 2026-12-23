@@ -116,7 +116,7 @@ jobs:
           }
           Get-ChildItem *.log -ErrorAction SilentlyContinue | ForEach-Object {
             $lines = Get-Content $_.FullName
-            $errors = @($lines | Select-String -Pattern 'error:|fatal error:|FAILED:|undefined reference|ninja: build stopped|CMake Error|The following tests FAILED|\bFailed\b|\(Timeout\)' | ForEach-Object { Shorten $_.Line } | Select-Object -Last 25)
+            $errors = @($lines | Select-String -Pattern 'error:|fatal error:|FAILED:|undefined reference|ninja: build stopped|CMake Error|The following tests FAILED|\bFailed\b|different pixels|\(Timeout\)' | ForEach-Object { Shorten $_.Line } | Select-Object -Last 25)
             $tail = @($lines | Select-Object -Last 12 | ForEach-Object { Shorten $_ })
             $message = (($errors + $tail) | Select-Object -Unique) -join "`n"
             if ([string]::IsNullOrWhiteSpace($message)) { $message = Shorten (($lines | Select-Object -Last 1) -join '') }
