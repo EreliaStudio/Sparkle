@@ -505,6 +505,50 @@ endif()
 
 add_custom_target(SparkleGraphicsTestSuites DEPENDS ${SPARKLE_GRAPHICS_TEST_TARGETS})
 
+add_custom_target(SparkleKernelTests
+    DEPENDS
+        sparkle_tests_kernel_window
+        sparkle_tests_kernel_event
+)
+add_custom_target(SparkleGpuTests
+    DEPENDS
+        sparkle_tests_gpu_opengl
+        sparkle_tests_gpu_resources
+        sparkle_tests_gpu_rendering
+)
+set(SPARKLE_APPLICATION_LAYER_TEST_TARGETS
+    sparkle_tests_application_runtime
+    sparkle_tests_application_window
+    sparkle_tests_application_event
+    sparkle_tests_application_input
+    sparkle_tests_application_widget
+)
+if(TARGET sparkle_tests_application_clipboard)
+    list(APPEND SPARKLE_APPLICATION_LAYER_TEST_TARGETS sparkle_tests_application_clipboard)
+endif()
+add_custom_target(SparkleApplicationTests DEPENDS ${SPARKLE_APPLICATION_LAYER_TEST_TARGETS})
+
+add_custom_target(SparkleUiTests
+    DEPENDS
+        sparkle_tests_ui_layout
+        sparkle_tests_ui_view
+        sparkle_tests_ui_style
+        sparkle_tests_ui_widget
+)
+add_custom_target(SparkleSupportTests
+    DEPENDS
+        sparkle_tests_test_library
+        sparkle_tests_public_types
+)
+add_dependencies(SparkleEngineTests
+    sparkle_tests_engine_lighting
+    sparkle_tests_engine_shadow
+    sparkle_tests_engine_backend
+    sparkle_tests_engine_rendering
+    sparkle_tests_engine_engine_runtime
+    sparkle_tests_engine_engine_widget
+)
+
 if(WIN32)
     sparkle_discover_category(sparkle_tests_application_clipboard Application.Clipboard
         "*" "Graphics;Native" RUN_SERIAL TRUE)

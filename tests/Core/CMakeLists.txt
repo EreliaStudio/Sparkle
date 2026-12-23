@@ -569,3 +569,11 @@ add_custom_target(SparkleSimulationTestSuites
         ${SPARKLE_SIMULATION_TEST_TARGETS}
         SparkleBVHMemoryBenchmark
 )
+
+add_custom_target(SparkleCoreTests DEPENDS ${SPARKLE_CORE_FAMILY_TEST_TARGETS})
+add_custom_target(SparkleEngineTests
+    DEPENDS
+        sparkle_tests_engine_network
+        ${SPARKLE_SIMULATION_TEST_TARGETS}
+        SparkleBVHMemoryBenchmark
+)

@@ -17,25 +17,10 @@ env:
   MESA_GLSL_VERSION_OVERRIDE: '460'
 
 jobs:
-  test-matrix:
-    name: Test matrix
-    runs-on: ubuntu-latest
-    outputs:
-      include: ${{ steps.matrix.outputs.include }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: matrix
-        run: python3 .github/scripts/test-matrix.py tests/TestModules.json >> "$GITHUB_OUTPUT"
-
   tests:
-    name: Test / ${{ matrix.name }}
-    needs: test-matrix
+    name: Build and test
     runs-on: windows-2022
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.test-matrix.outputs.include) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -48,16 +33,14 @@ jobs:
           $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
           cmake --preset testRelease
 
-      - name: Build module tests
-        run: cmake --build build/testRelease --target ${{ matrix.target }} --parallel 4
+      - name: Build all tests
+        run: cmake --build build/testRelease --target SparkleAllTests --parallel 4
 
       - name: Install software OpenGL
-        if: ${{ matrix.graphics && matrix.run_tests }}
         run: ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/tests/Graphics
 
       - name: Test
-        if: ${{ matrix.run_tests }}
-        run: ctest --test-dir build/testRelease --output-on-failure --parallel 4 --timeout 120 -L "^${{ matrix.test_label }}$" -LE "^(Benchmark|Performance)$" --no-tests=error
+        run: ctest --test-dir build/testRelease -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" --no-tests=error
 
   packages:
     name: Package / ${{ matrix.name }}

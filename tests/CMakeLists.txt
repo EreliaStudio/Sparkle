@@ -16,7 +16,12 @@ endfunction()
 function(sparkle_discover_category target prefix filter labels)
     get_target_property(module_label ${target} SPARKLE_TEST_MODULE_LABEL)
     if(module_label)
-        set(labels "${labels};${module_label}")
+        string(REGEX MATCH "^module-([a-z]+)-" _ "${module_label}")
+        set(layer_label "layer-${CMAKE_MATCH_1}")
+        if(CMAKE_MATCH_1 STREQUAL "test" OR CMAKE_MATCH_1 STREQUAL "public")
+            set(layer_label "layer-support")
+        endif()
+        set(labels "${labels};${module_label};${layer_label}")
     endif()
     string(REPLACE ";" "\\;" escapedLabels "${labels}")
     gtest_discover_tests(${target}
@@ -38,27 +43,18 @@ if(TARGET SparkleGraphicsTestSuites)
     add_dependencies(SparkleGraphicsTestSuites SparklePublicHeaderChecks)
 endif()
 
-# Keep the CI matrix manifest in sync with the CMake test targets. The
-# manifest is consumed by .github/scripts/test-matrix.py in the workflow.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/TestModules.json")
-    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/TestModules.json" SPARKLE_TEST_MODULE_MANIFEST)
-    string(JSON SPARKLE_TEST_MODULE_COUNT LENGTH "${SPARKLE_TEST_MODULE_MANIFEST}" modules)
-    if(SPARKLE_TEST_MODULE_COUNT GREATER 0)
-        math(EXPR SPARKLE_TEST_MODULE_LAST "${SPARKLE_TEST_MODULE_COUNT} - 1")
-        foreach(SPARKLE_TEST_MODULE_INDEX RANGE ${SPARKLE_TEST_MODULE_LAST})
-            string(JSON SPARKLE_TEST_MODULE_TARGET GET "${SPARKLE_TEST_MODULE_MANIFEST}" modules ${SPARKLE_TEST_MODULE_INDEX} target)
-            string(JSON SPARKLE_TEST_MODULE_GRAPHICS GET "${SPARKLE_TEST_MODULE_MANIFEST}" modules ${SPARKLE_TEST_MODULE_INDEX} graphics)
-            string(JSON SPARKLE_TEST_MODULE_WINDOWS_ONLY GET "${SPARKLE_TEST_MODULE_MANIFEST}" modules ${SPARKLE_TEST_MODULE_INDEX} windows_only)
-            if(TARGET ${SPARKLE_TEST_MODULE_TARGET})
-                # present as expected
-            elseif(SPARKLE_TEST_MODULE_GRAPHICS AND NOT SPARKLE_BUILD_GRAPHICS)
-                # graphical targets are not built in a headless configure
-            elseif(SPARKLE_TEST_MODULE_WINDOWS_ONLY AND NOT WIN32)
-                # platform-specific targets are absent on other hosts
-            else()
-                message(FATAL_ERROR
-                    "TestModules.json lists target '${SPARKLE_TEST_MODULE_TARGET}' that is not defined by the test configuration")
-            endif()
-        endforeach()
-    endif()
+# Layer aggregate build targets. Each layer groups its module test
+# executables; SparkleAllTests groups every layer and is the single entry
+# point used by local builds and CI before invoking `ctest -j8`.
+add_custom_target(SparkleAllTests)
+set(SPARKLE_LAYER_TEST_TARGETS SparkleCoreTests SparkleEngineTests)
+if(TARGET SparkleKernelTests)
+    list(APPEND SPARKLE_LAYER_TEST_TARGETS
+        SparkleKernelTests
+        SparkleGpuTests
+        SparkleApplicationTests
+        SparkleUiTests
+        SparkleSupportTests
+    )
 endif()
+add_dependencies(SparkleAllTests ${SPARKLE_LAYER_TEST_TARGETS} SparklePublicHeaderChecks)

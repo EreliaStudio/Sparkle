@@ -80,16 +80,14 @@
       "name": "testDebug",
       "configurePreset": "testDebug",
       "targets": [
-        "SparkleSimulationTestSuites",
-        "SparkleGraphicsTestSuites"
+        "SparkleAllTests"
       ]
     },
     {
       "name": "testRelease",
       "configurePreset": "testRelease",
       "targets": [
-        "SparkleSimulationTestSuites",
-        "SparkleGraphicsTestSuites"
+        "SparkleAllTests"
       ]
     }
   ],
@@ -121,7 +119,7 @@
         }
       },
       "execution": {
-        "jobs": 2,
+        "jobs": 8,
         "noTestsAction": "error",
         "timeout": 120
       }

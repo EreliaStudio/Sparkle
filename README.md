@@ -36,13 +36,17 @@ cmake --workflow --preset testRelease
 
 Use `testDebug` for a Debug build with tests enabled. Both workflows configure with `BUILD_TESTING=ON` and the root manifest's `tests` feature, build, and run the suites.
 
-Tests are built as one executable per module (`sparkle_tests_<layer>_<module>`) and registered with a module label such as `module-core-base` or `module-engine-rendering`. Run a single module locally with:
+Tests are built as one executable per module (`sparkle_tests_<layer>_<module>`). Each test also gets a module label (`module-core-base`, `module-engine-rendering`, ...) and a layer label (`layer-core`, `layer-engine`, `layer-gpu`, ...). Layer aggregate targets (`SparkleCoreTests`, `SparkleKernelTests`, `SparkleGpuTests`, `SparkleApplicationTests`, `SparkleEngineTests`, `SparkleUiTests`, `SparkleSupportTests`) build their module executables, and `SparkleAllTests` builds every layer.
+
+Run one module, one layer, or the full suite:
 
 ```powershell
-ctest --test-dir build/testRelease --output-on-failure --parallel 4 -L "^module-core-base$" -LE "^(Benchmark|Performance)$"
+ctest --test-dir build/testRelease -j8 -L "^module-core-base$" -LE "^(Benchmark|Performance)$"
+ctest --test-dir build/testRelease -j8 -L "^layer-engine$" -LE "^(Benchmark|Performance)$"
+ctest --test-dir build/testRelease -j8 -LE "^(Benchmark|Performance)$"
 ```
 
-`tests/TestModules.json` is the CI matrix manifest; `.github/scripts/test-matrix.py` converts it into the GitHub Actions module matrix. Each matrix job builds only its module test target and runs its labelled tests in parallel.
+The CI test job builds `SparkleAllTests` and runs the complete suite with `ctest -j8`.
 
 ## Using Sparkle
 
