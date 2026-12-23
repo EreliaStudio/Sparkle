@@ -65,6 +65,27 @@
         "VCPKG_MANIFEST_FEATURES": "tests",
         "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
       }
+    },
+    {
+      "name": "testReleaseLinux",
+      "displayName": "Tests (Release, Linux)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "BUILD_TESTING": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
+      }
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "displayName": "Tests (Release, Linux, no GPU)",
+      "inherits": "testReleaseLinux",
+      "cacheVariables": {
+        "SPARKLE_BUILD_GRAPHICS": "OFF",
+        "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -86,6 +107,20 @@
     {
       "name": "testRelease",
       "configurePreset": "testRelease",
+      "targets": [
+        "SparkleAllTests"
+      ]
+    },
+    {
+      "name": "testReleaseLinux",
+      "configurePreset": "testReleaseLinux",
+      "targets": [
+        "SparkleAllTests"
+      ]
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "configurePreset": "testReleaseLinuxNoGpu",
       "targets": [
         "SparkleAllTests"
       ]

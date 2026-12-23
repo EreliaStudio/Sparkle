@@ -18,29 +18,62 @@ env:
 
 jobs:
   tests:
-    name: Build and test
-    runs-on: windows-2022
-    timeout-minutes: 60
+    name: Tests / ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-2022, preset: testRelease, graphics: true }
+          - { name: linux, os: ubuntu-24.04, preset: testReleaseLinux, graphics: true }
+          - { name: linux-no-gpu, os: ubuntu-24.04, preset: testReleaseLinuxNoGpu, graphics: false }
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
+      - name: Install Linux graphics test dependencies
+        if: runner.os == 'Linux' && matrix.graphics
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
 
       - name: Configure
         shell: pwsh
         run: |
           $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
-          cmake --preset testRelease
+          cmake --preset ${{ matrix.preset }}
 
       - name: Build all tests
-        run: cmake --build build/testRelease --target SparkleAllTests --parallel 4
+        run: cmake --build build/${{ matrix.preset }} --target SparkleAllTests --parallel 4
 
       - name: Install software OpenGL
-        run: ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/tests/Graphics
+        if: runner.os == 'Windows' && matrix.graphics
+        shell: pwsh
+        run: |
+          ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/mesa
+          # Windows resolves opengl32.dll from the executable directory before PATH.
+          Get-ChildItem build/testRelease/tests -Recurse -Filter *.exe |
+            Select-Object -ExpandProperty DirectoryName -Unique |
+            ForEach-Object { Copy-Item build/testRelease/mesa/*.dll $_ -Force }
 
       - name: Test
-        run: ctest --test-dir build/testRelease -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" --no-tests=error
+        if: runner.os == 'Windows'
+        run: ctest --test-dir build/${{ matrix.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" --no-tests=error
+
+      - name: Test
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          args=(--test-dir "build/${{ matrix.preset }}" -j8 --output-on-failure --timeout 120 -LE '^(Benchmark|Performance)$' --no-tests=error)
+          if [ "${{ matrix.graphics }}" = "true" ]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" ctest "${args[@]}"
+          else
+            ctest "${args[@]}"
+          fi
 
   packages:
     name: Package / ${{ matrix.name }}

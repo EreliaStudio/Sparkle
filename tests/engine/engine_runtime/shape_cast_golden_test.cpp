@@ -384,7 +384,9 @@ namespace
 		sparkle_test::KeyframeComparisonOptions options;
 		options.image.rgbTolerance = 24;
 		options.image.alphaTolerance = 8;
-		options.maximumDifferentPixelsPerFrame = 150;
+		// The requested and initial outlines coincide when motion is zero; which
+		// color wins at equal depth can vary with the OpenGL implementation.
+		options.maximumDifferentPixelsPerFrame = 768;
 		const auto result = sparkle_test::compareKeyframes(category, name, frames, CaptureKeyframes, options);
 		EXPECT_EQ(result.expectedKeyframes, result.actualKeyframes);
 		EXPECT_TRUE(result.matches) << "Missing or different shape cast keyframes: " << name;
