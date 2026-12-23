@@ -3,9 +3,9 @@
 #include <cmath>
 #include <utility>
 
-#include "runtime/update_context.hpp"
+#include "core/runtime/update_context.hpp"
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 #include "gpu/rendering/command/scissor_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"

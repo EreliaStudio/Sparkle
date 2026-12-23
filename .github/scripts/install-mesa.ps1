@@ -1,4 +1,4 @@
-param([string]$Destination = 'build/testRelease/tests/Graphics')
+param([string]$Destination = 'build/testRelease/mesa')
 $ErrorActionPreference = 'Stop'
 
 $version = '23.3.4'

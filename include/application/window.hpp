@@ -4,11 +4,11 @@
 #include <memory>
 #include <string>
 
-#include "math/rect2d.hpp"
-#include "platform/window_types.hpp"
-#include "runtime/profiler.hpp"
-#include "type/color.hpp"
-#include "type/focus_mode.hpp"
+#include "core/math/rect2d.hpp"
+#include "kernel/window_types.hpp"
+#include "core/runtime/profiler.hpp"
+#include "core/base/color.hpp"
+#include "core/base/focus_mode.hpp"
 
 namespace spk
 {
@@ -18,7 +18,7 @@ namespace spk
 	struct Keyboard;
 	struct Mouse;
 
-	namespace WinAPI
+	namespace Kernel
 	{
 		class Window;
 	}
@@ -56,8 +56,8 @@ namespace spk
 			Native &operator=(Native &&) = delete;
 
 			[[nodiscard]] LifeCycle lifeCycle() const noexcept;
-			[[nodiscard]] WinAPI::Window &window() noexcept;
-			[[nodiscard]] const WinAPI::Window &window() const noexcept;
+			[[nodiscard]] Kernel::Window &window() noexcept;
+			[[nodiscard]] const Kernel::Window &window() const noexcept;
 
 			void markReady() noexcept;
 			void beginRelease() noexcept;

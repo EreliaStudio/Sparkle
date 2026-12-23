@@ -3,12 +3,12 @@
 #include <array>
 #include <cstddef>
 
-#include "geometry/texture_mesh_2d.hpp"
-#include "gpu/font.hpp"
+#include "core/geometry/texture_mesh_2d.hpp"
+#include "gpu/resources/font.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/sampler.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "type/color.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {

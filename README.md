@@ -1,14 +1,14 @@
 # Sparkle
 
-Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources and application runtime infrastructure. The validated target is x64 desktop Windows with OpenGL.
+Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources and application runtime infrastructure. Supported targets are x64 desktop Windows and Linux/X11 with OpenGL.
 
 ## Requirements
 
-- C++23 compiler (validated with clang-cl using the MSVC ABI)
+- C++23 compiler (clang-cl/MSVC on Windows, GCC on Linux)
 - CMake 3.25 or newer
 - Ninja
 - vcpkg, available through the `VCPKG_ROOT` environment variable
-- OpenGL, GLEW and stb for graphical builds
+- OpenGL, GLEW, stb and X11 development libraries (Linux) for graphical builds
 
 ## Building from source
 
@@ -22,7 +22,7 @@ cmake --install build/release
 
 Build options:
 
-- `SPARKLE_BUILD_GRAPHICS` (default `ON`) builds the graphical layers: GPU, application, widget and graphical engine. Set it to `OFF` for a headless Core + Simulation build.
+- `SPARKLE_BUILD_GRAPHICS` (default `ON`) builds the graphical layers: GPU, application, UI and graphical engine. Set it to `OFF` for a headless `sparkle::no-gpu` build.
 - `SPARKLE_BUILD_TEST_LIBRARY` (default `OFF`) installs reusable test utilities.
 - `BUILD_TESTING` (default `OFF`) builds the unit test suites.
 
@@ -45,27 +45,23 @@ find_package(sparkle CONFIG REQUIRED)
 
 target_link_libraries(my_target
     PRIVATE
-        sparkle::engine   # graphical build; use sparkle::simulation for a headless build
+        sparkle::engine   # graphical build; use sparkle::no-gpu for a headless build
 )
 ```
 
-Main targets:
+Linkable targets:
 
-- `sparkle::core` - interface umbrella for the Core family targets (`base`, `type`, `contract`, `container`, `math`, `runtime`, `design_pattern`, `geometry`, `primitive3d`, `asset`, `system`, `threading`).
-- `sparkle::simulation` - ECS runtime, collision, physics, models, voxels and world without graphics.
-- `sparkle::engine` - graphical engine built on Simulation, with rendering, lighting, shadows, voxel rendering and `EngineWidget` when graphics is enabled.
-- `sparkle::gpu` - OpenGL/GPU resources, surfaces and base render commands.
-- `sparkle::application` - application runtimes, windows, events, input and the base `Widget` class.
-- `sparkle::widget` - UI widgets, default style and embedded widget resources.
-- `sparkle::graphics` - complete graphical module graph.
-- `sparkle::all` - every available production module.
-- `sparkle::sparkle` - legacy target available in a graphics-enabled installation.
+- Core: `sparkle::core::base`, `sparkle::core::container`, `sparkle::core::math`, `sparkle::core::runtime`, `sparkle::core::patterns`, `sparkle::core::geometry`, `sparkle::core::threading`, `sparkle::core::asset`, `sparkle::core::cli`.
+- Kernel: `sparkle::kernel::window`, `sparkle::kernel::event`, `sparkle::kernel::opengl`, `sparkle::kernel::clipboard`, `sparkle::kernel::network`.
+- GPU: `sparkle::gpu::opengl`, `sparkle::gpu::resources`, `sparkle::gpu::rendering`.
+- Application: `sparkle::application::runtime`, `sparkle::application::window`, `sparkle::application::event`, `sparkle::application::input`, `sparkle::application::widget`, `sparkle::application::clipboard`.
+- Engine: `sparkle::engine::ecs`, `sparkle::engine::ecs2d`, `sparkle::engine::ecs3d`, `sparkle::engine::runtime`, `sparkle::engine::collision`, `sparkle::engine::physics`, `sparkle::engine::light`, `sparkle::engine::lighting`, `sparkle::engine::shadow`, `sparkle::engine::model3d`, `sparkle::engine::voxel`, `sparkle::engine::world`, `sparkle::engine::network`, `sparkle::engine::backend`, `sparkle::engine::rendering`, `sparkle::engine::engine_runtime`, `sparkle::engine::engine_widget`.
+- UI: `sparkle::ui::widget`, `sparkle::ui::layout`, `sparkle::ui::view`, `sparkle::ui::style`.
+- Umbrellas: `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui`, `sparkle::no-gpu`, `sparkle::graphics`, `sparkle::all`.
 
 `find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)` limits the requested package components. Use `COMPONENTS Core Graphics` for a graphical installation or `COMPONENTS All` for every available layer.
 
-Public umbrella headers follow the package layers: `sparkle_core.hpp` (Core), `sparkle_simulation.hpp` (Core, Network and Simulation), `sparkle_graphics.hpp` (graphics) and `sparkle.hpp` (graphical package). The extensionless headers `sparkle`, `sparkle_core`, `sparkle_simulation` and `sparkle_graphics` are compatibility forwarding headers for their `.hpp` counterparts.
-
-Graphical installations also provide embedded widget and shader resources through `<spk_widget_resources.hpp>` and `<spk_gpu_resources.hpp>`.
+Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
 
 ### TestLibrary
 
@@ -76,7 +72,7 @@ find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
 target_link_libraries(my_tests PRIVATE Sparkle::TestLibrary)
 ```
 
-The TestLibrary does not require GoogleTest. Its OpenGL capture utilities require Windows/WGL.
+The TestLibrary does not require GoogleTest. Its OpenGL capture utilities require a graphical Windows/WGL or Linux/X11/GLX context.
 
 ## vcpkg
 
@@ -91,7 +87,7 @@ Declare the dependency in `vcpkg.json`:
   "dependencies": [
     {
       "name": "erelia-sparkle",
-      "features": ["windows"]
+      "features": ["graphics"]
     }
   ]
 }
@@ -139,8 +135,8 @@ When the package ABI matches a published cache entry, vcpkg restores the precomp
 
 Supported configurations:
 
-- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `windows`, `test-library`.
-- Linux x64 (`x64-linux`): default (Core + Simulation). `windows` and `test-library` are Windows-only for now.
+- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `graphics`, `test-library`.
+- Linux x64 (`x64-linux`): default (Core + Simulation), `graphics`, `test-library`.
 
 Use the installed package through the normal CMake interface:
 

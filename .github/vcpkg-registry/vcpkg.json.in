@@ -17,9 +17,9 @@
     }
   ],
   "features": {
-    "windows": {
+    "graphics": {
       "description": "Build Sparkle graphical application, input, UI and OpenGL support",
-      "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
+      "supports": "(windows & x64 & static & !uwp & !mingw & !xbox) | (linux & x64 & !uwp & !xbox)",
       "dependencies": [
         "glew",
         "opengl",
@@ -27,14 +27,14 @@
       ]
     },
     "test-library": {
-      "description": "Install reusable image comparison and Windows/OpenGL test utilities",
-      "supports": "windows & x64 & static & !uwp & !mingw & !xbox",
+      "description": "Install reusable image comparison and OpenGL test utilities",
+      "supports": "(windows & x64 & static & !uwp & !mingw & !xbox) | (linux & x64 & !uwp & !xbox)",
       "dependencies": [
         {
           "name": "erelia-sparkle",
           "default-features": false,
           "features": [
-            "windows"
+            "graphics"
           ]
         }
       ]

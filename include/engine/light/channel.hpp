@@ -8,8 +8,8 @@
 #include <mutex>
 #include <vector>
 
-#include "geometry/camera_3d.hpp"
-#include "simulation/light/prioritizer.hpp"
+#include "core/geometry/camera_3d.hpp"
+#include "engine/light/prioritizer.hpp"
 
 namespace spk::Light
 {

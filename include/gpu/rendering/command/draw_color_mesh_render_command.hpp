@@ -1,6 +1,6 @@
 #pragma once
 
-#include "geometry/color_mesh_2d.hpp"
+#include "core/geometry/color_mesh_2d.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/rendering/render_command.hpp"
 

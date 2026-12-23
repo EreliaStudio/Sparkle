@@ -10,11 +10,11 @@
 #include <type_traits>
 #include <utility>
 
-#include "gpu/render_context.hpp"
-#include "math/matrix.hpp"
-#include "math/vector2.hpp"
-#include "math/vector3.hpp"
-#include "math/vector4.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "core/math/matrix.hpp"
+#include "core/math/vector2.hpp"
+#include "core/math/vector3.hpp"
+#include "core/math/vector4.hpp"
 
 namespace spk
 {

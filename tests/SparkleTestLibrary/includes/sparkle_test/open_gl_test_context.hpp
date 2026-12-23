@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "gpu/opengl/texture.hpp"
-#include "gpu/render_context.hpp"
-#include "math/vector2.hpp"
-#include "type/color.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "core/math/vector2.hpp"
+#include "core/base/color.hpp"
 
 namespace sparkle_test
 {
@@ -24,7 +24,7 @@ namespace sparkle_test
 	 * Owns the hidden native window and OpenGL surface shared by GPU tests.
 	 *
 	 * The instance is created lazily, so CPU-only test runs do not initialize
-	 * OpenGL. Calls must be made from the test runner thread because a WGL
+	 * OpenGL. Calls must be made from the test runner thread because an OpenGL
 	 * context can only be current on one thread at a time.
 	 */
 	class OpenGLTestContext final

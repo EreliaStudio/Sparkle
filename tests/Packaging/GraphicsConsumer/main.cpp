@@ -1,6 +1,6 @@
-#include <sparkle>
+#include <sparkle.hpp>
 #include <spk_gpu_resources.hpp>
-#include <spk_widget_resources.hpp>
+#include <spk_ui_style_resources.hpp>
 
 #include <chrono>
 #include <string_view>
@@ -25,11 +25,11 @@ namespace
 int main()
 {
 	constexpr std::string_view iconPath = "textures/default_iconset.png";
-	if (!spk::resources::widget::contains(iconPath) ||
-		spk::resources::widget::get(iconPath).empty() ||
-		!spk::resources::widget::find(iconPath).has_value() ||
-		spk::resources::widget::find("textures/missing.png").has_value() ||
-		spk::resources::widget::text("examples/hello.txt").empty() ||
+	if (!spk::resources::ui::style::contains(iconPath) ||
+		spk::resources::ui::style::get(iconPath).empty() ||
+		!spk::resources::ui::style::find(iconPath).has_value() ||
+		spk::resources::ui::style::find("textures/missing.png").has_value() ||
+		spk::resources::ui::style::text("examples/hello.txt").empty() ||
 		!spk::resources::gpu::contains("shaders/draw_color_mesh.vert.glsl") ||
 		spk::resources::gpu::text("shaders/draw_color_mesh.vert.glsl").empty())
 	{

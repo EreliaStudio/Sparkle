@@ -2,7 +2,7 @@
 
 #include "gpu/opengl/texture.hpp"
 #include "gpu/rendering/command/draw_texture_mesh_render_command.hpp"
-#include "math/rect2d.hpp"
+#include "core/math/rect2d.hpp"
 
 namespace spk
 {

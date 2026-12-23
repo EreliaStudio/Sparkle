@@ -10,17 +10,9 @@ vcpkg_from_github(
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS SPARKLE_FEATURE_OPTIONS
     FEATURES
-        windows SPARKLE_BUILD_GRAPHICS
+        graphics SPARKLE_BUILD_GRAPHICS
         test-library SPARKLE_BUILD_TEST_LIBRARY
 )
-
-if(NOT VCPKG_TARGET_IS_WINDOWS AND SPARKLE_BUILD_GRAPHICS)
-    message(FATAL_ERROR "erelia-sparkle windows is supported only on Windows x64 static triplets.")
-endif()
-
-if(NOT VCPKG_TARGET_IS_WINDOWS AND SPARKLE_BUILD_TEST_LIBRARY)
-    message(FATAL_ERROR "erelia-sparkle test-library is supported only on Windows x64 static triplets.")
-endif()
 
 set(SPARKLE_CONFIGURE_OPTIONS
     ${SPARKLE_FEATURE_OPTIONS}

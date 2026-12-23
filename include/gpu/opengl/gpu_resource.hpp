@@ -7,7 +7,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include "design_pattern/trait/versioned_trait.hpp"
+#include "core/patterns/trait/versioned_trait.hpp"
 
 namespace spk
 {

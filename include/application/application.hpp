@@ -4,7 +4,7 @@
 #include <memory>
 
 #include "application/window.hpp"
-#include "threading/task.hpp"
+#include "core/threading/task.hpp"
 
 namespace spk
 {
