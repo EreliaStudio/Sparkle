@@ -26,6 +26,7 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-2022, preset: testRelease, graphics: true }
+          - { name: windows-no-gpu, os: windows-2022, preset: testReleaseNoGpu, graphics: false }
           - { name: linux, os: ubuntu-24.04, preset: testReleaseLinux, graphics: true }
           - { name: linux-no-gpu, os: ubuntu-24.04, preset: testReleaseLinuxNoGpu, graphics: false }
     steps:
