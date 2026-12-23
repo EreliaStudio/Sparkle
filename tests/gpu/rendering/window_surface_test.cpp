@@ -30,7 +30,7 @@ namespace
 {
 #ifdef _WIN32
 	using NativeContext = HGLRC;
-	[[nodiscard]] NativeContext currentNativeContext() noexcept { return currentNativeContext(); }
+	[[nodiscard]] NativeContext currentNativeContext() noexcept { return ::wglGetCurrentContext(); }
 #else
 	using NativeContext = GLXContext;
 	[[nodiscard]] NativeContext currentNativeContext() noexcept { return ::glXGetCurrentContext(); }
