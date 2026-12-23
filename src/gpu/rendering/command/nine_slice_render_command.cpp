@@ -11,7 +11,7 @@
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/uniform_buffer.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

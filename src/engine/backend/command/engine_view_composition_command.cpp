@@ -9,7 +9,7 @@
 #include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/rendering/render_context.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

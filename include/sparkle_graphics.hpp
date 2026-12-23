@@ -106,7 +106,7 @@
 #include "gpu/rendering/render_pass.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "gpu/rendering/render_snapshot_contributor_trait.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/event/wake_event.hpp"

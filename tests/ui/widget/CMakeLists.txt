@@ -1,0 +1,54 @@
+sparkle_add_graphics_test_suite(sparkle_tests_ui_widget
+    MODULE_LABEL module-ui-widget
+    PREFIX Ui.Widget
+    LINKS sparkle::ui::widget
+    SOURCES
+        widget_golden_render_test.cpp
+        widget_render_integration_test.cpp
+        animation_label_test.cpp
+        check_box_test.cpp
+        checkable_icon_button_test.cpp
+        combo_box_test.cpp
+        command_panel_test.cpp
+        container_widget_test.cpp
+        debug_overlay_test.cpp
+        dynamic_text_label_test.cpp
+        icon_button_test.cpp
+        image_label_test.cpp
+        information_message_box_test.cpp
+        interface_window_menu_bar_test.cpp
+        interface_window_template_test.cpp
+        interface_window_test.cpp
+        labeled_progress_bar_test.cpp
+        menu_bar_menu_break_test.cpp
+        menu_bar_menu_item_test.cpp
+        menu_bar_menu_test.cpp
+        menu_bar_test.cpp
+        message_box_test.cpp
+        numeric_controls_test.cpp
+        panel_test.cpp
+        popup_widget_test.cpp
+        progress_bar_test.cpp
+        prompt_panel_test.cpp
+        push_button_test.cpp
+        radio_button_group_test.cpp
+        radio_button_test.cpp
+        request_message_box_test.cpp
+        scalable_widget_test.cpp
+        screen_test.cpp
+        scroll_area_template_test.cpp
+        scroll_area_test.cpp
+        scroll_bar_test.cpp
+        slider_bar_test.cpp
+        spacer_widget_test.cpp
+        tab_widget_test.cpp
+        text_area_test.cpp
+        text_edit_test.cpp
+        text_label_test.cpp
+        toggle_switch_test.cpp
+        tooltip_test.cpp
+        widget_interaction_test.cpp
+        widget_style_reaction_test.cpp
+        workspace_test.cpp
+)
+sparkle_discover_graphics_suite(sparkle_tests_ui_widget)

@@ -36,7 +36,7 @@
 #include "gpu/opengl/state.hpp"
 #include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "core/math/vector4.hpp"
 #include "engine/ecs3d/transform3d.hpp"
 #include "spk_gpu_resources.hpp"

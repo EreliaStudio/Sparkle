@@ -8,7 +8,7 @@
 #include "core/base/exception.hpp"
 #include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/state.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk

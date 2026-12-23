@@ -185,13 +185,14 @@ if(WIN32)
     target_link_libraries(sparkle_kernel_network PRIVATE ws2_32)
 endif()
 
+include(cmake/EmbedResources.cmake)
+
 if(SPARKLE_BUILD_GRAPHICS)
     find_package(GLEW REQUIRED)
     find_package(OpenGL REQUIRED)
     find_package(Stb REQUIRED)
 
     add_subdirectory(tools/resource_builder)
-    include(cmake/EmbedResources.cmake)
 
     sparkle_add_static_module(sparkle_kernel_window kernel::window
         "src/kernel/window/win32/window.cpp"
@@ -495,33 +496,26 @@ if(SPARKLE_BUILD_GRAPHICS)
             OpenGL::GL
     )
 
-    sparkle_embed_resources(
-        TARGET sparkle_gpu_resources
-        NAME gpu
-        ROOT "${SPARKLE_RESOURCE_DIR}"
-        PUBLIC
-        FILES
-            "shaders/color_mesh_3d.frag.glsl"
-            "shaders/color_mesh_3d.vert.glsl"
-            "shaders/draw_color_mesh.frag.glsl"
-            "shaders/draw_color_mesh.vert.glsl"
-            "shaders/draw_font.frag.glsl"
-            "shaders/draw_font.vert.glsl"
-            "shaders/draw_texture_mesh.frag.glsl"
-            "shaders/draw_texture_mesh.vert.glsl"
-            "shaders/engine_view_composition.frag.glsl"
-            "shaders/nine_slice.frag.glsl"
-            "shaders/nine_slice.vert.glsl"
-            "shaders/ray.frag.glsl"
-            "shaders/ray.vert.glsl"
-            "shaders/shadow_depth.frag.glsl"
-            "shaders/shadow_depth.vert.glsl"
-            "shaders/shape_cast.vert.glsl"
-            "shaders/skybox.frag.glsl"
-            "shaders/skybox.vert.glsl"
-            "shaders/voxel_opaque.frag.glsl"
-            "shaders/voxel_opaque.vert.glsl"
-    )
+    sparkle_add_resource("shaders/color_mesh_3d.frag.glsl" gpu)
+    sparkle_add_resource("shaders/color_mesh_3d.vert.glsl" gpu)
+    sparkle_add_resource("shaders/draw_color_mesh.frag.glsl" gpu)
+    sparkle_add_resource("shaders/draw_color_mesh.vert.glsl" gpu)
+    sparkle_add_resource("shaders/draw_font.frag.glsl" gpu)
+    sparkle_add_resource("shaders/draw_font.vert.glsl" gpu)
+    sparkle_add_resource("shaders/draw_texture_mesh.frag.glsl" gpu)
+    sparkle_add_resource("shaders/draw_texture_mesh.vert.glsl" gpu)
+    sparkle_add_resource("shaders/engine_view_composition.frag.glsl" gpu)
+    sparkle_add_resource("shaders/nine_slice.frag.glsl" gpu)
+    sparkle_add_resource("shaders/nine_slice.vert.glsl" gpu)
+    sparkle_add_resource("shaders/ray.frag.glsl" gpu)
+    sparkle_add_resource("shaders/ray.vert.glsl" gpu)
+    sparkle_add_resource("shaders/shadow_depth.frag.glsl" gpu)
+    sparkle_add_resource("shaders/shadow_depth.vert.glsl" gpu)
+    sparkle_add_resource("shaders/shape_cast.vert.glsl" gpu)
+    sparkle_add_resource("shaders/skybox.frag.glsl" gpu)
+    sparkle_add_resource("shaders/skybox.vert.glsl" gpu)
+    sparkle_add_resource("shaders/voxel_opaque.frag.glsl" gpu)
+    sparkle_add_resource("shaders/voxel_opaque.vert.glsl" gpu)
 
     sparkle_add_static_module(sparkle_gpu_rendering gpu::rendering
         "src/gpu/rendering/command/clear_render_command.cpp"
@@ -777,29 +771,22 @@ if(SPARKLE_BUILD_GRAPHICS)
             sparkle_application_widget
             sparkle_gpu_resources
     )
-    sparkle_embed_resources(
-        TARGET sparkle_ui_style
-        NAME widget
-        ROOT "${SPARKLE_RESOURCE_DIR}"
-        PUBLIC
-        FILES
-            "fonts/LICENSE-Liberation.txt"
-            "fonts/liberation_sans_regular.ttf"
-            "textures/default_break.png"
-            "textures/default_iconset.png"
-            "textures/default_iconset_16.png"
-            "textures/default_iconset_8.png"
-            "textures/default_nine_slice.png"
-            "textures/default_nine_slice_dark.png"
-            "textures/default_nine_slice_darker.png"
-            "textures/default_nine_slice_light.png"
-            "textures/default_slider_body.png"
-            "textures/default_toggle_switch_nine_slice.png"
-            "textures/default_toggle_switch_off_background.png"
-            "textures/default_toggle_switch_on_background.png"
-            "textures/default_toggle_switch_thumb_nine_slice.png"
-            "examples/hello.txt"
-    )
+    sparkle_add_resource("fonts/LICENSE-Liberation.txt" ui style)
+    sparkle_add_resource("fonts/liberation_sans_regular.ttf" ui style)
+    sparkle_add_resource("textures/default_break.png" ui style)
+    sparkle_add_resource("textures/default_iconset.png" ui style)
+    sparkle_add_resource("textures/default_iconset_16.png" ui style)
+    sparkle_add_resource("textures/default_iconset_8.png" ui style)
+    sparkle_add_resource("textures/default_nine_slice.png" ui style)
+    sparkle_add_resource("textures/default_nine_slice_dark.png" ui style)
+    sparkle_add_resource("textures/default_nine_slice_darker.png" ui style)
+    sparkle_add_resource("textures/default_nine_slice_light.png" ui style)
+    sparkle_add_resource("textures/default_slider_body.png" ui style)
+    sparkle_add_resource("textures/default_toggle_switch_nine_slice.png" ui style)
+    sparkle_add_resource("textures/default_toggle_switch_off_background.png" ui style)
+    sparkle_add_resource("textures/default_toggle_switch_on_background.png" ui style)
+    sparkle_add_resource("textures/default_toggle_switch_thumb_nine_slice.png" ui style)
+    sparkle_add_resource("examples/hello.txt" ui style)
 
     sparkle_add_static_module(sparkle_ui_view ui::view
         "src/ui/view/text_model_view.cpp"
@@ -922,6 +909,8 @@ if(SPARKLE_BUILD_GRAPHICS)
     target_link_libraries(sparkle_all INTERFACE sparkle_graphics)
 endif()
 
+sparkle_finalize_resources()
+
 if(SPARKLE_BUILD_TEST_LIBRARY AND NOT SPARKLE_BUILD_GRAPHICS)
     message(FATAL_ERROR "SPARKLE_BUILD_TEST_LIBRARY requires SPARKLE_BUILD_GRAPHICS=ON")
 endif()
@@ -960,6 +949,9 @@ set(SPARKLE_COMPILED_TARGETS
     sparkle_engine_world
     sparkle_engine_runtime
 )
+get_property(SPARKLE_RESOURCE_TARGETS GLOBAL PROPERTY SPARKLE_RESOURCE_TARGETS)
+list(APPEND SPARKLE_COMPILED_TARGETS ${SPARKLE_RESOURCE_TARGETS})
+
 set(SPARKLE_INTERFACE_TARGETS
     sparkle_core
     sparkle_core_threading

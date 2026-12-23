@@ -9,9 +9,9 @@
 
 #include "gpu/resources/font.hpp"
 #include "gpu/resources/image.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
-#include "spk_widget_resources.hpp"
+#include "spk_ui_style_resources.hpp"
 
 namespace spk
 {
@@ -22,10 +22,10 @@ namespace spk
 
 	CachedData<Widget::Style> Widget::defaultStyle([] {
 		const auto bytes = [](std::string_view path) {
-			return resources::widget::get(path);
+			return resources::ui::style::get(path);
 		};
 		const auto font = [](std::string_view path) {
-			const resources::Data data = resources::widget::get(path);
+			const resources::Data data = resources::ui::style::get(path);
 			Font::Data fontData(data.size());
 			std::memcpy(fontData.data(), data.data(), data.size());
 			return std::make_unique<Font>(Font::fromRawData(std::move(fontData)));

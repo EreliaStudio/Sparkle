@@ -12,7 +12,7 @@
 #include "gpu/opengl/state.hpp"
 #include "gpu/opengl/uniform.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "gpu/resources/resources.hpp"
+#include "core/asset/resources.hpp"
 #include "engine/ecs3d/transform3d.hpp"
 #include "spk_gpu_resources.hpp"
 
