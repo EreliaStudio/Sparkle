@@ -39,7 +39,7 @@ jobs:
         if: runner.os == 'Linux' && matrix.graphics
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglx-dev libgl-dev libx11-dev
 
       - name: Configure
         shell: pwsh
