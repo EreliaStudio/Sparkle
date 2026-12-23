@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "application/input/controller.hpp"
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
 #include "application/widget.hpp"
@@ -73,6 +74,7 @@ namespace spk
 		std::array<Focus, FocusMode::ChannelCount> focus{};
 		spk::Keyboard keyboard;
 		spk::Mouse mouse;
+		spk::Controller controller;
 		spk::Profiler profiler;
 
 		explicit Impl(WindowIdentifier windowID) :
@@ -226,6 +228,14 @@ namespace spk
 	const spk::Mouse &Window::State::mouse() const noexcept
 	{
 		return _impl->mouse;
+	}
+	spk::Controller &Window::State::controller() noexcept
+	{
+		return _impl->controller;
+	}
+	const spk::Controller &Window::State::controller() const noexcept
+	{
+		return _impl->controller;
 	}
 	Profiler &Window::State::profiler() noexcept
 	{

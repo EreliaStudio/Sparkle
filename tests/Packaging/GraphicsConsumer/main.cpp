@@ -43,7 +43,8 @@ int main()
 		.deltaTime = std::chrono::milliseconds(16)};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext deviceContext{keyboard, mouse};
+	spk::Controller controller;
+	spk::DeviceContext deviceContext{keyboard, mouse, controller};
 
 	engine.updateState(updateContext, deviceContext);
 	return system.updates == 1 ? 0 : 1;

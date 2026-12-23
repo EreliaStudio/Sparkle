@@ -344,7 +344,8 @@ namespace spk
 	{
 		DeviceContext deviceContext{
 			.keyboard = state.keyboard(),
-			.mouse = state.mouse()};
+			.mouse = state.mouse(),
+			.controller = state.controller()};
 
 		state.root().updateState(context);
 		state.root().updateState(context, deviceContext);

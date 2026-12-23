@@ -588,6 +588,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_application_input application::input
+        "src/application/input/controller.cpp"
         "src/application/input/keyboard.cpp"
         "src/application/input/mouse.cpp"
     )

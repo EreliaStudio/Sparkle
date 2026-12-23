@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "application/input/device_context.hpp"
-#include "gpu/rendering/render_snapshot.hpp"
 #include "core/runtime/update_context.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -85,8 +85,9 @@ namespace
 	{
 		spk::Keyboard keyboard;
 		spk::Mouse mouse;
+		spk::Controller controller;
 		spk::UpdateContext context{.time = {}, .deltaTime = duration};
-		spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+		spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 		widget.updateState(context);
 		widget.updateState(context, deviceContext);
 	}

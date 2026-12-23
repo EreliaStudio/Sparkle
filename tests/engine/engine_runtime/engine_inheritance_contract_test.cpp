@@ -217,7 +217,8 @@ TEST(EngineInheritanceContractTest, SimulationAndDeviceUpdatesAreIndependent)
 	spk::UpdateContext update{};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse};
+	spk::Controller controller;
+	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 
 	static_cast<spk::Simulation &>(engine).updateState(update);
 	EXPECT_EQ(probe.logicalUpdates, 1);
@@ -236,7 +237,8 @@ TEST(EngineInheritanceContractTest, GraphicalEngineKeepsCoreAndGraphicalSystemsI
 	spk::UpdateContext update{};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse};
+	spk::Controller controller;
+	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 
 	engine.updateState(update);
 	engine.updateState(update, device);
@@ -378,7 +380,8 @@ TEST(EngineInheritanceContractTest, DisabledSystemStopsBothDeviceUpdatesAndEvent
 	spk::UpdateContext update{};
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
-	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse};
+	spk::Controller controller;
+	spk::DeviceContext device{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 	system.deactivate();
 
 	engine.updateState(update, device);

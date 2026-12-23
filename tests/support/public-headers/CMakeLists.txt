@@ -8,6 +8,7 @@ set(SPARKLE_PUBLIC_HEADERS
     "application/event/record.hpp"
     "application/event/render_request.hpp"
     "application/event/update_request.hpp"
+    "application/input/controller.hpp"
     "application/input/device_context.hpp"
     "application/input/input_state.hpp"
     "application/input/keyboard.hpp"

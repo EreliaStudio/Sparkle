@@ -4,17 +4,18 @@
 #include <memory>
 #include <string>
 
-#include "core/math/rect2d.hpp"
-#include "kernel/window_types.hpp"
-#include "core/runtime/profiler.hpp"
 #include "core/base/color.hpp"
 #include "core/base/focus_mode.hpp"
+#include "core/math/rect2d.hpp"
+#include "core/runtime/profiler.hpp"
+#include "kernel/window_types.hpp"
 
 namespace spk
 {
 	class Application;
 	class Widget;
 	class WindowSurface;
+	struct Controller;
 	struct Keyboard;
 	struct Mouse;
 
@@ -100,6 +101,8 @@ namespace spk
 			[[nodiscard]] const spk::Keyboard &keyboard() const noexcept;
 			[[nodiscard]] spk::Mouse &mouse() noexcept;
 			[[nodiscard]] const spk::Mouse &mouse() const noexcept;
+			[[nodiscard]] spk::Controller &controller() noexcept;
+			[[nodiscard]] const spk::Controller &controller() const noexcept;
 			[[nodiscard]] Profiler &profiler() noexcept;
 			[[nodiscard]] const Profiler &profiler() const noexcept;
 		};

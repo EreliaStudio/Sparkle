@@ -196,6 +196,7 @@ namespace
 		static_assert(std::is_same_v<decltype(spk::UpdateContext::deltaTime), std::chrono::steady_clock::duration>);
 		static_assert(std::is_same_v<decltype(spk::DeviceContext::keyboard), const spk::Keyboard &>);
 		static_assert(std::is_same_v<decltype(spk::DeviceContext::mouse), const spk::Mouse &>);
+		static_assert(std::is_same_v<decltype(spk::DeviceContext::controller), const spk::Controller &>);
 
 		SUCCEED();
 	}

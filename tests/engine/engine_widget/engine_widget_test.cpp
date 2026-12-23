@@ -5,11 +5,11 @@
 #include <string>
 #include <vector>
 
+#include "core/runtime/update_context.hpp"
 #include "engine/engine.hpp"
 #include "engine/engine_widget.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "core/runtime/update_context.hpp"
 #include "sparkle_test/image_comparison.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
@@ -125,9 +125,10 @@ TEST(EngineWidgetTest, NullEngineUpdateAndSnapshotAreNoOps)
 	widget.activate();
 	spk::Keyboard keyboard;
 	spk::Mouse mouse;
+	spk::Controller controller;
 	spk::UpdateContext context{.time = {}, .deltaTime = std::chrono::milliseconds(16)};
 	EXPECT_NO_THROW(widget.updateState(context));
-	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse};
+	spk::DeviceContext deviceContext{.keyboard = keyboard, .mouse = mouse, .controller = controller};
 	EXPECT_NO_THROW(widget.updateState(context, deviceContext));
 	spk::RenderSnapshot::Builder builder;
 	EXPECT_NO_THROW(widget.buildRenderSnapshot(builder));

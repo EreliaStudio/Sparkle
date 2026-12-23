@@ -9,5 +9,6 @@ sparkle_add_graphics_test_suite(sparkle_tests_application_input
         input_state_test.cpp
         keyboard_test.cpp
         mouse_test.cpp
+        controller_test.cpp
 )
 sparkle_discover_graphics_suite(sparkle_tests_application_input)
