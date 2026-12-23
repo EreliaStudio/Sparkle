@@ -44,6 +44,7 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
           cmake --preset ${{ matrix.preset }} 2>&1 | Tee-Object -FilePath configure-${{ matrix.preset }}.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -51,6 +52,7 @@ jobs:
       - name: Build all tests
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           cmake --build build/${{ matrix.preset }} --target SparkleAllTests --parallel 4 2>&1 | Tee-Object -FilePath build-${{ matrix.preset }}.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -78,6 +80,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           ctest --test-dir build/${{ matrix.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" --no-tests=error 2>&1 | Tee-Object -FilePath test-${{ matrix.preset }}.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -97,8 +100,9 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem *.log -ErrorAction SilentlyContinue | ForEach-Object {
-            Write-Output "::error::Failure log: $($_.Name)"
-            Get-Content $_.FullName -Tail 40 | ForEach-Object { Write-Output "::error::$_" }
+            $tail = (Get-Content $_.FullName -Tail 80) -join "`n"
+            $escaped = $tail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Failure log $($_.Name)::$escaped"
           }
 
   packages:
