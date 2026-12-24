@@ -1,0 +1,12 @@
+sparkle_add_graphics_test_suite(sparkle_tests_gpu_resources
+    MODULE_LABEL module-gpu-resources
+    PREFIX Gpu.Resources
+    LINKS sparkle::gpu sparkle::ui::style
+    SOURCES
+        texture_resolution_test.cpp
+        font_size_test.cpp
+        font_test.cpp
+        image_test.cpp
+        material_test.cpp
+)
+sparkle_discover_graphics_suite(sparkle_tests_gpu_resources)

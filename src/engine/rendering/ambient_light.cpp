@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "base/exception.hpp"
+#include "core/base/exception.hpp"
 
 namespace spk
 {

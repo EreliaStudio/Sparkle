@@ -1,4 +1,4 @@
-#include <sparkle_simulation>
+#include <sparkle_no_gpu.hpp>
 
 #include <chrono>
 

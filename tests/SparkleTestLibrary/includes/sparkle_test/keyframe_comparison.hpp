@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <limits>
+#include <sstream>
 #include <span>
 #include <string>
 #include <vector>
@@ -35,6 +36,17 @@ namespace sparkle_test
 		char suffix[16]{};
 		std::snprintf(suffix, sizeof(suffix), "_f%03d", frameIndex);
 		return name + suffix;
+	}
+
+	[[nodiscard]] inline std::string keyframeDifferenceSummary(const KeyframeComparisonResult &result)
+	{
+		std::ostringstream summary;
+		summary << "different pixels per keyframe:";
+		for (std::size_t index = 0; index < result.differentPixels.size(); ++index)
+		{
+			summary << (index == 0 ? " " : ", ") << result.differentPixels[index];
+		}
+		return summary.str();
 	}
 
 	// Compares captured simulation frames against one PNG reference per keyframe.

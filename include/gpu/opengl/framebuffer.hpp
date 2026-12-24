@@ -7,7 +7,7 @@
 #include "gpu/opengl/cube_map.hpp"
 #include "gpu/opengl/gpu_resource.hpp"
 #include "gpu/opengl/texture.hpp"
-#include "math/vector2.hpp"
+#include "core/math/vector2.hpp"
 
 namespace spk
 {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gpu/rendering/render_command.hpp"
-#include "math/rect2d.hpp"
+#include "core/math/rect2d.hpp"
 
 namespace spk
 {

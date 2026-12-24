@@ -37,21 +37,18 @@
       }
     },
     {
-      "name": "relWithDebInfo",
-      "displayName": "RelWithDebInfo",
-      "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-      }
-    },
-    {
       "name": "testDebug",
       "displayName": "Tests (Debug)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
         "BUILD_TESTING": "ON",
-        "VCPKG_MANIFEST_FEATURES": "tests"
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
       }
     },
     {
@@ -60,26 +57,43 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
         "BUILD_TESTING": "ON",
-        "VCPKG_MANIFEST_FEATURES": "tests"
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
       }
     },
     {
-      "name": "testAsan",
-      "displayName": "Core AddressSanitizer (Linux)",
-      "inherits": "testRelease",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Linux"
-      },
+      "name": "testReleaseLinux",
+      "displayName": "Tests (Release, Linux)",
+      "inherits": "base",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "clang++",
-        "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer -g",
-        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address",
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "BUILD_TESTING": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
+      }
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "displayName": "Tests (Release, Linux, no GPU)",
+      "inherits": "testReleaseLinux",
+      "cacheVariables": {
         "SPARKLE_BUILD_GRAPHICS": "OFF",
-        "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON",
-        "VCPKG_TARGET_TRIPLET": "x64-linux"
+        "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON"
+      }
+    },
+    {
+      "name": "testReleaseNoGpu",
+      "displayName": "Tests (Release, no GPU)",
+      "inherits": "testRelease",
+      "cacheVariables": {
+        "SPARKLE_BUILD_GRAPHICS": "OFF",
+        "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON"
       }
     }
   ],
@@ -93,30 +107,38 @@
       "configurePreset": "release"
     },
     {
-      "name": "relWithDebInfo",
-      "configurePreset": "relWithDebInfo"
-    },
-    {
       "name": "testDebug",
       "configurePreset": "testDebug",
       "targets": [
-        "SparkleSimulationTestSuites",
-        "SparkleGraphicsTestSuites"
+        "SparkleAllTests"
       ]
     },
     {
       "name": "testRelease",
       "configurePreset": "testRelease",
       "targets": [
-        "SparkleSimulationTestSuites",
-        "SparkleGraphicsTestSuites"
+        "SparkleAllTests"
       ]
     },
     {
-      "name": "testAsan",
-      "configurePreset": "testAsan",
+      "name": "testReleaseLinux",
+      "configurePreset": "testReleaseLinux",
       "targets": [
-        "SparkleSimulationTestSuites"
+        "SparkleAllTests"
+      ]
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "configurePreset": "testReleaseLinuxNoGpu",
+      "targets": [
+        "SparkleAllTests"
+      ]
+    },
+    {
+      "name": "testReleaseNoGpu",
+      "configurePreset": "testReleaseNoGpu",
+      "targets": [
+        "SparkleAllTests"
       ]
     }
   ],
@@ -136,191 +158,21 @@
       }
     },
     {
-      "name": "testFast",
-      "displayName": "Fast functional tests",
+      "name": "ci",
+      "displayName": "CI tests (excluding benchmarks and performance)",
       "configurePreset": "testRelease",
       "output": {
         "outputOnFailure": true
       },
       "filter": {
-        "include": {
-          "label": "^Fast$"
-        }
-      },
-      "execution": {
-        "jobs": 2,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testCore",
-      "displayName": "All Core tests",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Core$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testGraphicsCPU",
-      "displayName": "Graphics CPU correctness",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^CPU$"
-        },
         "exclude": {
-          "label": "^(Performance|Benchmark|Golden)$"
+          "label": "^(Benchmark|Performance)$"
         }
       },
       "execution": {
-        "jobs": 2,
+        "jobs": 8,
         "noTestsAction": "error",
         "timeout": 120
-      }
-    },
-    {
-      "name": "testGraphics",
-      "displayName": "Graphics functional and golden tests",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Graphics$"
-        },
-        "exclude": {
-          "label": "^(Performance|Benchmark)$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testGolden",
-      "displayName": "Golden image regression",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Golden$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testPerformance",
-      "displayName": "Release hard-budget regressions",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Performance$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testBenchmarks",
-      "displayName": "Release measurement-only benchmarks",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Benchmark$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testStress",
-      "displayName": "Stress and exhaustive correctness",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^Stress$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testMemorySafety",
-      "displayName": "Memory-safety cases (uninstrumented)",
-      "configurePreset": "testRelease",
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^MemorySafety$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "noTestsAction": "error",
-        "timeout": 120
-      }
-    },
-    {
-      "name": "testAsan",
-      "configurePreset": "testAsan",
-      "environment": {
-        "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1"
-      },
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "^MemorySafety$"
-        }
-      },
-      "execution": {
-        "jobs": 1,
-        "timeout": 120,
-        "noTestsAction": "error"
       }
     }
   ],

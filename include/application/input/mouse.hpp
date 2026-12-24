@@ -4,7 +4,7 @@
 #include <cstddef>
 
 #include "application/input/input_state.hpp"
-#include "math/vector2.hpp"
+#include "core/math/vector2.hpp"
 
 namespace spk
 {

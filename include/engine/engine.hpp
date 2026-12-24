@@ -9,12 +9,12 @@
 #include <unordered_map>
 #include <vector>
 
-#include "container/thread_safe_slot.hpp"
+#include "core/container/thread_safe_slot.hpp"
 #include "engine/rendering/engine_view.hpp"
 #include "gpu/rendering/render_snapshot_contributor_trait.hpp"
-#include "simulation/light/contributor.hpp"
-#include "simulation/simulation.hpp"
-#include "simulation/transform3d.hpp"
+#include "engine/light/contributor.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace spk
 {

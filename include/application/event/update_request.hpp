@@ -4,10 +4,10 @@
 #include <variant>
 
 #include "application/window.hpp"
-#include "container/thread_safe_slot.hpp"
+#include "core/container/thread_safe_slot.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "threading/task.hpp"
-#include "type/color.hpp"
+#include "core/threading/task.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {

@@ -2,11 +2,11 @@
 
 #include <utility>
 
-#include "base/exception.hpp"
-#include "engine/rendering/command/draw_engine_view_command.hpp"
+#include "core/base/exception.hpp"
+#include "engine/backend/command/draw_engine_view_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 
-#include "runtime/update_context.hpp"
+#include "core/runtime/update_context.hpp"
 
 namespace spk
 {

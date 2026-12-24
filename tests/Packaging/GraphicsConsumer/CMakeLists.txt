@@ -5,17 +5,22 @@ find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
 
 foreach(required_target IN ITEMS
         sparkle::core
+        sparkle::core::base
+        sparkle::kernel
+        sparkle::kernel::window
         sparkle::gpu
+        sparkle::gpu::opengl
         sparkle::application
-        sparkle::widget
+        sparkle::application::runtime
+        sparkle::ui
+        sparkle::ui::widget
         sparkle::engine
-        sparkle::shadow_map
-        sparkle::rendering
-        sparkle::rendering_core
-        sparkle::rendering2d
-        sparkle::rendering3d
+        sparkle::engine::engine_runtime
+        sparkle::engine::shadow
+        sparkle::engine::rendering
+        sparkle::graphics
         sparkle::all
-        sparkle::sparkle)
+        sparkle::no-gpu)
     if(NOT TARGET ${required_target})
         message(FATAL_ERROR "The default installation is missing ${required_target}")
     endif()
@@ -25,7 +30,7 @@ if(TARGET Sparkle::TestLibrary OR sparkle_TestLibrary_FOUND)
 endif()
 
 add_executable(default-consumer main.cpp)
-target_link_libraries(default-consumer PRIVATE sparkle::sparkle)
+target_link_libraries(default-consumer PRIVATE sparkle::graphics)
 
 add_executable(all-consumer main.cpp)
 target_link_libraries(all-consumer PRIVATE sparkle::all)

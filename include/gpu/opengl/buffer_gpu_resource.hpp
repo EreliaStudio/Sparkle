@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "container/byte_stream.hpp"
+#include "core/container/byte_stream.hpp"
 #include "gpu/opengl/gpu_resource.hpp"
 
 namespace spk

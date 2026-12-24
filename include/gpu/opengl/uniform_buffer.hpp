@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "container/byte_view.hpp"
+#include "core/container/byte_view.hpp"
 #include "gpu/opengl/buffer_gpu_resource.hpp"
 
 namespace spk

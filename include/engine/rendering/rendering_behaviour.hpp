@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/rendering/engine_view.hpp"
-#include "simulation/behaviour.hpp"
+#include "engine/ecs/behaviour.hpp"
 
 namespace spk
 {

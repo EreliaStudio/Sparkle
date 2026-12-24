@@ -10,23 +10,23 @@
 #include <vector>
 
 #include "application/event/event_dispatcher.hpp"
-#include "container/named_mask.hpp"
-#include "design_pattern/trait/updatable_by_device_trait.hpp"
+#include "core/container/named_mask.hpp"
+#include "core/patterns/trait/updatable_by_device_trait.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/shadow_map/result_collection.hpp"
-#include "geometry/camera_3d.hpp"
+#include "engine/shadow/result_collection.hpp"
+#include "core/geometry/camera_3d.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/texture.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/window_surface.hpp"
-#include "math/matrix.hpp"
-#include "math/vector2.hpp"
-#include "simulation/collision/spatial_query_services.hpp"
-#include "simulation/constants.hpp"
-#include "simulation/simulation.hpp"
-#include "type/color.hpp"
+#include "gpu/rendering/window_surface.hpp"
+#include "core/math/matrix.hpp"
+#include "core/math/vector2.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/constants.hpp"
+#include "engine/ecs/simulation.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {
@@ -70,10 +70,10 @@ namespace spk
 			struct Targets
 			{
 				Vector2UInt resolution;
-				Texture::Handle hdr;
-				Texture::Handle depth;
-				Texture::Handle accumulation;
-				Texture::Handle revealage;
+				spk::Texture::Handle hdr;
+				spk::Texture::Handle depth;
+				spk::Texture::Handle accumulation;
+				spk::Texture::Handle revealage;
 				Framebuffer::Handle opaque;
 				Framebuffer::Handle transparent;
 			};
@@ -81,7 +81,7 @@ namespace spk
 		private:
 			struct SurfaceFrame
 			{
-				Texture::Handle texture;
+				spk::Texture::Handle texture;
 				WindowSurface::DestructionContract destruction;
 			};
 
@@ -89,16 +89,16 @@ namespace spk
 			std::unordered_map<WindowSurface *, SurfaceFrame> _frames;
 			std::vector<std::shared_ptr<Targets>> _targets;
 			DetachedOutputPolicy _policy = DetachedOutputPolicy::Invalid;
-			Texture::Handle _fallback;
+			spk::Texture::Handle _fallback;
 			bool _detached = false;
 
 			void _discard(WindowSurface *surface) noexcept;
 
 		public:
 			[[nodiscard]] std::shared_ptr<Targets> acquireTargets(Vector2UInt resolution);
-			void publish(WindowSurface &surface, Texture::Handle texture);
-			[[nodiscard]] Texture::Handle latest(WindowSurface &surface) const;
-			void setDetached(bool detached, DetachedOutputPolicy policy, Texture::Handle fallback);
+			void publish(WindowSurface &surface, spk::Texture::Handle texture);
+			[[nodiscard]] spk::Texture::Handle latest(WindowSurface &surface) const;
+			void setDetached(bool detached, DetachedOutputPolicy policy, spk::Texture::Handle fallback);
 		};
 
 		class Texture final : public spk::Texture

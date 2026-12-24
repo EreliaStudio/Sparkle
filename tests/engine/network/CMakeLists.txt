@@ -1,0 +1,48 @@
+sparkle_add_core_test_suite(sparkle_tests_engine_network
+    MODULE_LABEL module-engine-network
+    PREFIX Engine.Network
+    SOURCES
+        client_session_integration_test.cpp
+        handshake_integration_test.cpp
+        message_dispatcher_integration_test.cpp
+        network_backend_parity_test.cpp
+        network_concurrency_test.cpp
+        network_integration_test.cpp
+        network_paged_integration_test.cpp
+        node_router_integration_test.cpp
+        remote_node_integration_test.cpp
+        server_transfer_integration_test.cpp
+        network_memory_safety_test.cpp
+        network_stress_test.cpp
+        acknowledgment_deadlines_test.cpp
+        byte_stream_test.cpp
+        client_test.cpp
+        command_budget_test.cpp
+        connection.cpp
+        connection_id_allocator.cpp
+        handshake_test.cpp
+        local_node_test.cpp
+        message_bytestream_test.cpp
+        message_connection_id.cpp
+        message_dispatcher_test.cpp
+        message_serializable_test.cpp
+        message_test.cpp
+        network_exception_reporting_test.cpp
+        node_router_test.cpp
+        outgoing_reservation_test.cpp
+        page_failure_limiter_test.cpp
+        page_reassembler_test.cpp
+        page_scheduler_test.cpp
+        reassembly_budget_test.cpp
+        server_handshake_test.cpp
+        server_send_admission_test.cpp
+        server_send_batch_test.cpp
+        server_test.cpp
+        transfer_reception_test.cpp
+        transfer_response_test.cpp
+        transfer_sender_test.cpp
+        transfer_test.cpp
+        transport_limits_test.cpp
+    LINKS sparkle::engine::network
+)
+sparkle_discover_core_suite(sparkle_tests_engine_network)

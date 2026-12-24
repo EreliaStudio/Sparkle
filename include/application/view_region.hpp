@@ -1,6 +1,6 @@
 #pragma once
 
-#include "math/rect2d.hpp"
+#include "core/math/rect2d.hpp"
 
 namespace spk
 {

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-#include "container/flags.hpp"
+#include "core/container/flags.hpp"
 
 #include "application/input/device_context.hpp"
 #include "application/widget.hpp"

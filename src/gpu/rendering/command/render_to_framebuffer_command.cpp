@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "gpu/opengl/state.hpp"
-#include "gpu/render_context.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 
 namespace spk

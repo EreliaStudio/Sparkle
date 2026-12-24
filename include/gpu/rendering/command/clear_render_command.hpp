@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "gpu/rendering/render_command.hpp"
-#include "type/color.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {
