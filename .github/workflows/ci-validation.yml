@@ -1,4 +1,4 @@
-name: CI
+name: CI Validation
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -124,83 +124,3 @@ jobs:
             $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Failure log $($_.Name)::$escaped"
           }
-
-  packages:
-    name: Package / ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: windows, os: windows-2022, triplet: x64-windows-static }
-          - { name: windows-no-gpu, os: windows-2022, triplet: x64-windows-static }
-          - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static }
-          - { name: linux, os: ubuntu-24.04, triplet: x64-linux }
-          - { name: linux-graphics, os: ubuntu-24.04, triplet: x64-linux }
-          - { name: linux-test-library, os: ubuntu-24.04, triplet: x64-linux }
-    steps:
-      - uses: actions/checkout@v4
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Install Linux graphics package dependencies
-        if: runner.os == 'Linux' && (matrix.name == 'linux-graphics' || matrix.name == 'linux-test-library')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-      - name: Build vcpkg package
-        shell: pwsh
-        run: ./.github/scripts/build-vcpkg-package.ps1 -Variant ${{ matrix.name }} -Triplet ${{ matrix.triplet }}
-      - name: Upload vcpkg binary cache
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: vcpkg-cache-${{ matrix.name }}
-          path: .vcpkg-cache
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
-  deploy:
-    name: Deploy VPS
-    needs: [tests, packages]
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download vcpkg binary cache
-        uses: actions/download-artifact@v4
-        with:
-          pattern: vcpkg-cache-*
-          path: deploy/vcpkg-cache
-          merge-multiple: true
-      - name: Publish cache and vcpkg registry
-        env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: bash .github/scripts/deploy-vps.sh
-
-  verify-consumers:
-    name: Verify consumer / ${{ matrix.name }}
-    needs: [deploy]
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux-default, os: ubuntu-24.04, triplet: x64-linux }
-          - { name: linux-graphics, os: ubuntu-24.04, triplet: x64-linux, feature: graphics }
-          - { name: linux-test-library, os: ubuntu-24.04, triplet: x64-linux, feature: test-library }
-          - { name: windows-default, os: windows-2022, triplet: x64-windows-static }
-          - { name: windows-graphics, os: windows-2022, triplet: x64-windows-static, feature: graphics }
-          - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, feature: test-library }
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify registry consumer
-        shell: pwsh
-        run: ./.github/scripts/verify-vcpkg-consumer.ps1 -Triplet ${{ matrix.triplet }} -Feature '${{ matrix.feature }}'
