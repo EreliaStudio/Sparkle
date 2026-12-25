@@ -42,6 +42,7 @@ namespace spk
 
 	Application::Impl::Impl(Channels channels) :
 		_platformRequestProducer(channels.platformRequests.producer, _platformWakeEvent),
+		_eventRecordProducer(channels.eventRecords.producer),
 		_updateRequestProducer(channels.updateRequests.producer),
 		_renderRequestProducer(channels.renderRequests.producer),
 		_platform(
@@ -353,7 +354,13 @@ namespace spk
 		auto state = std::make_shared<Window::State>(identifier);
 		state->root().setGeometry(spk::Rect2D{.anchor = {0, 0}, .size = configuration.area.size});
 		auto surface = std::make_shared<WindowSurface>(identifier);
-		auto window = std::make_unique<Window>(native, state, surface);
+		auto window = std::make_unique<Window>(
+			native,
+			state,
+			surface,
+			[producer = _eventRecordProducer](EventRecord record) mutable {
+				producer.publish(std::move(record));
+			});
 
 		Window &result = *window;
 		_windows.emplace(identifier, std::move(window));

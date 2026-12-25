@@ -107,6 +107,11 @@ namespace spk
 	}
 	Window::State::~State() = default;
 
+	const Window::Identifier &Window::State::identifier() const noexcept
+	{
+		return _impl->windowID;
+	}
+
 	WindowLifeCycle Window::State::lifeCycle() const noexcept
 	{
 		return _impl->lifeCycle.load();

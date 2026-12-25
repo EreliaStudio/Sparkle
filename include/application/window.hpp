@@ -4,8 +4,10 @@
 #include <memory>
 #include <string>
 
+#include "application/event/record.hpp"
 #include "core/base/color.hpp"
 #include "core/base/focus_mode.hpp"
+#include "core/container/thread_safe_fifo.hpp"
 #include "core/math/rect2d.hpp"
 #include "core/runtime/profiler.hpp"
 #include "kernel/window_types.hpp"
@@ -80,6 +82,7 @@ namespace spk
 			State &operator=(const State &) = delete;
 			State &operator=(State &&) = delete;
 
+			[[nodiscard]] const Window::Identifier &identifier() const noexcept;
 			[[nodiscard]] LifeCycle lifeCycle() const noexcept;
 			[[nodiscard]] Widget *focusedWidget(FocusMode::Channel channel) noexcept;
 			[[nodiscard]] const Widget *focusedWidget(FocusMode::Channel channel) const noexcept;
@@ -107,13 +110,25 @@ namespace spk
 			[[nodiscard]] const Profiler &profiler() const noexcept;
 		};
 
+	public:
+		using EventRecordSink = std::function<void(EventRecord)>;
+
 	private:
 		std::shared_ptr<Native> _native;
 		std::shared_ptr<State> _state;
 		std::shared_ptr<WindowSurface> _surface;
+		EventRecordSink _eventRecordSink;
 
 	public:
 		Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<WindowSurface> surface);
+		Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<WindowSurface> surface, EventRecordSink eventRecordSink);
+		Window(std::shared_ptr<Native> native, std::shared_ptr<State> state, std::shared_ptr<WindowSurface> surface, spk::ThreadSafeFIFO<EventRecord>::Producer eventRecordProducer);
+
+		// Queues the record asynchronously through the attached event-record producer
+		// and replaces its windowIdentifier with this window's identifier.
+		// Throws std::logic_error when the facade has no producer or when the window
+		// is closing or closed. Previously queued records are left untouched.
+		void insertEventRecord(EventRecord record);
 
 		[[nodiscard]] bool isClosing() const noexcept;
 		[[nodiscard]] bool isClosed() const noexcept;

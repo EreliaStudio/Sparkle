@@ -25,13 +25,13 @@
 #include "application/window.hpp"
 #include "core/container/thread_safe_fifo.hpp"
 #include "core/container/thread_safe_slot.hpp"
+#include "core/runtime/update_context.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "gpu/rendering/window_surface.hpp"
 #include "kernel/event/event.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/event/wake_event.hpp"
 #include "kernel/window.hpp"
-#include "core/runtime/update_context.hpp"
 
 namespace spk
 {
@@ -368,6 +368,7 @@ namespace spk
 		std::vector<WindowIdentifier> _completedWindowClosures;
 		std::mutex _windowClosureMutex;
 		PlatformRequestProducer _platformRequestProducer;
+		spk::ThreadSafeFIFO<EventRecord>::Producer _eventRecordProducer;
 		spk::ThreadSafeFIFO<UpdateRequest>::Producer _updateRequestProducer;
 		spk::ThreadSafeFIFO<RenderRequest>::Producer _renderRequestProducer;
 		PlatformRuntime _platform;
