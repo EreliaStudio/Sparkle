@@ -1,126 +1,241 @@
 name: CI Validation
-
 on:
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: ci-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
-env:
-  GALLIUM_DRIVER: llvmpipe
-  MESA_GL_VERSION_OVERRIDE: '4.6'
-  MESA_GLSL_VERSION_OVERRIDE: '460'
-
 jobs:
-  tests:
-    name: Tests / ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: windows, os: windows-2022, preset: testRelease, graphics: true }
-          - { name: windows-no-gpu, os: windows-2022, preset: testReleaseNoGpu, graphics: false }
-          - { name: linux, os: ubuntu-24.04, preset: testReleaseLinux, graphics: true }
-          - { name: linux-no-gpu, os: ubuntu-24.04, preset: testReleaseLinuxNoGpu, graphics: false }
+  plan:
+    name: Plan dependency stages
+    runs-on: ubuntu-24.04
+    outputs:
+      build_0: ${{ steps.plan.outputs.build_0 }}
+      build_1: ${{ steps.plan.outputs.build_1 }}
+      build_2: ${{ steps.plan.outputs.build_2 }}
+      build_3: ${{ steps.plan.outputs.build_3 }}
+      build_4: ${{ steps.plan.outputs.build_4 }}
+      build_5: ${{ steps.plan.outputs.build_5 }}
+      build_6: ${{ steps.plan.outputs.build_6 }}
+      build_7: ${{ steps.plan.outputs.build_7 }}
+      build_8: ${{ steps.plan.outputs.build_8 }}
+      build_9: ${{ steps.plan.outputs.build_9 }}
+      build_10: ${{ steps.plan.outputs.build_10 }}
+      test_0: ${{ steps.plan.outputs.test_0 }}
+      test_1: ${{ steps.plan.outputs.test_1 }}
+      test_2: ${{ steps.plan.outputs.test_2 }}
+      test_3: ${{ steps.plan.outputs.test_3 }}
+      test_4: ${{ steps.plan.outputs.test_4 }}
+      test_5: ${{ steps.plan.outputs.test_5 }}
+      test_6: ${{ steps.plan.outputs.test_6 }}
+      test_7: ${{ steps.plan.outputs.test_7 }}
+      test_8: ${{ steps.plan.outputs.test_8 }}
+      test_9: ${{ steps.plan.outputs.test_9 }}
+      test_10: ${{ steps.plan.outputs.test_10 }}
+      build_needed_0: ${{ steps.plan.outputs.build_needed_0 }}
+      build_needed_1: ${{ steps.plan.outputs.build_needed_1 }}
+      build_needed_2: ${{ steps.plan.outputs.build_needed_2 }}
+      build_needed_3: ${{ steps.plan.outputs.build_needed_3 }}
+      build_needed_4: ${{ steps.plan.outputs.build_needed_4 }}
+      build_needed_5: ${{ steps.plan.outputs.build_needed_5 }}
+      build_needed_6: ${{ steps.plan.outputs.build_needed_6 }}
+      build_needed_7: ${{ steps.plan.outputs.build_needed_7 }}
+      build_needed_8: ${{ steps.plan.outputs.build_needed_8 }}
+      build_needed_9: ${{ steps.plan.outputs.build_needed_9 }}
+      build_needed_10: ${{ steps.plan.outputs.build_needed_10 }}
+      test_needed_0: ${{ steps.plan.outputs.test_needed_0 }}
+      test_needed_1: ${{ steps.plan.outputs.test_needed_1 }}
+      test_needed_2: ${{ steps.plan.outputs.test_needed_2 }}
+      test_needed_3: ${{ steps.plan.outputs.test_needed_3 }}
+      test_needed_4: ${{ steps.plan.outputs.test_needed_4 }}
+      test_needed_5: ${{ steps.plan.outputs.test_needed_5 }}
+      test_needed_6: ${{ steps.plan.outputs.test_needed_6 }}
+      test_needed_7: ${{ steps.plan.outputs.test_needed_7 }}
+      test_needed_8: ${{ steps.plan.outputs.test_needed_8 }}
+      test_needed_9: ${{ steps.plan.outputs.test_needed_9 }}
+      test_needed_10: ${{ steps.plan.outputs.test_needed_10 }}
     steps:
       - uses: actions/checkout@v4
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: x64
-
-      - name: Install Linux graphics test dependencies
-        if: runner.os == 'Linux' && matrix.graphics
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-
-      - name: Configure
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
-          cmake --preset ${{ matrix.preset }} 2>&1 | Tee-Object -FilePath configure-${{ matrix.preset }}.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Build all tests
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          cmake --build build/${{ matrix.preset }} --target SparkleAllTests --parallel 4 2>&1 | Tee-Object -FilePath build-${{ matrix.preset }}.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Check compiler warnings
-        shell: pwsh
-        run: |
-          $warnings = Select-String -Path "build-${{ matrix.preset }}.log" -Pattern 'warning:' -CaseSensitive:$false
-          if ($warnings) {
-            $warnings | Select-Object -First 50 | ForEach-Object {
-              Write-Output "::error title=Compiler warning::$($_.Line)"
-            }
-            throw "Compiler warnings found in build log"
-          }
-
-      - name: Install software OpenGL
-        if: runner.os == 'Windows' && matrix.graphics
-        shell: pwsh
-        run: |
-          ./.github/scripts/install-mesa.ps1 -Destination build/testRelease/mesa
-          $mesa = (Resolve-Path 'build/testRelease/mesa').Path
-          $dlls = Get-ChildItem $mesa -Filter *.dll
-          # Windows resolves opengl32.dll from the executable directory before PATH.
-          # Hard links avoid duplicating hundreds of megabytes into every test directory.
-          Get-ChildItem build/testRelease/tests -Recurse -Filter *.exe |
-            Select-Object -ExpandProperty DirectoryName -Unique |
-            ForEach-Object {
-              $directory = $_
-              foreach ($dll in $dlls) {
-                $link = Join-Path $directory $dll.Name
-                Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
-                New-Item -ItemType HardLink -Path $link -Target $dll.FullName | Out-Null
-              }
-            }
-
-      - name: Test
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          ctest --test-dir build/${{ matrix.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" --no-tests=error 2>&1 | Tee-Object -FilePath test-${{ matrix.preset }}.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Test
-        if: runner.os == 'Linux'
+          fetch-depth: 0
+      - name: Determine changed files
         shell: bash
         run: |
-          args=(--test-dir "build/${{ matrix.preset }}" -j8 --output-on-failure --timeout 120 -LE '^(Benchmark|Performance)$' --no-tests=error)
-          if [ "${{ matrix.graphics }}" = "true" ]; then
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" ctest "${args[@]}" 2>&1 | tee test-${{ matrix.preset }}.log
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags origin "$base"
+            git cat-file -e "$head^{commit}" 2>/dev/null || git fetch --no-tags origin "$head"
+            if git merge-base "$base" "$head" >/dev/null 2>&1; then
+              git diff --name-only "$base...$head" > changed-files.txt
+            else
+              git diff --name-only "$base" "$head" > changed-files.txt
+            fi
           else
-            ctest "${args[@]}" 2>&1 | tee test-${{ matrix.preset }}.log
+            rm -f changed-files.txt
           fi
-
-      - name: Report failure logs
-        if: failure()
-        shell: pwsh
+      - name: Compute dependency-stage matrices
+        id: plan
+        shell: bash
         run: |
-          function Shorten([string]$line) {
-            if ($line.Length -gt 240) { return $line.Substring(0, 240) + '...' }
-            return $line
-          }
-          Get-ChildItem *.log -ErrorAction SilentlyContinue | ForEach-Object {
-            $lines = Get-Content $_.FullName
-            $errors = @($lines | Select-String -Pattern 'error:|fatal error:|FAILED:|undefined reference|ninja: build stopped|CMake Error|The following tests FAILED|\bFailed\b|different pixels|\(Timeout\)' | ForEach-Object { Shorten $_.Line } | Select-Object -Last 25)
-            $tail = @($lines | Select-Object -Last 12 | ForEach-Object { Shorten $_ })
-            $message = (($errors + $tail) | Select-Object -Unique) -join "`n"
-            if ([string]::IsNullOrWhiteSpace($message)) { $message = Shorten (($lines | Select-Object -Last 1) -join '') }
-            $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=Failure log $($_.Name)::$escaped"
-          }
+          if [ -f changed-files.txt ]; then
+            python3 .github/scripts/ci_stage_plan.py emit-github --plan .github/ci/stage-plan.json --changed-files changed-files.txt >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/ci_stage_plan.py emit-github --plan .github/ci/stage-plan.json >> "$GITHUB_OUTPUT"
+          fi
+  build-stage-0:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_0 == 'true' }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 0
+      matrix: ${{ needs.plan.outputs.build_0 }}
+  test-stage-0:
+    needs: [plan, build-stage-0]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_0 == 'true' && ((needs.plan.outputs.build_needed_0 == 'true' && needs['build-stage-0'].result == 'success') || (needs.plan.outputs.build_needed_0 == 'false' && needs['build-stage-0'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 0
+      matrix: ${{ needs.plan.outputs.test_0 }}
+  build-stage-1:
+    needs: [plan, build-stage-0]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_1 == 'true' && ((needs.plan.outputs.build_needed_0 == 'true' && needs['build-stage-0'].result == 'success') || (needs.plan.outputs.build_needed_0 == 'false' && needs['build-stage-0'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 1
+      matrix: ${{ needs.plan.outputs.build_1 }}
+  test-stage-1:
+    needs: [plan, build-stage-1]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_1 == 'true' && ((needs.plan.outputs.build_needed_1 == 'true' && needs['build-stage-1'].result == 'success') || (needs.plan.outputs.build_needed_1 == 'false' && needs['build-stage-1'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 1
+      matrix: ${{ needs.plan.outputs.test_1 }}
+  build-stage-2:
+    needs: [plan, build-stage-1]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_2 == 'true' && ((needs.plan.outputs.build_needed_1 == 'true' && needs['build-stage-1'].result == 'success') || (needs.plan.outputs.build_needed_1 == 'false' && needs['build-stage-1'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 2
+      matrix: ${{ needs.plan.outputs.build_2 }}
+  test-stage-2:
+    needs: [plan, build-stage-2]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_2 == 'true' && ((needs.plan.outputs.build_needed_2 == 'true' && needs['build-stage-2'].result == 'success') || (needs.plan.outputs.build_needed_2 == 'false' && needs['build-stage-2'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 2
+      matrix: ${{ needs.plan.outputs.test_2 }}
+  build-stage-3:
+    needs: [plan, build-stage-2]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_3 == 'true' && ((needs.plan.outputs.build_needed_2 == 'true' && needs['build-stage-2'].result == 'success') || (needs.plan.outputs.build_needed_2 == 'false' && needs['build-stage-2'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 3
+      matrix: ${{ needs.plan.outputs.build_3 }}
+  test-stage-3:
+    needs: [plan, build-stage-3]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_3 == 'true' && ((needs.plan.outputs.build_needed_3 == 'true' && needs['build-stage-3'].result == 'success') || (needs.plan.outputs.build_needed_3 == 'false' && needs['build-stage-3'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 3
+      matrix: ${{ needs.plan.outputs.test_3 }}
+  build-stage-4:
+    needs: [plan, build-stage-3]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_4 == 'true' && ((needs.plan.outputs.build_needed_3 == 'true' && needs['build-stage-3'].result == 'success') || (needs.plan.outputs.build_needed_3 == 'false' && needs['build-stage-3'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 4
+      matrix: ${{ needs.plan.outputs.build_4 }}
+  test-stage-4:
+    needs: [plan, build-stage-4]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_4 == 'true' && ((needs.plan.outputs.build_needed_4 == 'true' && needs['build-stage-4'].result == 'success') || (needs.plan.outputs.build_needed_4 == 'false' && needs['build-stage-4'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 4
+      matrix: ${{ needs.plan.outputs.test_4 }}
+  build-stage-5:
+    needs: [plan, build-stage-4]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_5 == 'true' && ((needs.plan.outputs.build_needed_4 == 'true' && needs['build-stage-4'].result == 'success') || (needs.plan.outputs.build_needed_4 == 'false' && needs['build-stage-4'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 5
+      matrix: ${{ needs.plan.outputs.build_5 }}
+  test-stage-5:
+    needs: [plan, build-stage-5]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_5 == 'true' && ((needs.plan.outputs.build_needed_5 == 'true' && needs['build-stage-5'].result == 'success') || (needs.plan.outputs.build_needed_5 == 'false' && needs['build-stage-5'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 5
+      matrix: ${{ needs.plan.outputs.test_5 }}
+  build-stage-6:
+    needs: [plan, build-stage-5]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_6 == 'true' && ((needs.plan.outputs.build_needed_5 == 'true' && needs['build-stage-5'].result == 'success') || (needs.plan.outputs.build_needed_5 == 'false' && needs['build-stage-5'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 6
+      matrix: ${{ needs.plan.outputs.build_6 }}
+  test-stage-6:
+    needs: [plan, build-stage-6]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_6 == 'true' && ((needs.plan.outputs.build_needed_6 == 'true' && needs['build-stage-6'].result == 'success') || (needs.plan.outputs.build_needed_6 == 'false' && needs['build-stage-6'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 6
+      matrix: ${{ needs.plan.outputs.test_6 }}
+  build-stage-7:
+    needs: [plan, build-stage-6]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_7 == 'true' && ((needs.plan.outputs.build_needed_6 == 'true' && needs['build-stage-6'].result == 'success') || (needs.plan.outputs.build_needed_6 == 'false' && needs['build-stage-6'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 7
+      matrix: ${{ needs.plan.outputs.build_7 }}
+  test-stage-7:
+    needs: [plan, build-stage-7]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_7 == 'true' && ((needs.plan.outputs.build_needed_7 == 'true' && needs['build-stage-7'].result == 'success') || (needs.plan.outputs.build_needed_7 == 'false' && needs['build-stage-7'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 7
+      matrix: ${{ needs.plan.outputs.test_7 }}
+  build-stage-8:
+    needs: [plan, build-stage-7]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_8 == 'true' && ((needs.plan.outputs.build_needed_7 == 'true' && needs['build-stage-7'].result == 'success') || (needs.plan.outputs.build_needed_7 == 'false' && needs['build-stage-7'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 8
+      matrix: ${{ needs.plan.outputs.build_8 }}
+  test-stage-8:
+    needs: [plan, build-stage-8]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_8 == 'true' && ((needs.plan.outputs.build_needed_8 == 'true' && needs['build-stage-8'].result == 'success') || (needs.plan.outputs.build_needed_8 == 'false' && needs['build-stage-8'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 8
+      matrix: ${{ needs.plan.outputs.test_8 }}
+  build-stage-9:
+    needs: [plan, build-stage-8]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_9 == 'true' && ((needs.plan.outputs.build_needed_8 == 'true' && needs['build-stage-8'].result == 'success') || (needs.plan.outputs.build_needed_8 == 'false' && needs['build-stage-8'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 9
+      matrix: ${{ needs.plan.outputs.build_9 }}
+  test-stage-9:
+    needs: [plan, build-stage-9]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_9 == 'true' && ((needs.plan.outputs.build_needed_9 == 'true' && needs['build-stage-9'].result == 'success') || (needs.plan.outputs.build_needed_9 == 'false' && needs['build-stage-9'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 9
+      matrix: ${{ needs.plan.outputs.test_9 }}
+  build-stage-10:
+    needs: [plan, build-stage-9]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_10 == 'true' && ((needs.plan.outputs.build_needed_9 == 'true' && needs['build-stage-9'].result == 'success') || (needs.plan.outputs.build_needed_9 == 'false' && needs['build-stage-9'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 10
+      matrix: ${{ needs.plan.outputs.build_10 }}
+  test-stage-10:
+    needs: [plan, build-stage-10]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_10 == 'true' && ((needs.plan.outputs.build_needed_10 == 'true' && needs['build-stage-10'].result == 'success') || (needs.plan.outputs.build_needed_10 == 'false' && needs['build-stage-10'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 10
+      matrix: ${{ needs.plan.outputs.test_10 }}
