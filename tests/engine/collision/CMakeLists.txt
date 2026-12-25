@@ -53,16 +53,18 @@ sparkle_discover_category(SparkleBVHMemoryBenchmark Engine.Collision
     "Core;Benchmark" RUN_SERIAL TRUE TIMEOUT 120)
 
 # Interactive validation scene; not discovered by CTest or included in coverage.
-add_executable(SparkleCharacterMovementShowcase
-    character_movement_showcase.cpp
-)
-target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
-set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
-if(WIN32)
-    target_compile_definitions(SparkleCharacterMovementShowcase PRIVATE NOMINMAX)
+if(SPARKLE_BUILD_GRAPHICS)
+    add_executable(SparkleCharacterMovementShowcase
+        character_movement_showcase.cpp
+    )
+    target_compile_features(SparkleCharacterMovementShowcase PRIVATE cxx_std_23)
+    set_target_properties(SparkleCharacterMovementShowcase PROPERTIES CXX_EXTENSIONS OFF)
+    if(WIN32)
+        target_compile_definitions(SparkleCharacterMovementShowcase PRIVATE NOMINMAX)
+    endif()
+    target_include_directories(SparkleCharacterMovementShowcase PRIVATE
+        ${SPARKLE_TESTS_HELPERS_DIR}
+    )
+    target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::application::input sparkle::application::runtime sparkle::application::window sparkle::core::geometry sparkle::core::runtime sparkle::engine::collision sparkle::engine::ecs3d sparkle::engine::engine_runtime sparkle::engine::engine_widget sparkle::engine::light sparkle::engine::physics sparkle::engine::rendering)
 endif()
-target_include_directories(SparkleCharacterMovementShowcase PRIVATE
-    ${SPARKLE_TESTS_HELPERS_DIR}
-)
-target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::application::input sparkle::application::runtime sparkle::application::window sparkle::core::geometry sparkle::core::runtime sparkle::engine::collision sparkle::engine::ecs3d sparkle::engine::engine_runtime sparkle::engine::engine_widget sparkle::engine::light sparkle::engine::physics sparkle::engine::rendering)
 sparkle_discover_core_suite(sparkle_tests_engine_collision)
