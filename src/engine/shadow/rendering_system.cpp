@@ -20,25 +20,24 @@
 #include <utility>
 #include <vector>
 
+#include "core/asset/resources.hpp"
 #include "core/base/exception.hpp"
+#include "core/math/vector4.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 #include "engine/light/channel.hpp"
-#include "engine/light/system.hpp"
 #include "engine/shadow/constants.hpp"
 #include "engine/shadow/contributor.hpp"
 #include "engine/shadow/point_budget.hpp"
 #include "engine/shadow/projection.hpp"
 #include "engine/shadow/result_collection.hpp"
-#include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/cube_map.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/state.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "core/asset/resources.hpp"
-#include "core/math/vector4.hpp"
-#include "engine/ecs3d/transform3d.hpp"
+#include "gpu/rendering/render_context.hpp"
 #include "spk_gpu_resources.hpp"
 
 namespace spk::ShadowMap
@@ -1193,7 +1192,7 @@ void main()
 			}
 			auto surface = _surface(*context.targetSurface);
 			std::lock_guard lock(surface->mutex);
-			std::size_t slots = Lighting::System::MaxShadowSamplers;
+			std::size_t slots = ShadowMap::Constants::MaxShadowSamplers;
 			std::size_t remaining = static_cast<std::size_t>(std::count_if(_lights.begin(), _lights.end(), [](const auto &light) {
 				return light.type != Light::Selection::Type::Point;
 			}));

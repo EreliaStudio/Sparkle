@@ -11,6 +11,7 @@ namespace spk::ShadowMap
 	{
 		static constexpr std::uint32_t DefaultResolution = Light::Constants::DefaultShadowResolution;
 		static constexpr std::size_t DirectionalCascadeCount = 4;
+		static constexpr std::size_t MaxShadowSamplers = 16;
 		static constexpr double DirectionSquaredTolerance = 1.0e-12;
 		static constexpr float UpFallbackThreshold = 0.95f;
 		static constexpr float LocalMaximumNearPlane = 0.05f;

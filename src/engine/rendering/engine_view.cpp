@@ -5,11 +5,12 @@
 #include <utility>
 
 #include "core/base/exception.hpp"
-#include "gpu/rendering/render_context.hpp"
 #include "engine/collision/spatial_query_services.hpp"
 #include "engine/ecs/entity.hpp"
 #include "engine/ecs/entity_attachment.hpp"
 #include "engine/ecs/services.hpp"
+#include "engine/light/scene.hpp"
+#include "gpu/rendering/render_context.hpp"
 
 namespace spk
 {
@@ -186,7 +187,7 @@ namespace spk
 
 	EngineView::EngineView(
 		Simulation &simulation,
-		Light::ChannelHost &channelHost,
+		Light::Scene &lightScene,
 		std::function<void(EngineView &, std::optional<Order>)> setViewOrder,
 		std::string name,
 		std::uint64_t identity,
@@ -194,14 +195,16 @@ namespace spk
 		Vector2UInt resolution,
 		std::optional<Order> order) :
 		_simulation(&simulation),
+		_channelScene(&lightScene),
 		_name(std::move(name)),
 		_identity(identity),
 		_camera(camera),
 		_resolution(resolution),
 		_order(order),
-		_lightChannel(std::make_shared<Light::Channel>(channelHost)),
+		_lightChannel(std::make_shared<Light::Channel>(lightScene)),
 		_setViewOrder(std::move(setViewOrder))
 	{
+		_channelScene->attachChannel(*_lightChannel, _camera != nullptr ? _camera->owner() : nullptr);
 		if (_camera != nullptr)
 		{
 			std::weak_ptr<Light::Channel> weak = _lightChannel;
@@ -238,6 +241,11 @@ namespace spk
 		context.inverseViewMatrix = Matrix4x4::translation(context.cameraSnapshot.position()) * Matrix4x4::rotation(context.cameraSnapshot.rotation());
 		context.viewProjectionMatrix = context.projectionMatrix * context.viewMatrix;
 		return context;
+	}
+
+	EngineView::~EngineView()
+	{
+		_channelScene->detachChannel(*_lightChannel);
 	}
 
 	const std::string &EngineView::name() const noexcept
@@ -318,9 +326,9 @@ namespace spk
 				}
 			});
 		}
-		_lightChannel->invalidate();
 		_cameraProjectionContract = std::move(subscription);
 		_camera = camera;
+		_channelScene->updateChannelCamera(*_lightChannel, _camera != nullptr ? _camera->owner() : nullptr);
 		_output->setDetached(_camera == nullptr, _detachedOutputPolicy, _fallbackTexture);
 	}
 	void EngineView::detachCamera()

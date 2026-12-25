@@ -18,6 +18,11 @@ namespace spk
 
 	// Copies share non-owning service pointers. Access and engine destruction must
 	// be externally serialized; copying a handle does not extend engine lifetime.
+	namespace Light
+	{
+		class Scene;
+	}
+
 	class Services final
 	{
 	private:
@@ -32,6 +37,7 @@ namespace spk
 			IntersectionService *intersection = nullptr;
 			RaycastService *raycast = nullptr;
 			ShapeCastService *shapeCast = nullptr;
+			Light::Scene *lightScene = nullptr;
 
 			[[nodiscard]] WorkerPool &workerPool() const;
 		};

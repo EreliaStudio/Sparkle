@@ -178,6 +178,7 @@ set(SPARKLE_PUBLIC_HEADERS
     "engine/light/frustum.hpp"
     "engine/light/point.hpp"
     "engine/light/prioritizer.hpp"
+    "engine/light/scene.hpp"
     "engine/light/selection.hpp"
     "engine/light/shadow_filter.hpp"
     "engine/light/spot.hpp"

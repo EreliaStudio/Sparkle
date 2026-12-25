@@ -1,7 +1,5 @@
-#include "engine/collision/spatial_query_services.hpp"
-#include "engine/ecs/services.hpp"
-
 #include "engine/collision/mesh_contact.hpp"
+#include "engine/collision/spatial_query_services.hpp"
 
 #include <algorithm>
 #include <tuple>
@@ -10,8 +8,7 @@ namespace spk
 {
 	void ShapeCastService::_validateContext(const Collider &collider) const
 	{
-		const auto &engine = _engine;
-		if (collider.context() != nullptr && collider.context() != &engine)
+		if (collider.context() != nullptr && collider.context() != _context)
 		{
 			throw std::invalid_argument("Collider belongs to a different engine");
 		}
@@ -76,7 +73,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!services(&_engine)->colliders->query(swept, filter, visitCandidate))
+			if (!_colliders.query(swept, filter, visitCandidate))
 			{
 				return false;
 			}

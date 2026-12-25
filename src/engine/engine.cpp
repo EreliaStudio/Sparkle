@@ -14,6 +14,8 @@
 #include "engine/backend/command/engine_view_pass_command.hpp"
 #include "engine/backend/command/execute_engine_view_command.hpp"
 #include "engine/backend/command/execute_snapshot_render_command.hpp"
+#include "engine/ecs/services.hpp"
+#include "engine/light/scene.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "engine/rendering/rendering_component.hpp"
 #include "engine/rendering/rendering_entity.hpp"
@@ -21,10 +23,6 @@
 #include "engine/shadow/point_budget.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "engine/light/directional.hpp"
-#include "engine/light/frustum.hpp"
-#include "engine/light/point.hpp"
-#include "engine/light/spot.hpp"
 
 namespace spk
 {
@@ -48,155 +46,7 @@ namespace spk
 		};
 	}
 
-	Engine::Engine()
-	{
-		auto &lights = Registry<Light::Contributor, Simulation *>::instance();
-		_lightAddition = lights.subscribeToAddition(this, [this](Simulation *const &, Light::Contributor *light) {
-			_trackLight(*light);
-			_invalidateAllLightChannels();
-		});
-		_lightRemoval = lights.subscribeToRemoval(this, [this](Simulation *const &, Light::Contributor *light) {
-			_lightContracts.erase(light);
-			_invalidateAllLightChannels();
-		});
-		for (Light::Contributor *light : lights.elements(this))
-		{
-			_trackLight(*light);
-		}
-
-		auto &transforms = Registry<Transform3D, Simulation *>::instance();
-		_transformAddition = transforms.subscribeToAddition(this, [this](Simulation *const &, Transform3D *transform) {
-			_trackTransform(*transform);
-			_onTransformChanged(*transform);
-		});
-		_transformRemoval = transforms.subscribeToRemoval(this, [this](Simulation *const &, Transform3D *transform) {
-			_transformContracts.erase(transform);
-			_invalidateAllLightChannels();
-		});
-		for (Transform3D *transform : transforms.elements(this))
-		{
-			_trackTransform(*transform);
-		}
-
-		auto &entities = Registry<Entity, Simulation *>::instance();
-		_entityAddition = entities.subscribeToAddition(this, [this](Simulation *const &, Entity *entity) {
-			_trackEntity(*entity);
-		});
-		_entityRemoval = entities.subscribeToRemoval(this, [this](Simulation *const &, Entity *entity) {
-			_entityContracts.erase(entity);
-		});
-		for (Entity *entity : entities.elements(this))
-		{
-			_trackEntity(*entity);
-		}
-	}
-
-	void Engine::_trackLight(Light::Contributor &light)
-	{
-		if (_lightContracts.contains(&light))
-		{
-			return;
-		}
-		LightContracts contracts;
-		contracts.edition = light.subscribeToEdition([this](const Light::Contributor &) {
-			_invalidateAllLightChannels();
-		});
-		contracts.activation = light.subscribeToActivation([this] {
-			_invalidateAllLightChannels();
-		});
-		contracts.deactivation = light.subscribeToDeactivation([this] {
-			_invalidateAllLightChannels();
-		});
-		_lightContracts.emplace(&light, std::move(contracts));
-	}
-
-	void Engine::_trackTransform(Transform3D &transform)
-	{
-		if (_transformContracts.contains(&transform))
-		{
-			return;
-		}
-		_transformContracts.emplace(&transform, transform.subscribeToEdition([this](const Transform3D &changed) {
-			_onTransformChanged(changed);
-		}));
-	}
-
-	void Engine::_trackEntity(Entity &entity)
-	{
-		if (_entityContracts.contains(&entity))
-		{
-			return;
-		}
-		EntityContracts contracts;
-		contracts.activation = entity.subscribeToActivation([this, &entity] {
-			_onEntityChanged(entity);
-		});
-		contracts.deactivation = entity.subscribeToDeactivation([this, &entity] {
-			_onEntityChanged(entity);
-		});
-		contracts.parent = entity.subscribeToParentEdition([this, &entity](const Entity *) {
-			_onEntityChanged(entity);
-		});
-		_entityContracts.emplace(&entity, std::move(contracts));
-	}
-
-	bool Engine::_isDescendantOf(const Entity *candidate, const Entity *ancestor) noexcept
-	{
-		for (const Entity *current = candidate; current != nullptr; current = current->parent())
-		{
-			if (current == ancestor)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	void Engine::_invalidateAllLightChannels()
-	{
-		std::lock_guard lock(_viewMutex);
-		for (const auto &view : _views)
-		{
-			view->_lightChannel->invalidate();
-		}
-	}
-
-	void Engine::_onEntityChanged(const Entity &entity)
-	{
-		const auto &lights = Registry<Light::Contributor, Simulation *>::instance().elements(this);
-		bool affectsLights = false;
-		for (const Light::Contributor *light : lights)
-		{
-			if (light->owner() != nullptr && _isDescendantOf(light->owner(), &entity))
-			{
-				affectsLights = true;
-				break;
-			}
-		}
-		if (affectsLights)
-		{
-			_invalidateAllLightChannels();
-			return;
-		}
-
-		std::lock_guard lock(_viewMutex);
-		for (const auto &view : _views)
-		{
-			if (view->camera() != nullptr && view->camera()->owner() != nullptr &&
-				_isDescendantOf(view->camera()->owner(), &entity))
-			{
-				view->_lightChannel->invalidate();
-			}
-		}
-	}
-
-	void Engine::_onTransformChanged(const Transform3D &transform)
-	{
-		if (transform.owner() != nullptr)
-		{
-			_onEntityChanged(*transform.owner());
-		}
-	}
+	Engine::Engine() = default;
 
 	Engine::~Engine()
 	{
@@ -293,10 +143,15 @@ namespace spk
 		{
 			throw spk::Exception("EngineView identity range exhausted");
 		}
+		Light::Scene *lightScene = services(this)->lightScene;
+		if (lightScene == nullptr)
+		{
+			throw spk::Exception("Engine requires an active light scene");
+		}
 		auto result = std::unique_ptr<EngineView>(
 			new EngineView(
 				*this,
-				*this,
+				*lightScene,
 				[this](EngineView &view, std::optional<EngineView::Order> order) {
 					setViewOrder(view, order);
 				},
@@ -422,60 +277,6 @@ namespace spk
 			return a.order.has_value() && !b.order.has_value();
 		});
 		return captures;
-	}
-
-	std::vector<Light::Selection::Entry> Engine::_captureLightCandidates(const Camera3D &camera) const
-	{
-		// The current mutable scene API uses modify-then-notify; concurrent edits
-		// must be coordinated by the application.
-		const Light::Frustum frustum = Light::Frustum::fromViewProjection(camera.viewProjectionMatrix());
-		std::vector<Light::Selection::Entry> candidates;
-		const auto &lights = Registry<Light::Contributor, Simulation *>::instance().elements(
-			const_cast<Engine *>(this));
-		candidates.reserve(lights.size());
-		for (const Light::Contributor *light : lights)
-		{
-			if (light == nullptr || light->registrationOrder() == 0 || !light->isEffectivelyActive() || light->owner() == nullptr)
-			{
-				continue;
-			}
-			Light::Selection::Entry entry;
-			entry.registrationOrder = light->registrationOrder();
-			entry.color = light->color();
-			entry.intensity = light->intensity();
-			entry.priorityWeight = light->priorityWeight();
-			entry.castsShadows = light->castsShadows();
-			entry.shadowResolution = light->shadowResolution();
-			entry.shadowFilter = light->shadowFilter();
-			if (const auto *point = dynamic_cast<const Light::Point *>(light))
-			{
-				entry.type = Light::Selection::Type::Point;
-				entry.position = point->worldPosition();
-				entry.range = point->range();
-				entry.score = point->priorityScore(frustum, camera.position());
-			}
-			else if (const auto *spot = dynamic_cast<const Light::Spot *>(light))
-			{
-				entry.type = Light::Selection::Type::Spot;
-				entry.position = spot->worldPosition();
-				entry.direction = spot->worldDirection();
-				entry.range = spot->range();
-				entry.angle = spot->angle();
-				entry.score = spot->priorityScore(frustum, camera.position());
-			}
-			else if (const auto *directional = dynamic_cast<const Light::Directional *>(light))
-			{
-				entry.type = Light::Selection::Type::Directional;
-				entry.direction = directional->worldDirection();
-				entry.shadowDistance = directional->shadowDistance();
-			}
-			else
-			{
-				continue;
-			}
-			candidates.push_back(entry);
-		}
-		return candidates;
 	}
 
 	void Engine::_validateViewPasses(const std::string &name, const RenderSnapshot::Builder &builder)

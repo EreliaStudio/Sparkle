@@ -11,12 +11,11 @@
 
 #include "core/base/exception.hpp"
 #include "core/base/life_cycle.hpp"
-#include "engine/engine.hpp"
-#include "engine/shadow/contributor.hpp"
+#include "engine/ecs3d/entity3d.hpp"
 #include "engine/rendering/voxel/palette.hpp"
 #include "engine/rendering/voxel/renderer.hpp"
 #include "engine/rendering/voxel/rendering_system.hpp"
-#include "engine/ecs3d/entity3d.hpp"
+#include "engine/shadow/contributor.hpp"
 #include "engine/world/chunk_collection.hpp"
 #include "engine/world/voxel/chunk_geometry_cache.hpp"
 #include "engine/world/voxel/chunk_mesher.hpp"
@@ -135,7 +134,7 @@ namespace spk::World::Voxel
 			{
 				throw spk::Exception("Voxel chunk rendering system is already bound");
 			}
-			if (dynamic_cast<spk::Engine *>(engine()) == nullptr || collection.engine() != engine())
+			if (dynamic_cast<spk::EngineViewProvider *>(engine()) == nullptr || collection.engine() != engine())
 			{
 				throw spk::Exception("Voxel chunk rendering requires a collection attached to the same Graphics Engine");
 			}

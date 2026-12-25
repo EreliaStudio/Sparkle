@@ -3,18 +3,13 @@
 #include <cstdint>
 #include <string>
 
+#include "core/base/color.hpp"
 #include "core/base/contract_provider.hpp"
 #include "core/math/vector3.hpp"
+#include "engine/ecs/registry.hpp"
 #include "engine/ecs3d/component3d.hpp"
 #include "engine/light/constants.hpp"
 #include "engine/light/shadow_filter.hpp"
-#include "engine/ecs/registry.hpp"
-#include "core/base/color.hpp"
-
-namespace spk
-{
-	struct SimulationRuntime;
-}
 
 namespace spk::Light
 {
@@ -28,7 +23,7 @@ namespace spk::Light
 
 	private:
 		friend class spk::Simulation;
-		friend struct spk::SimulationRuntime;
+		friend class Scene;
 
 		RGB _color{1.0f, 1.0f, 1.0f};
 		float _intensity = 1.0f;

@@ -14,11 +14,11 @@
 #include "core/runtime/update_context.hpp"
 #include "engine/collision/mesh_intersection.hpp"
 #include "engine/collision/spatial_query_services.hpp"
-#include "engine/physics/physics_component3d.hpp"
-#include "engine/physics/physics_system3d.hpp"
 #include "engine/ecs/services.hpp"
 #include "engine/ecs/simulation.hpp"
 #include "engine/ecs3d/transform3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_system3d.hpp"
 
 namespace
 {
@@ -109,6 +109,50 @@ namespace
 		EXPECT_FALSE(physics.isGrounded());
 		EXPECT_EQ(exited, 1);
 		EXPECT_LT(falling.transform().position().y, 1);
+	}
+
+	TEST(PhysicsMotionIntegrationTest, GroundingObserversSeeCoherentSupportStateAndReverseLinks)
+	{
+		Simulation engine;
+		engine.addSystem<PhysicsSystem3D>();
+		Entity3D body("body"), ground("ground");
+		sparkle_test::collision::addPhysicalMesh(body, sparkle_test::collision::Box{});
+		auto &support = sparkle_test::collision::addPhysicalMesh(ground, sparkle_test::collision::Box{{}, {10, 1, 10}});
+		body.transform().place({0, 1, 0});
+		auto &physics = body.addComponent<PhysicsComponent3D>();
+		physics.setGravityEnabled(true);
+		engine.addEntity(&body);
+		engine.addEntity(&ground);
+		bool enteredCoherent = false;
+		bool exitedCoherent = false;
+		int entries = 0;
+		int exits = 0;
+		auto entry = physics.grounded().OnGrounded().subscribe([&](const Collider *collider) {
+			++entries;
+			enteredCoherent = collider == &support && physics.isGrounded() &&
+							  physics.grounded().support() == &support &&
+							  physics.grounded().normal().y > 0.0f &&
+							  support.supportedObjects().contains(&physics);
+		});
+		auto exit = physics.grounded().OnUngrounded().subscribe([&](const Collider *collider) {
+			++exits;
+			exitedCoherent = collider == &support && !physics.isGrounded() &&
+							 physics.grounded().support() == nullptr &&
+							 !support.supportedObjects().contains(&physics);
+		});
+		step(engine);
+		ASSERT_TRUE(physics.isGrounded());
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 0);
+		EXPECT_TRUE(enteredCoherent);
+		EXPECT_FALSE(exitedCoherent);
+		ground.transform().place({100, 0, 0});
+		step(engine);
+		EXPECT_FALSE(physics.isGrounded());
+		EXPECT_EQ(entries, 1);
+		EXPECT_EQ(exits, 1);
+		EXPECT_TRUE(enteredCoherent);
+		EXPECT_TRUE(exitedCoherent);
 	}
 
 	TEST(PhysicsMotionIntegrationTest, StepsUpAndDownWithoutAddingVerticalVelocity)

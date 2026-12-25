@@ -7,10 +7,10 @@
 #include "engine/collision/constants.hpp"
 #include "engine/collision/penetration_solver.hpp"
 #include "engine/collision/spatial_query_services.hpp"
-#include "engine/physics/physics_component3d.hpp"
-#include "engine/physics/physics_constants.hpp"
 #include "engine/ecs/services.hpp"
 #include "engine/ecs3d/transform3d.hpp"
+#include "engine/physics/physics_component3d.hpp"
+#include "engine/physics/physics_constants.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -626,7 +626,7 @@ namespace spk
 		double best = 1.0;
 		bool unresolved = false;
 		std::vector<Collider::ContactShape> targets;
-		const auto *previous = body._grounded.support();
+		const auto *previous = body.grounded().support();
 		const auto query = services(engine())->colliders;
 		for (const auto &source : shapes)
 		{
@@ -684,8 +684,6 @@ namespace spk
 		{
 			support = nullptr;
 		}
-		const std::weak_ptr<int> lifetime = body._lifetime;
-		const std::weak_ptr<int> supportLifetime = support == nullptr ? std::weak_ptr<int>{} : support->_contactLifetime;
 		// A contact can first be discovered by the grounding probe, including
 		// an impact at the very end of a tick. Do not turn the falling speed
 		// into a walking-speed bonus on the next tick.
@@ -698,56 +696,11 @@ namespace spk
 				body.setVelocity(Vector3(surfaceVelocity(horizontal, normal, horizontal.length())));
 			}
 		}
-		body._groundDirty = false;
-		if (body._grounded._support != support || (body._grounded._support != nullptr && previous == nullptr))
-		{
-			body._clearGrounding();
-			if (lifetime.expired() || body.context() != engine() || body.owner() == nullptr)
-			{
-				return;
-			}
-			if (support != nullptr && !supportLifetime.expired())
-			{
-				// Check the registry again after arbitrary OnUngrounded callbacks.
-				const auto watched = _watchIds.find(support);
-				if (watched != _watchIds.end())
-				{
-					body._setGroundSupport(*support, Vector3(normal));
-				}
-			}
-		}
-		else if (support != nullptr)
-		{
-			body._setGroundSupport(*support, Vector3(normal));
-		}
-		if (lifetime.expired() || body.context() != engine())
-		{
-			return;
-		}
-		const auto sameSource = [](const Collider *source, const PhysicsComponent3D::GroundSource &watch) {
-			return source == watch.collider && !watch.lifetime.expired();
-		};
-		const bool sameSources = sources.size() == body._groundShapeEditions.size() && std::equal(sources.begin(), sources.end(), body._groundShapeEditions.begin(), sameSource);
-		if (sameSources && body.isGrounded())
-		{
-			body._refreshRegistration();
-			return;
-		}
-		body._groundShapeEditions.clear();
-		if (body.isGrounded())
-		{
-			for (const auto *source : sources)
-			{
-				if (_watchIds.contains(source))
-				{
-					auto edition = const_cast<Collider *>(source)->subscribeToEdition([&body](const Collider &) {
-						body._groundDirty = true;
-					});
-					body._groundShapeEditions.push_back({source, source->_contactLifetime, std::move(edition)});
-				}
-			}
-		}
-		body._refreshRegistration();
+		body._applyGrounding(
+			support,
+			support == nullptr ? Vector3{} : Vector3(normal),
+			sources,
+			engine());
 	}
 
 	void PhysicsSystem3D::_updateGrounding(bool beforeMotion, double dt)
@@ -761,7 +714,7 @@ namespace spk
 		std::vector<std::pair<PhysicsComponent3D *, std::weak_ptr<int>>> bodies;
 		for (auto *body : found->second)
 		{
-			if (body->owner() != nullptr && (body->_traversalEnabled() || body->_grounded._support != nullptr))
+			if (body->owner() != nullptr && (body->_traversalEnabled() || body->_hasGroundSupport()))
 			{
 				bodies.emplace_back(body, body->_lifetime);
 			}
@@ -781,12 +734,7 @@ namespace spk
 				}
 				continue;
 			}
-			const auto *support = body->_grounded.support();
-			const bool invalidSource = std::any_of(body->_groundShapeEditions.begin(), body->_groundShapeEditions.end(), [&](const PhysicsComponent3D::GroundSource &source) {
-				return source.lifetime.expired() || source.collider->context() != engine() || !source.collider->isEffectivelyActive() || !_includes(*source.collider);
-			});
-			const bool invalid = support == nullptr || support->context() != engine() || !support->isEffectivelyActive() || !_includes(*support) || invalidSource;
-			if (body->_groundDirty || invalid || (!beforeMotion && body->_groundProbeAfterMotion))
+			if (body->_needsGroundProbe(beforeMotion, engine()))
 			{
 				_probeGround(*body);
 			}
@@ -794,18 +742,11 @@ namespace spk
 			{
 				continue;
 			}
-			if (beforeMotion)
+			if (beforeMotion && body->isGravityEnabled() && !body->isGrounded())
 			{
-				if (body->isGravityEnabled() && !body->isGrounded())
-				{
-					body->addVelocity(Vector3(scaled(Point(_gravityForce), dt)));
-				}
-				body->_groundProbeAfterMotion = body->hasMotion();
+				body->addVelocity(Vector3(scaled(Point(_gravityForce), dt)));
 			}
-			else
-			{
-				body->_groundProbeAfterMotion = false;
-			}
+			body->_markGroundProbeAfterMotion(beforeMotion);
 		}
 	}
 
