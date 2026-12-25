@@ -55,7 +55,10 @@ function(sparkle_add_core_test_suite target)
         ${SPARKLE_SOURCE_DIR}
     )
     target_link_libraries(${target} PRIVATE ${ARG_LINKS} GTest::gtest_main)
-    set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
+    set_target_properties(${target} PROPERTIES
+        CXX_EXTENSIONS OFF
+        SPARKLE_TEST_DEPENDENCIES "${ARG_LINKS}"
+    )
     sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_CORE_TEST_TARGETS "${target}")
 endfunction()
@@ -111,7 +114,10 @@ function(sparkle_add_graphics_test_suite target)
         ${SPARKLE_SOURCE_DIR}
         ${ARG_INCLUDES}
     )
-    set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
+    set_target_properties(${target} PROPERTIES
+        CXX_EXTENSIONS OFF
+        SPARKLE_TEST_DEPENDENCIES "${ARG_LINKS}"
+    )
     sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_GRAPHICS_TEST_TARGETS "${target}")
 endfunction()

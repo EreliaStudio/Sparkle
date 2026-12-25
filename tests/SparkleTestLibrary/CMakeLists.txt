@@ -27,14 +27,16 @@ set_target_properties(SparkleTestLibrary PROPERTIES
     DEBUG_POSTFIX d
 )
 
-install(TARGETS SparkleTestLibrary
-    EXPORT sparkleTestTargets
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
-install(DIRECTORY includes/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(EXPORT sparkleTestTargets
-    FILE sparkleTestTargets.cmake
-    NAMESPACE Sparkle::
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/sparkle
-)
+if(NOT SPARKLE_PREBUILT_DIR)
+    install(TARGETS SparkleTestLibrary
+        EXPORT sparkleTestTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    install(DIRECTORY includes/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT sparkleTestTargets
+        FILE sparkleTestTargets.cmake
+        NAMESPACE Sparkle::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/sparkle
+    )
+endif()
