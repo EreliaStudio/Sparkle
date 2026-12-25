@@ -6,7 +6,7 @@
 
 #include "application/input/keyboard.hpp"
 #include "application/input/mouse.hpp"
-#include "application/window.hpp"
+#include "kernel/window_types.hpp"
 
 namespace spk
 {

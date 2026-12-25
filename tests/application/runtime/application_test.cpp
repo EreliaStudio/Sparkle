@@ -17,12 +17,20 @@
 #include "application/application.hpp"
 #include "application/widget.hpp"
 #include "core/base/exception.hpp"
-#include "gpu/rendering/render_context.hpp"
-#include "gpu/rendering/render_command.hpp"
-#include "gpu/rendering/render_snapshot.hpp"
 #include "core/runtime/logger.hpp"
 #include "core/runtime/update_context.hpp"
+#include "gpu/rendering/render_command.hpp"
+#include "gpu/rendering/render_context.hpp"
+#include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test.hpp"
+
+// Xlib defines a Status macro that collides with spk::Task<T>::Status.
+#if defined(__linux__)
+#	include <X11/Xlib.h>
+#	include <X11/Xutil.h>
+#	include <X11/keysym.h>
+#	undef Status
+#endif
 
 static_assert(!std::is_copy_constructible_v<spk::Application>);
 static_assert(!std::is_copy_assignable_v<spk::Application>);
@@ -73,9 +81,17 @@ namespace
 
 		void _onKeyPressedEvent(spk::KeyPressedEvent &event) override
 		{
-			if (event.record.key == spk::Keyboard::F24)
+			if (event.record.key == spk::Keyboard::F1 || event.record.key == spk::Keyboard::F24)
 			{
 				++keyCalls;
+			}
+		}
+
+		void _onMouseButtonPressedEvent(spk::MouseButtonPressedEvent &event) override
+		{
+			if (event.record.button == spk::Mouse::Button::Left)
+			{
+				++mouseCalls;
 			}
 		}
 
@@ -84,6 +100,7 @@ namespace
 		std::atomic_size_t snapshotCalls = 0;
 		std::atomic_size_t renderCalls = 0;
 		std::atomic_size_t keyCalls = 0;
+		std::atomic_size_t mouseCalls = 0;
 
 		ApplicationProbeWidget(std::string name, spk::Widget *parent, std::function<void()> onRender = {}) :
 			spk::Widget(std::move(name), parent),
@@ -121,6 +138,94 @@ namespace
 				.anchor = {-32000, -32000},
 				.size = {32, 32}},
 			.backgroundColor = spk::Color{0.05f, 0.05f, 0.08f, 1.0f}};
+	}
+
+	bool nativeInputAvailable()
+	{
+#if defined(_WIN32)
+		return true;
+#elif defined(__linux__)
+		return std::getenv("DISPLAY") != nullptr;
+#else
+		return false;
+#endif
+	}
+
+#if defined(__linux__)
+	::Window findX11Window(Display *display, ::Window window, const char *title)
+	{
+		char *name = nullptr;
+		if (::XFetchName(display, window, &name) != 0 && name != nullptr)
+		{
+			const bool matches = std::string(name) == title;
+			::XFree(name);
+			if (matches)
+			{
+				return window;
+			}
+		}
+
+		::Window root = 0;
+		::Window parent = 0;
+		::Window *children = nullptr;
+		unsigned int childCount = 0;
+		if (::XQueryTree(display, window, &root, &parent, &children, &childCount) == 0)
+		{
+			return 0;
+		}
+
+		::Window found = 0;
+		for (unsigned int index = 0; index < childCount && found == 0; ++index)
+		{
+			found = findX11Window(display, children[index], title);
+		}
+		if (children != nullptr)
+		{
+			::XFree(children);
+		}
+		return found;
+	}
+#endif
+
+	bool postNativeF1Key(const char *title)
+	{
+#if defined(_WIN32)
+		HWND handle = ::FindWindowA(nullptr, title);
+		return handle != nullptr && ::PostMessageW(handle, WM_KEYDOWN, VK_F1, 0) != FALSE;
+#elif defined(__linux__)
+		Display *display = ::XOpenDisplay(nullptr);
+		if (display == nullptr)
+		{
+			return false;
+		}
+		const ::Window handle = findX11Window(display, DefaultRootWindow(display), title);
+		const KeyCode keycode = ::XKeysymToKeycode(display, XK_F1);
+		bool sent = false;
+		if (handle != 0 && keycode != 0)
+		{
+			XEvent event{};
+			event.xkey.type = KeyPress;
+			event.xkey.display = display;
+			event.xkey.window = handle;
+			event.xkey.root = DefaultRootWindow(display);
+			event.xkey.subwindow = None;
+			event.xkey.time = CurrentTime;
+			event.xkey.x = 1;
+			event.xkey.y = 1;
+			event.xkey.x_root = 1;
+			event.xkey.y_root = 1;
+			event.xkey.same_screen = True;
+			event.xkey.keycode = keycode;
+			event.xkey.state = 0;
+			sent = ::XSendEvent(display, handle, False, KeyPressMask, &event) != 0;
+			::XSync(display, False);
+		}
+		::XCloseDisplay(display);
+		return sent;
+#else
+		(void)title;
+		return false;
+#endif
 	}
 }
 
@@ -288,6 +393,77 @@ TEST(ApplicationTest, QuitWhileRunIsActiveStopsAndJoinsAllRuntimes)
 
 	EXPECT_EQ(application.run(), 19);
 	EXPECT_TRUE(quitRequested.load());
+}
+
+TEST(ApplicationTest, InjectedAndNativeInputShareQueueAndRespectReceivingWindow)
+{
+	if (!nativeInputAvailable())
+	{
+		GTEST_SKIP() << "Native display is not available";
+		return;
+	}
+
+	spk::Application application;
+	constexpr const char *firstTitle = "Sparkle injection first";
+	constexpr const char *secondTitle = "Sparkle injection second";
+	spk::Window &firstWindow = application.createWindow("injection-first", offscreenConfiguration(firstTitle));
+	spk::Window &secondWindow = application.createWindow("injection-second", offscreenConfiguration(secondTitle));
+	ApplicationProbeWidget first("first", &firstWindow.root());
+	ApplicationProbeWidget second("second", &secondWindow.root());
+
+	spk::KeyPressedRecord syntheticKey{};
+	syntheticKey.windowIdentifier = "injection-second";
+	syntheticKey.key = spk::Keyboard::F1;
+	firstWindow.insertEventRecord(syntheticKey);
+	spk::MouseButtonPressedRecord syntheticMouse{};
+	syntheticMouse.windowIdentifier = "injection-first";
+	syntheticMouse.button = spk::Mouse::Button::Left;
+	secondWindow.insertEventRecord(syntheticMouse);
+
+	std::atomic_bool helperSucceeded = false;
+	std::jthread helper([&] {
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		while (std::chrono::steady_clock::now() < deadline && (first.keyCalls.load() < 1 || second.mouseCalls.load() < 1))
+		{
+			std::this_thread::yield();
+		}
+		if (first.keyCalls.load() != 1 || second.mouseCalls.load() != 1 || first.mouseCalls.load() != 0 || second.keyCalls.load() != 0)
+		{
+			application.quit(EXIT_FAILURE);
+			return;
+		}
+
+		bool nativeKeyPosted = false;
+		while (std::chrono::steady_clock::now() < deadline && !nativeKeyPosted)
+		{
+			nativeKeyPosted = postNativeF1Key(firstTitle);
+			if (!nativeKeyPosted)
+			{
+				std::this_thread::yield();
+			}
+		}
+		while (std::chrono::steady_clock::now() < deadline && first.keyCalls.load() < 2)
+		{
+			std::this_thread::yield();
+		}
+
+		const bool succeeded =
+			nativeKeyPosted &&
+			first.keyCalls.load() == 2 &&
+			first.mouseCalls.load() == 0 &&
+			second.keyCalls.load() == 0 &&
+			second.mouseCalls.load() == 1;
+		helperSucceeded.store(succeeded);
+		application.quit(succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+	});
+
+	EXPECT_EQ(application.run(), EXIT_SUCCESS);
+	helper.join();
+	EXPECT_TRUE(helperSucceeded.load());
+	EXPECT_EQ(first.keyCalls.load(), 2u);
+	EXPECT_EQ(first.mouseCalls.load(), 0u);
+	EXPECT_EQ(second.keyCalls.load(), 0u);
+	EXPECT_EQ(second.mouseCalls.load(), 1u);
 }
 
 #ifdef _WIN32

@@ -23,10 +23,12 @@ TEST(WindowStateTest, StandardRootDevicesBackgroundFocusAndLifecycleUsage)
 	spk::Window::State state("state-standard");
 	spk::Window::State otherState("state-other");
 
+	EXPECT_EQ(state.identifier(), "state-standard");
 	EXPECT_EQ(state.lifeCycle(), spk::WindowLifeCycle::Pending);
 
 	auto *root = &state.root();
 	const spk::Window::State &constState = state;
+	EXPECT_EQ(constState.identifier(), "state-standard");
 	EXPECT_EQ(&constState.root(), root);
 	EXPECT_EQ(static_cast<const void *>(&constState.keyboard()), static_cast<const void *>(&state.keyboard()));
 	EXPECT_EQ(static_cast<const void *>(&constState.mouse()), static_cast<const void *>(&state.mouse()));
