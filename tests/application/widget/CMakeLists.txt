@@ -1,7 +1,7 @@
 sparkle_add_graphics_test_suite(sparkle_tests_application_widget
     MODULE_LABEL module-application-widget
     PREFIX Application.Widget
-    LINKS sparkle::application
+    LINKS sparkle::application::widget sparkle::gpu::rendering sparkle::core::runtime
     SOURCES
         widget_life_cycle_test.cpp
         widget_test.cpp

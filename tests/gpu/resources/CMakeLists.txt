@@ -1,7 +1,7 @@
 sparkle_add_graphics_test_suite(sparkle_tests_gpu_resources
     MODULE_LABEL module-gpu-resources
     PREFIX Gpu.Resources
-    LINKS sparkle::gpu sparkle::ui::style
+    LINKS sparkle::gpu::resources sparkle::ui::style sparkle::application::widget sparkle::core::asset sparkle::core::container sparkle::core::base
     SOURCES
         texture_resolution_test.cpp
         font_size_test.cpp

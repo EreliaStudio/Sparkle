@@ -3,7 +3,7 @@ sparkle_add_graphics_test_suite(sparkle_tests_application_input
     PREFIX Application.Input
     MAIN basic_main.cpp
     NO_TEST_LIBRARY
-    LINKS sparkle::application
+    LINKS sparkle::application::input sparkle::core::patterns sparkle::core::runtime
     SOURCES
         updatable_by_device_trait_test.cpp
         input_state_test.cpp

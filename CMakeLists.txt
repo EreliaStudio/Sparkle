@@ -281,7 +281,7 @@ sparkle_link_libraries(sparkle_core INTERFACE
 sparkle_add_static_module(sparkle_kernel_network kernel::network
     "src/kernel/network/internal/socket.cpp"
 )
-sparkle_link_libraries(sparkle_kernel_network PUBLIC sparkle_core)
+sparkle_link_libraries(sparkle_kernel_network PUBLIC sparkle_core_base)
 if(WIN32)
     sparkle_link_libraries(sparkle_kernel_network PRIVATE ws2_32)
 endif()
@@ -322,7 +322,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_kernel_window kernel::window
         ${SPARKLE_KERNEL_WINDOW_SOURCE}
     )
-    sparkle_link_libraries(sparkle_kernel_window PUBLIC sparkle_core)
+    sparkle_link_libraries(sparkle_kernel_window PUBLIC sparkle_core_math)
     if(WIN32)
         sparkle_link_libraries(sparkle_kernel_window PRIVATE user32)
     elseif(UNIX AND NOT APPLE)
@@ -332,7 +332,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_kernel_event kernel::event
         ${SPARKLE_KERNEL_EVENT_SOURCES}
     )
-    sparkle_link_libraries(sparkle_kernel_event PUBLIC sparkle_core)
+    sparkle_link_libraries(sparkle_kernel_event PUBLIC sparkle_core_math)
     if(WIN32)
         sparkle_link_libraries(sparkle_kernel_event PRIVATE user32)
     elseif(UNIX AND NOT APPLE)
@@ -342,13 +342,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_kernel_opengl kernel::opengl
         ${SPARKLE_KERNEL_OPENGL_SOURCE}
     )
-    sparkle_link_libraries(sparkle_kernel_opengl
-        PUBLIC
-            sparkle_core
-            sparkle_kernel_window
-            GLEW::GLEW
-            OpenGL::GL
-    )
+    sparkle_link_libraries(sparkle_kernel_opengl PUBLIC sparkle_kernel_window GLEW::GLEW OpenGL::GL)
     if(WIN32)
         sparkle_link_libraries(sparkle_kernel_opengl PRIVATE user32 gdi32)
     elseif(UNIX AND NOT APPLE)
@@ -358,7 +352,6 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_kernel_clipboard kernel::clipboard
         ${SPARKLE_KERNEL_CLIPBOARD_SOURCE}
     )
-    sparkle_link_libraries(sparkle_kernel_clipboard PUBLIC sparkle_core)
     if(WIN32)
         sparkle_link_libraries(sparkle_kernel_clipboard PRIVATE user32)
     elseif(UNIX AND NOT APPLE)
@@ -415,11 +408,7 @@ sparkle_add_static_module(sparkle_engine_network engine::network
     "src/engine/network/server.cpp"
     "src/engine/network/transfer.cpp"
 )
-sparkle_link_libraries(sparkle_engine_network
-    PUBLIC
-        sparkle_core
-        sparkle_kernel_network
-)
+sparkle_link_libraries(sparkle_engine_network PUBLIC sparkle_core_base sparkle_core_container sparkle_core_runtime sparkle_kernel_network)
 if(WIN32)
     sparkle_link_libraries(sparkle_engine_network PRIVATE ws2_32)
 endif()
@@ -439,11 +428,7 @@ sparkle_add_static_module(sparkle_engine_ecs engine::ecs
     "src/engine/ecs/simulation.cpp"
     "src/engine/ecs/system.cpp"
 )
-sparkle_link_libraries(sparkle_engine_ecs
-    PUBLIC
-        sparkle_core
-        sparkle_engine_network
-)
+sparkle_link_libraries(sparkle_engine_ecs PUBLIC sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns sparkle_core_runtime sparkle_core_threading sparkle_engine_network)
 
 sparkle_add_static_module(sparkle_engine_ecs2d engine::ecs2d
     "src/engine/ecs2d/behaviour2d.cpp"
@@ -471,7 +456,7 @@ sparkle_add_static_module(sparkle_engine_model3d engine::model3d
     "src/engine/model3d/object_attachment_node.cpp"
     "src/engine/model3d/object_base.cpp"
 )
-sparkle_link_libraries(sparkle_engine_model3d PUBLIC sparkle_core)
+sparkle_link_libraries(sparkle_engine_model3d PUBLIC sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns)
 
 sparkle_add_static_module(sparkle_engine_collision engine::collision
     "src/engine/collision/angular_shape_cast.cpp"
@@ -489,13 +474,7 @@ sparkle_add_static_module(sparkle_engine_collision engine::collision
     "src/engine/collision/raycast_service.cpp"
     "src/engine/collision/shape_cast_service.cpp"
 )
-sparkle_link_libraries(sparkle_engine_collision
-    PUBLIC
-        sparkle_core
-        sparkle_engine_ecs
-        sparkle_engine_ecs3d
-        sparkle_engine_model3d
-)
+sparkle_link_libraries(sparkle_engine_collision PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_model3d)
 
 sparkle_add_static_module(sparkle_engine_physics engine::physics
     "src/engine/physics/physics_component3d.cpp"
@@ -517,12 +496,7 @@ sparkle_add_static_module(sparkle_engine_light engine::light
     "src/engine/light/prioritizer.cpp"
     "src/engine/light/spot.cpp"
 )
-sparkle_link_libraries(sparkle_engine_light
-    PUBLIC
-        sparkle_core
-        sparkle_engine_ecs
-        sparkle_engine_ecs3d
-)
+sparkle_link_libraries(sparkle_engine_light PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d)
 
 sparkle_add_static_module(sparkle_engine_voxel engine::voxel
     "src/engine/voxel/cell.cpp"
@@ -540,38 +514,19 @@ sparkle_add_static_module(sparkle_engine_voxel engine::voxel
     "src/engine/voxel/volume.cpp"
     "src/engine/voxel/volume_packed_cell.cpp"
 )
-sparkle_link_libraries(sparkle_engine_voxel
-    PUBLIC
-        sparkle_core
-        sparkle_engine_network
-)
+sparkle_link_libraries(sparkle_engine_voxel PUBLIC sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_engine_network)
 
 sparkle_add_static_module(sparkle_engine_world engine::world
     "src/engine/world/chunk_interest.cpp"
     "src/engine/world/prefab_distribution.cpp"
     "src/engine/world/world_observer.cpp"
 )
-sparkle_link_libraries(sparkle_engine_world
-    PUBLIC
-        sparkle_core
-        sparkle_engine_collision
-        sparkle_engine_ecs
-        sparkle_engine_ecs3d
-        sparkle_engine_physics
-        sparkle_engine_voxel
-)
+sparkle_link_libraries(sparkle_engine_world PUBLIC sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_core_threading sparkle_engine_collision sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_physics sparkle_engine_voxel)
 
 sparkle_add_static_module(sparkle_engine_runtime engine::runtime
     "src/engine/simulation_runtime.cpp"
 )
-sparkle_link_libraries(sparkle_engine_runtime
-    PUBLIC
-        sparkle_core
-        sparkle_engine_collision
-        sparkle_engine_ecs
-        sparkle_engine_light
-        sparkle_engine_network
-)
+sparkle_link_libraries(sparkle_engine_runtime PUBLIC sparkle_core_base sparkle_core_runtime sparkle_engine_collision sparkle_engine_ecs sparkle_engine_light sparkle_engine_network)
 
 # ---------------------------------------------------------------------------
 # Graphics modules (GPU, application, graphical engine and UI)
@@ -598,15 +553,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/opengl/vertex_layout.cpp"
         "src/gpu/opengl/vertex_layouts.cpp"
     )
-    sparkle_link_libraries(sparkle_gpu_opengl
-        PUBLIC
-            sparkle_core
-            sparkle_gpu_resources
-            sparkle_gpu_rendering
-            sparkle_kernel_opengl
-            GLEW::GLEW
-            OpenGL::GL
-    )
+    sparkle_link_libraries(sparkle_gpu_opengl PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns sparkle_gpu_resources sparkle_gpu_rendering sparkle_kernel_opengl GLEW::GLEW OpenGL::GL)
     get_target_property(_sparkle_prebuilt sparkle_gpu_opengl SPARKLE_PREBUILT)
     if(NOT _sparkle_prebuilt)
         target_include_directories(sparkle_gpu_opengl PRIVATE ${Stb_INCLUDE_DIR})
@@ -629,13 +576,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     if(NOT _sparkle_prebuilt)
         target_include_directories(sparkle_gpu_resources PRIVATE ${Stb_INCLUDE_DIR})
     endif()
-    sparkle_link_libraries(sparkle_gpu_resources
-        PUBLIC
-            sparkle_core
-            sparkle_gpu_opengl
-            GLEW::GLEW
-            OpenGL::GL
-    )
+    sparkle_link_libraries(sparkle_gpu_resources PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_math sparkle_gpu_opengl GLEW::GLEW OpenGL::GL)
 
     sparkle_add_resource("shaders/color_mesh_3d.frag.glsl" gpu)
     sparkle_add_resource("shaders/color_mesh_3d.vert.glsl" gpu)
@@ -676,16 +617,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/rendering/window_surface.cpp"
         "src/gpu/rendering/window_surface_render_target.cpp"
     )
-    sparkle_link_libraries(sparkle_gpu_rendering
-        PUBLIC
-            sparkle_core
-            sparkle_gpu_opengl
-            sparkle_gpu_resources
-            sparkle_kernel_window
-            sparkle_kernel_opengl
-            GLEW::GLEW
-            OpenGL::GL
-    )
+    sparkle_link_libraries(sparkle_gpu_rendering PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_resources sparkle_kernel_window sparkle_kernel_opengl GLEW::GLEW OpenGL::GL)
     if(WIN32)
         sparkle_link_libraries(sparkle_gpu_rendering PRIVATE user32)
     endif()
@@ -708,39 +640,19 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/application/event/event.cpp"
         "src/application/event/event_dispatcher.cpp"
     )
-    sparkle_link_libraries(sparkle_application_event
-        PUBLIC
-            sparkle_application_input
-            sparkle_application_window
-            sparkle_core
-            sparkle_gpu_rendering
-    )
+    sparkle_link_libraries(sparkle_application_event PUBLIC sparkle_application_input sparkle_application_window sparkle_core_base sparkle_core_container sparkle_core_threading sparkle_gpu_rendering)
 
     sparkle_add_static_module(sparkle_application_widget application::widget
         "src/application/widget.cpp"
     )
-    sparkle_link_libraries(sparkle_application_widget
-        PUBLIC
-            sparkle_application_event
-            sparkle_application_window
-            sparkle_core
-            sparkle_gpu_rendering
-            sparkle_gpu_resources
-    )
+    sparkle_link_libraries(sparkle_application_widget PUBLIC sparkle_application_event sparkle_application_window sparkle_core_base sparkle_core_container sparkle_core_math sparkle_core_patterns sparkle_core_runtime sparkle_gpu_rendering sparkle_gpu_resources)
 
     sparkle_add_static_module(sparkle_application_window application::window
         "src/application/window/window.cpp"
         "src/application/window/window_native.cpp"
         "src/application/window/window_state.cpp"
     )
-    sparkle_link_libraries(sparkle_application_window
-        PUBLIC
-            sparkle_application_input
-            sparkle_application_widget
-            sparkle_core
-            sparkle_gpu_rendering
-            sparkle_kernel_window
-    )
+    sparkle_link_libraries(sparkle_application_window PUBLIC sparkle_application_input sparkle_application_widget sparkle_core_base sparkle_core_container sparkle_core_math sparkle_core_runtime sparkle_gpu_rendering sparkle_kernel_window)
 
     sparkle_add_static_module(sparkle_application_runtime application::runtime
         "src/application/runtime/application.cpp"
@@ -749,18 +661,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/application/runtime/application_render_runtime.cpp"
         "src/application/runtime/application_update_runtime.cpp"
     )
-    sparkle_link_libraries(sparkle_application_runtime
-        PUBLIC
-            sparkle_application_event
-            sparkle_application_input
-            sparkle_application_widget
-            sparkle_application_window
-            sparkle_core
-            sparkle_gpu_rendering
-            sparkle_kernel_event
-            sparkle_kernel_opengl
-            sparkle_kernel_window
-    )
+    sparkle_link_libraries(sparkle_application_runtime PUBLIC sparkle_application_event sparkle_application_input sparkle_application_widget sparkle_application_window sparkle_core_base sparkle_core_container sparkle_core_runtime sparkle_gpu_rendering sparkle_kernel_event sparkle_kernel_opengl sparkle_kernel_window)
 
     sparkle_add_interface_module(sparkle_application_clipboard application::clipboard)
     sparkle_link_libraries(sparkle_application_clipboard INTERFACE sparkle_kernel_clipboard)
@@ -793,16 +694,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/engine/backend/command/engine_view_pass_command.cpp"
         "src/engine/backend/command/execute_engine_view_command.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_backend
-        PUBLIC
-            sparkle_core
-            sparkle_engine_ecs
-            sparkle_engine_ecs3d
-            sparkle_engine_rendering
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_gpu_resources
-    )
+    sparkle_link_libraries(sparkle_engine_backend PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_rendering sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
 
     sparkle_add_static_module(sparkle_engine_shadow engine::shadow
         "src/engine/shadow/contributor.cpp"
@@ -810,18 +702,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/engine/shadow/rendering_system.cpp"
         "src/engine/shadow/result_collection.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_shadow
-        PUBLIC
-            sparkle_core
-            sparkle_engine_ecs
-            sparkle_engine_ecs3d
-            sparkle_engine_light
-            sparkle_engine_lighting
-            sparkle_engine_rendering
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_gpu_resources
-    )
+    sparkle_link_libraries(sparkle_engine_shadow PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_light sparkle_engine_lighting sparkle_engine_rendering sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
 
     sparkle_add_static_module(sparkle_engine_rendering engine::rendering
         "src/engine/rendering/3d/bounding_box_renderer.cpp"
@@ -843,67 +724,24 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/engine/rendering/voxel/renderer.cpp"
         "src/engine/rendering/voxel/rendering_system.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_rendering
-        PUBLIC
-            sparkle_application_event
-            sparkle_core
-            sparkle_engine_backend
-            sparkle_engine_collision
-            sparkle_engine_ecs
-            sparkle_engine_ecs2d
-            sparkle_engine_ecs3d
-            sparkle_engine_engine_runtime
-            sparkle_engine_light
-            sparkle_engine_lighting
-            sparkle_engine_model3d
-            sparkle_engine_shadow
-            sparkle_engine_voxel
-            sparkle_engine_world
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_gpu_resources
-    )
+    sparkle_link_libraries(sparkle_engine_rendering PUBLIC sparkle_application_event sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns sparkle_engine_backend sparkle_engine_collision sparkle_engine_ecs sparkle_engine_ecs2d sparkle_engine_ecs3d sparkle_engine_engine_runtime sparkle_engine_light sparkle_engine_lighting sparkle_engine_model3d sparkle_engine_shadow sparkle_engine_voxel sparkle_engine_world sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
 
     sparkle_add_static_module(sparkle_engine_engine_runtime engine::engine_runtime
         "src/engine/engine.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_engine_runtime
-        PUBLIC
-            sparkle_core
-            sparkle_engine_backend
-            sparkle_engine_ecs
-            sparkle_engine_ecs3d
-            sparkle_engine_light
-            sparkle_engine_lighting
-            sparkle_engine_rendering
-            sparkle_engine_runtime
-            sparkle_engine_shadow
-            sparkle_gpu_rendering
-    )
+    sparkle_link_libraries(sparkle_engine_engine_runtime PUBLIC sparkle_core_base sparkle_core_container sparkle_engine_backend sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_light sparkle_engine_lighting sparkle_engine_rendering sparkle_engine_runtime sparkle_engine_shadow sparkle_gpu_rendering)
 
     sparkle_add_static_module(sparkle_engine_engine_widget engine::engine_widget
         "src/engine/engine_widget.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_engine_widget
-        PUBLIC
-            sparkle_application_input
-            sparkle_application_widget
-            sparkle_core
-            sparkle_engine_backend
-            sparkle_engine_engine_runtime
-            sparkle_gpu_rendering
-    )
+    sparkle_link_libraries(sparkle_engine_engine_widget PUBLIC sparkle_application_input sparkle_application_widget sparkle_core_base sparkle_core_container sparkle_core_runtime sparkle_engine_backend sparkle_engine_engine_runtime sparkle_gpu_rendering)
 
     sparkle_add_static_module(sparkle_ui_layout ui::layout
         "src/ui/layout/form_layout.cpp"
         "src/ui/layout/grid_layout.cpp"
         "src/ui/layout/layout.cpp"
     )
-    sparkle_link_libraries(sparkle_ui_layout
-        PUBLIC
-            sparkle_application_widget
-            sparkle_core
-    )
+    sparkle_link_libraries(sparkle_ui_layout PUBLIC sparkle_application_widget sparkle_core_base sparkle_core_math sparkle_core_patterns)
 
     sparkle_add_static_module(sparkle_ui_style ui::style
         "src/ui/widget_style.cpp"
@@ -933,13 +771,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_ui_view ui::view
         "src/ui/text_model_view.cpp"
     )
-    sparkle_link_libraries(sparkle_ui_view
-        PUBLIC
-            sparkle_application_widget
-            sparkle_core
-            sparkle_gpu_resources
-            sparkle_ui_widget
-    )
+    sparkle_link_libraries(sparkle_ui_view PUBLIC sparkle_application_widget sparkle_core_container sparkle_gpu_resources sparkle_ui_widget)
 
     sparkle_add_static_module(sparkle_ui_widget ui::widget
         "src/ui/widget/animation_label.cpp"
@@ -974,19 +806,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/ui/widget/toggle_switch.cpp"
         "src/ui/widget/tooltip.cpp"
     )
-    sparkle_link_libraries(sparkle_ui_widget
-        PUBLIC
-            sparkle_application_clipboard
-            sparkle_application_input
-            sparkle_application_widget
-            sparkle_core
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_gpu_resources
-            sparkle_ui_layout
-            sparkle_ui_style
-            sparkle_ui_view
-    )
+    sparkle_link_libraries(sparkle_ui_widget PUBLIC sparkle_application_clipboard sparkle_application_input sparkle_application_widget sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources sparkle_ui_layout sparkle_ui_style sparkle_ui_view)
 
     sparkle_add_interface_module(sparkle_ui ui)
     sparkle_link_libraries(sparkle_ui INTERFACE

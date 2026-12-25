@@ -122,7 +122,7 @@ function(sparkle_finalize_resources)
                 if(layer STREQUAL "gpu")
                     set_target_properties(${target} PROPERTIES SPARKLE_MODULE_GRAPHICS TRUE)
                 endif()
-                sparkle_link_libraries(${target} PUBLIC sparkle_core)
+                sparkle_link_libraries(${target} PUBLIC sparkle_core_asset)
                 get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
                 if(target_prebuilt)
                     target_include_directories("${target}" INTERFACE

@@ -116,7 +116,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $labels = ("${{ matrix.test_labels }}" -split '\s+' | Where-Object { $_ })
-          if ($labels.Count -eq 0) { throw "No test labels configured for stage ${{ inputs.stage }}" }
+          if ($labels.Count -eq 0) {
+            if ("${{ matrix.extra_targets }}".Trim()) {
+              Write-Host "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+              exit 0
+            }
+            throw "No test labels configured for stage ${{ inputs.stage }}"
+          }
           $pattern = '^(' + (($labels | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
           ctest --test-dir build/${{ matrix.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" -L $pattern --no-tests=error 2>&1 | Tee-Object -FilePath test-${{ matrix.preset }}-stage-${{ inputs.stage }}.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -127,6 +133,10 @@ jobs:
         run: |
           labels=(${{ matrix.test_labels }})
           if [ ${#labels[@]} -eq 0 ]; then
+            if [ -n "${{ matrix.extra_targets }}" ]; then
+              echo "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+              exit 0
+            fi
             echo "No test labels configured for stage ${{ inputs.stage }}" >&2
             exit 1
           fi

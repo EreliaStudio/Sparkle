@@ -64,5 +64,5 @@ endif()
 target_include_directories(SparkleCharacterMovementShowcase PRIVATE
     ${SPARKLE_TESTS_HELPERS_DIR}
 )
-target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::all)
+target_link_libraries(SparkleCharacterMovementShowcase PRIVATE sparkle::application::input sparkle::application::runtime sparkle::application::window sparkle::core::geometry sparkle::core::runtime sparkle::engine::collision sparkle::engine::ecs3d sparkle::engine::engine_runtime sparkle::engine::engine_widget sparkle::engine::light sparkle::engine::physics sparkle::engine::rendering)
 sparkle_discover_core_suite(sparkle_tests_engine_collision)

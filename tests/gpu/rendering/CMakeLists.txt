@@ -1,7 +1,7 @@
 sparkle_add_graphics_test_suite(sparkle_tests_gpu_rendering
     MODULE_LABEL module-gpu-rendering
     PREFIX Gpu.Rendering
-    LINKS sparkle::gpu sparkle::ui::style sparkle::application
+    LINKS sparkle::gpu::rendering sparkle::gpu::opengl sparkle::gpu::resources sparkle::ui::style sparkle::application::widget sparkle::application::window sparkle::kernel::window
     SOURCES
         window_surface_test.cpp
         render_command_integration_test.cpp
