@@ -54,15 +54,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux package dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-      - name: Verify installed package consumers
-        shell: bash
-        run: |
-          export VCPKG_ROOT="${VCPKG_INSTALLATION_ROOT:-$VCPKG_ROOT}"
-          bash .github/scripts/verify-installed-package.sh
+      - uses: ./.github/actions/verify-source-package
 
   deploy:
     name: Deploy VPS
