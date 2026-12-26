@@ -1,4 +1,5 @@
 name: Test Sparkle module
+description: Build and run one Sparkle test stage using artifacts from earlier stages
 inputs:
   stage:
     description: CI dependency stage

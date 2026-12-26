@@ -16,4 +16,11 @@ sparkle_add_module_headers(sparkle_kernel_clipboard
     "include/kernel/clipboard.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_kernel_clipboard source
+    "src/kernel/clipboard/win32/clipboard.cpp"
+)
+sparkle_add_module_owned_files(sparkle_kernel_clipboard private-header
+    "src/kernel/clipboard/win32/clipboard_internal.hpp"
+)
+
 sparkle_register_module_tests(sparkle_kernel_clipboard)

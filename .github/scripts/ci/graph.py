@@ -1,6 +1,6 @@
 """Parse, validate, and query the CMake module graph."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import REPOSITORY_ROOT
@@ -12,12 +12,14 @@ class Module:
     kind: str
     graphics: bool
     dependencies: tuple[str, ...]
+    layer: str = ""
 
 
 @dataclass(frozen=True)
 class ModuleFile:
     module: str
     kind: str
+    public: bool = True
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class TestSuite:
     label: str
     owner_module: str
     dependencies: tuple[str, ...]
+    layer: str = ""
 
 
 @dataclass
@@ -34,15 +37,7 @@ class ModuleGraph:
     tests: list[TestSuite]
     files: dict[str, ModuleFile]
     test_files: dict[str, str]
-
-
-UMBRELLA_HEADERS = {
-    "include/sparkle.hpp",
-    "include/sparkle_core.hpp",
-    "include/sparkle_graphics.hpp",
-    "include/sparkle_no_gpu.hpp",
-    "include/sparkle_simulation.hpp",
-}
+    test_support_files: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def normalize_dep(dependency: str) -> str:
@@ -56,7 +51,7 @@ def parse_graph(path: Path) -> ModuleGraph:
     modules: dict[str, Module] = {}
     tests: list[TestSuite] = []
     files: dict[str, ModuleFile] = {}
-    test_files: dict[str, str] = {}
+    test_source_labels: dict[str, set[str]] = {}
 
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         if not raw_line:
@@ -66,35 +61,59 @@ def parse_graph(path: Path) -> ModuleGraph:
 
         if record_type == "MODULE":
             _, target, kind, graphics, dependencies = parts[:5]
+            layer = parts[5] if len(parts) > 5 else ""
             modules[target] = Module(
                 target=target,
                 kind=kind,
                 graphics=graphics.upper() in ("ON", "TRUE", "1"),
                 dependencies=tuple(dependencies.split()),
+                layer=layer,
             )
         elif record_type == "TEST":
             _, target, label, owner_module, dependencies = parts[:5]
+            layer = parts[5] if len(parts) > 5 else ""
             tests.append(
                 TestSuite(
                     target=target,
                     label=label,
                     owner_module=owner_module,
                     dependencies=tuple(dependencies.split()),
+                    layer=layer,
                 )
             )
         elif record_type in ("SOURCE", "HEADER", "RESOURCE"):
             _, file_path, target = parts[:3]
-            file_record = ModuleFile(module=target, kind=record_type.lower())
-            if file_path in files and files[file_path] != file_record:
+            public = True
+            if record_type == "HEADER" and len(parts) > 3:
+                visibility = parts[3].strip().lower()
+                if visibility in ("private", "internal"):
+                    public = False
+            file_record = ModuleFile(module=target, kind=record_type.lower(), public=public)
+            if file_path in files and (
+                files[file_path].module != file_record.module
+                or files[file_path].kind != file_record.kind
+            ):
                 raise ValueError(f"File {file_path} is assigned to multiple modules or kinds")
             files[file_path] = file_record
         elif record_type == "TEST_SOURCE":
             _, file_path, label = parts[:3]
-            if file_path in test_files and test_files[file_path] != label:
-                raise ValueError(f"Test file {file_path} is assigned to multiple test suites")
-            test_files[file_path] = label
+            test_source_labels.setdefault(file_path, set()).add(label)
 
-    return ModuleGraph(modules=modules, tests=tests, files=files, test_files=test_files)
+    test_files: dict[str, str] = {}
+    test_support_files: dict[str, tuple[str, ...]] = {}
+    for file_path, labels in sorted(test_source_labels.items()):
+        if len(labels) == 1:
+            test_files[file_path] = next(iter(labels))
+        else:
+            test_support_files[file_path] = tuple(sorted(labels))
+
+    return ModuleGraph(
+        modules=modules,
+        tests=tests,
+        files=files,
+        test_files=test_files,
+        test_support_files=test_support_files,
+    )
 
 
 def strongly_connected_components(graph: dict[str, list[str]]) -> list[list[str]]:
@@ -179,10 +198,18 @@ def validate_source_ownership(graph: ModuleGraph, root: Path = REPOSITORY_ROOT) 
             raise ValueError(f"CI tree assigns test file {file_path} to unknown suite {label}")
         if not (root / file_path).is_file():
             raise ValueError(f"CI tree references missing test file {file_path}")
+    for file_path, support_labels in sorted(graph.test_support_files.items()):
+        for label in support_labels:
+            if label not in labels:
+                raise ValueError(
+                    f"CI tree assigns test file {file_path} to unknown suite {label}"
+                )
+        if not (root / file_path).is_file():
+            raise ValueError(f"CI tree references missing test file {file_path}")
 
     for header in sorted((root / "include").rglob("*.hpp")):
         relative = header.relative_to(root).as_posix()
-        if relative not in UMBRELLA_HEADERS and relative not in graph.files:
+        if relative not in graph.files:
             raise ValueError(
                 f"Public header {relative} is not declared by any module CMakeLists"
             )
@@ -191,7 +218,8 @@ def validate_source_ownership(graph: ModuleGraph, root: Path = REPOSITORY_ROOT) 
         if not resource.is_file():
             continue
         relative = resource.relative_to(root).as_posix()
-        if relative not in graph.files:
+        file_record = graph.files.get(relative)
+        if file_record is None or file_record.kind != "resource":
             raise ValueError(
                 f"Resource {relative} is not declared by any sparkle_add_resource call"
             )

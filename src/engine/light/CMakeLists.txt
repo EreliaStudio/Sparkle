@@ -25,4 +25,8 @@ sparkle_add_module_headers(sparkle_engine_light
     "include/engine/light/spot.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_engine_light private-header
+    "src/engine/light/local_light_math.hpp"
+)
+
 sparkle_register_module_tests(sparkle_engine_light)

@@ -65,6 +65,7 @@ def build_graph() -> ModuleGraph:
     }
     files = {
         "include/core/base.hpp": ModuleFile("sparkle_core_base", "header"),
+        "include/core/private.hpp": ModuleFile("sparkle_core_base", "header", False),
         "src/core/base.cpp": ModuleFile("sparkle_core_base", "source"),
         "src/core/interface.cpp": ModuleFile("sparkle_core_interface", "source"),
         "src/gpu/leaf.cpp": ModuleFile("sparkle_gpu_leaf", "source"),
@@ -167,6 +168,32 @@ class GraphTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Resource resources/extra.txt"):
                 validate_source_ownership(graph, root)
 
+    def test_parse_graph_reads_layers_visibility_and_support_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            graph_path = Path(directory) / "graph.tsv"
+            graph_path.write_text(
+                "\n".join(
+                    [
+                        "MODULE\tsparkle_core_base\tstatic\tOFF\t\tcore",
+                        "TEST\tsparkle_tests_core_base\tmodule-core-base\tsparkle_core_base\tsparkle_core_base\tcore",
+                        "TEST\tsparkle_tests_other\tmodule-other\tsparkle_core_base\tsparkle_core_base\tcore",
+                        "HEADER\tinclude/core/private.hpp\tsparkle_core_base\tprivate",
+                        "TEST_SOURCE\ttests/common/main.cpp\tmodule-core-base",
+                        "TEST_SOURCE\ttests/common/main.cpp\tmodule-other",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            graph = parse_graph(graph_path)
+        self.assertEqual(graph.modules["sparkle_core_base"].layer, "core")
+        self.assertEqual(graph.tests[0].layer, "core")
+        self.assertFalse(graph.files["include/core/private.hpp"].public)
+        self.assertEqual(
+            graph.test_support_files["tests/common/main.cpp"],
+            ("module-core-base", "module-other"),
+        )
+
     def test_validate_ownership_rejects_unknown_test_owner(self):
         graph = build_graph()
         graph.tests[0] = TestSuite(
@@ -227,6 +254,20 @@ class StagePlanTests(unittest.TestCase):
             for test in stage["tests"]
         }
         self.assertIn("sparkle_core_interface", entries["module-gpu-leaf"]["modules"])
+
+    def test_generated_plan_preserves_layers_and_visibility(self):
+        graph = build_graph()
+        graph.modules["sparkle_resources_gpu"] = Module(
+            target="sparkle_resources_gpu",
+            kind="static",
+            graphics=True,
+            dependencies=("sparkle_core_base",),
+            layer="gpu",
+        )
+        plan = generate_plan(graph)
+        self.assertEqual(plan["modules"]["sparkle_resources_gpu"]["layer"], "gpu")
+        self.assertNotIn("public", plan["files"]["include/core/base.hpp"])
+        self.assertIs(plan["files"]["include/core/private.hpp"]["public"], False)
 
 
 class ImpactTests(unittest.TestCase):
@@ -299,6 +340,62 @@ class ImpactTests(unittest.TestCase):
             for target in stage["extra_build_targets"]
         ]
         self.assertEqual(extra_targets, ["SparklePublicHeaderChecks"])
+
+    def test_private_header_does_not_add_public_header_check(self):
+        impacted = compute_impact_plan(self.plan, ["include/core/private.hpp"])
+        extra_targets = [
+            target
+            for stage in impacted["variants"]["graphics"]["stages"]
+            for target in stage["extra_build_targets"]
+        ]
+        self.assertEqual(extra_targets, [])
+        self.assertTrue(impacted["package_needed"])
+
+    def test_public_header_without_selected_tests_still_checks_headers(self):
+        graph = ModuleGraph(
+            modules={
+                "sparkle_core_interface": Module(
+                    "sparkle_core_interface", "interface", False, (), "core"
+                ),
+                "sparkle_gpu_interface": Module(
+                    "sparkle_gpu_interface", "interface", True, (), "gpu"
+                ),
+            },
+            tests=[],
+            files={
+                "include/core/api.hpp": ModuleFile("sparkle_core_interface", "header"),
+                "include/gpu/api.hpp": ModuleFile("sparkle_gpu_interface", "header"),
+            },
+            test_files={},
+        )
+        plan = generate_plan(graph)
+        affected = compute_impact_plan(plan, ["include/core/api.hpp"])
+        self.assertEqual(
+            [
+                target
+                for stage in affected["variants"]["graphics"]["stages"]
+                for target in stage["extra_build_targets"]
+            ],
+            ["SparklePublicHeaderChecks"],
+        )
+        self.assertEqual(
+            [
+                target
+                for stage in affected["variants"]["no-gpu"]["stages"]
+                for target in stage["extra_build_targets"]
+            ],
+            ["SparklePublicHeaderChecks"],
+        )
+        self.assertTrue(affected["package_needed"])
+        graphics_only = compute_impact_plan(plan, ["include/gpu/api.hpp"])
+        self.assertEqual(
+            [
+                target
+                for stage in graphics_only["variants"]["no-gpu"]["stages"]
+                for target in stage["extra_build_targets"]
+            ],
+            [],
+        )
 
 
 class OutputTests(unittest.TestCase):

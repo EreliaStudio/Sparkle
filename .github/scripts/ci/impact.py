@@ -14,12 +14,17 @@ def classify_changed_path(path: str, plan: dict):
 
     if path in plan.get("test_files", {}):
         return set(), {plan["test_files"][path]}, False, False
+    if path in plan.get("test_support_files", {}):
+        return set(), set(plan["test_support_files"][path]), False, False
     file_record = plan.get("files", {}).get(path)
     if file_record is not None:
+        is_public_header = (
+            file_record["kind"] == "header" and file_record.get("public", True)
+        )
         return (
             {file_record["module"]},
             set(),
-            file_record["kind"] == "header",
+            is_public_header,
             False,
         )
 
@@ -35,14 +40,15 @@ def classify_changed_path(path: str, plan: dict):
 def compute_impact_plan(plan: dict, changed_paths: list[str]) -> dict:
     changed_modules: set[str] = set()
     changed_test_labels: set[str] = set()
-    public_header_changed = False
+    public_header_modules: set[str] = set()
     full_validation = False
 
     for path in changed_paths:
         modules, labels, is_public_header, is_full = classify_changed_path(path, plan)
         changed_modules |= modules
         changed_test_labels |= labels
-        public_header_changed = public_header_changed or is_public_header
+        if is_public_header:
+            public_header_modules |= modules
         full_validation = full_validation or is_full
 
     package_needed = full_validation or bool(changed_modules)
@@ -64,6 +70,7 @@ def compute_impact_plan(plan: dict, changed_paths: list[str]) -> dict:
 
     for variant_key, variant_plan in plan["variants"].items():
         stages = variant_plan["stages"]
+        variant_graphics = variant_plan.get("graphics", variant_key != "no-gpu")
         tests = [
             (stage["stage"], test)
             for stage in stages
@@ -99,8 +106,18 @@ def compute_impact_plan(plan: dict, changed_paths: list[str]) -> dict:
             module for module in changed_modules if module in static_modules
         )
 
+        header_check_needed = False
+        if public_header_modules:
+            if variant_graphics:
+                header_check_needed = True
+            else:
+                header_check_needed = any(
+                    not plan.get("modules", {}).get(module, {}).get("graphics", False)
+                    for module in public_header_modules
+                )
+
         extra_stage = None
-        if public_header_changed and (selected_labels or needed_modules):
+        if header_check_needed:
             test_stages = [
                 stage["stage"]
                 for stage in stages
@@ -138,5 +155,8 @@ def compute_impact_plan(plan: dict, changed_paths: list[str]) -> dict:
                     ),
                 }
             )
-        impacted["variants"][variant_key] = {"stages": impacted_stages}
+        impacted["variants"][variant_key] = {
+            "graphics": variant_graphics,
+            "stages": impacted_stages,
+        }
     return impacted

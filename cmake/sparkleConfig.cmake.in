@@ -25,6 +25,7 @@ set(_sparkle_component_targets
 if(_sparkle_test_library_available)
     list(APPEND _sparkle_component_targets
         "testlibrary=Sparkle::TestLibrary"
+        "test_library=Sparkle::TestLibrary"
     )
 endif()
 

@@ -90,12 +90,15 @@ def build_variant(graph: ModuleGraph, include_graphics: bool) -> dict:
             for raw_dependency in test.dependencies
             if (dependency := normalize_dep(raw_dependency)) in included
         }
+        if owner_module and owner_module in included:
+            direct_modules.add(owner_module)
         test_closure = _transitive_closure(direct_dependencies, direct_modules)
         static_closure = test_closure & static_modules
         entry = {
             "target": test.target,
             "label": label,
             "owner_module": owner_module,
+            "layer": test.layer,
             "modules": sorted(test_closure),
         }
         if is_support:
@@ -123,7 +126,7 @@ def build_variant(graph: ModuleGraph, include_graphics: bool) -> dict:
                 "extra_build_targets": [PUBLIC_HEADER_TARGET] if stage == stage_count - 1 else [],
             }
         )
-    return {"stages": stages}
+    return {"graphics": include_graphics, "stages": stages}
 
 
 def generate_plan(graph: ModuleGraph) -> dict:
@@ -149,6 +152,7 @@ def generate_plan(graph: ModuleGraph) -> dict:
         module_tree[target] = {
             "kind": module.kind,
             "graphics": module.graphics,
+            "layer": module.layer,
             "dependencies": dependencies,
             "files": sorted(files_by_module.get(target, [])),
         }
@@ -162,6 +166,7 @@ def generate_plan(graph: ModuleGraph) -> dict:
         tests_by_target[test.target] = {
             "label": test.label,
             "owner_module": test.owner_module,
+            "layer": test.layer,
             "dependencies": sorted({
                 dependency
                 for raw in test.dependencies
@@ -170,15 +175,23 @@ def generate_plan(graph: ModuleGraph) -> dict:
             "files": sorted(files_by_test_label.get(test.label, [])),
         }
 
+    files_plan = {}
+    for file_path, file_record in sorted(graph.files.items()):
+        record = {"module": file_record.module, "kind": file_record.kind}
+        if file_record.kind == "header" and not file_record.public:
+            record["public"] = False
+        files_plan[file_path] = record
+
     return {
         "schema": 3,
         "modules": module_tree,
         "tests": tests_by_target,
-        "files": {
-            file_path: {"module": file_record.module, "kind": file_record.kind}
-            for file_path, file_record in sorted(graph.files.items())
-        },
+        "files": files_plan,
         "test_files": dict(sorted(graph.test_files.items())),
+        "test_support_files": {
+            file_path: list(labels)
+            for file_path, labels in sorted(graph.test_support_files.items())
+        },
         "variants": {
             variant_key: build_variant(graph, include_graphics)
             for variant_key, include_graphics in STAGE_VARIANTS

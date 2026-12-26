@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 project(SparkleDefaultConsumer LANGUAGES CXX)
 
-find_package(sparkle CONFIG REQUIRED COMPONENTS core graphics gpu::opengl engine::rendering ui::widget)
+find_package(sparkle CONFIG REQUIRED COMPONENTS
+    core graphics gpu::opengl engine::rendering ui::widget style base)
 
 foreach(required_target IN ITEMS
         sparkle::core
@@ -10,10 +11,14 @@ foreach(required_target IN ITEMS
         sparkle::kernel::window
         sparkle::gpu
         sparkle::gpu::opengl
+        sparkle::gpu::resources
+        sparkle::resources::gpu
         sparkle::application
         sparkle::application::runtime
         sparkle::ui
+        sparkle::ui::style
         sparkle::ui::widget
+        sparkle::resources::ui_style
         sparkle::engine
         sparkle::engine::engine_runtime
         sparkle::engine::shadow

@@ -2,7 +2,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-work_root="${TMPDIR:-/tmp}/sparkle-package-check"
+work_root="$(mktemp -d "${TMPDIR:-/tmp}/sparkle-package-check.XXXXXX")"
+trap 'rm -rf "$work_root"' EXIT
+
 vcpkg_root="${VCPKG_ROOT:-${VCPKG_INSTALLATION_ROOT:-}}"
 if [ -z "$vcpkg_root" ]; then
     echo "VCPKG_ROOT or VCPKG_INSTALLATION_ROOT must be set" >&2
@@ -12,8 +14,6 @@ triplet="${VCPKG_TARGET_TRIPLET:-x64-linux}"
 toolchain="$vcpkg_root/scripts/buildsystems/vcpkg.cmake"
 cache="$work_root/vcpkg-cache"
 
-rm -rf "$work_root"
-mkdir -p "$work_root"
 if [ -n "${VCPKG_BINARY_SOURCES:-}" ]; then
     export VCPKG_BINARY_SOURCES="${VCPKG_BINARY_SOURCES};files,$cache,readwrite"
 else
@@ -21,9 +21,10 @@ else
 fi
 
 configure_and_install() {
-    local build_dir="$1"
-    local install_dir="$2"
-    shift 2
+    local name="$1"
+    shift
+    local build_dir="$work_root/$name-build"
+    local install_dir="$work_root/$name-install"
     cmake -S "$root" -B "$build_dir" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
@@ -37,9 +38,10 @@ configure_and_install() {
 
 run_fixture() {
     local fixture="$1"
-    local install_dir="$2"
-    local vcpkg_build="$3"
-    local build_dir="$work_root/fixture-$fixture"
+    local name="$2"
+    local install_dir="$3"
+    local vcpkg_build="$4"
+    local build_dir="$work_root/fixture-$fixture-$name"
     local prefix_path="$install_dir"
     if [ -d "$work_root/$vcpkg_build/vcpkg_installed/$triplet" ]; then
         prefix_path="$prefix_path;$work_root/$vcpkg_build/vcpkg_installed/$triplet"
@@ -51,24 +53,33 @@ run_fixture() {
     ctest --test-dir "$build_dir" --output-on-failure
 }
 
-configure_and_install "$work_root/no-gpu-build" "$work_root/no-gpu-install" \
+expect_no_gpu_rejection() {
+    local build_dir="$work_root/fixture-negative-no-gpu"
+    local log="$work_root/fixture-negative-no-gpu.log"
+    if cmake -S "$root/tests/Packaging/GraphicsConsumer" -B "$build_dir" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH="$work_root/no-gpu-install" >"$log" 2>&1; then
+        echo "GraphicsConsumer unexpectedly configured against a no-GPU installation" >&2
+        exit 1
+    fi
+    if ! grep -q "missing required component" "$log"; then
+        echo "GraphicsConsumer failed without reporting the missing component" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+}
+
+configure_and_install no-gpu \
     -DSPARKLE_BUILD_GRAPHICS=OFF \
     -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
-
-configure_and_install "$work_root/graphics-build" "$work_root/graphics-test-library-install" \
+configure_and_install graphics \
+    -DSPARKLE_BUILD_GRAPHICS=ON \
+    -DSPARKLE_BUILD_TEST_LIBRARY=OFF
+configure_and_install test-library \
     -DSPARKLE_BUILD_GRAPHICS=ON \
     -DSPARKLE_BUILD_TEST_LIBRARY=ON
 
-cmake -S "$root" -B "$work_root/graphics-build" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
-    -DVCPKG_TARGET_TRIPLET="$triplet" \
-    -DCMAKE_INSTALL_PREFIX="$work_root/graphics-install" \
-    -DBUILD_TESTING=OFF \
-    -DSPARKLE_BUILD_GRAPHICS=ON \
-    -DSPARKLE_BUILD_TEST_LIBRARY=OFF
-cmake --install "$work_root/graphics-build"
-
-run_fixture CoreConsumer "$work_root/no-gpu-install" no-gpu-build
-run_fixture GraphicsConsumer "$work_root/graphics-install" graphics-build
-run_fixture TestLibraryConsumer "$work_root/graphics-test-library-install" graphics-build
+run_fixture CoreConsumer no-gpu "$work_root/no-gpu-install" no-gpu-build
+expect_no_gpu_rejection
+run_fixture GraphicsConsumer graphics "$work_root/graphics-install" graphics-build
+run_fixture TestLibraryConsumer test-library "$work_root/test-library-install" test-library-build

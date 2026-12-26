@@ -18,4 +18,10 @@ sparkle_add_module_headers(sparkle_kernel_event
     "include/kernel/event/wake_event.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_kernel_event
+    source
+        "src/kernel/event/win32/message_queue.cpp"
+        "src/kernel/event/win32/wake_event.cpp"
+)
+
 sparkle_register_module_tests(sparkle_kernel_event)
