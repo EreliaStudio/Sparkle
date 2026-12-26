@@ -411,6 +411,7 @@ endforeach()
 
 add_library(SparklePublicHeaderChecks OBJECT ${SPARKLE_HEADER_CHECK_SOURCES})
 target_compile_features(SparklePublicHeaderChecks PRIVATE cxx_std_23)
+target_compile_definitions(SparklePublicHeaderChecks PRIVATE SPARKLE_ENABLE_GENERATION_PROFILING)
 target_include_directories(SparklePublicHeaderChecks PRIVATE ${SPARKLE_INCLUDE_DIR})
 if(SPARKLE_BUILD_GRAPHICS)
     target_link_libraries(SparklePublicHeaderChecks PRIVATE GLEW::GLEW OpenGL::GL)

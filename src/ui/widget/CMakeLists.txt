@@ -1,0 +1,36 @@
+sparkle_add_static_module(sparkle_ui_widget ui::widget
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/animation_label.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/check_box.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/checkable_icon_button.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/combo_box.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/command_panel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/container_widget.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/debug_overlay.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/dynamic_text_label.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/icon_button.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/image_label.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/interface_window.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/menu_bar.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/message_box.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/panel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/popup_widget.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/progress_bar.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/prompt_panel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/push_button.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/radio_button.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/scalable_widget.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/screen.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/scroll_area.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/scroll_bar.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/slider_bar.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/spacer_widget.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/tab_widget.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/text_area.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/text_edit.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/toggle_switch.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widget/tooltip.cpp"
+)
+
+sparkle_link_libraries(sparkle_ui_widget PUBLIC sparkle_application_clipboard sparkle_application_input sparkle_application_widget sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources sparkle_ui_layout sparkle_ui_style sparkle_ui_view)
+
+sparkle_register_module_tests()

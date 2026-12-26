@@ -50,10 +50,20 @@ configure_and_install "$work_root/no-gpu-build" "$work_root/no-gpu-install" \
     -DSPARKLE_BUILD_GRAPHICS=OFF \
     -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
 
-configure_and_install "$work_root/graphics-build" "$work_root/graphics-install" \
+configure_and_install "$work_root/graphics-build" "$work_root/graphics-test-library-install" \
     -DSPARKLE_BUILD_GRAPHICS=ON \
     -DSPARKLE_BUILD_TEST_LIBRARY=ON
 
+cmake -S "$root" -B "$work_root/graphics-build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
+    -DVCPKG_TARGET_TRIPLET="$triplet" \
+    -DCMAKE_INSTALL_PREFIX="$work_root/graphics-install" \
+    -DBUILD_TESTING=OFF \
+    -DSPARKLE_BUILD_GRAPHICS=ON \
+    -DSPARKLE_BUILD_TEST_LIBRARY=OFF
+cmake --install "$work_root/graphics-build"
+
 run_fixture CoreConsumer "$work_root/no-gpu-install"
 run_fixture GraphicsConsumer "$work_root/graphics-install"
-run_fixture TestLibraryConsumer "$work_root/graphics-install"
+run_fixture TestLibraryConsumer "$work_root/graphics-test-library-install"

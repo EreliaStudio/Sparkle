@@ -1,0 +1,5 @@
+sparkle_add_interface_module(sparkle_core_threading core::threading)
+
+sparkle_link_libraries(sparkle_core_threading INTERFACE sparkle_core_base)
+
+sparkle_register_module_tests()

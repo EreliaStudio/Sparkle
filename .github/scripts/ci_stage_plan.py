@@ -22,7 +22,6 @@ PUBLIC_HEADER_TARGET = "SparklePublicHeaderChecks"
 GITHUB_STAGE_COUNT = 14
 
 SOURCE_MODULE_RULES = [
-    ("src/core/asset_manager.cpp", "sparkle_core_asset"),
     ("src/core/base/", "sparkle_core_base"),
     ("src/core/container/", "sparkle_core_container"),
     ("src/core/math/", "sparkle_core_math"),
@@ -30,6 +29,8 @@ SOURCE_MODULE_RULES = [
     ("src/core/patterns/", "sparkle_core_patterns"),
     ("src/core/geometry/", "sparkle_core_geometry"),
     ("src/core/cli/", "sparkle_core_cli"),
+    ("src/core/asset/", "sparkle_core_asset"),
+    ("src/core/threading/", "sparkle_core_threading"),
     ("src/kernel/network/", "sparkle_kernel_network"),
     ("src/kernel/window/", "sparkle_kernel_window"),
     ("src/kernel/event/", "sparkle_kernel_event"),
@@ -50,20 +51,20 @@ SOURCE_MODULE_RULES = [
     ("src/engine/backend/", "sparkle_engine_backend"),
     ("src/engine/shadow_data/", "sparkle_engine_shadow_data"),
     ("src/engine/shadow/", "sparkle_engine_shadow"),
-    ("src/engine/engine.cpp", "sparkle_engine_engine_runtime"),
-    ("src/engine/engine_widget.cpp", "sparkle_engine_engine_widget"),
-    ("src/engine/simulation_runtime.cpp", "sparkle_engine_runtime"),
+    ("src/engine/engine_runtime/", "sparkle_engine_engine_runtime"),
+    ("src/engine/engine_widget/", "sparkle_engine_engine_widget"),
+    ("src/engine/runtime/", "sparkle_engine_runtime"),
     ("src/gpu/opengl/", "sparkle_gpu_opengl"),
     ("src/gpu/resources/", "sparkle_gpu_resources"),
     ("src/gpu/rendering/", "sparkle_gpu_rendering"),
     ("src/application/input/", "sparkle_application_input"),
     ("src/application/event/", "sparkle_application_event"),
-    ("src/application/widget.cpp", "sparkle_application_widget"),
+    ("src/application/widget/", "sparkle_application_widget"),
     ("src/application/window/", "sparkle_application_window"),
     ("src/application/runtime/", "sparkle_application_runtime"),
+    ("src/application/clipboard/", "sparkle_application_clipboard"),
     ("src/ui/layout/", "sparkle_ui_layout"),
-    ("src/ui/widget_style.cpp", "sparkle_ui_style"),
-    ("src/ui/text_model_view.cpp", "sparkle_ui_view"),
+    ("src/ui/style/", "sparkle_ui_style"),
     ("src/ui/view/", "sparkle_ui_view"),
     ("src/ui/widget/", "sparkle_ui_widget"),
 ]
@@ -446,6 +447,8 @@ def classify_changed_path(path: str):
     if path.startswith("tests/"):
         if path.startswith("tests/support/public-types/"):
             return set(), {"module-public-types"}, False, False
+        if path.startswith("tests/support/test-library/"):
+            return set(), {"module-test-library"}, False, False
         if path.startswith(
             (
                 "tests/support/",
@@ -470,6 +473,10 @@ def classify_changed_path(path: str):
     if path.startswith("include/sparkle"):
         return set(), set(), False, True
     if path.startswith("src/"):
+        module_test = re.match(r"^src/(core|kernel|engine|application|gpu|ui)/([^/]+)/tests/", path)
+        if module_test:
+            layer, module = module_test.groups()
+            return set(), {f"module-{layer}-{module.replace('_', '-')}"}, False, False
         for prefix, module in SOURCE_MODULE_RULES:
             if path == prefix or (prefix.endswith("/") and path.startswith(prefix)):
                 return {module}, set(), False, False

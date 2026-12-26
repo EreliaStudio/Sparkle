@@ -1,0 +1,14 @@
+sparkle_add_static_module(sparkle_engine_light engine::light
+    "${PROJECT_SOURCE_DIR}/src/engine/light/channel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/contributor.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/directional.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/frustum.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/point.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/prioritizer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/scene.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/light/spot.cpp"
+)
+
+sparkle_link_libraries(sparkle_engine_light PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d)
+
+sparkle_register_module_tests()
