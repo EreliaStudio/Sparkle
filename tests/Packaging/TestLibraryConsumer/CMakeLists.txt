@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(SparkleTestConsumer LANGUAGES CXX)
 
-find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
+find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary core::base)
 
 if(NOT TARGET sparkle::core OR NOT TARGET sparkle::application OR NOT TARGET sparkle::all)
     message(FATAL_ERROR "The graphical package consumer is missing Sparkle targets")

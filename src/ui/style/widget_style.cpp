@@ -11,7 +11,7 @@
 #include "gpu/opengl/image.hpp"
 #include "core/asset/resources.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
-#include "spk_ui_style_resources.hpp"
+#include "spk_resources_ui_style.hpp"
 
 namespace spk
 {

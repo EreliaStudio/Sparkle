@@ -22,4 +22,4 @@ sparkle_add_module_headers(sparkle_gpu_resources
     "include/gpu/resources/sprite_sheet.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_gpu_resources)

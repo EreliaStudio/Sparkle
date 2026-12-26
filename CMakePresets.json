@@ -172,6 +172,13 @@
       }
     },
     {
+      "name": "testReleaseNoGpu",
+      "configurePreset": "testReleaseNoGpu",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "ci",
       "displayName": "CI tests (excluding benchmarks and performance)",
       "configurePreset": "testRelease",
@@ -260,6 +267,24 @@
         {
           "type": "test",
           "name": "testReleaseLinuxNoGpu"
+        }
+      ]
+    },
+    {
+      "name": "testReleaseNoGpu",
+      "displayName": "Configure, build, and run Release tests (no GPU)",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "testReleaseNoGpu"
+        },
+        {
+          "type": "build",
+          "name": "testReleaseNoGpu"
+        },
+        {
+          "type": "test",
+          "name": "testReleaseNoGpu"
         }
       ]
     }

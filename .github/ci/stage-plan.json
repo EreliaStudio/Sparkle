@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "modules": {
     "sparkle_all": {
       "kind": "interface",
@@ -384,7 +384,8 @@
         "sparkle_engine_shadow_data",
         "sparkle_gpu_opengl",
         "sparkle_gpu_rendering",
-        "sparkle_gpu_resources"
+        "sparkle_gpu_resources",
+        "sparkle_resources_gpu"
       ],
       "files": [
         "include/engine/backend/command/draw_engine_view_command.hpp",
@@ -762,7 +763,8 @@
         "sparkle_engine_world",
         "sparkle_gpu_opengl",
         "sparkle_gpu_rendering",
-        "sparkle_gpu_resources"
+        "sparkle_gpu_resources",
+        "sparkle_resources_gpu"
       ],
       "files": [
         "include/engine/rendering/2d/rendering_behaviour.hpp",
@@ -852,7 +854,8 @@
         "sparkle_engine_shadow_data",
         "sparkle_gpu_opengl",
         "sparkle_gpu_rendering",
-        "sparkle_gpu_resources"
+        "sparkle_gpu_resources",
+        "sparkle_resources_gpu"
       ],
       "files": [
         "include/engine/shadow/point_budget.hpp",
@@ -1062,7 +1065,8 @@
         "sparkle_gpu_opengl",
         "sparkle_gpu_resources",
         "sparkle_kernel_opengl",
-        "sparkle_kernel_window"
+        "sparkle_kernel_window",
+        "sparkle_resources_gpu"
       ],
       "files": [
         "include/gpu/rendering/command/clear_render_command.hpp",
@@ -1105,8 +1109,7 @@
         "sparkle_core_base",
         "sparkle_core_container",
         "sparkle_core_math",
-        "sparkle_gpu_opengl",
-        "sparkle_resources_gpu"
+        "sparkle_gpu_opengl"
       ],
       "files": [
         "include/gpu/resources/font.hpp",
@@ -1217,7 +1220,28 @@
       "dependencies": [
         "sparkle_core_asset"
       ],
-      "files": []
+      "files": [
+        "resources/shaders/color_mesh_3d.frag.glsl",
+        "resources/shaders/color_mesh_3d.vert.glsl",
+        "resources/shaders/draw_color_mesh.frag.glsl",
+        "resources/shaders/draw_color_mesh.vert.glsl",
+        "resources/shaders/draw_font.frag.glsl",
+        "resources/shaders/draw_font.vert.glsl",
+        "resources/shaders/draw_texture_mesh.frag.glsl",
+        "resources/shaders/draw_texture_mesh.vert.glsl",
+        "resources/shaders/engine_view_composition.frag.glsl",
+        "resources/shaders/nine_slice.frag.glsl",
+        "resources/shaders/nine_slice.vert.glsl",
+        "resources/shaders/ray.frag.glsl",
+        "resources/shaders/ray.vert.glsl",
+        "resources/shaders/shadow_depth.frag.glsl",
+        "resources/shaders/shadow_depth.vert.glsl",
+        "resources/shaders/shape_cast.vert.glsl",
+        "resources/shaders/skybox.frag.glsl",
+        "resources/shaders/skybox.vert.glsl",
+        "resources/shaders/voxel_opaque.frag.glsl",
+        "resources/shaders/voxel_opaque.vert.glsl"
+      ]
     },
     "sparkle_ui": {
       "kind": "interface",
@@ -1257,6 +1281,22 @@
         "sparkle_gpu_resources"
       ],
       "files": [
+        "resources/examples/hello.txt",
+        "resources/fonts/LICENSE-Liberation.txt",
+        "resources/fonts/liberation_sans_regular.ttf",
+        "resources/textures/default_break.png",
+        "resources/textures/default_iconset.png",
+        "resources/textures/default_iconset_16.png",
+        "resources/textures/default_iconset_8.png",
+        "resources/textures/default_nine_slice.png",
+        "resources/textures/default_nine_slice_dark.png",
+        "resources/textures/default_nine_slice_darker.png",
+        "resources/textures/default_nine_slice_light.png",
+        "resources/textures/default_slider_body.png",
+        "resources/textures/default_toggle_switch_nine_slice.png",
+        "resources/textures/default_toggle_switch_off_background.png",
+        "resources/textures/default_toggle_switch_on_background.png",
+        "resources/textures/default_toggle_switch_thumb_nine_slice.png",
         "src/ui/style/widget_style.cpp"
       ]
     },
@@ -1367,6 +1407,7 @@
   "tests": {
     "sparkle_tests_application_clipboard": {
       "label": "module-application-clipboard",
+      "owner_module": "sparkle_application_clipboard",
       "dependencies": [
         "sparkle_application_clipboard",
         "sparkle_kernel_clipboard"
@@ -1377,6 +1418,7 @@
     },
     "sparkle_tests_application_event": {
       "label": "module-application-event",
+      "owner_module": "sparkle_application_event",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_input",
@@ -1391,6 +1433,7 @@
     },
     "sparkle_tests_application_input": {
       "label": "module-application-input",
+      "owner_module": "sparkle_application_input",
       "dependencies": [
         "sparkle_application_input",
         "sparkle_core_patterns",
@@ -1406,6 +1449,7 @@
     },
     "sparkle_tests_application_runtime": {
       "label": "module-application-runtime",
+      "owner_module": "sparkle_application_runtime",
       "dependencies": [
         "sparkle_application_runtime",
         "sparkle_application_widget",
@@ -1421,6 +1465,7 @@
     },
     "sparkle_tests_application_widget": {
       "label": "module-application-widget",
+      "owner_module": "sparkle_application_widget",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -1436,6 +1481,7 @@
     },
     "sparkle_tests_application_window": {
       "label": "module-application-window",
+      "owner_module": "sparkle_application_window",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_widget",
@@ -1452,6 +1498,7 @@
     },
     "sparkle_tests_core_asset": {
       "label": "module-core-asset",
+      "owner_module": "sparkle_core_asset",
       "dependencies": [
         "sparkle_core_asset"
       ],
@@ -1461,6 +1508,7 @@
     },
     "sparkle_tests_core_base": {
       "label": "module-core-base",
+      "owner_module": "sparkle_core_base",
       "dependencies": [
         "sparkle_core_base"
       ],
@@ -1479,6 +1527,7 @@
     },
     "sparkle_tests_core_cli": {
       "label": "module-core-cli",
+      "owner_module": "sparkle_core_cli",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_core_cli"
@@ -1491,6 +1540,7 @@
     },
     "sparkle_tests_core_container": {
       "label": "module-core-container",
+      "owner_module": "sparkle_core_container",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_core_container"
@@ -1522,6 +1572,7 @@
     },
     "sparkle_tests_core_geometry": {
       "label": "module-core-geometry",
+      "owner_module": "sparkle_core_geometry",
       "dependencies": [
         "sparkle_core_geometry"
       ],
@@ -1542,6 +1593,7 @@
     },
     "sparkle_tests_core_math": {
       "label": "module-core-math",
+      "owner_module": "sparkle_core_math",
       "dependencies": [
         "sparkle_core_math"
       ],
@@ -1557,6 +1609,7 @@
     },
     "sparkle_tests_core_patterns": {
       "label": "module-core-patterns",
+      "owner_module": "sparkle_core_patterns",
       "dependencies": [
         "sparkle_core_patterns",
         "sparkle_core_runtime"
@@ -1581,6 +1634,7 @@
     },
     "sparkle_tests_core_runtime": {
       "label": "module-core-runtime",
+      "owner_module": "sparkle_core_runtime",
       "dependencies": [
         "sparkle_core_runtime"
       ],
@@ -1596,6 +1650,7 @@
     },
     "sparkle_tests_core_threading": {
       "label": "module-core-threading",
+      "owner_module": "sparkle_core_threading",
       "dependencies": [
         "sparkle_core_threading"
       ],
@@ -1609,6 +1664,7 @@
     },
     "sparkle_tests_engine_backend": {
       "label": "module-engine-backend",
+      "owner_module": "sparkle_engine_backend",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_backend",
@@ -1623,6 +1679,7 @@
     },
     "sparkle_tests_engine_collision": {
       "label": "module-engine-collision",
+      "owner_module": "sparkle_engine_collision",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_collision",
@@ -1660,6 +1717,7 @@
     },
     "sparkle_tests_engine_ecs": {
       "label": "module-engine-ecs",
+      "owner_module": "sparkle_engine_ecs",
       "dependencies": [
         "sparkle_engine_ecs",
         "sparkle_engine_runtime"
@@ -1678,6 +1736,7 @@
     },
     "sparkle_tests_engine_ecs2d": {
       "label": "module-engine-ecs2d",
+      "owner_module": "sparkle_engine_ecs2d",
       "dependencies": [
         "sparkle_engine_ecs2d"
       ],
@@ -1687,6 +1746,7 @@
     },
     "sparkle_tests_engine_ecs3d": {
       "label": "module-engine-ecs3d",
+      "owner_module": "sparkle_engine_ecs3d",
       "dependencies": [
         "sparkle_engine_ecs2d",
         "sparkle_engine_ecs3d",
@@ -1706,6 +1766,7 @@
     },
     "sparkle_tests_engine_engine_runtime": {
       "label": "module-engine-engine-runtime",
+      "owner_module": "sparkle_engine_engine_runtime",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -1729,6 +1790,7 @@
     },
     "sparkle_tests_engine_engine_widget": {
       "label": "module-engine-engine-widget",
+      "owner_module": "sparkle_engine_engine_widget",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -1751,6 +1813,7 @@
     },
     "sparkle_tests_engine_light": {
       "label": "module-engine-light",
+      "owner_module": "sparkle_engine_light",
       "dependencies": [
         "sparkle_engine_light",
         "sparkle_engine_runtime"
@@ -1763,6 +1826,7 @@
     },
     "sparkle_tests_engine_lighting": {
       "label": "module-engine-lighting",
+      "owner_module": "sparkle_engine_lighting",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1779,6 +1843,7 @@
     },
     "sparkle_tests_engine_model3d": {
       "label": "module-engine-model3d",
+      "owner_module": "sparkle_engine_model3d",
       "dependencies": [
         "sparkle_engine_model3d"
       ],
@@ -1791,6 +1856,7 @@
     },
     "sparkle_tests_engine_network": {
       "label": "module-engine-network",
+      "owner_module": "sparkle_engine_network",
       "dependencies": [
         "sparkle_engine_network"
       ],
@@ -1840,6 +1906,7 @@
     },
     "sparkle_tests_engine_physics": {
       "label": "module-engine-physics",
+      "owner_module": "sparkle_engine_physics",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_physics",
@@ -1860,6 +1927,7 @@
     },
     "sparkle_tests_engine_rendering": {
       "label": "module-engine-rendering",
+      "owner_module": "sparkle_engine_rendering",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1897,6 +1965,7 @@
     },
     "sparkle_tests_engine_runtime": {
       "label": "module-engine-runtime",
+      "owner_module": "sparkle_engine_runtime",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_runtime"
@@ -1908,6 +1977,7 @@
     },
     "sparkle_tests_engine_shadow": {
       "label": "module-engine-shadow",
+      "owner_module": "sparkle_engine_shadow",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1929,6 +1999,7 @@
     },
     "sparkle_tests_engine_voxel": {
       "label": "module-engine-voxel",
+      "owner_module": "sparkle_engine_voxel",
       "dependencies": [
         "sparkle_engine_voxel"
       ],
@@ -1947,6 +2018,7 @@
     },
     "sparkle_tests_engine_world": {
       "label": "module-engine-world",
+      "owner_module": "sparkle_engine_world",
       "dependencies": [
         "sparkle_engine_runtime",
         "sparkle_engine_world"
@@ -1972,6 +2044,7 @@
     },
     "sparkle_tests_gpu_opengl": {
       "label": "module-gpu-opengl",
+      "owner_module": "sparkle_gpu_opengl",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -1997,6 +2070,7 @@
     },
     "sparkle_tests_gpu_rendering": {
       "label": "module-gpu-rendering",
+      "owner_module": "sparkle_gpu_rendering",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -2029,6 +2103,7 @@
     },
     "sparkle_tests_gpu_resources": {
       "label": "module-gpu-resources",
+      "owner_module": "sparkle_gpu_resources",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -2051,6 +2126,7 @@
     },
     "sparkle_tests_kernel_event": {
       "label": "module-kernel-event",
+      "owner_module": "sparkle_kernel_event",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_kernel_event"
@@ -2062,6 +2138,7 @@
     },
     "sparkle_tests_kernel_window": {
       "label": "module-kernel-window",
+      "owner_module": "sparkle_kernel_window",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_kernel_event",
@@ -2073,6 +2150,7 @@
     },
     "sparkle_tests_public_types": {
       "label": "module-public-types",
+      "owner_module": "",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_input",
@@ -2092,6 +2170,7 @@
     },
     "sparkle_tests_test_library": {
       "label": "module-test-library",
+      "owner_module": "",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2108,6 +2187,7 @@
     },
     "sparkle_tests_ui_layout": {
       "label": "module-ui-layout",
+      "owner_module": "sparkle_ui_layout",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2127,6 +2207,7 @@
     },
     "sparkle_tests_ui_style": {
       "label": "module-ui-style",
+      "owner_module": "sparkle_ui_style",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2140,6 +2221,7 @@
     },
     "sparkle_tests_ui_view": {
       "label": "module-ui-view",
+      "owner_module": "sparkle_ui_view",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2153,6 +2235,7 @@
     },
     "sparkle_tests_ui_widget": {
       "label": "module-ui-widget",
+      "owner_module": "sparkle_ui_widget",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2212,636 +2295,2670 @@
     }
   },
   "files": {
-    "include/application/application.hpp": "sparkle_application_runtime",
-    "include/application/clipboard.hpp": "sparkle_application_clipboard",
-    "include/application/event/event.hpp": "sparkle_application_event",
-    "include/application/event/event_dispatcher.hpp": "sparkle_application_event",
-    "include/application/event/record.hpp": "sparkle_application_event",
-    "include/application/input/controller.hpp": "sparkle_application_input",
-    "include/application/input/device_context.hpp": "sparkle_application_input",
-    "include/application/input/input_state.hpp": "sparkle_application_input",
-    "include/application/input/keyboard.hpp": "sparkle_application_input",
-    "include/application/input/mouse.hpp": "sparkle_application_input",
-    "include/application/runtime/platform_request.hpp": "sparkle_application_runtime",
-    "include/application/runtime/render_request.hpp": "sparkle_application_runtime",
-    "include/application/runtime/update_request.hpp": "sparkle_application_runtime",
-    "include/application/view_region.hpp": "sparkle_application_widget",
-    "include/application/widget.hpp": "sparkle_application_widget",
-    "include/application/window.hpp": "sparkle_application_window",
-    "include/core/asset/factory.hpp": "sparkle_core_asset",
-    "include/core/asset/manager.hpp": "sparkle_core_asset",
-    "include/core/asset/resources.hpp": "sparkle_core_asset",
-    "include/core/base/activation_status.hpp": "sparkle_core_base",
-    "include/core/base/alignment.hpp": "sparkle_core_base",
-    "include/core/base/color.hpp": "sparkle_core_base",
-    "include/core/base/concept.hpp": "sparkle_core_base",
-    "include/core/base/contract_provider.hpp": "sparkle_core_base",
-    "include/core/base/exception.hpp": "sparkle_core_base",
-    "include/core/base/file_utils.hpp": "sparkle_core_base",
-    "include/core/base/focus_mode.hpp": "sparkle_core_base",
-    "include/core/base/life_cycle.hpp": "sparkle_core_base",
-    "include/core/base/orientation.hpp": "sparkle_core_base",
-    "include/core/base/uuid.hpp": "sparkle_core_base",
-    "include/core/cli/argument_parser.hpp": "sparkle_core_cli",
-    "include/core/cli/command_parser.hpp": "sparkle_core_cli",
-    "include/core/cli/translator.hpp": "sparkle_core_cli",
-    "include/core/container/byte_stream.hpp": "sparkle_core_container",
-    "include/core/container/byte_view.hpp": "sparkle_core_container",
-    "include/core/container/cached_data.hpp": "sparkle_core_container",
-    "include/core/container/capacity_pool.hpp": "sparkle_core_container",
-    "include/core/container/data_model.hpp": "sparkle_core_container",
-    "include/core/container/double_buffer.hpp": "sparkle_core_container",
-    "include/core/container/flags.hpp": "sparkle_core_container",
-    "include/core/container/histogram.hpp": "sparkle_core_container",
-    "include/core/container/json/catalog.hpp": "sparkle_core_container",
-    "include/core/container/json/concepts.hpp": "sparkle_core_container",
-    "include/core/container/json/error.hpp": "sparkle_core_container",
-    "include/core/container/json/object.hpp": "sparkle_core_container",
-    "include/core/container/json/reader.hpp": "sparkle_core_container",
-    "include/core/container/named_mask.hpp": "sparkle_core_container",
-    "include/core/container/polymorphic_container.hpp": "sparkle_core_container",
-    "include/core/container/pool.hpp": "sparkle_core_container",
-    "include/core/container/priority_queue.hpp": "sparkle_core_container",
-    "include/core/container/protected_data.hpp": "sparkle_core_container",
-    "include/core/container/rolling_statistic.hpp": "sparkle_core_container",
-    "include/core/container/thread_safe_collection.hpp": "sparkle_core_container",
-    "include/core/container/thread_safe_fifo.hpp": "sparkle_core_container",
-    "include/core/container/thread_safe_queue.hpp": "sparkle_core_container",
-    "include/core/container/thread_safe_set.hpp": "sparkle_core_container",
-    "include/core/container/thread_safe_slot.hpp": "sparkle_core_container",
-    "include/core/geometry/axis_aligned_box.hpp": "sparkle_core_geometry",
-    "include/core/geometry/bvh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/camera_3d.hpp": "sparkle_core_geometry",
-    "include/core/geometry/color_mesh_2d.hpp": "sparkle_core_geometry",
-    "include/core/geometry/constants.hpp": "sparkle_core_geometry",
-    "include/core/geometry/geometric_mesh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/grid_2d.hpp": "sparkle_core_geometry",
-    "include/core/geometry/mesh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/mesh_3d.hpp": "sparkle_core_geometry",
-    "include/core/geometry/mesh_bvh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/mesh_data.hpp": "sparkle_core_geometry",
-    "include/core/geometry/mesh_filter.hpp": "sparkle_core_geometry",
-    "include/core/geometry/primitive3d_mesh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/primitive_mesh.hpp": "sparkle_core_geometry",
-    "include/core/geometry/ray.hpp": "sparkle_core_geometry",
-    "include/core/geometry/texture_mesh_2d.hpp": "sparkle_core_geometry",
-    "include/core/geometry/texture_mesh_3d.hpp": "sparkle_core_geometry",
-    "include/core/math/constants.hpp": "sparkle_core_math",
-    "include/core/math/domain_warp.hpp": "sparkle_core_math",
-    "include/core/math/matrix.hpp": "sparkle_core_math",
-    "include/core/math/perlin.hpp": "sparkle_core_math",
-    "include/core/math/quaternion.hpp": "sparkle_core_math",
-    "include/core/math/rect2d.hpp": "sparkle_core_math",
-    "include/core/math/saturated_arithmetic.hpp": "sparkle_core_math",
-    "include/core/math/vector2.hpp": "sparkle_core_math",
-    "include/core/math/vector3.hpp": "sparkle_core_math",
-    "include/core/math/vector4.hpp": "sparkle_core_math",
-    "include/core/patterns/publishable.hpp": "sparkle_core_patterns",
-    "include/core/patterns/singleton.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/activable_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/geometry_state_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/inherence_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/memento_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/name_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/query_source_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/resizeable_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/statefull_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/updatable_by_device_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/updatable_trait.hpp": "sparkle_core_patterns",
-    "include/core/patterns/trait/versioned_trait.hpp": "sparkle_core_patterns",
-    "include/core/runtime/chronometer.hpp": "sparkle_core_runtime",
-    "include/core/runtime/controlled_timer.hpp": "sparkle_core_runtime",
-    "include/core/runtime/logger.hpp": "sparkle_core_runtime",
-    "include/core/runtime/profiler.hpp": "sparkle_core_runtime",
-    "include/core/runtime/system_timer.hpp": "sparkle_core_runtime",
-    "include/core/runtime/timer.hpp": "sparkle_core_runtime",
-    "include/core/runtime/update_context.hpp": "sparkle_core_runtime",
-    "include/core/threading/task.hpp": "sparkle_core_threading",
-    "include/core/threading/task_group.hpp": "sparkle_core_threading",
-    "include/core/threading/worker_pool.hpp": "sparkle_core_threading",
-    "include/engine/backend/command/draw_engine_view_command.hpp": "sparkle_engine_backend",
-    "include/engine/backend/command/engine_view_composition_command.hpp": "sparkle_engine_backend",
-    "include/engine/backend/command/engine_view_pass_command.hpp": "sparkle_engine_backend",
-    "include/engine/backend/command/execute_engine_view_command.hpp": "sparkle_engine_backend",
-    "include/engine/backend/command/execute_snapshot_render_command.hpp": "sparkle_engine_backend",
-    "include/engine/collision/collider.hpp": "sparkle_engine_collision",
-    "include/engine/collision/composite_collider.hpp": "sparkle_engine_collision",
-    "include/engine/collision/constants.hpp": "sparkle_engine_collision",
-    "include/engine/collision/contact_tracker.hpp": "sparkle_engine_collision",
-    "include/engine/collision/hit.hpp": "sparkle_engine_collision",
-    "include/engine/collision/mesh_collider.hpp": "sparkle_engine_collision",
-    "include/engine/collision/mesh_intersection.hpp": "sparkle_engine_collision",
-    "include/engine/collision/model_3d_collider.hpp": "sparkle_engine_collision",
-    "include/engine/collision/penetration_solver.hpp": "sparkle_engine_collision",
-    "include/engine/collision/shape_cast.hpp": "sparkle_engine_collision",
-    "include/engine/collision/spatial_query_services.hpp": "sparkle_engine_collision",
-    "include/engine/ecs/behaviour.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/behaviour_collection.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/client_entity_hierarchy.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/component.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/component_collection.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/constants.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/contextualizable_trait.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/entity.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/entity_attachment.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/entity_attachment_collection.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/entity_hierarchy.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/publishable_attachment.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/publishable_behaviour.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/publishable_component.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/publishable_entity.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/contain_attachment.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/contain_behaviour.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/contain_component.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/exclude.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/from.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/from_registry.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/intersect.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/operations.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/query.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/query_operations.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/union.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/query/where.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/reference_frame.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/registry.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/server_entity_hierarchy.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/services.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/simulation.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/system.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs/system_collection.hpp": "sparkle_engine_ecs",
-    "include/engine/ecs2d/behaviour2d.hpp": "sparkle_engine_ecs2d",
-    "include/engine/ecs2d/component2d.hpp": "sparkle_engine_ecs2d",
-    "include/engine/ecs2d/entity2d.hpp": "sparkle_engine_ecs2d",
-    "include/engine/ecs2d/publishable_entity2d.hpp": "sparkle_engine_ecs2d",
-    "include/engine/ecs2d/transform2d.hpp": "sparkle_engine_ecs2d",
-    "include/engine/ecs3d/behaviour3d.hpp": "sparkle_engine_ecs3d",
-    "include/engine/ecs3d/component3d.hpp": "sparkle_engine_ecs3d",
-    "include/engine/ecs3d/entity3d.hpp": "sparkle_engine_ecs3d",
-    "include/engine/ecs3d/publishable_entity3d.hpp": "sparkle_engine_ecs3d",
-    "include/engine/ecs3d/transform3d.hpp": "sparkle_engine_ecs3d",
-    "include/engine/engine.hpp": "sparkle_engine_engine_runtime",
-    "include/engine/engine_widget.hpp": "sparkle_engine_engine_widget",
-    "include/engine/light/channel.hpp": "sparkle_engine_light",
-    "include/engine/light/constants.hpp": "sparkle_engine_light",
-    "include/engine/light/contributor.hpp": "sparkle_engine_light",
-    "include/engine/light/directional.hpp": "sparkle_engine_light",
-    "include/engine/light/frustum.hpp": "sparkle_engine_light",
-    "include/engine/light/point.hpp": "sparkle_engine_light",
-    "include/engine/light/prioritizer.hpp": "sparkle_engine_light",
-    "include/engine/light/scene.hpp": "sparkle_engine_light",
-    "include/engine/light/selection.hpp": "sparkle_engine_light",
-    "include/engine/light/shadow_filter.hpp": "sparkle_engine_light",
-    "include/engine/light/spot.hpp": "sparkle_engine_light",
-    "include/engine/lighting/system.hpp": "sparkle_engine_lighting",
-    "include/engine/model3d/animation.hpp": "sparkle_engine_model3d",
-    "include/engine/model3d/animator.hpp": "sparkle_engine_model3d",
-    "include/engine/model3d/blueprint.hpp": "sparkle_engine_model3d",
-    "include/engine/model3d/object_base.hpp": "sparkle_engine_model3d",
-    "include/engine/network/client.hpp": "sparkle_engine_network",
-    "include/engine/network/connection.hpp": "sparkle_engine_network",
-    "include/engine/network/constants.hpp": "sparkle_engine_network",
-    "include/engine/network/local_node.hpp": "sparkle_engine_network",
-    "include/engine/network/message.hpp": "sparkle_engine_network",
-    "include/engine/network/message_dispatcher.hpp": "sparkle_engine_network",
-    "include/engine/network/network.hpp": "sparkle_engine_network",
-    "include/engine/network/node.hpp": "sparkle_engine_network",
-    "include/engine/network/node_router.hpp": "sparkle_engine_network",
-    "include/engine/network/page_failure_limits.hpp": "sparkle_engine_network",
-    "include/engine/network/remote_node.hpp": "sparkle_engine_network",
-    "include/engine/network/server.hpp": "sparkle_engine_network",
-    "include/engine/network/transfer.hpp": "sparkle_engine_network",
-    "include/engine/network/types.hpp": "sparkle_engine_network",
-    "include/engine/physics/physics_component3d.hpp": "sparkle_engine_physics",
-    "include/engine/physics/physics_constants.hpp": "sparkle_engine_physics",
-    "include/engine/physics/physics_system3d.hpp": "sparkle_engine_physics",
-    "include/engine/rendering/2d/rendering_behaviour.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/2d/rendering_component.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/2d/rendering_entity.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/bounding_box_renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/collider_renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/color_mesh_3d_renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/draw_skybox_command.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/line_renderer_3d.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/ray_renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/rendering_behaviour.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/rendering_component.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/rendering_entity.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/shape_cast_renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/skybox.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/3d/transform_gizmo_3d.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/ambient_light.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/camera_component3d.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/command/camera_uniform_render_command.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/engine_view.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/model3d/color_mesh_model.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/model3d/object.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/model3d/renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/rendering_behaviour.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/rendering_component.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/rendering_entity.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/rendering_object_trait.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/rendering_system.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/chunk_rendering_system.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/draw_voxel_command.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/graphics.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/model_3d.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/palette.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/renderer.hpp": "sparkle_engine_rendering",
-    "include/engine/rendering/voxel/rendering_system.hpp": "sparkle_engine_rendering",
-    "include/engine/shadow/point_budget.hpp": "sparkle_engine_shadow",
-    "include/engine/shadow/rendering_system.hpp": "sparkle_engine_shadow",
-    "include/engine/shadow_data/constants.hpp": "sparkle_engine_shadow_data",
-    "include/engine/shadow_data/contributor.hpp": "sparkle_engine_shadow_data",
-    "include/engine/shadow_data/mesh_filter.hpp": "sparkle_engine_shadow_data",
-    "include/engine/shadow_data/projection.hpp": "sparkle_engine_shadow_data",
-    "include/engine/shadow_data/result.hpp": "sparkle_engine_shadow_data",
-    "include/engine/shadow_data/result_collection.hpp": "sparkle_engine_shadow_data",
-    "include/engine/voxel/cell.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/chunk_coordinate.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/constants.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/definition.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/geometry.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/mesher.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/occlusion/algorithm.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/occlusion/cache.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/occlusion/result.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/packed_cell.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/prefab.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/shape.hpp": "sparkle_engine_voxel",
-    "include/engine/voxel/volume.hpp": "sparkle_engine_voxel",
-    "include/engine/world/biome.hpp": "sparkle_engine_world",
-    "include/engine/world/chunk.hpp": "sparkle_engine_world",
-    "include/engine/world/chunk_collection.hpp": "sparkle_engine_world",
-    "include/engine/world/chunk_filter.hpp": "sparkle_engine_world",
-    "include/engine/world/chunk_interest.hpp": "sparkle_engine_world",
-    "include/engine/world/chunk_requester.hpp": "sparkle_engine_world",
-    "include/engine/world/constants.hpp": "sparkle_engine_world",
-    "include/engine/world/generation_state.hpp": "sparkle_engine_world",
-    "include/engine/world/generator.hpp": "sparkle_engine_world",
-    "include/engine/world/height_map.hpp": "sparkle_engine_world",
-    "include/engine/world/local_chunk_requester.hpp": "sparkle_engine_world",
-    "include/engine/world/pass/surface_biome_distribution_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/pass/surface_height_combination_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/pass/surface_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/surface_biome.hpp": "sparkle_engine_world",
-    "include/engine/world/surface_grid.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/biome.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/biome_generation_data.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/biome_generator.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/chunk.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/chunk_collision_system.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/chunk_geometry_cache.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/chunk_mesher.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/pass/prefab_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/pass/strata_application_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/pass/strata_generation_pass.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/prefab_distribution.hpp": "sparkle_engine_world",
-    "include/engine/world/voxel/strata.hpp": "sparkle_engine_world",
-    "include/engine/world/world_observer.hpp": "sparkle_engine_world",
-    "include/engine/world/world_streaming_system.hpp": "sparkle_engine_world",
-    "include/gpu/opengl/buffer_gpu_resource.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/cube_map.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/framebuffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/gpu_resource.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/gpu_resource_collection.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/image.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/index_buffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/mesh_buffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/padding.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/program.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/render_context.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/sampler.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/shader_storage_buffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/state.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/texture.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/uniform.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/uniform_buffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/vertex_array.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/vertex_buffer.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/vertex_layout.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/vertex_layouts.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/window_surface.hpp": "sparkle_gpu_opengl",
-    "include/gpu/opengl/window_surface_render_target.hpp": "sparkle_gpu_opengl",
-    "include/gpu/rendering/command/clear_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/draw_color_mesh_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/draw_font_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/draw_texture_mesh_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/image_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/nine_slice_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/render_to_framebuffer_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/scissor_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/sprite_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/text_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/viewport_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/command/viewport_uniform_render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/render_command.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/render_pass.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/render_snapshot.hpp": "sparkle_gpu_rendering",
-    "include/gpu/rendering/render_snapshot_contributor_trait.hpp": "sparkle_gpu_rendering",
-    "include/gpu/resources/font.hpp": "sparkle_gpu_resources",
-    "include/gpu/resources/material.hpp": "sparkle_gpu_resources",
-    "include/gpu/resources/palette.hpp": "sparkle_gpu_resources",
-    "include/gpu/resources/sprite_sheet.hpp": "sparkle_gpu_resources",
-    "include/kernel/clipboard.hpp": "sparkle_kernel_clipboard",
-    "include/kernel/context.hpp": "sparkle_kernel_opengl",
-    "include/kernel/event/message_queue.hpp": "sparkle_kernel_event",
-    "include/kernel/event/wake_event.hpp": "sparkle_kernel_event",
-    "include/kernel/window.hpp": "sparkle_kernel_window",
-    "include/kernel/window_types.hpp": "sparkle_kernel_window",
-    "include/ui/layout/form_layout.hpp": "sparkle_ui_layout",
-    "include/ui/layout/grid_layout.hpp": "sparkle_ui_layout",
-    "include/ui/layout/layout.hpp": "sparkle_ui_layout",
-    "include/ui/layout/linear_layout.hpp": "sparkle_ui_layout",
-    "include/ui/view/model_view.hpp": "sparkle_ui_view",
-    "include/ui/view/text_label.hpp": "sparkle_ui_view",
-    "include/ui/view/text_model_view.hpp": "sparkle_ui_view",
-    "include/ui/widget/animation_label.hpp": "sparkle_ui_widget",
-    "include/ui/widget/check_box.hpp": "sparkle_ui_widget",
-    "include/ui/widget/checkable_icon_button.hpp": "sparkle_ui_widget",
-    "include/ui/widget/combo_box.hpp": "sparkle_ui_widget",
-    "include/ui/widget/command_panel.hpp": "sparkle_ui_widget",
-    "include/ui/widget/container_widget.hpp": "sparkle_ui_widget",
-    "include/ui/widget/debug_overlay.hpp": "sparkle_ui_widget",
-    "include/ui/widget/dynamic_text_label.hpp": "sparkle_ui_widget",
-    "include/ui/widget/icon_button.hpp": "sparkle_ui_widget",
-    "include/ui/widget/image_label.hpp": "sparkle_ui_widget",
-    "include/ui/widget/interface_window.hpp": "sparkle_ui_widget",
-    "include/ui/widget/menu_bar.hpp": "sparkle_ui_widget",
-    "include/ui/widget/message_box.hpp": "sparkle_ui_widget",
-    "include/ui/widget/numeric_spin_box.hpp": "sparkle_ui_widget",
-    "include/ui/widget/panel.hpp": "sparkle_ui_widget",
-    "include/ui/widget/popup_widget.hpp": "sparkle_ui_widget",
-    "include/ui/widget/progress_bar.hpp": "sparkle_ui_widget",
-    "include/ui/widget/prompt_panel.hpp": "sparkle_ui_widget",
-    "include/ui/widget/push_button.hpp": "sparkle_ui_widget",
-    "include/ui/widget/radio_button.hpp": "sparkle_ui_widget",
-    "include/ui/widget/scalable_widget.hpp": "sparkle_ui_widget",
-    "include/ui/widget/screen.hpp": "sparkle_ui_widget",
-    "include/ui/widget/scroll_area.hpp": "sparkle_ui_widget",
-    "include/ui/widget/scroll_bar.hpp": "sparkle_ui_widget",
-    "include/ui/widget/slider_bar.hpp": "sparkle_ui_widget",
-    "include/ui/widget/spacer_widget.hpp": "sparkle_ui_widget",
-    "include/ui/widget/spin_box.hpp": "sparkle_ui_widget",
-    "include/ui/widget/tab_widget.hpp": "sparkle_ui_widget",
-    "include/ui/widget/text_area.hpp": "sparkle_ui_widget",
-    "include/ui/widget/text_edit.hpp": "sparkle_ui_widget",
-    "include/ui/widget/toggle_switch.hpp": "sparkle_ui_widget",
-    "include/ui/widget/tooltip.hpp": "sparkle_ui_widget",
-    "include/ui/widget/workspace.hpp": "sparkle_ui_widget",
-    "src/application/event/event.cpp": "sparkle_application_event",
-    "src/application/event/event_dispatcher.cpp": "sparkle_application_event",
-    "src/application/input/controller.cpp": "sparkle_application_input",
-    "src/application/input/keyboard.cpp": "sparkle_application_input",
-    "src/application/input/mouse.cpp": "sparkle_application_input",
-    "src/application/runtime/application.cpp": "sparkle_application_runtime",
-    "src/application/runtime/application_impl.cpp": "sparkle_application_runtime",
-    "src/application/runtime/application_platform_runtime.cpp": "sparkle_application_runtime",
-    "src/application/runtime/application_render_runtime.cpp": "sparkle_application_runtime",
-    "src/application/runtime/application_update_runtime.cpp": "sparkle_application_runtime",
-    "src/application/widget/widget.cpp": "sparkle_application_widget",
-    "src/application/window/window.cpp": "sparkle_application_window",
-    "src/application/window/window_native.cpp": "sparkle_application_window",
-    "src/application/window/window_state.cpp": "sparkle_application_window",
-    "src/core/asset/asset_manager.cpp": "sparkle_core_asset",
-    "src/core/base/exception.cpp": "sparkle_core_base",
-    "src/core/base/file_utils.cpp": "sparkle_core_base",
-    "src/core/base/uuid.cpp": "sparkle_core_base",
-    "src/core/cli/argument_parser.cpp": "sparkle_core_cli",
-    "src/core/cli/command_parser.cpp": "sparkle_core_cli",
-    "src/core/cli/translator.cpp": "sparkle_core_cli",
-    "src/core/container/json/json_object.cpp": "sparkle_core_container",
-    "src/core/container/json/json_reader.cpp": "sparkle_core_container",
-    "src/core/geometry/bvh.cpp": "sparkle_core_geometry",
-    "src/core/geometry/camera_3d.cpp": "sparkle_core_geometry",
-    "src/core/geometry/mesh_bvh.cpp": "sparkle_core_geometry",
-    "src/core/geometry/mesh_optimizer.cpp": "sparkle_core_geometry",
-    "src/core/geometry/primitive3d_mesh.cpp": "sparkle_core_geometry",
-    "src/core/math/perlin.cpp": "sparkle_core_math",
-    "src/core/math/quaternion.cpp": "sparkle_core_math",
-    "src/core/math/rect2d.cpp": "sparkle_core_math",
-    "src/core/patterns/publishable.cpp": "sparkle_core_patterns",
-    "src/core/patterns/trait/activable_trait.cpp": "sparkle_core_patterns",
-    "src/core/patterns/trait/name_trait.cpp": "sparkle_core_patterns",
-    "src/core/patterns/trait/resizeable_trait.cpp": "sparkle_core_patterns",
-    "src/core/patterns/trait/versioned_trait.cpp": "sparkle_core_patterns",
-    "src/core/runtime/exception_logging.cpp": "sparkle_core_runtime",
-    "src/core/runtime/logger.cpp": "sparkle_core_runtime",
-    "src/core/runtime/profiler.cpp": "sparkle_core_runtime",
-    "src/engine/backend/command/draw_engine_view_command.cpp": "sparkle_engine_backend",
-    "src/engine/backend/command/engine_view_composition_command.cpp": "sparkle_engine_backend",
-    "src/engine/backend/command/engine_view_pass_command.cpp": "sparkle_engine_backend",
-    "src/engine/backend/command/execute_engine_view_command.cpp": "sparkle_engine_backend",
-    "src/engine/collision/angular_shape_cast.cpp": "sparkle_engine_collision",
-    "src/engine/collision/angular_shape_cast_service.cpp": "sparkle_engine_collision",
-    "src/engine/collision/collider.cpp": "sparkle_engine_collision",
-    "src/engine/collision/collider_broad_phase_service.cpp": "sparkle_engine_collision",
-    "src/engine/collision/collider_contacts.cpp": "sparkle_engine_collision",
-    "src/engine/collision/composite_collider.cpp": "sparkle_engine_collision",
-    "src/engine/collision/intersection_service.cpp": "sparkle_engine_collision",
-    "src/engine/collision/mesh_collider.cpp": "sparkle_engine_collision",
-    "src/engine/collision/mesh_contact.cpp": "sparkle_engine_collision",
-    "src/engine/collision/mesh_intersection.cpp": "sparkle_engine_collision",
-    "src/engine/collision/model_3d_collider.cpp": "sparkle_engine_collision",
-    "src/engine/collision/penetration_solver.cpp": "sparkle_engine_collision",
-    "src/engine/collision/raycast_service.cpp": "sparkle_engine_collision",
-    "src/engine/collision/shape_cast_service.cpp": "sparkle_engine_collision",
-    "src/engine/ecs/behaviour.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/client_entity_hierarchy.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/component.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/entity.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/entity_attachment.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/entity_hierarchy.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/publishable_behaviour.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/publishable_component.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/publishable_entity.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/server_entity_hierarchy.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/services.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/simulation.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs/system.cpp": "sparkle_engine_ecs",
-    "src/engine/ecs2d/behaviour2d.cpp": "sparkle_engine_ecs2d",
-    "src/engine/ecs2d/component2d.cpp": "sparkle_engine_ecs2d",
-    "src/engine/ecs2d/entity2d.cpp": "sparkle_engine_ecs2d",
-    "src/engine/ecs2d/publishable_entity2d.cpp": "sparkle_engine_ecs2d",
-    "src/engine/ecs2d/transform2d.cpp": "sparkle_engine_ecs2d",
-    "src/engine/ecs3d/behaviour3d.cpp": "sparkle_engine_ecs3d",
-    "src/engine/ecs3d/component3d.cpp": "sparkle_engine_ecs3d",
-    "src/engine/ecs3d/entity3d.cpp": "sparkle_engine_ecs3d",
-    "src/engine/ecs3d/publishable_entity3d.cpp": "sparkle_engine_ecs3d",
-    "src/engine/ecs3d/transform3d.cpp": "sparkle_engine_ecs3d",
-    "src/engine/engine_runtime/engine.cpp": "sparkle_engine_engine_runtime",
-    "src/engine/engine_widget/engine_widget.cpp": "sparkle_engine_engine_widget",
-    "src/engine/light/channel.cpp": "sparkle_engine_light",
-    "src/engine/light/contributor.cpp": "sparkle_engine_light",
-    "src/engine/light/directional.cpp": "sparkle_engine_light",
-    "src/engine/light/frustum.cpp": "sparkle_engine_light",
-    "src/engine/light/point.cpp": "sparkle_engine_light",
-    "src/engine/light/prioritizer.cpp": "sparkle_engine_light",
-    "src/engine/light/scene.cpp": "sparkle_engine_light",
-    "src/engine/light/spot.cpp": "sparkle_engine_light",
-    "src/engine/lighting/system.cpp": "sparkle_engine_lighting",
-    "src/engine/model3d/animation.cpp": "sparkle_engine_model3d",
-    "src/engine/model3d/animator.cpp": "sparkle_engine_model3d",
-    "src/engine/model3d/blueprint.cpp": "sparkle_engine_model3d",
-    "src/engine/model3d/blueprint_element.cpp": "sparkle_engine_model3d",
-    "src/engine/model3d/object_attachment_node.cpp": "sparkle_engine_model3d",
-    "src/engine/model3d/object_base.cpp": "sparkle_engine_model3d",
-    "src/engine/network/client.cpp": "sparkle_engine_network",
-    "src/engine/network/connection.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/acknowledgment_deadlines.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/client_handshake.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/client_reception.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/client_session.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/client_transmission.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/command_budget.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/exception_reporting.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/handshake.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/handshake_deadline.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/outgoing_reservation.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/page_reassembler.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/page_scheduler.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/reassembly_budget.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/retired_transfer_ids.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/server_backend.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/server_backend_epoll.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/server_backend_iocp.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/server_handshake.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/server_send_batch.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/transfer_reception.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/transfer_response.cpp": "sparkle_engine_network",
-    "src/engine/network/internal/transfer_sender.cpp": "sparkle_engine_network",
-    "src/engine/network/local_node.cpp": "sparkle_engine_network",
-    "src/engine/network/message.cpp": "sparkle_engine_network",
-    "src/engine/network/node_router.cpp": "sparkle_engine_network",
-    "src/engine/network/remote_node.cpp": "sparkle_engine_network",
-    "src/engine/network/remote_node_endpoint.cpp": "sparkle_engine_network",
-    "src/engine/network/server.cpp": "sparkle_engine_network",
-    "src/engine/network/transfer.cpp": "sparkle_engine_network",
-    "src/engine/physics/physics_component3d.cpp": "sparkle_engine_physics",
-    "src/engine/physics/physics_system3d.cpp": "sparkle_engine_physics",
-    "src/engine/rendering/3d/bounding_box_renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/collider_renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/color_mesh_3d_renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/draw_skybox_command.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/line_renderer_3d.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/ray_renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/shape_cast_renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/skybox.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/3d/transform_gizmo_3d.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/ambient_light.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/camera_component3d.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/command/camera_uniform_render_command.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/engine_view.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/draw_voxel_command.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/graphics.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/model_3d.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/palette.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/renderer.cpp": "sparkle_engine_rendering",
-    "src/engine/rendering/voxel/rendering_system.cpp": "sparkle_engine_rendering",
-    "src/engine/runtime/simulation_runtime.cpp": "sparkle_engine_runtime",
-    "src/engine/shadow/rendering_system.cpp": "sparkle_engine_shadow",
-    "src/engine/shadow_data/contributor.cpp": "sparkle_engine_shadow_data",
-    "src/engine/shadow_data/projection.cpp": "sparkle_engine_shadow_data",
-    "src/engine/shadow_data/result_collection.cpp": "sparkle_engine_shadow_data",
-    "src/engine/voxel/cell.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/definition.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/definition_builder.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/definition_registry.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/geometry.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/mesher.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/occlusion/algorithm.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/occlusion/cache.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/occlusion/result.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/prefab.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/shape.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/shape_registry.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/volume.cpp": "sparkle_engine_voxel",
-    "src/engine/voxel/volume_packed_cell.cpp": "sparkle_engine_voxel",
-    "src/engine/world/chunk_interest.cpp": "sparkle_engine_world",
-    "src/engine/world/prefab_distribution.cpp": "sparkle_engine_world",
-    "src/engine/world/world_observer.cpp": "sparkle_engine_world",
-    "src/gpu/opengl/buffer_gpu_resource.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/framebuffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/gpu_resource.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/gpu_resource_collection.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/image.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/index_buffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/mesh_buffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/program.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/sampler.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/shader_storage_buffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/state.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/texture.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/texture_factory.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/uniform_buffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/vertex_array.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/vertex_buffer.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/vertex_layout.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/vertex_layouts.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/window_surface.cpp": "sparkle_gpu_opengl",
-    "src/gpu/opengl/window_surface_render_target.cpp": "sparkle_gpu_opengl",
-    "src/gpu/rendering/command/clear_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/draw_color_mesh_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/draw_font_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/draw_texture_mesh_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/image_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/nine_slice_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/render_to_framebuffer_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/scissor_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/sprite_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/text_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/viewport_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/command/viewport_uniform_render_command.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/render_pass.cpp": "sparkle_gpu_rendering",
-    "src/gpu/rendering/render_snapshot.cpp": "sparkle_gpu_rendering",
-    "src/gpu/resources/font.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/font_true_type.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/material.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/material_factory.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/palette.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/sprite_sheet.cpp": "sparkle_gpu_resources",
-    "src/gpu/resources/sprite_sheet_factory.cpp": "sparkle_gpu_resources",
-    "src/kernel/clipboard/x11/clipboard.cpp": "sparkle_kernel_clipboard",
-    "src/kernel/event/linux/message_queue.cpp": "sparkle_kernel_event",
-    "src/kernel/event/linux/wake_event.cpp": "sparkle_kernel_event",
-    "src/kernel/network/internal/socket.cpp": "sparkle_kernel_network",
-    "src/kernel/opengl/glx/context.cpp": "sparkle_kernel_opengl",
-    "src/kernel/window/x11/window.cpp": "sparkle_kernel_window",
-    "src/ui/layout/form_layout.cpp": "sparkle_ui_layout",
-    "src/ui/layout/grid_layout.cpp": "sparkle_ui_layout",
-    "src/ui/layout/layout.cpp": "sparkle_ui_layout",
-    "src/ui/style/widget_style.cpp": "sparkle_ui_style",
-    "src/ui/view/text_label.cpp": "sparkle_ui_view",
-    "src/ui/view/text_model_view.cpp": "sparkle_ui_view",
-    "src/ui/widget/animation_label.cpp": "sparkle_ui_widget",
-    "src/ui/widget/check_box.cpp": "sparkle_ui_widget",
-    "src/ui/widget/checkable_icon_button.cpp": "sparkle_ui_widget",
-    "src/ui/widget/combo_box.cpp": "sparkle_ui_widget",
-    "src/ui/widget/command_panel.cpp": "sparkle_ui_widget",
-    "src/ui/widget/container_widget.cpp": "sparkle_ui_widget",
-    "src/ui/widget/debug_overlay.cpp": "sparkle_ui_widget",
-    "src/ui/widget/dynamic_text_label.cpp": "sparkle_ui_widget",
-    "src/ui/widget/icon_button.cpp": "sparkle_ui_widget",
-    "src/ui/widget/image_label.cpp": "sparkle_ui_widget",
-    "src/ui/widget/interface_window.cpp": "sparkle_ui_widget",
-    "src/ui/widget/menu_bar.cpp": "sparkle_ui_widget",
-    "src/ui/widget/message_box.cpp": "sparkle_ui_widget",
-    "src/ui/widget/panel.cpp": "sparkle_ui_widget",
-    "src/ui/widget/popup_widget.cpp": "sparkle_ui_widget",
-    "src/ui/widget/progress_bar.cpp": "sparkle_ui_widget",
-    "src/ui/widget/prompt_panel.cpp": "sparkle_ui_widget",
-    "src/ui/widget/push_button.cpp": "sparkle_ui_widget",
-    "src/ui/widget/radio_button.cpp": "sparkle_ui_widget",
-    "src/ui/widget/scalable_widget.cpp": "sparkle_ui_widget",
-    "src/ui/widget/screen.cpp": "sparkle_ui_widget",
-    "src/ui/widget/scroll_area.cpp": "sparkle_ui_widget",
-    "src/ui/widget/scroll_bar.cpp": "sparkle_ui_widget",
-    "src/ui/widget/slider_bar.cpp": "sparkle_ui_widget",
-    "src/ui/widget/spacer_widget.cpp": "sparkle_ui_widget",
-    "src/ui/widget/tab_widget.cpp": "sparkle_ui_widget",
-    "src/ui/widget/text_area.cpp": "sparkle_ui_widget",
-    "src/ui/widget/text_edit.cpp": "sparkle_ui_widget",
-    "src/ui/widget/toggle_switch.cpp": "sparkle_ui_widget",
-    "src/ui/widget/tooltip.cpp": "sparkle_ui_widget"
+    "include/application/application.hpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "header"
+    },
+    "include/application/clipboard.hpp": {
+      "module": "sparkle_application_clipboard",
+      "kind": "header"
+    },
+    "include/application/event/event.hpp": {
+      "module": "sparkle_application_event",
+      "kind": "header"
+    },
+    "include/application/event/event_dispatcher.hpp": {
+      "module": "sparkle_application_event",
+      "kind": "header"
+    },
+    "include/application/event/record.hpp": {
+      "module": "sparkle_application_event",
+      "kind": "header"
+    },
+    "include/application/input/controller.hpp": {
+      "module": "sparkle_application_input",
+      "kind": "header"
+    },
+    "include/application/input/device_context.hpp": {
+      "module": "sparkle_application_input",
+      "kind": "header"
+    },
+    "include/application/input/input_state.hpp": {
+      "module": "sparkle_application_input",
+      "kind": "header"
+    },
+    "include/application/input/keyboard.hpp": {
+      "module": "sparkle_application_input",
+      "kind": "header"
+    },
+    "include/application/input/mouse.hpp": {
+      "module": "sparkle_application_input",
+      "kind": "header"
+    },
+    "include/application/runtime/platform_request.hpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "header"
+    },
+    "include/application/runtime/render_request.hpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "header"
+    },
+    "include/application/runtime/update_request.hpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "header"
+    },
+    "include/application/view_region.hpp": {
+      "module": "sparkle_application_widget",
+      "kind": "header"
+    },
+    "include/application/widget.hpp": {
+      "module": "sparkle_application_widget",
+      "kind": "header"
+    },
+    "include/application/window.hpp": {
+      "module": "sparkle_application_window",
+      "kind": "header"
+    },
+    "include/core/asset/factory.hpp": {
+      "module": "sparkle_core_asset",
+      "kind": "header"
+    },
+    "include/core/asset/manager.hpp": {
+      "module": "sparkle_core_asset",
+      "kind": "header"
+    },
+    "include/core/asset/resources.hpp": {
+      "module": "sparkle_core_asset",
+      "kind": "header"
+    },
+    "include/core/base/activation_status.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/alignment.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/color.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/concept.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/contract_provider.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/exception.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/file_utils.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/focus_mode.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/life_cycle.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/orientation.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/base/uuid.hpp": {
+      "module": "sparkle_core_base",
+      "kind": "header"
+    },
+    "include/core/cli/argument_parser.hpp": {
+      "module": "sparkle_core_cli",
+      "kind": "header"
+    },
+    "include/core/cli/command_parser.hpp": {
+      "module": "sparkle_core_cli",
+      "kind": "header"
+    },
+    "include/core/cli/translator.hpp": {
+      "module": "sparkle_core_cli",
+      "kind": "header"
+    },
+    "include/core/container/byte_stream.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/byte_view.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/cached_data.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/capacity_pool.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/data_model.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/double_buffer.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/flags.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/histogram.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/json/catalog.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/json/concepts.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/json/error.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/json/object.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/json/reader.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/named_mask.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/polymorphic_container.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/pool.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/priority_queue.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/protected_data.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/rolling_statistic.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/thread_safe_collection.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/thread_safe_fifo.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/thread_safe_queue.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/thread_safe_set.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/container/thread_safe_slot.hpp": {
+      "module": "sparkle_core_container",
+      "kind": "header"
+    },
+    "include/core/geometry/axis_aligned_box.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/bvh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/camera_3d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/color_mesh_2d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/constants.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/geometric_mesh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/grid_2d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/mesh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/mesh_3d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/mesh_bvh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/mesh_data.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/mesh_filter.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/primitive3d_mesh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/primitive_mesh.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/ray.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/texture_mesh_2d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/geometry/texture_mesh_3d.hpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "header"
+    },
+    "include/core/math/constants.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/domain_warp.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/matrix.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/perlin.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/quaternion.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/rect2d.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/saturated_arithmetic.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/vector2.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/vector3.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/math/vector4.hpp": {
+      "module": "sparkle_core_math",
+      "kind": "header"
+    },
+    "include/core/patterns/publishable.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/singleton.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/activable_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/geometry_state_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/inherence_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/memento_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/name_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/query_source_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/resizeable_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/statefull_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/updatable_by_device_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/updatable_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/patterns/trait/versioned_trait.hpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "header"
+    },
+    "include/core/runtime/chronometer.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/controlled_timer.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/logger.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/profiler.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/system_timer.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/timer.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/runtime/update_context.hpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "header"
+    },
+    "include/core/threading/task.hpp": {
+      "module": "sparkle_core_threading",
+      "kind": "header"
+    },
+    "include/core/threading/task_group.hpp": {
+      "module": "sparkle_core_threading",
+      "kind": "header"
+    },
+    "include/core/threading/worker_pool.hpp": {
+      "module": "sparkle_core_threading",
+      "kind": "header"
+    },
+    "include/engine/backend/command/draw_engine_view_command.hpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "header"
+    },
+    "include/engine/backend/command/engine_view_composition_command.hpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "header"
+    },
+    "include/engine/backend/command/engine_view_pass_command.hpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "header"
+    },
+    "include/engine/backend/command/execute_engine_view_command.hpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "header"
+    },
+    "include/engine/backend/command/execute_snapshot_render_command.hpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "header"
+    },
+    "include/engine/collision/collider.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/composite_collider.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/constants.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/contact_tracker.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/hit.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/mesh_collider.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/mesh_intersection.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/model_3d_collider.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/penetration_solver.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/shape_cast.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/collision/spatial_query_services.hpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "header"
+    },
+    "include/engine/ecs/behaviour.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/behaviour_collection.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/client_entity_hierarchy.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/component.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/component_collection.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/constants.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/contextualizable_trait.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/entity.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/entity_attachment.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/entity_attachment_collection.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/entity_hierarchy.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/publishable_attachment.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/publishable_behaviour.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/publishable_component.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/publishable_entity.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/contain_attachment.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/contain_behaviour.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/contain_component.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/exclude.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/from.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/from_registry.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/intersect.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/operations.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/query.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/query_operations.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/union.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/query/where.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/reference_frame.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/registry.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/server_entity_hierarchy.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/services.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/simulation.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/system.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs/system_collection.hpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "header"
+    },
+    "include/engine/ecs2d/behaviour2d.hpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "header"
+    },
+    "include/engine/ecs2d/component2d.hpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "header"
+    },
+    "include/engine/ecs2d/entity2d.hpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "header"
+    },
+    "include/engine/ecs2d/publishable_entity2d.hpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "header"
+    },
+    "include/engine/ecs2d/transform2d.hpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "header"
+    },
+    "include/engine/ecs3d/behaviour3d.hpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "header"
+    },
+    "include/engine/ecs3d/component3d.hpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "header"
+    },
+    "include/engine/ecs3d/entity3d.hpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "header"
+    },
+    "include/engine/ecs3d/publishable_entity3d.hpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "header"
+    },
+    "include/engine/ecs3d/transform3d.hpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "header"
+    },
+    "include/engine/engine.hpp": {
+      "module": "sparkle_engine_engine_runtime",
+      "kind": "header"
+    },
+    "include/engine/engine_widget.hpp": {
+      "module": "sparkle_engine_engine_widget",
+      "kind": "header"
+    },
+    "include/engine/light/channel.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/constants.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/contributor.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/directional.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/frustum.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/point.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/prioritizer.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/scene.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/selection.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/shadow_filter.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/light/spot.hpp": {
+      "module": "sparkle_engine_light",
+      "kind": "header"
+    },
+    "include/engine/lighting/system.hpp": {
+      "module": "sparkle_engine_lighting",
+      "kind": "header"
+    },
+    "include/engine/model3d/animation.hpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "header"
+    },
+    "include/engine/model3d/animator.hpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "header"
+    },
+    "include/engine/model3d/blueprint.hpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "header"
+    },
+    "include/engine/model3d/object_base.hpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "header"
+    },
+    "include/engine/network/client.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/connection.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/constants.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/local_node.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/message.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/message_dispatcher.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/network.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/node.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/node_router.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/page_failure_limits.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/remote_node.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/server.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/transfer.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/network/types.hpp": {
+      "module": "sparkle_engine_network",
+      "kind": "header"
+    },
+    "include/engine/physics/physics_component3d.hpp": {
+      "module": "sparkle_engine_physics",
+      "kind": "header"
+    },
+    "include/engine/physics/physics_constants.hpp": {
+      "module": "sparkle_engine_physics",
+      "kind": "header"
+    },
+    "include/engine/physics/physics_system3d.hpp": {
+      "module": "sparkle_engine_physics",
+      "kind": "header"
+    },
+    "include/engine/rendering/2d/rendering_behaviour.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/2d/rendering_component.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/2d/rendering_entity.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/bounding_box_renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/collider_renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/color_mesh_3d_renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/draw_skybox_command.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/line_renderer_3d.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/ray_renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/rendering_behaviour.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/rendering_component.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/rendering_entity.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/shape_cast_renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/skybox.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/3d/transform_gizmo_3d.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/ambient_light.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/camera_component3d.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/command/camera_uniform_render_command.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/engine_view.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/model3d/color_mesh_model.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/model3d/object.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/model3d/renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/rendering_behaviour.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/rendering_component.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/rendering_entity.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/rendering_object_trait.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/rendering_system.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/chunk_rendering_system.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/draw_voxel_command.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/graphics.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/model_3d.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/palette.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/renderer.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/rendering/voxel/rendering_system.hpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "header"
+    },
+    "include/engine/shadow/point_budget.hpp": {
+      "module": "sparkle_engine_shadow",
+      "kind": "header"
+    },
+    "include/engine/shadow/rendering_system.hpp": {
+      "module": "sparkle_engine_shadow",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/constants.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/contributor.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/mesh_filter.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/projection.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/result.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/shadow_data/result_collection.hpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "header"
+    },
+    "include/engine/voxel/cell.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/chunk_coordinate.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/constants.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/definition.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/geometry.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/mesher.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/occlusion/algorithm.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/occlusion/cache.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/occlusion/result.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/packed_cell.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/prefab.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/shape.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/voxel/volume.hpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "header"
+    },
+    "include/engine/world/biome.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/chunk.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/chunk_collection.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/chunk_filter.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/chunk_interest.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/chunk_requester.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/constants.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/generation_state.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/generator.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/height_map.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/local_chunk_requester.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/pass/surface_biome_distribution_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/pass/surface_height_combination_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/pass/surface_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/surface_biome.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/surface_grid.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/biome.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/biome_generation_data.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/biome_generator.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/chunk.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/chunk_collision_system.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/chunk_geometry_cache.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/chunk_mesher.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/pass/prefab_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/pass/strata_application_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/pass/strata_generation_pass.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/prefab_distribution.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/voxel/strata.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/world_observer.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/engine/world/world_streaming_system.hpp": {
+      "module": "sparkle_engine_world",
+      "kind": "header"
+    },
+    "include/gpu/opengl/buffer_gpu_resource.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/cube_map.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/framebuffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/gpu_resource.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/gpu_resource_collection.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/image.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/index_buffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/mesh_buffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/padding.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/program.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/render_context.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/sampler.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/shader_storage_buffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/state.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/texture.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/uniform.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/uniform_buffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/vertex_array.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/vertex_buffer.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/vertex_layout.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/vertex_layouts.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/window_surface.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/opengl/window_surface_render_target.hpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/clear_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/draw_color_mesh_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/draw_font_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/draw_texture_mesh_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/image_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/nine_slice_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/render_to_framebuffer_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/scissor_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/sprite_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/text_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/viewport_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/command/viewport_uniform_render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/render_command.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/render_pass.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/render_snapshot.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/rendering/render_snapshot_contributor_trait.hpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "header"
+    },
+    "include/gpu/resources/font.hpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "header"
+    },
+    "include/gpu/resources/material.hpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "header"
+    },
+    "include/gpu/resources/palette.hpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "header"
+    },
+    "include/gpu/resources/sprite_sheet.hpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "header"
+    },
+    "include/kernel/clipboard.hpp": {
+      "module": "sparkle_kernel_clipboard",
+      "kind": "header"
+    },
+    "include/kernel/context.hpp": {
+      "module": "sparkle_kernel_opengl",
+      "kind": "header"
+    },
+    "include/kernel/event/message_queue.hpp": {
+      "module": "sparkle_kernel_event",
+      "kind": "header"
+    },
+    "include/kernel/event/wake_event.hpp": {
+      "module": "sparkle_kernel_event",
+      "kind": "header"
+    },
+    "include/kernel/window.hpp": {
+      "module": "sparkle_kernel_window",
+      "kind": "header"
+    },
+    "include/kernel/window_types.hpp": {
+      "module": "sparkle_kernel_window",
+      "kind": "header"
+    },
+    "include/ui/layout/form_layout.hpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "header"
+    },
+    "include/ui/layout/grid_layout.hpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "header"
+    },
+    "include/ui/layout/layout.hpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "header"
+    },
+    "include/ui/layout/linear_layout.hpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "header"
+    },
+    "include/ui/view/model_view.hpp": {
+      "module": "sparkle_ui_view",
+      "kind": "header"
+    },
+    "include/ui/view/text_label.hpp": {
+      "module": "sparkle_ui_view",
+      "kind": "header"
+    },
+    "include/ui/view/text_model_view.hpp": {
+      "module": "sparkle_ui_view",
+      "kind": "header"
+    },
+    "include/ui/widget/animation_label.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/check_box.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/checkable_icon_button.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/combo_box.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/command_panel.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/container_widget.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/debug_overlay.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/dynamic_text_label.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/icon_button.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/image_label.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/interface_window.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/menu_bar.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/message_box.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/numeric_spin_box.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/panel.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/popup_widget.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/progress_bar.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/prompt_panel.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/push_button.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/radio_button.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/scalable_widget.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/screen.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/scroll_area.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/scroll_bar.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/slider_bar.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/spacer_widget.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/spin_box.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/tab_widget.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/text_area.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/text_edit.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/toggle_switch.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/tooltip.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "include/ui/widget/workspace.hpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "header"
+    },
+    "resources/examples/hello.txt": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/fonts/LICENSE-Liberation.txt": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/fonts/liberation_sans_regular.ttf": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/shaders/color_mesh_3d.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/color_mesh_3d.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_color_mesh.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_color_mesh.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_font.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_font.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_texture_mesh.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/draw_texture_mesh.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/engine_view_composition.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/nine_slice.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/nine_slice.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/ray.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/ray.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/shadow_depth.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/shadow_depth.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/shape_cast.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/skybox.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/skybox.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/voxel_opaque.frag.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/shaders/voxel_opaque.vert.glsl": {
+      "module": "sparkle_resources_gpu",
+      "kind": "resource"
+    },
+    "resources/textures/default_break.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_iconset.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_iconset_16.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_iconset_8.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_nine_slice.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_nine_slice_dark.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_nine_slice_darker.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_nine_slice_light.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_slider_body.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_toggle_switch_nine_slice.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_toggle_switch_off_background.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_toggle_switch_on_background.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "resources/textures/default_toggle_switch_thumb_nine_slice.png": {
+      "module": "sparkle_ui_style",
+      "kind": "resource"
+    },
+    "src/application/event/event.cpp": {
+      "module": "sparkle_application_event",
+      "kind": "source"
+    },
+    "src/application/event/event_dispatcher.cpp": {
+      "module": "sparkle_application_event",
+      "kind": "source"
+    },
+    "src/application/input/controller.cpp": {
+      "module": "sparkle_application_input",
+      "kind": "source"
+    },
+    "src/application/input/keyboard.cpp": {
+      "module": "sparkle_application_input",
+      "kind": "source"
+    },
+    "src/application/input/mouse.cpp": {
+      "module": "sparkle_application_input",
+      "kind": "source"
+    },
+    "src/application/runtime/application.cpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "source"
+    },
+    "src/application/runtime/application_impl.cpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "source"
+    },
+    "src/application/runtime/application_platform_runtime.cpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "source"
+    },
+    "src/application/runtime/application_render_runtime.cpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "source"
+    },
+    "src/application/runtime/application_update_runtime.cpp": {
+      "module": "sparkle_application_runtime",
+      "kind": "source"
+    },
+    "src/application/widget/widget.cpp": {
+      "module": "sparkle_application_widget",
+      "kind": "source"
+    },
+    "src/application/window/window.cpp": {
+      "module": "sparkle_application_window",
+      "kind": "source"
+    },
+    "src/application/window/window_native.cpp": {
+      "module": "sparkle_application_window",
+      "kind": "source"
+    },
+    "src/application/window/window_state.cpp": {
+      "module": "sparkle_application_window",
+      "kind": "source"
+    },
+    "src/core/asset/asset_manager.cpp": {
+      "module": "sparkle_core_asset",
+      "kind": "source"
+    },
+    "src/core/base/exception.cpp": {
+      "module": "sparkle_core_base",
+      "kind": "source"
+    },
+    "src/core/base/file_utils.cpp": {
+      "module": "sparkle_core_base",
+      "kind": "source"
+    },
+    "src/core/base/uuid.cpp": {
+      "module": "sparkle_core_base",
+      "kind": "source"
+    },
+    "src/core/cli/argument_parser.cpp": {
+      "module": "sparkle_core_cli",
+      "kind": "source"
+    },
+    "src/core/cli/command_parser.cpp": {
+      "module": "sparkle_core_cli",
+      "kind": "source"
+    },
+    "src/core/cli/translator.cpp": {
+      "module": "sparkle_core_cli",
+      "kind": "source"
+    },
+    "src/core/container/json/json_object.cpp": {
+      "module": "sparkle_core_container",
+      "kind": "source"
+    },
+    "src/core/container/json/json_reader.cpp": {
+      "module": "sparkle_core_container",
+      "kind": "source"
+    },
+    "src/core/geometry/bvh.cpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "source"
+    },
+    "src/core/geometry/camera_3d.cpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "source"
+    },
+    "src/core/geometry/mesh_bvh.cpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "source"
+    },
+    "src/core/geometry/mesh_optimizer.cpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "source"
+    },
+    "src/core/geometry/primitive3d_mesh.cpp": {
+      "module": "sparkle_core_geometry",
+      "kind": "source"
+    },
+    "src/core/math/perlin.cpp": {
+      "module": "sparkle_core_math",
+      "kind": "source"
+    },
+    "src/core/math/quaternion.cpp": {
+      "module": "sparkle_core_math",
+      "kind": "source"
+    },
+    "src/core/math/rect2d.cpp": {
+      "module": "sparkle_core_math",
+      "kind": "source"
+    },
+    "src/core/patterns/publishable.cpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "source"
+    },
+    "src/core/patterns/trait/activable_trait.cpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "source"
+    },
+    "src/core/patterns/trait/name_trait.cpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "source"
+    },
+    "src/core/patterns/trait/resizeable_trait.cpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "source"
+    },
+    "src/core/patterns/trait/versioned_trait.cpp": {
+      "module": "sparkle_core_patterns",
+      "kind": "source"
+    },
+    "src/core/runtime/exception_logging.cpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "source"
+    },
+    "src/core/runtime/logger.cpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "source"
+    },
+    "src/core/runtime/profiler.cpp": {
+      "module": "sparkle_core_runtime",
+      "kind": "source"
+    },
+    "src/engine/backend/command/draw_engine_view_command.cpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "source"
+    },
+    "src/engine/backend/command/engine_view_composition_command.cpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "source"
+    },
+    "src/engine/backend/command/engine_view_pass_command.cpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "source"
+    },
+    "src/engine/backend/command/execute_engine_view_command.cpp": {
+      "module": "sparkle_engine_backend",
+      "kind": "source"
+    },
+    "src/engine/collision/angular_shape_cast.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/angular_shape_cast_service.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/collider.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/collider_broad_phase_service.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/collider_contacts.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/composite_collider.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/intersection_service.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/mesh_collider.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/mesh_contact.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/mesh_intersection.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/model_3d_collider.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/penetration_solver.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/raycast_service.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/collision/shape_cast_service.cpp": {
+      "module": "sparkle_engine_collision",
+      "kind": "source"
+    },
+    "src/engine/ecs/behaviour.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/client_entity_hierarchy.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/component.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/entity.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/entity_attachment.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/entity_hierarchy.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/publishable_behaviour.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/publishable_component.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/publishable_entity.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/server_entity_hierarchy.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/services.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/simulation.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs/system.cpp": {
+      "module": "sparkle_engine_ecs",
+      "kind": "source"
+    },
+    "src/engine/ecs2d/behaviour2d.cpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "source"
+    },
+    "src/engine/ecs2d/component2d.cpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "source"
+    },
+    "src/engine/ecs2d/entity2d.cpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "source"
+    },
+    "src/engine/ecs2d/publishable_entity2d.cpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "source"
+    },
+    "src/engine/ecs2d/transform2d.cpp": {
+      "module": "sparkle_engine_ecs2d",
+      "kind": "source"
+    },
+    "src/engine/ecs3d/behaviour3d.cpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "source"
+    },
+    "src/engine/ecs3d/component3d.cpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "source"
+    },
+    "src/engine/ecs3d/entity3d.cpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "source"
+    },
+    "src/engine/ecs3d/publishable_entity3d.cpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "source"
+    },
+    "src/engine/ecs3d/transform3d.cpp": {
+      "module": "sparkle_engine_ecs3d",
+      "kind": "source"
+    },
+    "src/engine/engine_runtime/engine.cpp": {
+      "module": "sparkle_engine_engine_runtime",
+      "kind": "source"
+    },
+    "src/engine/engine_widget/engine_widget.cpp": {
+      "module": "sparkle_engine_engine_widget",
+      "kind": "source"
+    },
+    "src/engine/light/channel.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/contributor.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/directional.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/frustum.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/point.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/prioritizer.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/scene.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/light/spot.cpp": {
+      "module": "sparkle_engine_light",
+      "kind": "source"
+    },
+    "src/engine/lighting/system.cpp": {
+      "module": "sparkle_engine_lighting",
+      "kind": "source"
+    },
+    "src/engine/model3d/animation.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/model3d/animator.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/model3d/blueprint.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/model3d/blueprint_element.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/model3d/object_attachment_node.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/model3d/object_base.cpp": {
+      "module": "sparkle_engine_model3d",
+      "kind": "source"
+    },
+    "src/engine/network/client.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/connection.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/acknowledgment_deadlines.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/client_handshake.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/client_reception.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/client_session.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/client_transmission.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/command_budget.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/exception_reporting.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/handshake.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/handshake_deadline.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/outgoing_reservation.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/page_reassembler.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/page_scheduler.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/reassembly_budget.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/retired_transfer_ids.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/server_backend.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/server_backend_epoll.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/server_backend_iocp.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/server_handshake.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/server_send_batch.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/transfer_reception.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/transfer_response.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/internal/transfer_sender.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/local_node.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/message.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/node_router.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/remote_node.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/remote_node_endpoint.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/server.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/network/transfer.cpp": {
+      "module": "sparkle_engine_network",
+      "kind": "source"
+    },
+    "src/engine/physics/physics_component3d.cpp": {
+      "module": "sparkle_engine_physics",
+      "kind": "source"
+    },
+    "src/engine/physics/physics_system3d.cpp": {
+      "module": "sparkle_engine_physics",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/bounding_box_renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/collider_renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/color_mesh_3d_renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/draw_skybox_command.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/line_renderer_3d.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/ray_renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/shape_cast_renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/skybox.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/3d/transform_gizmo_3d.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/ambient_light.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/camera_component3d.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/command/camera_uniform_render_command.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/engine_view.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/draw_voxel_command.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/graphics.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/model_3d.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/palette.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/renderer.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/rendering/voxel/rendering_system.cpp": {
+      "module": "sparkle_engine_rendering",
+      "kind": "source"
+    },
+    "src/engine/runtime/simulation_runtime.cpp": {
+      "module": "sparkle_engine_runtime",
+      "kind": "source"
+    },
+    "src/engine/shadow/rendering_system.cpp": {
+      "module": "sparkle_engine_shadow",
+      "kind": "source"
+    },
+    "src/engine/shadow_data/contributor.cpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "source"
+    },
+    "src/engine/shadow_data/projection.cpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "source"
+    },
+    "src/engine/shadow_data/result_collection.cpp": {
+      "module": "sparkle_engine_shadow_data",
+      "kind": "source"
+    },
+    "src/engine/voxel/cell.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/definition.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/definition_builder.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/definition_registry.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/geometry.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/mesher.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/occlusion/algorithm.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/occlusion/cache.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/occlusion/result.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/prefab.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/shape.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/shape_registry.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/volume.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/voxel/volume_packed_cell.cpp": {
+      "module": "sparkle_engine_voxel",
+      "kind": "source"
+    },
+    "src/engine/world/chunk_interest.cpp": {
+      "module": "sparkle_engine_world",
+      "kind": "source"
+    },
+    "src/engine/world/prefab_distribution.cpp": {
+      "module": "sparkle_engine_world",
+      "kind": "source"
+    },
+    "src/engine/world/world_observer.cpp": {
+      "module": "sparkle_engine_world",
+      "kind": "source"
+    },
+    "src/gpu/opengl/buffer_gpu_resource.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/framebuffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/gpu_resource.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/gpu_resource_collection.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/image.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/index_buffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/mesh_buffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/program.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/sampler.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/shader_storage_buffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/state.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/texture.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/texture_factory.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/uniform_buffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/vertex_array.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/vertex_buffer.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/vertex_layout.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/vertex_layouts.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/window_surface.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/opengl/window_surface_render_target.cpp": {
+      "module": "sparkle_gpu_opengl",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/clear_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/draw_color_mesh_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/draw_font_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/draw_texture_mesh_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/image_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/nine_slice_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/render_to_framebuffer_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/scissor_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/sprite_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/text_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/viewport_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/command/viewport_uniform_render_command.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/render_pass.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/rendering/render_snapshot.cpp": {
+      "module": "sparkle_gpu_rendering",
+      "kind": "source"
+    },
+    "src/gpu/resources/font.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/font_true_type.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/material.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/material_factory.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/palette.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/sprite_sheet.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/gpu/resources/sprite_sheet_factory.cpp": {
+      "module": "sparkle_gpu_resources",
+      "kind": "source"
+    },
+    "src/kernel/clipboard/x11/clipboard.cpp": {
+      "module": "sparkle_kernel_clipboard",
+      "kind": "source"
+    },
+    "src/kernel/event/linux/message_queue.cpp": {
+      "module": "sparkle_kernel_event",
+      "kind": "source"
+    },
+    "src/kernel/event/linux/wake_event.cpp": {
+      "module": "sparkle_kernel_event",
+      "kind": "source"
+    },
+    "src/kernel/network/internal/socket.cpp": {
+      "module": "sparkle_kernel_network",
+      "kind": "source"
+    },
+    "src/kernel/opengl/glx/context.cpp": {
+      "module": "sparkle_kernel_opengl",
+      "kind": "source"
+    },
+    "src/kernel/window/x11/window.cpp": {
+      "module": "sparkle_kernel_window",
+      "kind": "source"
+    },
+    "src/ui/layout/form_layout.cpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "source"
+    },
+    "src/ui/layout/grid_layout.cpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "source"
+    },
+    "src/ui/layout/layout.cpp": {
+      "module": "sparkle_ui_layout",
+      "kind": "source"
+    },
+    "src/ui/style/widget_style.cpp": {
+      "module": "sparkle_ui_style",
+      "kind": "source"
+    },
+    "src/ui/view/text_label.cpp": {
+      "module": "sparkle_ui_view",
+      "kind": "source"
+    },
+    "src/ui/view/text_model_view.cpp": {
+      "module": "sparkle_ui_view",
+      "kind": "source"
+    },
+    "src/ui/widget/animation_label.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/check_box.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/checkable_icon_button.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/combo_box.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/command_panel.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/container_widget.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/debug_overlay.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/dynamic_text_label.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/icon_button.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/image_label.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/interface_window.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/menu_bar.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/message_box.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/panel.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/popup_widget.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/progress_bar.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/prompt_panel.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/push_button.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/radio_button.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/scalable_widget.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/screen.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/scroll_area.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/scroll_bar.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/slider_bar.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/spacer_widget.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/tab_widget.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/text_area.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/text_edit.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/toggle_switch.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    },
+    "src/ui/widget/tooltip.cpp": {
+      "module": "sparkle_ui_widget",
+      "kind": "source"
+    }
   },
   "test_files": {
     "src/application/clipboard/tests/linux_clipboard_test.cpp": "module-application-clipboard",
@@ -3225,13 +5342,16 @@
             {
               "target": "sparkle_tests_application_clipboard",
               "label": "module-application-clipboard",
+              "owner_module": "sparkle_application_clipboard",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_kernel_clipboard"
               ]
             },
             {
               "target": "sparkle_tests_core_base",
               "label": "module-core-base",
+              "owner_module": "sparkle_core_base",
               "modules": [
                 "sparkle_core_base"
               ]
@@ -3239,8 +5359,10 @@
             {
               "target": "sparkle_tests_core_threading",
               "label": "module-core-threading",
+              "owner_module": "sparkle_core_threading",
               "modules": [
-                "sparkle_core_base"
+                "sparkle_core_base",
+                "sparkle_core_threading"
               ]
             }
           ],
@@ -3256,6 +5378,7 @@
             {
               "target": "sparkle_tests_core_container",
               "label": "module-core-container",
+              "owner_module": "sparkle_core_container",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container"
@@ -3275,6 +5398,7 @@
             {
               "target": "sparkle_tests_core_asset",
               "label": "module-core-asset",
+              "owner_module": "sparkle_core_asset",
               "modules": [
                 "sparkle_core_asset",
                 "sparkle_core_base",
@@ -3284,6 +5408,7 @@
             {
               "target": "sparkle_tests_core_math",
               "label": "module-core-math",
+              "owner_module": "sparkle_core_math",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3293,6 +5418,7 @@
             {
               "target": "sparkle_tests_core_runtime",
               "label": "module-core-runtime",
+              "owner_module": "sparkle_core_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3317,6 +5443,7 @@
             {
               "target": "sparkle_tests_application_input",
               "label": "module-application-input",
+              "owner_module": "sparkle_application_input",
               "modules": [
                 "sparkle_application_input",
                 "sparkle_core_base",
@@ -3329,6 +5456,7 @@
             {
               "target": "sparkle_tests_core_cli",
               "label": "module-core-cli",
+              "owner_module": "sparkle_core_cli",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_cli",
@@ -3339,6 +5467,7 @@
             {
               "target": "sparkle_tests_core_geometry",
               "label": "module-core-geometry",
+              "owner_module": "sparkle_core_geometry",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3349,6 +5478,7 @@
             {
               "target": "sparkle_tests_core_patterns",
               "label": "module-core-patterns",
+              "owner_module": "sparkle_core_patterns",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3360,6 +5490,7 @@
             {
               "target": "sparkle_tests_engine_network",
               "label": "module-engine-network",
+              "owner_module": "sparkle_engine_network",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3385,6 +5516,7 @@
             {
               "target": "sparkle_tests_engine_model3d",
               "label": "module-engine-model3d",
+              "owner_module": "sparkle_engine_model3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3398,6 +5530,7 @@
             {
               "target": "sparkle_tests_engine_voxel",
               "label": "module-engine-voxel",
+              "owner_module": "sparkle_engine_voxel",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3412,6 +5545,7 @@
             {
               "target": "sparkle_tests_kernel_event",
               "label": "module-kernel-event",
+              "owner_module": "sparkle_kernel_event",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3423,6 +5557,7 @@
             {
               "target": "sparkle_tests_kernel_window",
               "label": "module-kernel-window",
+              "owner_module": "sparkle_kernel_window",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3445,6 +5580,7 @@
             {
               "target": "sparkle_tests_engine_ecs2d",
               "label": "module-engine-ecs2d",
+              "owner_module": "sparkle_engine_ecs2d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3452,6 +5588,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs2d",
                 "sparkle_engine_network",
@@ -3482,6 +5619,7 @@
             {
               "target": "sparkle_tests_engine_collision",
               "label": "module-engine-collision",
+              "owner_module": "sparkle_engine_collision",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3489,6 +5627,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3503,6 +5642,7 @@
             {
               "target": "sparkle_tests_engine_ecs",
               "label": "module-engine-ecs",
+              "owner_module": "sparkle_engine_ecs",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3510,6 +5650,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3523,6 +5664,7 @@
             {
               "target": "sparkle_tests_engine_ecs3d",
               "label": "module-engine-ecs3d",
+              "owner_module": "sparkle_engine_ecs3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3530,6 +5672,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs2d",
@@ -3544,6 +5687,7 @@
             {
               "target": "sparkle_tests_engine_light",
               "label": "module-engine-light",
+              "owner_module": "sparkle_engine_light",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3551,6 +5695,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3564,6 +5709,7 @@
             {
               "target": "sparkle_tests_engine_runtime",
               "label": "module-engine-runtime",
+              "owner_module": "sparkle_engine_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3571,6 +5717,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3595,6 +5742,7 @@
             {
               "target": "sparkle_tests_engine_physics",
               "label": "module-engine-physics",
+              "owner_module": "sparkle_engine_physics",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3602,6 +5750,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3618,6 +5767,7 @@
             {
               "target": "sparkle_tests_engine_world",
               "label": "module-engine-world",
+              "owner_module": "sparkle_engine_world",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3625,6 +5775,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -3653,6 +5804,7 @@
             {
               "target": "sparkle_tests_application_event",
               "label": "module-application-event",
+              "owner_module": "sparkle_application_event",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3665,6 +5817,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3676,6 +5829,7 @@
             {
               "target": "sparkle_tests_application_widget",
               "label": "module-application-widget",
+              "owner_module": "sparkle_application_widget",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3688,6 +5842,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3699,6 +5854,7 @@
             {
               "target": "sparkle_tests_application_window",
               "label": "module-application-window",
+              "owner_module": "sparkle_application_window",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3711,6 +5867,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3722,6 +5879,7 @@
             {
               "target": "sparkle_tests_gpu_rendering",
               "label": "module-gpu-rendering",
+              "owner_module": "sparkle_gpu_rendering",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3734,6 +5892,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3746,6 +5905,7 @@
             {
               "target": "sparkle_tests_gpu_resources",
               "label": "module-gpu-resources",
+              "owner_module": "sparkle_gpu_resources",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3758,6 +5918,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3781,6 +5942,7 @@
             {
               "target": "sparkle_tests_application_runtime",
               "label": "module-application-runtime",
+              "owner_module": "sparkle_application_runtime",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3794,6 +5956,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3806,6 +5969,7 @@
             {
               "target": "sparkle_tests_gpu_opengl",
               "label": "module-gpu-opengl",
+              "owner_module": "sparkle_gpu_opengl",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3818,6 +5982,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs2d",
@@ -3855,7 +6020,9 @@
             {
               "target": "sparkle_tests_ui_layout",
               "label": "module-ui-layout",
+              "owner_module": "sparkle_ui_layout",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -3867,6 +6034,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3883,7 +6051,9 @@
             {
               "target": "sparkle_tests_ui_style",
               "label": "module-ui-style",
+              "owner_module": "sparkle_ui_style",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -3895,6 +6065,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3911,7 +6082,9 @@
             {
               "target": "sparkle_tests_ui_view",
               "label": "module-ui-view",
+              "owner_module": "sparkle_ui_view",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -3923,6 +6096,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3939,7 +6113,9 @@
             {
               "target": "sparkle_tests_ui_widget",
               "label": "module-ui-widget",
+              "owner_module": "sparkle_ui_widget",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -3951,6 +6127,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -3976,6 +6153,7 @@
             {
               "target": "sparkle_tests_engine_backend",
               "label": "module-engine-backend",
+              "owner_module": "sparkle_engine_backend",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3988,6 +6166,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4017,7 +6196,9 @@
             {
               "target": "sparkle_tests_engine_engine_runtime",
               "label": "module-engine-engine-runtime",
+              "owner_module": "sparkle_engine_engine_runtime",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -4029,6 +6210,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4063,6 +6245,7 @@
             {
               "target": "sparkle_tests_engine_lighting",
               "label": "module-engine-lighting",
+              "owner_module": "sparkle_engine_lighting",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4075,6 +6258,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4104,6 +6288,7 @@
             {
               "target": "sparkle_tests_engine_shadow",
               "label": "module-engine-shadow",
+              "owner_module": "sparkle_engine_shadow",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4116,6 +6301,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4155,7 +6341,9 @@
             {
               "target": "sparkle_tests_engine_engine_widget",
               "label": "module-engine-engine-widget",
+              "owner_module": "sparkle_engine_engine_widget",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -4167,6 +6355,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4202,6 +6391,7 @@
             {
               "target": "sparkle_tests_engine_rendering",
               "label": "module-engine-rendering",
+              "owner_module": "sparkle_engine_rendering",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4214,6 +6404,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_backend",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
@@ -4245,7 +6436,9 @@
             {
               "target": "sparkle_tests_public_types",
               "label": "module-public-types",
+              "owner_module": "",
               "modules": [
+                "sparkle_application_clipboard",
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
@@ -4257,6 +6450,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_ecs",
                 "sparkle_engine_network",
                 "sparkle_gpu_opengl",
@@ -4276,6 +6470,7 @@
             {
               "target": "sparkle_tests_test_library",
               "label": "module-test-library",
+              "owner_module": "",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4288,6 +6483,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_gpu_opengl",
                 "sparkle_gpu_rendering",
                 "sparkle_gpu_resources",
@@ -4314,6 +6510,7 @@
             {
               "target": "sparkle_tests_core_base",
               "label": "module-core-base",
+              "owner_module": "sparkle_core_base",
               "modules": [
                 "sparkle_core_base"
               ]
@@ -4321,8 +6518,10 @@
             {
               "target": "sparkle_tests_core_threading",
               "label": "module-core-threading",
+              "owner_module": "sparkle_core_threading",
               "modules": [
-                "sparkle_core_base"
+                "sparkle_core_base",
+                "sparkle_core_threading"
               ]
             }
           ],
@@ -4338,6 +6537,7 @@
             {
               "target": "sparkle_tests_core_container",
               "label": "module-core-container",
+              "owner_module": "sparkle_core_container",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container"
@@ -4357,6 +6557,7 @@
             {
               "target": "sparkle_tests_core_asset",
               "label": "module-core-asset",
+              "owner_module": "sparkle_core_asset",
               "modules": [
                 "sparkle_core_asset",
                 "sparkle_core_base",
@@ -4366,6 +6567,7 @@
             {
               "target": "sparkle_tests_core_math",
               "label": "module-core-math",
+              "owner_module": "sparkle_core_math",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4375,6 +6577,7 @@
             {
               "target": "sparkle_tests_core_runtime",
               "label": "module-core-runtime",
+              "owner_module": "sparkle_core_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4396,6 +6599,7 @@
             {
               "target": "sparkle_tests_core_cli",
               "label": "module-core-cli",
+              "owner_module": "sparkle_core_cli",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_cli",
@@ -4406,6 +6610,7 @@
             {
               "target": "sparkle_tests_core_geometry",
               "label": "module-core-geometry",
+              "owner_module": "sparkle_core_geometry",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4416,6 +6621,7 @@
             {
               "target": "sparkle_tests_core_patterns",
               "label": "module-core-patterns",
+              "owner_module": "sparkle_core_patterns",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4427,6 +6633,7 @@
             {
               "target": "sparkle_tests_engine_network",
               "label": "module-engine-network",
+              "owner_module": "sparkle_engine_network",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4449,6 +6656,7 @@
             {
               "target": "sparkle_tests_engine_model3d",
               "label": "module-engine-model3d",
+              "owner_module": "sparkle_engine_model3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4462,6 +6670,7 @@
             {
               "target": "sparkle_tests_engine_voxel",
               "label": "module-engine-voxel",
+              "owner_module": "sparkle_engine_voxel",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4486,6 +6695,7 @@
             {
               "target": "sparkle_tests_engine_ecs2d",
               "label": "module-engine-ecs2d",
+              "owner_module": "sparkle_engine_ecs2d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4493,6 +6703,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs2d",
                 "sparkle_engine_network",
@@ -4521,6 +6732,7 @@
             {
               "target": "sparkle_tests_engine_collision",
               "label": "module-engine-collision",
+              "owner_module": "sparkle_engine_collision",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4528,6 +6740,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -4542,6 +6755,7 @@
             {
               "target": "sparkle_tests_engine_ecs",
               "label": "module-engine-ecs",
+              "owner_module": "sparkle_engine_ecs",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4549,6 +6763,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -4562,6 +6777,7 @@
             {
               "target": "sparkle_tests_engine_ecs3d",
               "label": "module-engine-ecs3d",
+              "owner_module": "sparkle_engine_ecs3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4569,6 +6785,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs2d",
@@ -4583,6 +6800,7 @@
             {
               "target": "sparkle_tests_engine_light",
               "label": "module-engine-light",
+              "owner_module": "sparkle_engine_light",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4590,6 +6808,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -4603,6 +6822,7 @@
             {
               "target": "sparkle_tests_engine_runtime",
               "label": "module-engine-runtime",
+              "owner_module": "sparkle_engine_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4610,6 +6830,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -4632,6 +6853,7 @@
             {
               "target": "sparkle_tests_engine_physics",
               "label": "module-engine-physics",
+              "owner_module": "sparkle_engine_physics",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4639,6 +6861,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",
@@ -4655,6 +6878,7 @@
             {
               "target": "sparkle_tests_engine_world",
               "label": "module-engine-world",
+              "owner_module": "sparkle_engine_world",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4662,6 +6886,7 @@
                 "sparkle_core_math",
                 "sparkle_core_patterns",
                 "sparkle_core_runtime",
+                "sparkle_core_threading",
                 "sparkle_engine_collision",
                 "sparkle_engine_ecs",
                 "sparkle_engine_ecs3d",

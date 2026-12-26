@@ -11,21 +11,36 @@ set(SPARKLE_TESTS_HELPERS_DIR "${SPARKLE_TESTS_ROOT}/common/helpers")
 set(SPARKLE_TESTS_RESOURCES_DIR "${SPARKLE_TESTS_ROOT}/resources")
 
 function(sparkle_add_test_metadata target module_label prefix)
+    set(module_target "")
+    set(module_layer "support")
+    if(DEFINED SPARKLE_ACTIVE_MODULE_TARGET)
+        set(module_target "${SPARKLE_ACTIVE_MODULE_TARGET}")
+        get_target_property(module_layer "${module_target}" SPARKLE_MODULE_LAYER)
+        if(NOT module_layer OR module_layer MATCHES "-NOTFOUND$")
+            set(module_layer "support")
+        endif()
+    endif()
     set_target_properties(${target} PROPERTIES
         SPARKLE_TEST_MODULE_LABEL "${module_label}"
+        SPARKLE_TEST_MODULE_TARGET "${module_target}"
+        SPARKLE_TEST_MODULE_LAYER "${module_layer}"
         SPARKLE_TEST_PREFIX "${prefix}"
     )
 endfunction()
 
+function(sparkle_get_test_library_dependencies out_var)
+    get_target_property(_dependencies SparkleTestLibrary SPARKLE_TEST_LIBRARY_DEPENDENCIES)
+    if(NOT _dependencies OR _dependencies MATCHES "-NOTFOUND$")
+        set(_dependencies "")
+    endif()
+    set(${out_var} "${_dependencies}" PARENT_SCOPE)
+endfunction()
+
 function(sparkle_discover_category target prefix filter labels)
     get_target_property(module_label ${target} SPARKLE_TEST_MODULE_LABEL)
+    get_target_property(module_layer ${target} SPARKLE_TEST_MODULE_LAYER)
     if(module_label)
-        string(REGEX MATCH "^module-([a-z]+)-" _ "${module_label}")
-        set(layer_label "layer-${CMAKE_MATCH_1}")
-        if(CMAKE_MATCH_1 STREQUAL "test" OR CMAKE_MATCH_1 STREQUAL "public")
-            set(layer_label "layer-support")
-        endif()
-        set(labels "${labels};${module_label};${layer_label}")
+        set(labels "${labels};${module_label};layer-${module_layer}")
     endif()
     string(REPLACE ";" "\\;" escapedLabels "${labels}")
     gtest_discover_tests(${target}
@@ -101,13 +116,8 @@ function(sparkle_add_graphics_test_suite target)
         )
         # TestLibrary PUBLIC dependencies are not otherwise visible in the
         # module graph; include them so impact planning can stage them.
-        set(test_dependency_modules
-            "${ARG_LINKS}"
-            sparkle_application_window
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_kernel_window
-        )
+        sparkle_get_test_library_dependencies(test_library_dependencies)
+        set(test_dependency_modules "${ARG_LINKS}" ${test_library_dependencies})
     endif()
     if(UNIX AND NOT APPLE)
         target_link_libraries(${target} PRIVATE X11::X11)

@@ -30,4 +30,4 @@ sparkle_add_module_headers(sparkle_core_patterns
     "include/core/patterns/trait/versioned_trait.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_core_patterns)

@@ -14,4 +14,4 @@ sparkle_add_module_headers(sparkle_application_input
     "include/application/input/mouse.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_application_input)

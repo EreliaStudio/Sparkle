@@ -38,7 +38,7 @@
 #include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/opengl/render_context.hpp"
-#include "spk_gpu_resources.hpp"
+#include "spk_resources_gpu.hpp"
 
 namespace spk::ShadowMap
 {

@@ -32,4 +32,4 @@ sparkle_add_module_headers(sparkle_core_container
     "include/core/container/thread_safe_slot.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_core_container)

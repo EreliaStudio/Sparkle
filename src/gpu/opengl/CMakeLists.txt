@@ -70,4 +70,4 @@ sparkle_add_module_headers(sparkle_gpu_opengl
     "include/gpu/opengl/window_surface_render_target.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_gpu_opengl)

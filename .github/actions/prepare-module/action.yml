@@ -1,0 +1,58 @@
+name: Prepare Sparkle module build
+inputs:
+  stage:
+    description: CI dependency stage
+    required: true
+  preset:
+    description: CMake configure preset
+    required: true
+  platform:
+    description: Runner platform (linux or windows)
+    required: true
+  graphics:
+    description: Whether the graphics configuration is enabled
+    required: true
+  download_artifacts:
+    description: Whether to download artifacts from earlier stages
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.platform == 'windows'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Install Linux graphics dependencies
+      if: inputs.platform == 'linux' && inputs.graphics == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+
+    - name: Download module artifacts
+      if: inputs.download_artifacts == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        pattern: sparkle-modules-${{ inputs.preset }}-stage-*
+        path: artifacts
+        merge-multiple: true
+
+    - name: Restore generated headers
+      shell: pwsh
+      run: |
+        $generated = Join-Path 'build' '${{ inputs.preset }}' 'generated'
+        New-Item -ItemType Directory -Force -Path $generated | Out-Null
+        if (Test-Path 'artifacts/generated') {
+          Copy-Item -Path 'artifacts/generated/*' -Destination $generated -Recurse -Force
+        }
+
+    - name: Configure
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+        $prebuilt = Join-Path $PWD 'artifacts/lib'
+        cmake --preset ${{ inputs.preset }} "-DSPARKLE_PREBUILT_DIR=$prebuilt" 2>&1 | Tee-Object -FilePath configure-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

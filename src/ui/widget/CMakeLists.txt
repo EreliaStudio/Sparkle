@@ -69,4 +69,4 @@ sparkle_add_module_headers(sparkle_ui_widget
     "include/ui/widget/workspace.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_ui_widget)

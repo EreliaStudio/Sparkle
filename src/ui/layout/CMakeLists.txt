@@ -13,4 +13,4 @@ sparkle_add_module_headers(sparkle_ui_layout
     "include/ui/layout/linear_layout.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_ui_layout)

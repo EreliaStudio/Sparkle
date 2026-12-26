@@ -18,4 +18,4 @@ sparkle_add_module_headers(sparkle_application_event
     "include/application/event/record.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_application_event)

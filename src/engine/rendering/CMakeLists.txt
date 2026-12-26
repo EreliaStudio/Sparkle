@@ -43,6 +43,7 @@ sparkle_link_libraries(sparkle_engine_rendering
         sparkle_gpu_opengl
         sparkle_gpu_rendering
         sparkle_gpu_resources
+        sparkle_resources_gpu
 )
 
 sparkle_add_module_headers(sparkle_engine_rendering
@@ -82,4 +83,4 @@ sparkle_add_module_headers(sparkle_engine_rendering
     "include/engine/rendering/voxel/rendering_system.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_rendering)

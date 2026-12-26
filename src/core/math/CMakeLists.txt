@@ -19,4 +19,4 @@ sparkle_add_module_headers(sparkle_core_math
     "include/core/math/vector4.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_core_math)

@@ -80,9 +80,14 @@ endif()
 
 if(BUILD_TESTING)
     get_property(SPARKLE_MODULE_TEST_DIRS GLOBAL PROPERTY SPARKLE_MODULE_TEST_DIRS)
-    foreach(test_directory IN LISTS SPARKLE_MODULE_TEST_DIRS)
+    foreach(test_entry IN LISTS SPARKLE_MODULE_TEST_DIRS)
+        string(REPLACE "|" ";" test_fields "${test_entry}")
+        list(GET test_fields 0 test_directory)
+        list(GET test_fields 1 test_owner)
+        set(SPARKLE_ACTIVE_MODULE_TARGET "${test_owner}")
         add_subdirectory("${test_directory}")
     endforeach()
+    unset(SPARKLE_ACTIVE_MODULE_TARGET)
     add_subdirectory(tests)
 
     get_property(SPARKLE_CORE_TEST_TARGETS GLOBAL PROPERTY SPARKLE_CORE_TEST_TARGETS)
@@ -119,74 +124,7 @@ if(NOT SPARKLE_PREBUILT_DIR)
 # Installation
 # ---------------------------------------------------------------------------
 
-set(SPARKLE_COMPILED_TARGETS
-    sparkle_core_asset
-    sparkle_core_base
-    sparkle_core_cli
-    sparkle_core_container
-    sparkle_core_geometry
-    sparkle_core_math
-    sparkle_core_patterns
-    sparkle_core_runtime
-    sparkle_kernel_network
-    sparkle_engine_network
-    sparkle_engine_ecs
-    sparkle_engine_ecs2d
-    sparkle_engine_ecs3d
-    sparkle_engine_model3d
-    sparkle_engine_collision
-    sparkle_engine_physics
-    sparkle_engine_light
-    sparkle_engine_voxel
-    sparkle_engine_world
-    sparkle_engine_runtime
-)
-get_property(SPARKLE_RESOURCE_TARGETS GLOBAL PROPERTY SPARKLE_RESOURCE_TARGETS)
-list(APPEND SPARKLE_COMPILED_TARGETS ${SPARKLE_RESOURCE_TARGETS})
-
-set(SPARKLE_INTERFACE_TARGETS
-    sparkle_core
-    sparkle_core_threading
-    sparkle_kernel
-    sparkle_engine_headless
-    sparkle_engine
-    sparkle_no_gpu
-    sparkle_all
-)
-if(SPARKLE_BUILD_GRAPHICS)
-    list(APPEND SPARKLE_COMPILED_TARGETS
-        sparkle_kernel_window
-        sparkle_kernel_event
-        sparkle_kernel_opengl
-        sparkle_kernel_clipboard
-        sparkle_gpu_opengl
-        sparkle_gpu_resources
-        sparkle_gpu_rendering
-        sparkle_application_input
-        sparkle_application_event
-        sparkle_application_widget
-        sparkle_application_window
-        sparkle_application_runtime
-        sparkle_engine_lighting
-        sparkle_engine_backend
-        sparkle_engine_shadow
-        sparkle_engine_shadow_data
-        sparkle_engine_rendering
-        sparkle_engine_engine_runtime
-        sparkle_engine_engine_widget
-        sparkle_ui_layout
-        sparkle_ui_style
-        sparkle_ui_view
-        sparkle_ui_widget
-    )
-    list(APPEND SPARKLE_INTERFACE_TARGETS
-        sparkle_gpu
-        sparkle_application
-        sparkle_application_clipboard
-        sparkle_ui
-        sparkle_graphics
-    )
-endif()
+sparkle_collect_install_targets(SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TARGETS)
 
 install(
     TARGETS ${SPARKLE_COMPILED_TARGETS}
@@ -232,6 +170,49 @@ install(
         resources/fonts/LICENSE-Liberation.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/sparkle
 )
+
+set(SPARKLE_CONFIG_COMPONENT_TARGETS "")
+set(SPARKLE_COMPONENT_KEYS "")
+set(SPARKLE_SHORT_COMPONENT_ALIASES "")
+foreach(_component_target IN LISTS SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TARGETS)
+    get_target_property(_export_name "${_component_target}" EXPORT_NAME)
+    string(TOLOWER "${_export_name}" _component_key)
+    string(REPLACE "::" "_" _component_key "${_component_key}")
+    string(REPLACE "-" "_" _component_key "${_component_key}")
+    if(NOT _component_key IN_LIST SPARKLE_COMPONENT_KEYS)
+        list(APPEND SPARKLE_COMPONENT_KEYS "${_component_key}")
+        string(APPEND SPARKLE_CONFIG_COMPONENT_TARGETS
+            "    \"${_component_key}=sparkle::${_export_name}\"\n"
+        )
+    endif()
+    get_target_property(_module_headers "${_component_target}" SPARKLE_MODULE_HEADERS)
+    if(_module_headers AND NOT _module_headers MATCHES "-NOTFOUND$")
+        if(_export_name MATCHES "^[^:]+::(.+)$")
+            string(TOLOWER "${CMAKE_MATCH_1}" _short_key)
+            string(REPLACE "-" "_" _short_key "${_short_key}")
+            if(NOT DEFINED SPARKLE_SHORT_TARGET_${_short_key})
+                set(SPARKLE_SHORT_TARGET_${_short_key} "${_component_target}")
+                list(APPEND SPARKLE_SHORT_COMPONENT_ALIASES "${_short_key}")
+            elseif(NOT "${SPARKLE_SHORT_TARGET_${_short_key}}" STREQUAL "${_component_target}")
+                set(SPARKLE_SHORT_TARGET_${_short_key} "AMBIGUOUS")
+            endif()
+        endif()
+    endif()
+endforeach()
+foreach(_short_key IN LISTS SPARKLE_SHORT_COMPONENT_ALIASES)
+    if(_short_key IN_LIST SPARKLE_COMPONENT_KEYS)
+        continue()
+    endif()
+    set(_short_target "${SPARKLE_SHORT_TARGET_${_short_key}}")
+    if(_short_target STREQUAL "AMBIGUOUS")
+        continue()
+    endif()
+    get_target_property(_short_export_name "${_short_target}" EXPORT_NAME)
+    list(APPEND SPARKLE_COMPONENT_KEYS "${_short_key}")
+    string(APPEND SPARKLE_CONFIG_COMPONENT_TARGETS
+        "    \"${_short_key}=sparkle::${_short_export_name}\"\n"
+    )
+endforeach()
 
 configure_package_config_file(
     cmake/sparkleConfig.cmake.in

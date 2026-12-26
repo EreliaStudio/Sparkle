@@ -1,0 +1,15 @@
+name: Verify source package consumers
+runs:
+  using: composite
+  steps:
+    - name: Install Linux package dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+
+    - name: Verify installed package consumers
+      shell: bash
+      run: |
+        export VCPKG_ROOT="${VCPKG_INSTALLATION_ROOT:-$VCPKG_ROOT}"
+        bash .github/scripts/verify-installed-package.sh

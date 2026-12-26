@@ -17,4 +17,4 @@ sparkle_add_module_headers(sparkle_kernel_opengl
     "include/kernel/context.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_kernel_opengl)

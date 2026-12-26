@@ -17,4 +17,4 @@ sparkle_add_module_headers(sparkle_core_cli
     "include/core/cli/translator.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_core_cli)

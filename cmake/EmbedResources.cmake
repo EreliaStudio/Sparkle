@@ -3,8 +3,8 @@
 #   sparkle_add_resource(<relative-path> <layer> [<module>])
 #
 # Resources are embedded into a generated header and source per layer
-# (spk_<layer>_resources.hpp, namespace spk::resources::<layer>) or per
-# module (spk_<layer>_<module>_resources.hpp,
+# (spk_resources_<layer>.hpp, namespace spk::resources::<layer>) or per
+# module (spk_resources_<layer>_<module>.hpp,
 # namespace spk::resources::<layer>::<module>). Call
 # sparkle_finalize_resources() after all declarations.
 function(sparkle_add_resource path layer)
@@ -83,8 +83,8 @@ function(sparkle_finalize_resources)
         endforeach()
 
         set(generated_dir "${CMAKE_BINARY_DIR}/generated/${identifier}")
-        set(generated_header "${generated_dir}/spk_${identifier}_resources.hpp")
-        set(generated_source "${generated_dir}/spk_${identifier}_resources.cpp")
+        set(generated_header "${generated_dir}/spk_resources_${identifier}.hpp")
+        set(generated_source "${generated_dir}/spk_resources_${identifier}.cpp")
         add_custom_command(
             OUTPUT "${generated_header}" "${generated_source}"
             COMMAND $<TARGET_FILE:sparkleResourceBuilder>
@@ -127,9 +127,6 @@ function(sparkle_finalize_resources)
                     "${generated_source}"
                     ${resource_dependencies}
                 )
-                if(layer STREQUAL "gpu")
-                    set_target_properties(${target} PROPERTIES SPARKLE_MODULE_GRAPHICS TRUE)
-                endif()
                 sparkle_link_libraries(${target} PUBLIC sparkle_core_asset)
                 get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
                 if(target_prebuilt)
@@ -141,17 +138,21 @@ function(sparkle_finalize_resources)
                         $<BUILD_INTERFACE:${generated_dir}>
                     )
                 endif()
-                set_property(GLOBAL APPEND PROPERTY SPARKLE_RESOURCE_TARGETS "${target}")
                 if(TARGET "sparkle_${layer}")
                     sparkle_link_libraries("sparkle_${layer}" INTERFACE "${target}")
-                endif()
-                if(TARGET "sparkle_${layer}_resources")
-                    sparkle_link_libraries("sparkle_${layer}_resources" PUBLIC "${target}")
                 endif()
             endif()
         endif()
 
-        install(FILES "${generated_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        set(resource_paths)
+        foreach(resource IN LISTS files)
+            list(APPEND resource_paths "resources/${resource}")
+        endforeach()
+        set_property(TARGET "${target}" APPEND PROPERTY SPARKLE_MODULE_RESOURCES ${resource_paths})
+
+        if(NOT SPARKLE_PREBUILT_DIR)
+            install(FILES "${generated_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        endif()
         source_group("resources" FILES ${resource_dependencies})
     endforeach()
 endfunction()

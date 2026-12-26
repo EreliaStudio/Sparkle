@@ -18,4 +18,4 @@ sparkle_add_module_headers(sparkle_kernel_window
     "include/kernel/window_types.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_kernel_window)
