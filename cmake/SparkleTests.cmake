@@ -101,13 +101,11 @@ function(sparkle_add_graphics_test_suite target)
         )
         # TestLibrary PUBLIC dependencies are not otherwise visible in the
         # module graph; include them so impact planning can stage them.
-        set(test_dependency_modules
-            "${ARG_LINKS}"
-            sparkle_application_window
-            sparkle_gpu_opengl
-            sparkle_gpu_rendering
-            sparkle_kernel_window
-        )
+        get_target_property(test_library_dependencies SparkleTestLibrary SPARKLE_TEST_LIBRARY_DEPENDENCIES)
+        if(NOT test_library_dependencies OR test_library_dependencies MATCHES "-NOTFOUND$")
+            set(test_library_dependencies)
+        endif()
+        set(test_dependency_modules "${ARG_LINKS}" ${test_library_dependencies})
     endif()
     if(UNIX AND NOT APPLE)
         target_link_libraries(${target} PRIVATE X11::X11)

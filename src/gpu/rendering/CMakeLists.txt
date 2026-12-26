@@ -15,7 +15,7 @@ sparkle_add_static_module(sparkle_gpu_rendering gpu::rendering
     "${PROJECT_SOURCE_DIR}/src/gpu/rendering/render_snapshot.cpp"
 )
 
-sparkle_link_libraries(sparkle_gpu_rendering PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_resources sparkle_kernel_window sparkle_kernel_opengl GLEW::GLEW OpenGL::GL)
+sparkle_link_libraries(sparkle_gpu_rendering PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_resources sparkle_kernel_window sparkle_kernel_opengl sparkle_resources_gpu GLEW::GLEW OpenGL::GL)
 
 if(WIN32)
     sparkle_link_libraries(sparkle_gpu_rendering PRIVATE user32)
