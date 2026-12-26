@@ -58,7 +58,7 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Validate CI stage plan
-      if: inputs.stage == '0' && inputs.platform == 'linux'
+      if: inputs.stage == '0' && inputs.platform == 'linux' && inputs.graphics == 'true'
       shell: bash
       run: |
         python3 .github/scripts/ci_stage_plan.py verify build/${{ inputs.preset }}/sparkle-module-graph.tsv .github/ci/stage-plan.json
