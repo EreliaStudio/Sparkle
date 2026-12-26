@@ -18,6 +18,7 @@ class Module:
 class TestSuite:
     target: str
     label: str
+    owner_module: str
     dependencies: tuple[str, ...]
 
 
@@ -66,11 +67,12 @@ def parse_graph(path: Path) -> ModuleGraph:
                 dependencies=tuple(dependencies.split()),
             )
         elif record_type == "TEST":
-            _, target, label, dependencies = parts[:4]
+            _, target, label, owner_module, dependencies = parts[:5]
             tests.append(
                 TestSuite(
                     target=target,
                     label=label,
+                    owner_module=owner_module,
                     dependencies=tuple(dependencies.split()),
                 )
             )
@@ -158,6 +160,11 @@ def validate_source_ownership(graph: ModuleGraph, root: Path = REPOSITORY_ROOT) 
             raise ValueError(f"CI tree references missing file {file_path}")
 
     labels = {test.label for test in graph.tests}
+    for test in graph.tests:
+        if test.owner_module and test.owner_module not in graph.modules:
+            raise ValueError(
+                f"Test suite {test.target} references unknown owner module {test.owner_module}"
+            )
     for file_path, label in sorted(graph.test_files.items()):
         if label not in labels:
             raise ValueError(f"CI tree assigns test file {file_path} to unknown suite {label}")

@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_core_math
     MODULE_LABEL module-core-math
+    MODULE_TARGET sparkle_core_math
     PREFIX Core.Math
     SOURCES
         matrix_test.cpp

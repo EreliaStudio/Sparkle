@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_core_base
     MODULE_LABEL module-core-base
+    MODULE_TARGET sparkle_core_base
     PREFIX Core.Base
     SOURCES
         concept_test.cpp

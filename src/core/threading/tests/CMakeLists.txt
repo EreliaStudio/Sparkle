@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_core_threading
     MODULE_LABEL module-core-threading
+    MODULE_TARGET sparkle_core_threading
     PREFIX Core.Threading
     SOURCES
         worker_pool_routine_stress_test.cpp

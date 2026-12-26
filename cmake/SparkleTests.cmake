@@ -11,10 +11,23 @@ set(SPARKLE_TESTS_HELPERS_DIR "${SPARKLE_TESTS_ROOT}/common/helpers")
 set(SPARKLE_TESTS_RESOURCES_DIR "${SPARKLE_TESTS_ROOT}/resources")
 
 function(sparkle_add_test_metadata target module_label prefix)
+    set(module_target "")
+    if(ARGC GREATER 3)
+        set(module_target "${ARGV3}")
+    endif()
     set_target_properties(${target} PROPERTIES
         SPARKLE_TEST_MODULE_LABEL "${module_label}"
+        SPARKLE_TEST_MODULE_TARGET "${module_target}"
         SPARKLE_TEST_PREFIX "${prefix}"
     )
+endfunction()
+
+function(sparkle_get_test_library_dependencies out_var)
+    get_target_property(_dependencies SparkleTestLibrary SPARKLE_TEST_LIBRARY_DEPENDENCIES)
+    if(NOT _dependencies OR _dependencies MATCHES "-NOTFOUND$")
+        set(_dependencies "")
+    endif()
+    set(${out_var} "${_dependencies}" PARENT_SCOPE)
 endfunction()
 
 function(sparkle_discover_category target prefix filter labels)
@@ -36,7 +49,7 @@ function(sparkle_discover_category target prefix filter labels)
 endfunction()
 
 function(sparkle_add_core_test_suite target)
-    cmake_parse_arguments(ARG "" "MODULE_LABEL;PREFIX" "SOURCES;LINKS" ${ARGN})
+    cmake_parse_arguments(ARG "" "MODULE_LABEL;MODULE_TARGET;PREFIX" "SOURCES;LINKS" ${ARGN})
     add_executable(${target} ${ARG_SOURCES})
     target_compile_features(${target} PRIVATE cxx_std_23)
     target_compile_definitions(${target} PRIVATE
@@ -56,12 +69,12 @@ function(sparkle_add_core_test_suite target)
         CXX_EXTENSIONS OFF
         SPARKLE_TEST_DEPENDENCIES "${ARG_LINKS}"
     )
-    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
+    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}" "${ARG_MODULE_TARGET}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_CORE_TEST_TARGETS "${target}")
 endfunction()
 
 function(sparkle_add_graphics_test_suite target)
-    cmake_parse_arguments(ARG "NO_TEST_LIBRARY" "MAIN;MODULE_LABEL;PREFIX" "LINKS;SOURCES;INCLUDES" ${ARGN})
+    cmake_parse_arguments(ARG "NO_TEST_LIBRARY" "MAIN;MODULE_LABEL;MODULE_TARGET;PREFIX" "LINKS;SOURCES;INCLUDES" ${ARGN})
     if(ARG_MAIN)
         set(ARG_MAIN "${SPARKLE_TESTS_HELPERS_DIR}/${ARG_MAIN}")
     else()
@@ -101,10 +114,7 @@ function(sparkle_add_graphics_test_suite target)
         )
         # TestLibrary PUBLIC dependencies are not otherwise visible in the
         # module graph; include them so impact planning can stage them.
-        get_target_property(test_library_dependencies SparkleTestLibrary SPARKLE_TEST_LIBRARY_DEPENDENCIES)
-        if(NOT test_library_dependencies OR test_library_dependencies MATCHES "-NOTFOUND$")
-            set(test_library_dependencies)
-        endif()
+        sparkle_get_test_library_dependencies(test_library_dependencies)
         set(test_dependency_modules "${ARG_LINKS}" ${test_library_dependencies})
     endif()
     if(UNIX AND NOT APPLE)
@@ -124,7 +134,7 @@ function(sparkle_add_graphics_test_suite target)
         CXX_EXTENSIONS OFF
         SPARKLE_TEST_DEPENDENCIES "${test_dependency_modules}"
     )
-    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
+    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}" "${ARG_MODULE_TARGET}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_GRAPHICS_TEST_TARGETS "${target}")
 endfunction()
 

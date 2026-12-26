@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_core_patterns
     MODULE_LABEL module-core-patterns
+    MODULE_TARGET sparkle_core_patterns
     PREFIX Core.Patterns
     SOURCES
         publishable_extended_test.cpp

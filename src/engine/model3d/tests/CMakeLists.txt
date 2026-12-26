@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_model3d
     MODULE_LABEL module-engine-model3d
+    MODULE_TARGET sparkle_engine_model3d
     PREFIX Engine.Model3d
     SOURCES
         animator_test.cpp

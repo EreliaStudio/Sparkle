@@ -1407,6 +1407,7 @@
   "tests": {
     "sparkle_tests_application_clipboard": {
       "label": "module-application-clipboard",
+      "owner_module": "sparkle_application_clipboard",
       "dependencies": [
         "sparkle_application_clipboard",
         "sparkle_kernel_clipboard"
@@ -1417,6 +1418,7 @@
     },
     "sparkle_tests_application_event": {
       "label": "module-application-event",
+      "owner_module": "sparkle_application_event",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_input",
@@ -1431,6 +1433,7 @@
     },
     "sparkle_tests_application_input": {
       "label": "module-application-input",
+      "owner_module": "sparkle_application_input",
       "dependencies": [
         "sparkle_application_input",
         "sparkle_core_patterns",
@@ -1446,6 +1449,7 @@
     },
     "sparkle_tests_application_runtime": {
       "label": "module-application-runtime",
+      "owner_module": "sparkle_application_runtime",
       "dependencies": [
         "sparkle_application_runtime",
         "sparkle_application_widget",
@@ -1461,6 +1465,7 @@
     },
     "sparkle_tests_application_widget": {
       "label": "module-application-widget",
+      "owner_module": "sparkle_application_widget",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -1476,6 +1481,7 @@
     },
     "sparkle_tests_application_window": {
       "label": "module-application-window",
+      "owner_module": "sparkle_application_window",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_widget",
@@ -1492,6 +1498,7 @@
     },
     "sparkle_tests_core_asset": {
       "label": "module-core-asset",
+      "owner_module": "sparkle_core_asset",
       "dependencies": [
         "sparkle_core_asset"
       ],
@@ -1501,6 +1508,7 @@
     },
     "sparkle_tests_core_base": {
       "label": "module-core-base",
+      "owner_module": "sparkle_core_base",
       "dependencies": [
         "sparkle_core_base"
       ],
@@ -1519,6 +1527,7 @@
     },
     "sparkle_tests_core_cli": {
       "label": "module-core-cli",
+      "owner_module": "sparkle_core_cli",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_core_cli"
@@ -1531,6 +1540,7 @@
     },
     "sparkle_tests_core_container": {
       "label": "module-core-container",
+      "owner_module": "sparkle_core_container",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_core_container"
@@ -1562,6 +1572,7 @@
     },
     "sparkle_tests_core_geometry": {
       "label": "module-core-geometry",
+      "owner_module": "sparkle_core_geometry",
       "dependencies": [
         "sparkle_core_geometry"
       ],
@@ -1582,6 +1593,7 @@
     },
     "sparkle_tests_core_math": {
       "label": "module-core-math",
+      "owner_module": "sparkle_core_math",
       "dependencies": [
         "sparkle_core_math"
       ],
@@ -1597,6 +1609,7 @@
     },
     "sparkle_tests_core_patterns": {
       "label": "module-core-patterns",
+      "owner_module": "sparkle_core_patterns",
       "dependencies": [
         "sparkle_core_patterns",
         "sparkle_core_runtime"
@@ -1621,6 +1634,7 @@
     },
     "sparkle_tests_core_runtime": {
       "label": "module-core-runtime",
+      "owner_module": "sparkle_core_runtime",
       "dependencies": [
         "sparkle_core_runtime"
       ],
@@ -1636,6 +1650,7 @@
     },
     "sparkle_tests_core_threading": {
       "label": "module-core-threading",
+      "owner_module": "sparkle_core_threading",
       "dependencies": [
         "sparkle_core_threading"
       ],
@@ -1649,6 +1664,7 @@
     },
     "sparkle_tests_engine_backend": {
       "label": "module-engine-backend",
+      "owner_module": "sparkle_engine_backend",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_backend",
@@ -1663,6 +1679,7 @@
     },
     "sparkle_tests_engine_collision": {
       "label": "module-engine-collision",
+      "owner_module": "sparkle_engine_collision",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_collision",
@@ -1700,6 +1717,7 @@
     },
     "sparkle_tests_engine_ecs": {
       "label": "module-engine-ecs",
+      "owner_module": "sparkle_engine_ecs",
       "dependencies": [
         "sparkle_engine_ecs",
         "sparkle_engine_runtime"
@@ -1718,6 +1736,7 @@
     },
     "sparkle_tests_engine_ecs2d": {
       "label": "module-engine-ecs2d",
+      "owner_module": "sparkle_engine_ecs2d",
       "dependencies": [
         "sparkle_engine_ecs2d"
       ],
@@ -1727,6 +1746,7 @@
     },
     "sparkle_tests_engine_ecs3d": {
       "label": "module-engine-ecs3d",
+      "owner_module": "sparkle_engine_ecs3d",
       "dependencies": [
         "sparkle_engine_ecs2d",
         "sparkle_engine_ecs3d",
@@ -1746,6 +1766,7 @@
     },
     "sparkle_tests_engine_engine_runtime": {
       "label": "module-engine-engine-runtime",
+      "owner_module": "sparkle_engine_engine_runtime",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -1769,6 +1790,7 @@
     },
     "sparkle_tests_engine_engine_widget": {
       "label": "module-engine-engine-widget",
+      "owner_module": "sparkle_engine_engine_widget",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -1791,6 +1813,7 @@
     },
     "sparkle_tests_engine_light": {
       "label": "module-engine-light",
+      "owner_module": "sparkle_engine_light",
       "dependencies": [
         "sparkle_engine_light",
         "sparkle_engine_runtime"
@@ -1803,6 +1826,7 @@
     },
     "sparkle_tests_engine_lighting": {
       "label": "module-engine-lighting",
+      "owner_module": "sparkle_engine_lighting",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1819,6 +1843,7 @@
     },
     "sparkle_tests_engine_model3d": {
       "label": "module-engine-model3d",
+      "owner_module": "sparkle_engine_model3d",
       "dependencies": [
         "sparkle_engine_model3d"
       ],
@@ -1831,6 +1856,7 @@
     },
     "sparkle_tests_engine_network": {
       "label": "module-engine-network",
+      "owner_module": "sparkle_engine_network",
       "dependencies": [
         "sparkle_engine_network"
       ],
@@ -1880,6 +1906,7 @@
     },
     "sparkle_tests_engine_physics": {
       "label": "module-engine-physics",
+      "owner_module": "sparkle_engine_physics",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_physics",
@@ -1900,6 +1927,7 @@
     },
     "sparkle_tests_engine_rendering": {
       "label": "module-engine-rendering",
+      "owner_module": "sparkle_engine_rendering",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1937,6 +1965,7 @@
     },
     "sparkle_tests_engine_runtime": {
       "label": "module-engine-runtime",
+      "owner_module": "sparkle_engine_runtime",
       "dependencies": [
         "sparkle_core_geometry",
         "sparkle_engine_runtime"
@@ -1948,6 +1977,7 @@
     },
     "sparkle_tests_engine_shadow": {
       "label": "module-engine-shadow",
+      "owner_module": "sparkle_engine_shadow",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_engine_engine_runtime",
@@ -1969,6 +1999,7 @@
     },
     "sparkle_tests_engine_voxel": {
       "label": "module-engine-voxel",
+      "owner_module": "sparkle_engine_voxel",
       "dependencies": [
         "sparkle_engine_voxel"
       ],
@@ -1987,6 +2018,7 @@
     },
     "sparkle_tests_engine_world": {
       "label": "module-engine-world",
+      "owner_module": "sparkle_engine_world",
       "dependencies": [
         "sparkle_engine_runtime",
         "sparkle_engine_world"
@@ -2012,6 +2044,7 @@
     },
     "sparkle_tests_gpu_opengl": {
       "label": "module-gpu-opengl",
+      "owner_module": "sparkle_gpu_opengl",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_core_geometry",
@@ -2037,6 +2070,7 @@
     },
     "sparkle_tests_gpu_rendering": {
       "label": "module-gpu-rendering",
+      "owner_module": "sparkle_gpu_rendering",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -2069,6 +2103,7 @@
     },
     "sparkle_tests_gpu_resources": {
       "label": "module-gpu-resources",
+      "owner_module": "sparkle_gpu_resources",
       "dependencies": [
         "sparkle_application_widget",
         "sparkle_application_window",
@@ -2091,6 +2126,7 @@
     },
     "sparkle_tests_kernel_event": {
       "label": "module-kernel-event",
+      "owner_module": "sparkle_kernel_event",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_kernel_event"
@@ -2102,6 +2138,7 @@
     },
     "sparkle_tests_kernel_window": {
       "label": "module-kernel-window",
+      "owner_module": "sparkle_kernel_window",
       "dependencies": [
         "sparkle_core_base",
         "sparkle_kernel_event",
@@ -2113,6 +2150,7 @@
     },
     "sparkle_tests_public_types": {
       "label": "module-public-types",
+      "owner_module": "",
       "dependencies": [
         "sparkle_application_event",
         "sparkle_application_input",
@@ -2132,6 +2170,7 @@
     },
     "sparkle_tests_test_library": {
       "label": "module-test-library",
+      "owner_module": "",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2148,6 +2187,7 @@
     },
     "sparkle_tests_ui_layout": {
       "label": "module-ui-layout",
+      "owner_module": "sparkle_ui_layout",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2167,6 +2207,7 @@
     },
     "sparkle_tests_ui_style": {
       "label": "module-ui-style",
+      "owner_module": "sparkle_ui_style",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2180,6 +2221,7 @@
     },
     "sparkle_tests_ui_view": {
       "label": "module-ui-view",
+      "owner_module": "sparkle_ui_view",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -2193,6 +2235,7 @@
     },
     "sparkle_tests_ui_widget": {
       "label": "module-ui-widget",
+      "owner_module": "sparkle_ui_widget",
       "dependencies": [
         "sparkle_application_window",
         "sparkle_gpu_opengl",
@@ -3301,6 +3344,7 @@
             {
               "target": "sparkle_tests_application_clipboard",
               "label": "module-application-clipboard",
+              "owner_module": "sparkle_application_clipboard",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_kernel_clipboard"
@@ -3309,6 +3353,7 @@
             {
               "target": "sparkle_tests_core_base",
               "label": "module-core-base",
+              "owner_module": "sparkle_core_base",
               "modules": [
                 "sparkle_core_base"
               ]
@@ -3316,6 +3361,7 @@
             {
               "target": "sparkle_tests_core_threading",
               "label": "module-core-threading",
+              "owner_module": "sparkle_core_threading",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_threading"
@@ -3334,6 +3380,7 @@
             {
               "target": "sparkle_tests_core_container",
               "label": "module-core-container",
+              "owner_module": "sparkle_core_container",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container"
@@ -3353,6 +3400,7 @@
             {
               "target": "sparkle_tests_core_asset",
               "label": "module-core-asset",
+              "owner_module": "sparkle_core_asset",
               "modules": [
                 "sparkle_core_asset",
                 "sparkle_core_base",
@@ -3362,6 +3410,7 @@
             {
               "target": "sparkle_tests_core_math",
               "label": "module-core-math",
+              "owner_module": "sparkle_core_math",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3371,6 +3420,7 @@
             {
               "target": "sparkle_tests_core_runtime",
               "label": "module-core-runtime",
+              "owner_module": "sparkle_core_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3395,6 +3445,7 @@
             {
               "target": "sparkle_tests_application_input",
               "label": "module-application-input",
+              "owner_module": "sparkle_application_input",
               "modules": [
                 "sparkle_application_input",
                 "sparkle_core_base",
@@ -3407,6 +3458,7 @@
             {
               "target": "sparkle_tests_core_cli",
               "label": "module-core-cli",
+              "owner_module": "sparkle_core_cli",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_cli",
@@ -3417,6 +3469,7 @@
             {
               "target": "sparkle_tests_core_geometry",
               "label": "module-core-geometry",
+              "owner_module": "sparkle_core_geometry",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3427,6 +3480,7 @@
             {
               "target": "sparkle_tests_core_patterns",
               "label": "module-core-patterns",
+              "owner_module": "sparkle_core_patterns",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3438,6 +3492,7 @@
             {
               "target": "sparkle_tests_engine_network",
               "label": "module-engine-network",
+              "owner_module": "sparkle_engine_network",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3463,6 +3518,7 @@
             {
               "target": "sparkle_tests_engine_model3d",
               "label": "module-engine-model3d",
+              "owner_module": "sparkle_engine_model3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3476,6 +3532,7 @@
             {
               "target": "sparkle_tests_engine_voxel",
               "label": "module-engine-voxel",
+              "owner_module": "sparkle_engine_voxel",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3490,6 +3547,7 @@
             {
               "target": "sparkle_tests_kernel_event",
               "label": "module-kernel-event",
+              "owner_module": "sparkle_kernel_event",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3501,6 +3559,7 @@
             {
               "target": "sparkle_tests_kernel_window",
               "label": "module-kernel-window",
+              "owner_module": "sparkle_kernel_window",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3523,6 +3582,7 @@
             {
               "target": "sparkle_tests_engine_ecs2d",
               "label": "module-engine-ecs2d",
+              "owner_module": "sparkle_engine_ecs2d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3561,6 +3621,7 @@
             {
               "target": "sparkle_tests_engine_collision",
               "label": "module-engine-collision",
+              "owner_module": "sparkle_engine_collision",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3583,6 +3644,7 @@
             {
               "target": "sparkle_tests_engine_ecs",
               "label": "module-engine-ecs",
+              "owner_module": "sparkle_engine_ecs",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3604,6 +3666,7 @@
             {
               "target": "sparkle_tests_engine_ecs3d",
               "label": "module-engine-ecs3d",
+              "owner_module": "sparkle_engine_ecs3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3626,6 +3689,7 @@
             {
               "target": "sparkle_tests_engine_light",
               "label": "module-engine-light",
+              "owner_module": "sparkle_engine_light",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3647,6 +3711,7 @@
             {
               "target": "sparkle_tests_engine_runtime",
               "label": "module-engine-runtime",
+              "owner_module": "sparkle_engine_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3679,6 +3744,7 @@
             {
               "target": "sparkle_tests_engine_physics",
               "label": "module-engine-physics",
+              "owner_module": "sparkle_engine_physics",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3703,6 +3769,7 @@
             {
               "target": "sparkle_tests_engine_world",
               "label": "module-engine-world",
+              "owner_module": "sparkle_engine_world",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -3739,6 +3806,7 @@
             {
               "target": "sparkle_tests_application_event",
               "label": "module-application-event",
+              "owner_module": "sparkle_application_event",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3763,6 +3831,7 @@
             {
               "target": "sparkle_tests_application_widget",
               "label": "module-application-widget",
+              "owner_module": "sparkle_application_widget",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3787,6 +3856,7 @@
             {
               "target": "sparkle_tests_application_window",
               "label": "module-application-window",
+              "owner_module": "sparkle_application_window",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3811,6 +3881,7 @@
             {
               "target": "sparkle_tests_gpu_rendering",
               "label": "module-gpu-rendering",
+              "owner_module": "sparkle_gpu_rendering",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3836,6 +3907,7 @@
             {
               "target": "sparkle_tests_gpu_resources",
               "label": "module-gpu-resources",
+              "owner_module": "sparkle_gpu_resources",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3872,6 +3944,7 @@
             {
               "target": "sparkle_tests_application_runtime",
               "label": "module-application-runtime",
+              "owner_module": "sparkle_application_runtime",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3898,6 +3971,7 @@
             {
               "target": "sparkle_tests_gpu_opengl",
               "label": "module-gpu-opengl",
+              "owner_module": "sparkle_gpu_opengl",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -3948,6 +4022,7 @@
             {
               "target": "sparkle_tests_ui_layout",
               "label": "module-ui-layout",
+              "owner_module": "sparkle_ui_layout",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -3978,6 +4053,7 @@
             {
               "target": "sparkle_tests_ui_style",
               "label": "module-ui-style",
+              "owner_module": "sparkle_ui_style",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4008,6 +4084,7 @@
             {
               "target": "sparkle_tests_ui_view",
               "label": "module-ui-view",
+              "owner_module": "sparkle_ui_view",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4038,6 +4115,7 @@
             {
               "target": "sparkle_tests_ui_widget",
               "label": "module-ui-widget",
+              "owner_module": "sparkle_ui_widget",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4077,6 +4155,7 @@
             {
               "target": "sparkle_tests_engine_backend",
               "label": "module-engine-backend",
+              "owner_module": "sparkle_engine_backend",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4119,6 +4198,7 @@
             {
               "target": "sparkle_tests_engine_engine_runtime",
               "label": "module-engine-engine-runtime",
+              "owner_module": "sparkle_engine_engine_runtime",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4167,6 +4247,7 @@
             {
               "target": "sparkle_tests_engine_lighting",
               "label": "module-engine-lighting",
+              "owner_module": "sparkle_engine_lighting",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4209,6 +4290,7 @@
             {
               "target": "sparkle_tests_engine_shadow",
               "label": "module-engine-shadow",
+              "owner_module": "sparkle_engine_shadow",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4261,6 +4343,7 @@
             {
               "target": "sparkle_tests_engine_engine_widget",
               "label": "module-engine-engine-widget",
+              "owner_module": "sparkle_engine_engine_widget",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4310,6 +4393,7 @@
             {
               "target": "sparkle_tests_engine_rendering",
               "label": "module-engine-rendering",
+              "owner_module": "sparkle_engine_rendering",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4354,6 +4438,7 @@
             {
               "target": "sparkle_tests_public_types",
               "label": "module-public-types",
+              "owner_module": "",
               "modules": [
                 "sparkle_application_clipboard",
                 "sparkle_application_event",
@@ -4387,6 +4472,7 @@
             {
               "target": "sparkle_tests_test_library",
               "label": "module-test-library",
+              "owner_module": "",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -4426,6 +4512,7 @@
             {
               "target": "sparkle_tests_core_base",
               "label": "module-core-base",
+              "owner_module": "sparkle_core_base",
               "modules": [
                 "sparkle_core_base"
               ]
@@ -4433,6 +4520,7 @@
             {
               "target": "sparkle_tests_core_threading",
               "label": "module-core-threading",
+              "owner_module": "sparkle_core_threading",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_threading"
@@ -4451,6 +4539,7 @@
             {
               "target": "sparkle_tests_core_container",
               "label": "module-core-container",
+              "owner_module": "sparkle_core_container",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container"
@@ -4470,6 +4559,7 @@
             {
               "target": "sparkle_tests_core_asset",
               "label": "module-core-asset",
+              "owner_module": "sparkle_core_asset",
               "modules": [
                 "sparkle_core_asset",
                 "sparkle_core_base",
@@ -4479,6 +4569,7 @@
             {
               "target": "sparkle_tests_core_math",
               "label": "module-core-math",
+              "owner_module": "sparkle_core_math",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4488,6 +4579,7 @@
             {
               "target": "sparkle_tests_core_runtime",
               "label": "module-core-runtime",
+              "owner_module": "sparkle_core_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4509,6 +4601,7 @@
             {
               "target": "sparkle_tests_core_cli",
               "label": "module-core-cli",
+              "owner_module": "sparkle_core_cli",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_cli",
@@ -4519,6 +4612,7 @@
             {
               "target": "sparkle_tests_core_geometry",
               "label": "module-core-geometry",
+              "owner_module": "sparkle_core_geometry",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4529,6 +4623,7 @@
             {
               "target": "sparkle_tests_core_patterns",
               "label": "module-core-patterns",
+              "owner_module": "sparkle_core_patterns",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4540,6 +4635,7 @@
             {
               "target": "sparkle_tests_engine_network",
               "label": "module-engine-network",
+              "owner_module": "sparkle_engine_network",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4562,6 +4658,7 @@
             {
               "target": "sparkle_tests_engine_model3d",
               "label": "module-engine-model3d",
+              "owner_module": "sparkle_engine_model3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4575,6 +4672,7 @@
             {
               "target": "sparkle_tests_engine_voxel",
               "label": "module-engine-voxel",
+              "owner_module": "sparkle_engine_voxel",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4599,6 +4697,7 @@
             {
               "target": "sparkle_tests_engine_ecs2d",
               "label": "module-engine-ecs2d",
+              "owner_module": "sparkle_engine_ecs2d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4635,6 +4734,7 @@
             {
               "target": "sparkle_tests_engine_collision",
               "label": "module-engine-collision",
+              "owner_module": "sparkle_engine_collision",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4657,6 +4757,7 @@
             {
               "target": "sparkle_tests_engine_ecs",
               "label": "module-engine-ecs",
+              "owner_module": "sparkle_engine_ecs",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4678,6 +4779,7 @@
             {
               "target": "sparkle_tests_engine_ecs3d",
               "label": "module-engine-ecs3d",
+              "owner_module": "sparkle_engine_ecs3d",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4700,6 +4802,7 @@
             {
               "target": "sparkle_tests_engine_light",
               "label": "module-engine-light",
+              "owner_module": "sparkle_engine_light",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4721,6 +4824,7 @@
             {
               "target": "sparkle_tests_engine_runtime",
               "label": "module-engine-runtime",
+              "owner_module": "sparkle_engine_runtime",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4751,6 +4855,7 @@
             {
               "target": "sparkle_tests_engine_physics",
               "label": "module-engine-physics",
+              "owner_module": "sparkle_engine_physics",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",
@@ -4775,6 +4880,7 @@
             {
               "target": "sparkle_tests_engine_world",
               "label": "module-engine-world",
+              "owner_module": "sparkle_engine_world",
               "modules": [
                 "sparkle_core_base",
                 "sparkle_core_container",

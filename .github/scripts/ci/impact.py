@@ -1,18 +1,10 @@
 """Classify changed paths and compute the minimal CI work for them."""
 
-import re
-
 from .config import DOCUMENTATION_FILES, PUBLIC_HEADER_TARGET
 
 
 def is_documentation_path(path: str) -> bool:
     return path.endswith(".md") or path in DOCUMENTATION_FILES
-
-
-def module_label(module: str) -> str:
-    if not module.startswith("sparkle_"):
-        return ""
-    return "module-" + module[len("sparkle_"):].replace("_", "-")
 
 
 def classify_changed_path(path: str, plan: dict):
@@ -32,30 +24,6 @@ def classify_changed_path(path: str, plan: dict):
         return set(), set(), False, True
     if is_documentation_path(path):
         return set(), set(), False, False
-    if path.startswith("tests/"):
-        if path.startswith("tests/support/public-types/"):
-            return set(), {"module-public-types"}, False, False
-        if path.startswith("tests/support/test-library/"):
-            return set(), {"module-test-library"}, False, False
-        return set(), set(), False, True
-    if path.startswith("resources/"):
-        return set(), set(), False, True
-    if path.startswith("src/"):
-        if path.endswith("CMakeLists.txt"):
-            return set(), set(), False, True
-        module_test = re.match(r"^src/(core|kernel|engine|application|gpu|ui)/([^/]+)/tests/", path)
-        if module_test:
-            layer, module = module_test.groups()
-            return set(), {f"module-{layer}-{module.replace('_', '-')}"}, False, False
-        module_source = re.match(r"^src/(core|kernel|engine|application|gpu|ui)/([^/]+)/", path)
-        if module_source:
-            layer, module = module_source.groups()
-            module_target = f"sparkle_{layer}_{module}"
-            if module_target in plan.get("modules", {}):
-                return {module_target}, set(), False, False
-        return set(), set(), False, True
-    if path.startswith("include/"):
-        return set(), set(), False, True
     return set(), set(), False, True
 
 
@@ -107,11 +75,11 @@ def compute_impact_plan(plan: dict, changed_paths: list[str]) -> dict:
         }
 
         for module in changed_modules:
-            own_label = module_label(module)
-            if own_label in tests_by_label:
-                selected_labels.add(own_label)
             for _, test in tests:
-                if module in test.get("modules", []):
+                if (
+                    test.get("owner_module") == module
+                    or module in test.get("modules", [])
+                ):
                     selected_labels.add(test["label"])
 
         static_modules = {

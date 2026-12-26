@@ -1,0 +1,313 @@
+"""Unit tests for the Sparkle CI planning components."""
+
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from ci.github import emit_github
+from ci.graph import (
+    Module,
+    ModuleGraph,
+    TestSuite,
+    find_cycles,
+    parse_graph,
+    validate_source_ownership,
+)
+from ci.impact import classify_changed_path, compute_impact_plan
+from ci.stages import generate_plan
+from ci.workflow import render_workflow
+
+
+def build_graph() -> ModuleGraph:
+    modules = {
+        "sparkle_core_base": Module(
+            target="sparkle_core_base",
+            kind="static",
+            graphics=False,
+            dependencies=(),
+        ),
+        "sparkle_core_interface": Module(
+            target="sparkle_core_interface",
+            kind="interface",
+            graphics=False,
+            dependencies=("sparkle_core_base",),
+        ),
+        "sparkle_gpu_leaf": Module(
+            target="sparkle_gpu_leaf",
+            kind="static",
+            graphics=True,
+            dependencies=("sparkle_core_interface",),
+        ),
+        "sparkle_ui_style": Module(
+            target="sparkle_ui_style",
+            kind="static",
+            graphics=True,
+            dependencies=("sparkle_gpu_leaf",),
+        ),
+        "sparkle_resources_gpu": Module(
+            target="sparkle_resources_gpu",
+            kind="static",
+            graphics=True,
+            dependencies=("sparkle_core_base",),
+        ),
+    }
+    files = {
+        "include/core/base.hpp": "sparkle_core_base",
+        "src/core/base.cpp": "sparkle_core_base",
+        "src/core/interface.cpp": "sparkle_core_interface",
+        "src/gpu/leaf.cpp": "sparkle_gpu_leaf",
+        "src/ui/style.cpp": "sparkle_ui_style",
+        "resources/shaders/test.glsl": "sparkle_resources_gpu",
+    }
+    test_files = {
+        "src/core/base/tests/base_test.cpp": "module-core-base",
+    }
+    tests = [
+        TestSuite(
+            target="sparkle_tests_core_base",
+            label="module-core-base",
+            owner_module="sparkle_core_base",
+            dependencies=("sparkle_core_base",),
+        ),
+        TestSuite(
+            target="sparkle_tests_gpu_leaf",
+            label="module-gpu-leaf",
+            owner_module="sparkle_gpu_leaf",
+            dependencies=("sparkle_gpu_leaf",),
+        ),
+        TestSuite(
+            target="sparkle_tests_ui_style",
+            label="module-ui-style",
+            owner_module="sparkle_ui_style",
+            dependencies=("sparkle_ui_style",),
+        ),
+        TestSuite(
+            target="sparkle_tests_public_types",
+            label="module-public-types",
+            owner_module="",
+            dependencies=("sparkle_ui_style",),
+        ),
+    ]
+    return ModuleGraph(modules=modules, tests=tests, files=files, test_files=test_files)
+
+
+def parse_github_outputs(content: str) -> dict[str, str]:
+    outputs = {}
+    pattern = re.compile(r"(\w+)<<(__SPARKLE_[A-Z0-9_]+__)\n(.*?)\n\2", re.S)
+    for match in pattern.finditer(content):
+        outputs[match.group(1)] = match.group(3)
+    return outputs
+
+
+class GraphTests(unittest.TestCase):
+    def test_parse_graph_reads_explicit_test_owner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            graph_path = Path(directory) / "graph.tsv"
+            graph_path.write_text(
+                "\n".join(
+                    [
+                        "MODULE\tsparkle_core_base\tstatic\tOFF\t",
+                        "TEST\tsparkle_tests_core_base\tmodule-core-base\tsparkle_core_base\tsparkle_core_base",
+                        "SOURCE\tsrc/core/base.cpp\tsparkle_core_base",
+                        "TEST_SOURCE\tsrc/core/base/tests/base_test.cpp\tmodule-core-base",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            graph = parse_graph(graph_path)
+        self.assertEqual(graph.tests[0].owner_module, "sparkle_core_base")
+        self.assertEqual(graph.files["src/core/base.cpp"], "sparkle_core_base")
+        self.assertEqual(graph.test_files["src/core/base/tests/base_test.cpp"], "module-core-base")
+
+    def test_find_cycles_detects_mutual_and_self_cycles(self):
+        graph = ModuleGraph(
+            modules={
+                "sparkle_a": Module("sparkle_a", "static", False, ("sparkle_b",)),
+                "sparkle_b": Module("sparkle_b", "static", False, ("sparkle_a",)),
+                "sparkle_self": Module("sparkle_self", "static", False, ("sparkle_self",)),
+            },
+            tests=[],
+            files={},
+            test_files={},
+        )
+        cycles = find_cycles(graph, include_graphics=False)
+        self.assertIn(["sparkle_a", "sparkle_b"], cycles)
+        self.assertIn(["sparkle_self"], cycles)
+
+    def test_validate_ownership_requires_headers_and_resources(self):
+        graph = build_graph()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in (*graph.files, *graph.test_files):
+                file_path = root / relative
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+                file_path.write_text("", encoding="utf-8")
+            validate_source_ownership(graph, root)
+            extra_header = root / "include" / "core" / "extra.hpp"
+            extra_header.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Public header include/core/extra.hpp"):
+                validate_source_ownership(graph, root)
+            extra_header.unlink()
+            extra_resource = root / "resources" / "extra.txt"
+            extra_resource.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Resource resources/extra.txt"):
+                validate_source_ownership(graph, root)
+
+    def test_validate_ownership_rejects_unknown_test_owner(self):
+        graph = build_graph()
+        graph.tests[0] = TestSuite(
+            target=graph.tests[0].target,
+            label=graph.tests[0].label,
+            owner_module="sparkle_missing",
+            dependencies=graph.tests[0].dependencies,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in (*graph.files, *graph.test_files):
+                file_path = root / relative
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+                file_path.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown owner module sparkle_missing"):
+                validate_source_ownership(graph, root)
+
+
+class StagePlanTests(unittest.TestCase):
+    def test_generated_plan_contains_owner_and_variants(self):
+        plan = generate_plan(build_graph())
+        self.assertEqual(set(plan["variants"]), {"graphics", "no-gpu"})
+        self.assertEqual(
+            plan["tests"]["sparkle_tests_core_base"]["owner_module"],
+            "sparkle_core_base",
+        )
+        graphics_tests = [
+            test["label"]
+            for stage in plan["variants"]["graphics"]["stages"]
+            for test in stage["tests"]
+        ]
+        self.assertEqual(
+            set(graphics_tests),
+            {
+                "module-core-base",
+                "module-gpu-leaf",
+                "module-ui-style",
+                "module-public-types",
+            },
+        )
+        no_gpu_tests = [
+            test["label"]
+            for stage in plan["variants"]["no-gpu"]["stages"]
+            for test in stage["tests"]
+        ]
+        self.assertEqual(no_gpu_tests, ["module-core-base"])
+
+    def test_interface_modules_are_in_test_closures(self):
+        plan = generate_plan(build_graph())
+        entries = {
+            test["label"]: test
+            for stage in plan["variants"]["graphics"]["stages"]
+            for test in stage["tests"]
+        }
+        self.assertIn("sparkle_core_interface", entries["module-gpu-leaf"]["modules"])
+
+
+class ImpactTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = generate_plan(build_graph())
+
+    def test_source_change_selects_own_and_dependent_tests(self):
+        impacted = compute_impact_plan(self.plan, ["src/core/base.cpp"])
+        graphics = impacted["variants"]["graphics"]
+        selected = {
+            test["label"]
+            for stage in graphics["stages"]
+            for test in stage["tests"]
+        }
+        self.assertEqual(
+            selected,
+            {
+                "module-core-base",
+                "module-gpu-leaf",
+                "module-ui-style",
+                "module-public-types",
+            },
+        )
+        self.assertTrue(impacted["package_needed"])
+        self.assertTrue(impacted["plan_validation_needed"])
+
+    def test_documentation_only_change_does_no_work(self):
+        impacted = compute_impact_plan(self.plan, ["README.md", "LICENSE"])
+        self.assertFalse(impacted["package_needed"])
+        self.assertFalse(impacted["plan_validation_needed"])
+        for variant in impacted["variants"].values():
+            self.assertTrue(
+                all(
+                    not stage["build_modules"]
+                    and not stage["tests"]
+                    and not stage["extra_build_targets"]
+                    for stage in variant["stages"]
+                )
+            )
+
+    def test_test_only_change_runs_tests_without_packages(self):
+        impacted = compute_impact_plan(
+            self.plan,
+            ["src/core/base/tests/base_test.cpp"],
+        )
+        selected = {
+            test["label"]
+            for stage in impacted["variants"]["graphics"]["stages"]
+            for test in stage["tests"]
+        }
+        self.assertEqual(selected, {"module-core-base"})
+        self.assertFalse(impacted["package_needed"])
+        self.assertTrue(impacted["plan_validation_needed"])
+
+    def test_unknown_path_falls_back_to_full_validation(self):
+        modules, labels, is_public, is_full = classify_changed_path(
+            "src/kernel/window/win32/window.cpp",
+            self.plan,
+        )
+        self.assertEqual(modules, set())
+        self.assertEqual(labels, set())
+        self.assertFalse(is_public)
+        self.assertTrue(is_full)
+
+    def test_public_header_adds_public_header_check(self):
+        impacted = compute_impact_plan(self.plan, ["include/core/base.hpp"])
+        extra_targets = [
+            target
+            for stage in impacted["variants"]["graphics"]["stages"]
+            for target in stage["extra_build_targets"]
+        ]
+        self.assertEqual(extra_targets, ["SparklePublicHeaderChecks"])
+
+
+class OutputTests(unittest.TestCase):
+    def test_emit_github_outputs_for_documentation_change(self):
+        plan = generate_plan(build_graph())
+        impacted = compute_impact_plan(plan, ["README.md"])
+        outputs = parse_github_outputs(emit_github(impacted))
+        self.assertEqual(outputs["package_needed"], "false")
+        self.assertEqual(outputs["plan_validation_needed"], "false")
+        self.assertEqual(json.loads(outputs["build_0"]), {"include": []})
+
+    def test_rendered_workflow_is_complete_and_deterministic(self):
+        plan = generate_plan(build_graph())
+        workflow = render_workflow(plan)
+        self.assertEqual(workflow, render_workflow(plan))
+        self.assertNotIn("@@", workflow)
+        self.assertIn("build-stage-0:", workflow)
+        self.assertIn("test-stage-2:", workflow)
+        self.assertIn("needs.validate-plan.result == 'success'", workflow)
+        self.assertIn("Run CI planning unit tests", workflow)
+        self.assertNotIn("build-stage-3:", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()

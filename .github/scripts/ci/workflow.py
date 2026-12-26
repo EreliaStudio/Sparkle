@@ -61,45 +61,62 @@ def _render_plan_outputs(stage_count: int) -> str:
     return "\n".join(lines)
 
 
-def _render_build_job(stage: int) -> str:
+def _build_job_needs(stage: int) -> str:
     if stage == 0:
-        needs = "[plan, validate-plan]"
-        condition = (
-            "${{ !cancelled() && needs.plan.outputs.build_needed_0 == 'true'"
-            " && needs.validate-plan.result == 'success' }}"
-        )
-    else:
-        previous = stage - 1
-        needs = f"[plan, validate-plan, build-stage-{previous}]"
-        condition = (
-            f"${{{{ !cancelled() && needs.plan.outputs.build_needed_{stage} == 'true'"
-            " && needs.validate-plan.result == 'success'"
-            f" && ((needs.plan.outputs.build_needed_{previous} == 'true'"
-            f" && needs['build-stage-{previous}'].result == 'success')"
-            f" || (needs.plan.outputs.build_needed_{previous} == 'false'"
-            f" && needs['build-stage-{previous}'].result == 'skipped')) }}}}"
-        )
+        return "[plan, validate-plan]"
+    return f"[plan, validate-plan, build-stage-{stage - 1}]"
+
+
+def _previous_build_condition(stage: int) -> str:
+    previous = stage - 1
+    return (
+        f"((needs.plan.outputs.build_needed_{previous} == 'true'"
+        f" && needs['build-stage-{previous}'].result == 'success')"
+        f" || (needs.plan.outputs.build_needed_{previous} == 'false'"
+        f" && needs['build-stage-{previous}'].result == 'skipped'))"
+    )
+
+
+def _build_job_condition(stage: int) -> str:
+    parts = [
+        "!cancelled()",
+        f"needs.plan.outputs.build_needed_{stage} == 'true'",
+        "needs.validate-plan.result == 'success'",
+    ]
+    if stage > 0:
+        parts.append(_previous_build_condition(stage))
+    return "${{ " + " && ".join(parts) + " }}"
+
+
+def _test_job_condition(stage: int) -> str:
+    parts = [
+        "!cancelled()",
+        f"needs.plan.outputs.test_needed_{stage} == 'true'",
+        "needs.validate-plan.result == 'success'",
+        (
+            f"((needs.plan.outputs.build_needed_{stage} == 'true'"
+            f" && needs['build-stage-{stage}'].result == 'success')"
+            f" || (needs.plan.outputs.build_needed_{stage} == 'false'"
+            f" && needs['build-stage-{stage}'].result == 'skipped'))"
+        ),
+    ]
+    return "${{ " + " && ".join(parts) + " }}"
+
+
+def _render_build_job(stage: int) -> str:
     return (
         BUILD_JOB_TEMPLATE
         .replace("@@STAGE@@", str(stage))
-        .replace("@@NEEDS@@", needs)
-        .replace("@@CONDITION@@", condition)
+        .replace("@@NEEDS@@", _build_job_needs(stage))
+        .replace("@@CONDITION@@", _build_job_condition(stage))
     )
 
 
 def _render_test_job(stage: int) -> str:
-    condition = (
-        f"${{{{ !cancelled() && needs.plan.outputs.test_needed_{stage} == 'true'"
-        " && needs.validate-plan.result == 'success'"
-        f" && ((needs.plan.outputs.build_needed_{stage} == 'true'"
-        f" && needs['build-stage-{stage}'].result == 'success')"
-        f" || (needs.plan.outputs.build_needed_{stage} == 'false'"
-        f" && needs['build-stage-{stage}'].result == 'skipped')) }}}}"
-    )
     return (
         TEST_JOB_TEMPLATE
         .replace("@@STAGE@@", str(stage))
-        .replace("@@CONDITION@@", condition)
+        .replace("@@CONDITION@@", _test_job_condition(stage))
     )
 
 

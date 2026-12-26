@@ -1,5 +1,6 @@
 sparkle_add_graphics_test_suite(sparkle_tests_engine_rendering
     MODULE_LABEL module-engine-rendering
+    MODULE_TARGET sparkle_engine_rendering
     PREFIX Engine.Rendering
     LINKS sparkle::engine::rendering sparkle::engine::engine_runtime sparkle::engine::engine_widget sparkle::ui::style
     SOURCES

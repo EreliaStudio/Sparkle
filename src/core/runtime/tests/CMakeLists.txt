@@ -1,5 +1,6 @@
 sparkle_add_core_test_suite(sparkle_tests_core_runtime
     MODULE_LABEL module-core-runtime
+    MODULE_TARGET sparkle_core_runtime
     PREFIX Core.Runtime
     SOURCES
         exception_test.cpp

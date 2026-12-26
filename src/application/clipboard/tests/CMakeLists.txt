@@ -12,6 +12,7 @@ endif()
 
 sparkle_add_graphics_test_suite(sparkle_tests_application_clipboard
     MODULE_LABEL module-application-clipboard
+    MODULE_TARGET sparkle_application_clipboard
     PREFIX Application.Clipboard
     MAIN ${SPARKLE_APPLICATION_CLIPBOARD_TEST_MAIN}
     NO_TEST_LIBRARY

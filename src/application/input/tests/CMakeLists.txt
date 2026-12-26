@@ -1,5 +1,6 @@
 sparkle_add_graphics_test_suite(sparkle_tests_application_input
     MODULE_LABEL module-application-input
+    MODULE_TARGET sparkle_application_input
     PREFIX Application.Input
     MAIN basic_main.cpp
     NO_TEST_LIBRARY

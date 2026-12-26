@@ -119,17 +119,7 @@ if(NOT SPARKLE_PREBUILT_DIR)
 # Installation
 # ---------------------------------------------------------------------------
 
-get_property(SPARKLE_INSTALL_MODULES GLOBAL PROPERTY SPARKLE_MODULE_TARGETS)
-set(SPARKLE_COMPILED_TARGETS)
-set(SPARKLE_INTERFACE_TARGETS)
-foreach(_module IN LISTS SPARKLE_INSTALL_MODULES)
-    get_target_property(_kind "${_module}" SPARKLE_MODULE_KIND)
-    if(_kind STREQUAL "interface")
-        list(APPEND SPARKLE_INTERFACE_TARGETS "${_module}")
-    else()
-        list(APPEND SPARKLE_COMPILED_TARGETS "${_module}")
-    endif()
-endforeach()
+sparkle_collect_install_targets(SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TARGETS)
 
 install(
     TARGETS ${SPARKLE_COMPILED_TARGETS}
