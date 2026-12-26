@@ -24,8 +24,8 @@ jobs:
     outputs:
       version: ${{ steps.render.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Render standardized vcpkg port
@@ -35,7 +35,7 @@ jobs:
           version="$(python3 .github/scripts/vcpkg_port.py render --repo . --ref "$GITHUB_SHA" --output build/vcpkg-port/erelia-sparkle)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Upload port files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sparkle-vcpkg-port
           path: build/vcpkg-port/erelia-sparkle
@@ -58,8 +58,8 @@ jobs:
           - { name: windows-graphics, os: windows-2022, triplet: x64-windows-static, variant: graphics }
           - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, variant: test-library }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - if: runner.os == 'Windows'
@@ -71,7 +71,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sparkle-vcpkg-port
           path: build/vcpkg-port/erelia-sparkle
@@ -90,7 +90,7 @@ jobs:
             --overlay-ports build/vcpkg-port \
             --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
       - name: Upload public binary cache entries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vcpkg-public-cache-${{ matrix.name }}
           path: .vcpkg-cache
@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/verify-source-package
 
   publish-registry:
@@ -114,12 +114,12 @@ jobs:
     outputs:
       registry_sha: ${{ steps.publish.outputs.registry_sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: sparkle-vcpkg-port
           path: build/vcpkg-port/erelia-sparkle
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: EreliaStudio/vcpkg-registry
           ref: main
@@ -173,9 +173,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download public binary cache entries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: vcpkg-public-cache-*
           path: deploy/vcpkg-cache
@@ -206,8 +206,8 @@ jobs:
           - { name: windows-graphics, os: windows-2022, triplet: x64-windows-static, feature: graphics, fixture: GraphicsConsumer }
           - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, feature: test-library, fixture: TestLibraryConsumer }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - if: runner.os == 'Windows'
