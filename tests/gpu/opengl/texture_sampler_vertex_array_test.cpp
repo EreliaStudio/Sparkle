@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "core/base/exception.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/index_buffer.hpp"
 #include "gpu/opengl/sampler.hpp"

@@ -17,7 +17,7 @@
 #include "engine/rendering/voxel/palette.hpp"
 #include "engine/rendering/voxel/renderer.hpp"
 #include "engine/rendering/voxel/rendering_system.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "engine/ecs3d/entity3d.hpp"
 #include "engine/light/directional.hpp"

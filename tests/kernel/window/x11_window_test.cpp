@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "kernel/event/event.hpp"
+#include "kernel/window_types.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/window.hpp"
 #include "kernel/window/x11/window_internal.hpp"

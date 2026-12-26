@@ -6,8 +6,8 @@
 
 #include "engine/rendering/engine_view.hpp"
 #include "engine/rendering/3d/rendering_component.hpp"
-#include "engine/shadow/contributor.hpp"
-#include "engine/shadow/mesh_filter.hpp"
+#include "engine/shadow_data/contributor.hpp"
+#include "engine/shadow_data/mesh_filter.hpp"
 #include "core/geometry/geometric_mesh.hpp"
 #include "core/geometry/texture_mesh_3d.hpp"
 #include "core/math/vector4.hpp"

@@ -8,7 +8,7 @@
 
 #include "gpu/opengl/vertex_layouts.hpp"
 #include "gpu/opengl/program.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "core/asset/resources.hpp"
 #include "spk_gpu_resources.hpp"
 

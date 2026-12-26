@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "core/base/exception.hpp"
-#include "engine/shadow/projection.hpp"
+#include "engine/shadow_data/projection.hpp"
 #include "core/math/vector4.hpp"
 
 TEST(ShadowProjectionTest, SpotUsesFinitePerspectiveAndLightForwardDirection)

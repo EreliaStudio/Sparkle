@@ -6,7 +6,7 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "gpu/rendering/window_surface_render_target.hpp"
+#include "gpu/opengl/window_surface_render_target.hpp"
 #include "core/runtime/profiler.hpp"
 
 namespace spk

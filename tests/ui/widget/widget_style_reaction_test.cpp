@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "sparkle_test.hpp"
 #include "ui/widget/interface_window.hpp"
 #include "ui/widget/scroll_bar.hpp"

@@ -14,7 +14,7 @@
 #include "engine/rendering/3d/rendering_behaviour.hpp"
 #include "engine/rendering/3d/rendering_component.hpp"
 #include "engine/rendering/3d/rendering_entity.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "core/runtime/update_context.hpp"
 #include "engine/ecs3d/entity3d.hpp"

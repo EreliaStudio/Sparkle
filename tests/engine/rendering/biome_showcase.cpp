@@ -27,7 +27,7 @@
 #include "engine/ecs3d/transform3d.hpp"
 #include "engine/world/chunk_collection.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 #include "biome_showcase_fixture.hpp"
 

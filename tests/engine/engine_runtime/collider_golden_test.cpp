@@ -19,7 +19,7 @@
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
 #include "engine/rendering/3d/color_mesh_3d_renderer.hpp"
-#include "engine/shadow/contributor.hpp"
+#include "engine/shadow_data/contributor.hpp"
 #include "engine/shadow/rendering_system.hpp"
 #include "core/geometry/geometric_mesh.hpp"
 #include "core/geometry/primitive_mesh.hpp"

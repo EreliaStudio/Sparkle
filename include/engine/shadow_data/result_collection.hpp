@@ -8,8 +8,8 @@
 #include <utility>
 
 #include "core/container/thread_safe_slot.hpp"
-#include "engine/shadow/result.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "engine/shadow_data/result.hpp"
+#include "gpu/opengl/window_surface.hpp"
 #include "core/base/uuid.hpp"
 
 namespace spk::ShadowMap

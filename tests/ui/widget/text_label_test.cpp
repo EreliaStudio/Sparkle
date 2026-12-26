@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 TEST(TextLabelTest, TextPresentationAccessorsAndMeasuredHintStaySynchronized)
 {

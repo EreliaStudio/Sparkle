@@ -15,7 +15,7 @@
 #include "engine/rendering/voxel/palette.hpp"
 #include "engine/rendering/voxel/renderer.hpp"
 #include "engine/rendering/voxel/rendering_system.hpp"
-#include "engine/shadow/contributor.hpp"
+#include "engine/shadow_data/contributor.hpp"
 #include "engine/world/chunk_collection.hpp"
 #include "engine/world/voxel/chunk_geometry_cache.hpp"
 #include "engine/world/voxel/chunk_mesher.hpp"

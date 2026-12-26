@@ -18,7 +18,7 @@
 #include "engine/rendering/rendering_behaviour.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/state.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "engine/ecs3d/entity3d.hpp"

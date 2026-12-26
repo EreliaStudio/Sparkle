@@ -28,6 +28,36 @@ Push-Location $dir
 try {
     & $vcpkg install "--triplet=$Triplet" "--vcpkg-root=$root" "--x-install-root=$dir/installed" --only-binarycaching --no-print-usage
     if ($LASTEXITCODE -ne 0) { throw 'Registry consumer install failed' }
+
+    $fixture = if ($Feature -eq 'graphics') {
+        'GraphicsConsumer'
+    } elseif ($Feature -eq 'test-library') {
+        'TestLibraryConsumer'
+    } else {
+        'CoreConsumer'
+    }
+    $workspace = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $fixtureSource = Join-Path $workspace "tests/Packaging/$fixture"
+    $fixtureBuild = Join-Path $dir "fixture-$fixture"
+    $installedPrefix = Join-Path $dir "installed/$Triplet"
+    $cmakeArgs = @(
+        '-S', $fixtureSource,
+        '-B', $fixtureBuild,
+        '-G', 'Ninja',
+        '-DCMAKE_BUILD_TYPE=Release',
+        "-DCMAKE_PREFIX_PATH=$installedPrefix"
+    )
+    if ($env:RUNNER_OS -eq 'Windows') {
+        $clangCl = (Get-Command clang-cl).Source
+        $cmakeArgs += "-DCMAKE_CXX_COMPILER=$clangCl"
+        $cmakeArgs += '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+    }
+    & cmake @cmakeArgs
+    if ($LASTEXITCODE -ne 0) { throw "Consumer configure failed for $fixture" }
+    & cmake --build $fixtureBuild --parallel 4
+    if ($LASTEXITCODE -ne 0) { throw "Consumer build failed for $fixture" }
+    & ctest --test-dir $fixtureBuild --output-on-failure
+    if ($LASTEXITCODE -ne 0) { throw "Consumer tests failed for $fixture" }
 }
 finally {
     Pop-Location

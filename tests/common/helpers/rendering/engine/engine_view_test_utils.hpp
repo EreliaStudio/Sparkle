@@ -9,7 +9,7 @@
 #include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/rendering/rendering_behaviour.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "gpu/rendering/render_command.hpp"
 #include "engine/ecs3d/entity3d.hpp"
 

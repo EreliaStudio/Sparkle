@@ -1,4 +1,4 @@
-#include "engine/shadow/contributor.hpp"
+#include "engine/shadow_data/contributor.hpp"
 
 #include <utility>
 

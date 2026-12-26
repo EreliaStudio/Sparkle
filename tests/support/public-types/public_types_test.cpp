@@ -8,14 +8,14 @@
 #include <type_traits>
 #include <variant>
 
-#include "application/event/platform_request.hpp"
+#include "application/runtime/platform_request.hpp"
 #include "application/event/record.hpp"
-#include "application/event/render_request.hpp"
-#include "application/event/update_request.hpp"
+#include "application/runtime/render_request.hpp"
+#include "application/runtime/update_request.hpp"
 #include "application/input/device_context.hpp"
 #include "application/view_region.hpp"
 #include "gpu/opengl/padding.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "gpu/rendering/command/clear_render_command.hpp"
 #include "core/runtime/update_context.hpp"
 #include "engine/ecs/reference_frame.hpp"

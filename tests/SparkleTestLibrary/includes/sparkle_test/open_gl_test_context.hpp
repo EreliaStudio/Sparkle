@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "gpu/opengl/texture.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "core/math/vector2.hpp"
 #include "core/base/color.hpp"
 

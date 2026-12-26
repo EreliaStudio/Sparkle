@@ -12,7 +12,7 @@
 #include <system_error>
 #include <variant>
 
-#include "kernel/event/event.hpp"
+#include "kernel/window_types.hpp"
 #include "kernel/window.hpp"
 
 namespace

@@ -10,7 +10,7 @@
 #include "sparkle_test/open_gl_test_context.hpp"
 #include "sparkle_test/paths.hpp"
 #include "ui/widget/container_widget.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace
 {

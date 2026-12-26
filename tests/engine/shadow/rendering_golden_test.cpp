@@ -23,7 +23,7 @@
 #include "engine/engine.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/backend/command/draw_engine_view_command.hpp"
-#include "engine/shadow/contributor.hpp"
+#include "engine/shadow_data/contributor.hpp"
 #include "engine/shadow/rendering_system.hpp"
 #include "engine/rendering/voxel/palette.hpp"
 #include "engine/rendering/voxel/renderer.hpp"

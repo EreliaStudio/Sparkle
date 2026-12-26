@@ -18,7 +18,7 @@
 #include "application/window.hpp"
 #include "core/base/exception.hpp"
 #include "gpu/opengl/framebuffer.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "kernel/window.hpp"
 
 static_assert(!std::is_copy_constructible_v<spk::WindowSurface>);

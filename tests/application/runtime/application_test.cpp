@@ -20,7 +20,7 @@
 #include "core/runtime/logger.hpp"
 #include "core/runtime/update_context.hpp"
 #include "gpu/rendering/render_command.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "sparkle_test.hpp"
 

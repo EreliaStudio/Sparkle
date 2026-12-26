@@ -6,7 +6,7 @@
 #include <type_traits>
 
 #include "core/base/exception.hpp"
-#include "engine/shadow/mesh_filter.hpp"
+#include "engine/shadow_data/mesh_filter.hpp"
 #include "core/geometry/geometric_mesh.hpp"
 #include "core/geometry/mesh_filter.hpp"
 #include "core/math/vector4.hpp"

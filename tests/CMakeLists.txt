@@ -93,12 +93,22 @@ function(sparkle_add_graphics_test_suite target)
                 ${ARG_LINKS}
                 GTest::gtest
         )
+        set(test_dependency_modules "${ARG_LINKS}")
     else()
         target_link_libraries(${target}
             PRIVATE
                 ${ARG_LINKS}
                 Sparkle::TestLibrary
                 GTest::gtest
+        )
+        # TestLibrary PUBLIC dependencies are not otherwise visible in the
+        # module graph; include them so impact planning can stage them.
+        set(test_dependency_modules
+            "${ARG_LINKS}"
+            sparkle_application_window
+            sparkle_gpu_opengl
+            sparkle_gpu_rendering
+            sparkle_kernel_window
         )
     endif()
     if(UNIX AND NOT APPLE)
@@ -116,7 +126,7 @@ function(sparkle_add_graphics_test_suite target)
     )
     set_target_properties(${target} PROPERTIES
         CXX_EXTENSIONS OFF
-        SPARKLE_TEST_DEPENDENCIES "${ARG_LINKS}"
+        SPARKLE_TEST_DEPENDENCIES "${test_dependency_modules}"
     )
     sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_GRAPHICS_TEST_TARGETS "${target}")

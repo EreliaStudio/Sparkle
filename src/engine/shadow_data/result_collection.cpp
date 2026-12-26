@@ -1,4 +1,4 @@
-#include "engine/shadow/result_collection.hpp"
+#include "engine/shadow_data/result_collection.hpp"
 
 #include <atomic>
 #include <map>

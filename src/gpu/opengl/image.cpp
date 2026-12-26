@@ -1,4 +1,4 @@
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 
 #include <limits>
 #include <memory>

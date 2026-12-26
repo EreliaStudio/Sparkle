@@ -12,8 +12,8 @@
 #include <stb_image_write.h>
 
 #include "core/base/exception.hpp"
-#include "gpu/resources/image.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/image.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

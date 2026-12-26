@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-#include "engine/backend/command/camera_uniform_render_command.hpp"
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "core/geometry/camera_3d.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "engine/ecs/reference_frame.hpp"

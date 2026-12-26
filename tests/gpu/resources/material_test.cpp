@@ -8,7 +8,7 @@
 #include "core/asset/manager.hpp"
 #include "core/base/exception.hpp"
 #include "core/container/json/object.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "gpu/resources/material.hpp"
 
 namespace

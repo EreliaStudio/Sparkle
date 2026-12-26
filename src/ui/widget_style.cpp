@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "gpu/resources/font.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "core/asset/resources.hpp"
 #include "gpu/resources/sprite_sheet.hpp"
 #include "spk_ui_style_resources.hpp"

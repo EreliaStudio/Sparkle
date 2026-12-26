@@ -10,7 +10,7 @@
 #include "engine/ecs/entity_attachment.hpp"
 #include "engine/ecs/services.hpp"
 #include "engine/light/scene.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

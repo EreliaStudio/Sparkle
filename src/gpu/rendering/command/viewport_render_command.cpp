@@ -2,7 +2,7 @@
 
 #include <GL/glew.h>
 
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

@@ -84,6 +84,15 @@ jobs:
           - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, feature: test-library }
     steps:
       - uses: actions/checkout@v4
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Install Linux package dependencies
+        if: runner.os == 'Linux' && matrix.feature != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
       - name: Verify registry consumer
         shell: pwsh
         run: ./.github/scripts/verify-vcpkg-consumer.ps1 -Triplet ${{ matrix.triplet }} -Feature '${{ matrix.feature }}'

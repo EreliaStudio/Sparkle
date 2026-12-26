@@ -6,7 +6,7 @@
 #include "core/base/contract_provider.hpp"
 #include "ui/layout/linear_layout.hpp"
 #include "ui/widget/checkable_icon_button.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {

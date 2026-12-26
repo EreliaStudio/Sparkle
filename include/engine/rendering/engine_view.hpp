@@ -22,11 +22,11 @@
 #include "engine/light/channel.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/rendering/camera_component3d.hpp"
-#include "engine/shadow/result_collection.hpp"
+#include "engine/shadow_data/result_collection.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/texture.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "gpu/opengl/window_surface.hpp"
 
 namespace spk
 {

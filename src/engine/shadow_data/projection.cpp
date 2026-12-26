@@ -1,4 +1,4 @@
-#include "engine/shadow/projection.hpp"
+#include "engine/shadow_data/projection.hpp"
 
 #include <algorithm>
 #include <array>
@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "core/base/exception.hpp"
-#include "engine/shadow/constants.hpp"
+#include "engine/shadow_data/constants.hpp"
 #include "core/math/vector4.hpp"
 
 namespace spk::ShadowMap

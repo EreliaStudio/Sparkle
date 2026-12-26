@@ -1,4 +1,4 @@
-#include "engine/light/system.hpp"
+#include "engine/lighting/system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,8 +8,8 @@
 
 #include "core/base/exception.hpp"
 #include "engine/light/channel.hpp"
-#include "engine/shadow/result_collection.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "engine/shadow_data/result_collection.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk::Lighting
 {

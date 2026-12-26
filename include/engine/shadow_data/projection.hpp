@@ -3,7 +3,7 @@
 #include <array>
 #include <span>
 
-#include "engine/shadow/constants.hpp"
+#include "engine/shadow_data/constants.hpp"
 #include "core/geometry/axis_aligned_box.hpp"
 #include "core/geometry/camera_3d.hpp"
 #include "core/math/matrix.hpp"

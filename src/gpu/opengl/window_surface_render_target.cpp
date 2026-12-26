@@ -1,11 +1,11 @@
-#include "gpu/rendering/window_surface_render_target.hpp"
+#include "gpu/opengl/window_surface_render_target.hpp"
 
 #include <GL/glew.h>
 
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

@@ -13,7 +13,7 @@
 #include "application/event/record.hpp"
 #include "application/window.hpp"
 #include "core/container/thread_safe_fifo.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "gpu/opengl/window_surface.hpp"
 
 static_assert(std::is_copy_constructible_v<spk::Window>);
 static_assert(std::is_same_v<decltype(spk::BaseEventRecord::windowIdentifier), spk::Window::Identifier>);

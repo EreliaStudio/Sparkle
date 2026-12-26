@@ -15,7 +15,7 @@
 #include "gpu/rendering/command/scissor_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/rendering/window_surface_render_target.hpp"
+#include "gpu/opengl/window_surface_render_target.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

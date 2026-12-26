@@ -18,17 +18,17 @@
 #include <unordered_set>
 #include <vector>
 
-#include "application/event/platform_request.hpp"
+#include "application/runtime/platform_request.hpp"
 #include "application/event/record.hpp"
-#include "application/event/render_request.hpp"
-#include "application/event/update_request.hpp"
+#include "application/runtime/render_request.hpp"
+#include "application/runtime/update_request.hpp"
 #include "application/window.hpp"
 #include "core/container/thread_safe_fifo.hpp"
 #include "core/container/thread_safe_slot.hpp"
 #include "core/runtime/update_context.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
-#include "gpu/rendering/window_surface.hpp"
-#include "kernel/event/event.hpp"
+#include "gpu/opengl/window_surface.hpp"
+#include "kernel/window_types.hpp"
 #include "kernel/event/message_queue.hpp"
 #include "kernel/event/wake_event.hpp"
 #include "kernel/window.hpp"

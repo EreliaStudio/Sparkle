@@ -1,6 +1,6 @@
 #include "gpu/opengl/uniform_buffer.hpp"
 
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

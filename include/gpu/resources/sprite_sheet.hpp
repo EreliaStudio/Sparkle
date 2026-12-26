@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "core/asset/factory.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 
 namespace spk
 {

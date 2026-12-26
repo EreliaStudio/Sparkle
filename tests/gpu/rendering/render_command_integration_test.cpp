@@ -14,7 +14,7 @@
 #include "gpu/rendering/command/text_render_command.hpp"
 #include "gpu/rendering/command/viewport_render_command.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "gpu/opengl/window_surface.hpp"
 #include "kernel/window.hpp"
 #include "sparkle_test.hpp"
 

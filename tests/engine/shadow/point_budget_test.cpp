@@ -5,7 +5,7 @@
 
 #include "engine/shadow/point_budget.hpp"
 #include "engine/shadow/rendering_system.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "sparkle_test/open_gl_test_context.hpp"
 
 namespace

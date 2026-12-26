@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdint>
 
-#include "engine/light/system.hpp"
+#include "engine/lighting/system.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/ecs3d/entity3d.hpp"
 #include "engine/light/point.hpp"

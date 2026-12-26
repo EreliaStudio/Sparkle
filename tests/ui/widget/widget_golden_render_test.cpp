@@ -26,7 +26,7 @@
 #include "ui/widget/tab_widget.hpp"
 #include "ui/widget/text_area.hpp"
 #include "ui/widget/text_edit.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 #include "ui/widget/toggle_switch.hpp"
 #include "ui/widget/tooltip.hpp"
 #include "ui/widget/workspace.hpp"

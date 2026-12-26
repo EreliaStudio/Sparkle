@@ -4,7 +4,7 @@
 #include <functional>
 #include <string>
 
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {

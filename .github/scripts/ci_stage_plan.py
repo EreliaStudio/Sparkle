@@ -43,24 +43,18 @@ SOURCE_MODULE_RULES = [
     ("src/engine/collision/", "sparkle_engine_collision"),
     ("src/engine/physics/", "sparkle_engine_physics"),
     ("src/engine/light/", "sparkle_engine_light"),
+    ("src/engine/lighting/", "sparkle_engine_lighting"),
     ("src/engine/voxel/", "sparkle_engine_voxel"),
     ("src/engine/world/", "sparkle_engine_world"),
     ("src/engine/rendering/", "sparkle_engine_rendering"),
-    ("src/engine/backend/command/camera_uniform_render_command.cpp", "sparkle_engine_rendering"),
     ("src/engine/backend/", "sparkle_engine_backend"),
-    ("src/engine/shadow/contributor.cpp", "sparkle_engine_shadow_data"),
-    ("src/engine/shadow/projection.cpp", "sparkle_engine_shadow_data"),
-    ("src/engine/shadow/result_collection.cpp", "sparkle_engine_shadow_data"),
+    ("src/engine/shadow_data/", "sparkle_engine_shadow_data"),
     ("src/engine/shadow/", "sparkle_engine_shadow"),
-    ("src/engine/lighting/", "sparkle_engine_lighting"),
     ("src/engine/engine.cpp", "sparkle_engine_engine_runtime"),
     ("src/engine/engine_widget.cpp", "sparkle_engine_engine_widget"),
     ("src/engine/simulation_runtime.cpp", "sparkle_engine_runtime"),
     ("src/gpu/opengl/", "sparkle_gpu_opengl"),
-    ("src/gpu/resources/image.cpp", "sparkle_gpu_opengl"),
     ("src/gpu/resources/", "sparkle_gpu_resources"),
-    ("src/gpu/rendering/window_surface.cpp", "sparkle_gpu_opengl"),
-    ("src/gpu/rendering/window_surface_render_target.cpp", "sparkle_gpu_opengl"),
     ("src/gpu/rendering/", "sparkle_gpu_rendering"),
     ("src/application/input/", "sparkle_application_input"),
     ("src/application/event/", "sparkle_application_event"),
@@ -70,7 +64,7 @@ SOURCE_MODULE_RULES = [
     ("src/ui/layout/", "sparkle_ui_layout"),
     ("src/ui/widget_style.cpp", "sparkle_ui_style"),
     ("src/ui/text_model_view.cpp", "sparkle_ui_view"),
-    ("src/ui/widget/text_label.cpp", "sparkle_ui_view"),
+    ("src/ui/view/", "sparkle_ui_view"),
     ("src/ui/widget/", "sparkle_ui_widget"),
 ]
 
@@ -89,48 +83,46 @@ INCLUDE_MODULE_RULES = [
     ("include/kernel/window.hpp", "sparkle_kernel_window"),
     ("include/kernel/window_types.hpp", "sparkle_kernel_window"),
     ("include/kernel/event/", "sparkle_kernel_event"),
+    ("include/application/application.hpp", "sparkle_application_runtime"),
     ("include/application/clipboard.hpp", "sparkle_application_clipboard"),
     ("include/application/event/", "sparkle_application_event"),
+    ("include/application/runtime/", "sparkle_application_runtime"),
     ("include/application/input/", "sparkle_application_input"),
     ("include/application/widget.hpp", "sparkle_application_widget"),
     ("include/application/window.hpp", "sparkle_application_window"),
     ("include/application/view_region.hpp", "sparkle_application_widget"),
     ("include/gpu/opengl/", "sparkle_gpu_opengl"),
-    ("include/gpu/resources/image.hpp", "sparkle_gpu_opengl"),
     ("include/gpu/resources/", "sparkle_gpu_resources"),
-    ("include/gpu/rendering/window_surface.hpp", "sparkle_gpu_opengl"),
-    ("include/gpu/rendering/window_surface_render_target.hpp", "sparkle_gpu_opengl"),
     ("include/gpu/rendering/", "sparkle_gpu_rendering"),
     ("include/engine/engine.hpp", "sparkle_engine_engine_runtime"),
     ("include/engine/engine_widget.hpp", "sparkle_engine_engine_widget"),
-    ("include/engine/backend/command/camera_uniform_render_command.hpp", "sparkle_engine_rendering"),
     ("include/engine/backend/", "sparkle_engine_backend"),
     ("include/engine/collision/", "sparkle_engine_collision"),
     ("include/engine/ecs/", "sparkle_engine_ecs"),
     ("include/engine/ecs2d/", "sparkle_engine_ecs2d"),
     ("include/engine/ecs3d/", "sparkle_engine_ecs3d"),
-    ("include/engine/light/system.hpp", "sparkle_engine_lighting"),
     ("include/engine/light/", "sparkle_engine_light"),
+    ("include/engine/lighting/", "sparkle_engine_lighting"),
     ("include/engine/model3d/", "sparkle_engine_model3d"),
     ("include/engine/network/", "sparkle_engine_network"),
     ("include/engine/physics/", "sparkle_engine_physics"),
     ("include/engine/rendering/", "sparkle_engine_rendering"),
-    ("include/engine/shadow/contributor.hpp", "sparkle_engine_shadow_data"),
-    ("include/engine/shadow/projection.hpp", "sparkle_engine_shadow_data"),
-    ("include/engine/shadow/result_collection.hpp", "sparkle_engine_shadow_data"),
+    ("include/engine/shadow_data/", "sparkle_engine_shadow_data"),
     ("include/engine/shadow/", "sparkle_engine_shadow"),
     ("include/engine/voxel/", "sparkle_engine_voxel"),
     ("include/engine/world/", "sparkle_engine_world"),
     ("include/ui/layout/", "sparkle_ui_layout"),
     ("include/ui/view/", "sparkle_ui_view"),
-    ("include/ui/widget/text_label.hpp", "sparkle_ui_view"),
     ("include/ui/widget/", "sparkle_ui_widget"),
 ]
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 def parse_graph(path: Path):
     modules = {}
     tests = []
+    sources = {}
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         if not raw_line:
             continue
@@ -145,7 +137,123 @@ def parse_graph(path: Path):
         elif parts[0] == "TEST":
             _, target, label, dependencies = parts[:4]
             tests.append({"target": target, "label": label, "deps": dependencies.split()})
-    return modules, tests
+        elif parts[0] == "SOURCE":
+            _, source_path, target = parts[:3]
+            sources[source_path] = target
+    return modules, tests, sources
+
+
+def find_module_cycles(modules, include_graphics: bool):
+    included = {
+        name for name, info in modules.items()
+        if include_graphics or not info["graphics"]
+    }
+    graph = {
+        name: sorted({
+            dependency for raw in modules[name]["deps"]
+            if (dependency := normalize_dep(raw)) in included
+        })
+        for name in included
+    }
+    index = {}
+    low = {}
+    stack = []
+    on_stack = set()
+    components = []
+    counter = 0
+
+    def visit(node):
+        nonlocal counter
+        index[node] = low[node] = counter
+        counter += 1
+        stack.append(node)
+        on_stack.add(node)
+        for dependency in graph[node]:
+            if dependency not in index:
+                visit(dependency)
+                low[node] = min(low[node], low[dependency])
+            elif dependency in on_stack:
+                low[node] = min(low[node], index[dependency])
+        if low[node] == index[node]:
+            component = []
+            while True:
+                current = stack.pop()
+                on_stack.remove(current)
+                component.append(current)
+                if current == node:
+                    break
+            if len(component) > 1:
+                components.append(sorted(component))
+
+    for node in sorted(graph):
+        if node not in index:
+            visit(node)
+    return components
+
+
+def validate_source_ownership(sources, modules):
+    for source_path, target in sorted(sources.items()):
+        modules_for_source, _, _, full = classify_changed_path(source_path)
+        if full or target not in modules_for_source or target not in modules:
+            raise ValueError(
+                f"CI source classification mismatch for {source_path}: "
+                f"CMake target {target}, classifier {sorted(modules_for_source)}"
+            )
+        header_path = "include/" + source_path[len("src/"):].replace(".cpp", ".hpp")
+        if (REPOSITORY_ROOT / header_path).exists():
+            header_modules, _, _, header_full = classify_changed_path(header_path)
+            if header_full or target not in header_modules:
+                raise ValueError(
+                    f"CI header classification mismatch for {header_path}: "
+                    f"CMake target {target}, classifier {sorted(header_modules)}"
+                )
+    umbrellas = {
+        "include/sparkle.hpp",
+        "include/sparkle_core.hpp",
+        "include/sparkle_graphics.hpp",
+        "include/sparkle_no_gpu.hpp",
+        "include/sparkle_simulation.hpp",
+    }
+    for header in sorted((REPOSITORY_ROOT / "include").rglob("*.hpp")):
+        relative = header.relative_to(REPOSITORY_ROOT).as_posix()
+        header_modules, _, _, header_full = classify_changed_path(relative)
+        if header_full:
+            if relative not in umbrellas:
+                raise ValueError(
+                    f"CI header classification falls back to full validation for {relative}"
+                )
+            continue
+        missing = header_modules - set(modules)
+        if not header_modules or missing:
+            raise ValueError(
+                f"CI header classification references unknown modules for {relative}: "
+                f"{sorted(missing or header_modules)}"
+            )
+
+
+def validate_workflow(plan: dict):
+    max_stages = max(len(variant["stages"]) for variant in plan["variants"].values())
+    if max_stages != GITHUB_STAGE_COUNT:
+        raise ValueError(
+            f"CI stage plan has {max_stages} stages, expected GITHUB_STAGE_COUNT={GITHUB_STAGE_COUNT}"
+        )
+    workflow_path = REPOSITORY_ROOT / ".github" / "workflows" / "ci-validation.yml"
+    if not workflow_path.exists():
+        raise ValueError(f"CI workflow is missing: {workflow_path}")
+    workflow = workflow_path.read_text(encoding="utf-8")
+    for stage in range(GITHUB_STAGE_COUNT):
+        for token in (
+            f"build_{stage}:",
+            f"test_{stage}:",
+            f"build_needed_{stage}:",
+            f"test_needed_{stage}:",
+            f"build-stage-{stage}:",
+            f"test-stage-{stage}:",
+        ):
+            if token not in workflow:
+                raise ValueError(
+                    f"CI workflow does not declare {token} for stage {stage}"
+                )
 
 
 def normalize_dep(dependency: str) -> str:
@@ -297,13 +405,26 @@ def build_variant(modules, tests, include_graphics: bool):
 
 
 def generate_plan(modules, tests):
-    return {
+    for include_graphics in (True, False):
+        cycles = find_module_cycles(modules, include_graphics)
+        if cycles:
+            raise ValueError(
+                "CMake module dependency cycles are not allowed: "
+                + "; ".join(" -> ".join(cycle) for cycle in cycles)
+            )
+    plan = {
         "schema": 1,
         "variants": {
             "graphics": build_variant(modules, tests, True),
             "no-gpu": build_variant(modules, tests, False),
         },
     }
+    max_stages = max(len(variant["stages"]) for variant in plan["variants"].values())
+    if max_stages != GITHUB_STAGE_COUNT:
+        raise ValueError(
+            f"CI stage plan has {max_stages} stages, expected GITHUB_STAGE_COUNT={GITHUB_STAGE_COUNT}"
+        )
+    return plan
 
 
 def module_label(module: str) -> str:
@@ -363,12 +484,15 @@ def classify_changed_path(path: str):
 
 def compute_impact_plan(plan, changed_paths):
     changed_modules = set()
+    public_header_modules = set()
     changed_test_labels = set()
     public_header_changed = False
     full_validation = False
     for path in changed_paths:
         modules, labels, is_public_header, is_full = classify_changed_path(path)
         changed_modules |= modules
+        if is_public_header:
+            public_header_modules |= modules
         changed_test_labels |= labels
         public_header_changed = public_header_changed or is_public_header
         full_validation = full_validation or is_full
@@ -387,9 +511,13 @@ def compute_impact_plan(plan, changed_paths):
         selected_labels = {label for label in changed_test_labels if label in by_label}
         for module in changed_modules:
             own_label = module_label(module)
+            if module in public_header_modules:
+                for _, test in tests:
+                    if module in test.get("modules", []):
+                        selected_labels.add(test["label"])
             if own_label in by_label:
                 selected_labels.add(own_label)
-            else:
+            elif module not in public_header_modules:
                 for _, test in tests:
                     if module in test.get("modules", []):
                         selected_labels.add(test["label"])
@@ -438,6 +566,11 @@ def compute_impact_plan(plan, changed_paths):
 
 
 def emit_github(plan):
+    max_stages = max(len(variant["stages"]) for variant in plan["variants"].values())
+    if max_stages > GITHUB_STAGE_COUNT:
+        raise ValueError(
+            f"CI stage plan has {max_stages} stages, but GITHUB_STAGE_COUNT is {GITHUB_STAGE_COUNT}"
+        )
     lines = []
     for stage_index in range(GITHUB_STAGE_COUNT):
         build_entries = []
@@ -502,38 +635,44 @@ def main():
     emit.add_argument("--output", type=Path)
 
     args = parser.parse_args()
-    if args.command == "generate":
-        modules, tests = parse_graph(args.graph)
-        plan = generate_plan(modules, tests)
-        args.plan.parent.mkdir(parents=True, exist_ok=True)
-        args.plan.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-    elif args.command == "verify":
-        modules, tests = parse_graph(args.graph)
-        generated = generate_plan(modules, tests)
-        committed = json.loads(args.plan.read_text(encoding="utf-8"))
-        if generated != committed:
-            print(
-                "CI stage plan is out of date with CMake module graph. "
-                "Regenerate .github/ci/stage-plan.json using .github/scripts/ci_stage_plan.py.",
-                file=sys.stderr,
-            )
-            return 1
-    elif args.command == "emit-github":
-        plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        if args.changed_files is not None:
-            changed_paths = [
-                line.strip()
-                for line in args.changed_files.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-            plan = compute_impact_plan(plan, changed_paths)
-        content = emit_github(plan)
-        if args.output is None:
-            sys.stdout.write(content)
-        else:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            with args.output.open("a", encoding="utf-8") as output:
-                output.write(content)
+    try:
+        if args.command == "generate":
+            modules, tests, _ = parse_graph(args.graph)
+            plan = generate_plan(modules, tests)
+            args.plan.parent.mkdir(parents=True, exist_ok=True)
+            args.plan.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+        elif args.command == "verify":
+            modules, tests, sources = parse_graph(args.graph)
+            validate_source_ownership(sources, modules)
+            generated = generate_plan(modules, tests)
+            committed = json.loads(args.plan.read_text(encoding="utf-8"))
+            validate_workflow(committed)
+            if generated != committed:
+                print(
+                    "CI stage plan is out of date with CMake module graph. "
+                    "Regenerate .github/ci/stage-plan.json using .github/scripts/ci_stage_plan.py.",
+                    file=sys.stderr,
+                )
+                return 1
+        elif args.command == "emit-github":
+            plan = json.loads(args.plan.read_text(encoding="utf-8"))
+            if args.changed_files is not None:
+                changed_paths = [
+                    line.strip()
+                    for line in args.changed_files.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                plan = compute_impact_plan(plan, changed_paths)
+            content = emit_github(plan)
+            if args.output is None:
+                sys.stdout.write(content)
+            else:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                with args.output.open("a", encoding="utf-8") as output:
+                    output.write(content)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
     return 0
 
 

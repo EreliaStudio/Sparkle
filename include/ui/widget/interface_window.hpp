@@ -11,7 +11,7 @@
 #include "ui/widget/icon_button.hpp"
 #include "ui/widget/panel.hpp"
 #include "ui/widget/scalable_widget.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {

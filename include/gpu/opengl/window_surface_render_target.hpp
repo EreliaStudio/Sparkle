@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "gpu/opengl/framebuffer.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "gpu/opengl/window_surface.hpp"
 #include "core/math/vector2.hpp"
 
 namespace spk

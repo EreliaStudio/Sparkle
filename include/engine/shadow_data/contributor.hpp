@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/shadow/mesh_filter.hpp"
+#include "engine/shadow_data/mesh_filter.hpp"
 #include "engine/ecs3d/component3d.hpp"
 #include "engine/ecs/registry.hpp"
 

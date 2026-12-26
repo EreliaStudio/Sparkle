@@ -33,13 +33,23 @@ set(SPARKLE_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 function(sparkle_find_prebuilt_archive target out_var)
     set(_archive "")
     if(SPARKLE_PREBUILT_DIR)
-        foreach(_candidate
-            "${SPARKLE_PREBUILT_DIR}/lib${target}.a"
-            "${SPARKLE_PREBUILT_DIR}/lib${target}.dll.a"
-            "${SPARKLE_PREBUILT_DIR}/${target}.lib"
-        )
-            if(EXISTS "${_candidate}")
-                set(_archive "${_candidate}")
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            set(_postfixes "d" "")
+        else()
+            set(_postfixes "" "d")
+        endif()
+        foreach(_postfix IN LISTS _postfixes)
+            foreach(_candidate
+                "${SPARKLE_PREBUILT_DIR}/lib${target}${_postfix}.a"
+                "${SPARKLE_PREBUILT_DIR}/lib${target}${_postfix}.dll.a"
+                "${SPARKLE_PREBUILT_DIR}/${target}${_postfix}.lib"
+            )
+                if(EXISTS "${_candidate}")
+                    set(_archive "${_candidate}")
+                    break()
+                endif()
+            endforeach()
+            if(_archive)
                 break()
             endif()
         endforeach()
@@ -166,6 +176,20 @@ function(sparkle_write_module_graph path)
         endif()
         string(REPLACE ";" " " dependencies "${dependencies}")
         string(APPEND lines "MODULE\t${target}\t${kind}\t${graphics}\t${dependencies}\n")
+        get_target_property(module_sources ${target} SOURCES)
+        if(module_sources AND NOT module_sources MATCHES "-NOTFOUND$")
+            foreach(module_source IN LISTS module_sources)
+                if(IS_ABSOLUTE "${module_source}")
+                    set(source_path "${module_source}")
+                else()
+                    set(source_path "${CMAKE_CURRENT_SOURCE_DIR}/${module_source}")
+                endif()
+                file(RELATIVE_PATH relative_source "${CMAKE_CURRENT_SOURCE_DIR}" "${source_path}")
+                if(relative_source MATCHES "^src/.*\\.cpp$")
+                    string(APPEND lines "SOURCE\t${relative_source}\t${target}\n")
+                endif()
+            endforeach()
+        endif()
     endforeach()
     foreach(collection SPARKLE_CORE_TEST_TARGETS SPARKLE_GRAPHICS_TEST_TARGETS)
         get_property(test_targets GLOBAL PROPERTY ${collection})
@@ -557,13 +581,19 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/opengl/vertex_buffer.cpp"
         "src/gpu/opengl/vertex_layout.cpp"
         "src/gpu/opengl/vertex_layouts.cpp"
-        "src/gpu/resources/image.cpp"
-        "src/gpu/rendering/window_surface.cpp"
-        "src/gpu/rendering/window_surface_render_target.cpp"
+        "src/gpu/opengl/image.cpp"
+        "src/gpu/opengl/window_surface.cpp"
+        "src/gpu/opengl/window_surface_render_target.cpp"
     )
     sparkle_link_libraries(sparkle_gpu_opengl
         PUBLIC
-            sparkle_core
+            sparkle_core_asset
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_geometry
+            sparkle_core_math
+            sparkle_core_patterns
+            sparkle_core_runtime
             sparkle_kernel_window
             sparkle_kernel_opengl
             GLEW::GLEW
@@ -709,13 +739,16 @@ if(SPARKLE_BUILD_GRAPHICS)
     # rendering. The rendering system and its depth commands stay in
     # engine::shadow, which depends on rendering/lighting without a cycle.
     sparkle_add_static_module(sparkle_engine_shadow_data engine::shadow_data
-        "src/engine/shadow/contributor.cpp"
-        "src/engine/shadow/projection.cpp"
-        "src/engine/shadow/result_collection.cpp"
+        "src/engine/shadow_data/contributor.cpp"
+        "src/engine/shadow_data/projection.cpp"
+        "src/engine/shadow_data/result_collection.cpp"
     )
     sparkle_link_libraries(sparkle_engine_shadow_data
         PUBLIC
-            sparkle_core
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_geometry
+            sparkle_core_math
             sparkle_engine_ecs
             sparkle_engine_ecs3d
             sparkle_engine_light
@@ -724,7 +757,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     )
 
     sparkle_add_static_module(sparkle_engine_lighting engine::lighting
-        "src/engine/light/system.cpp"
+        "src/engine/lighting/system.cpp"
     )
     sparkle_link_libraries(sparkle_engine_lighting
         PUBLIC
@@ -779,7 +812,7 @@ if(SPARKLE_BUILD_GRAPHICS)
     # Camera uniforms are a lower rendering command used by voxel rendering;
     # backend commands that need EngineView stay in engine::backend.
     sparkle_add_static_module(sparkle_engine_rendering engine::rendering
-        "src/engine/backend/command/camera_uniform_render_command.cpp"
+        "src/engine/rendering/command/camera_uniform_render_command.cpp"
         "src/engine/rendering/3d/bounding_box_renderer.cpp"
         "src/engine/rendering/3d/collider_renderer.cpp"
         "src/engine/rendering/3d/color_mesh_3d_renderer.cpp"
@@ -884,12 +917,13 @@ if(SPARKLE_BUILD_GRAPHICS)
     # the lower view target so ComboBox in ui_widget can depend on ui_view.
     sparkle_add_static_module(sparkle_ui_view ui::view
         "src/ui/text_model_view.cpp"
-        "src/ui/widget/text_label.cpp"
+        "src/ui/view/text_label.cpp"
     )
     sparkle_link_libraries(sparkle_ui_view
         PUBLIC
             sparkle_application_widget
-            sparkle_core
+            sparkle_core_base
+            sparkle_core_container
             sparkle_gpu_rendering
             sparkle_gpu_resources
             sparkle_ui_style
@@ -1098,10 +1132,30 @@ install(
     EXPORT sparkleTargets
 )
 
-install(
-    DIRECTORY include/
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
+if(SPARKLE_BUILD_GRAPHICS)
+    install(
+        DIRECTORY include/
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+else()
+    install(
+        DIRECTORY include/
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+        PATTERN "application" EXCLUDE
+        PATTERN "gpu" EXCLUDE
+        PATTERN "kernel" EXCLUDE
+        PATTERN "ui" EXCLUDE
+        PATTERN "backend" EXCLUDE
+        PATTERN "lighting" EXCLUDE
+        PATTERN "rendering" EXCLUDE
+        PATTERN "shadow" EXCLUDE
+        PATTERN "shadow_data" EXCLUDE
+        PATTERN "engine.hpp" EXCLUDE
+        PATTERN "engine_widget.hpp" EXCLUDE
+        PATTERN "sparkle.hpp" EXCLUDE
+        PATTERN "sparkle_graphics.hpp" EXCLUDE
+    )
+endif()
 install(
     FILES
         LICENSE

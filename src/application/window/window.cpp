@@ -5,7 +5,7 @@
 #include <variant>
 
 #include "application/widget.hpp"
-#include "gpu/rendering/window_surface.hpp"
+#include "gpu/opengl/window_surface.hpp"
 
 namespace spk
 {
