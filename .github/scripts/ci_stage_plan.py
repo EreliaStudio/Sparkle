@@ -22,6 +22,11 @@ PUBLIC_HEADER_TARGET = "SparklePublicHeaderChecks"
 GITHUB_STAGE_COUNT = 14
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DOCUMENTATION_FILES = {"LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore", ".clang-format"}
+
+
+def is_documentation_path(path: str) -> bool:
+    return path.endswith(".md") or path in DOCUMENTATION_FILES
 
 
 def parse_graph(path: Path):
@@ -137,6 +142,14 @@ def validate_source_ownership(files, test_files, modules, tests):
             raise ValueError(
                 f"Public header {relative} is not declared by any module CMakeLists"
             )
+    for resource in sorted((REPOSITORY_ROOT / "resources").rglob("*")):
+        if not resource.is_file():
+            continue
+        relative = resource.relative_to(REPOSITORY_ROOT).as_posix()
+        if relative not in files:
+            raise ValueError(
+                f"Resource {relative} is not declared by any sparkle_add_resource call"
+            )
 
 
 def validate_workflow(plan: dict):
@@ -149,10 +162,23 @@ def validate_workflow(plan: dict):
     if not workflow_path.exists():
         raise ValueError(f"CI workflow is missing: {workflow_path}")
     workflow = workflow_path.read_text(encoding="utf-8")
-    if "ci_stage_plan.py verify" not in workflow:
-        raise ValueError(
-            "CI workflow must verify the committed stage plan against the CMake module graph"
-        )
+    plan_job_match = re.search(
+        r"(?ms)^  plan:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+        workflow,
+    )
+    if plan_job_match is None:
+        raise ValueError("CI workflow does not declare the plan job")
+    plan_job = plan_job_match.group(1)
+    configure_command = "cmake --preset testReleaseLinux"
+    verify_command = "ci_stage_plan.py verify"
+    matrix_command = "ci_stage_plan.py emit-github"
+    for command in (configure_command, verify_command, matrix_command):
+        if command not in plan_job:
+            raise ValueError(f"CI plan job does not run required command: {command}")
+    if plan_job.index(configure_command) > plan_job.index(verify_command):
+        raise ValueError("CI plan job must configure CMake before verifying the stage plan")
+    if plan_job.index(verify_command) > plan_job.index(matrix_command):
+        raise ValueError("CI plan job must verify the stage plan before emitting matrices")
     for stage in range(GITHUB_STAGE_COUNT):
         for token in (
             f"build_{stage}:",
@@ -396,7 +422,7 @@ def classify_changed_path(path: str, plan=None):
         ("cmake/", "tools/", ".github/")
     ):
         return set(), set(), False, True
-    if path.endswith(".md") or path in {"LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore", ".clang-format"}:
+    if is_documentation_path(path):
         return set(), set(), False, False
     if path.startswith("tests/"):
         if path.startswith("tests/support/public-types/"):
@@ -436,10 +462,15 @@ def compute_impact_plan(plan, changed_paths):
         changed_test_labels |= labels
         public_header_changed = public_header_changed or is_public_header
         full_validation = full_validation or is_full
+    package_needed = full_validation or bool(changed_modules)
     if full_validation:
-        return plan
+        return {**plan, "package_needed": True}
 
-    impacted = {"schema": plan.get("schema", 1), "variants": {}}
+    impacted = {
+        "schema": plan.get("schema", 1),
+        "package_needed": package_needed,
+        "variants": {},
+    }
     for variant_key, variant_plan in plan["variants"].items():
         stages = variant_plan["stages"]
         tests = [
@@ -588,6 +619,9 @@ def emit_github(plan):
             lines.append(f"{key}<<{delimiter}")
             lines.append(value)
             lines.append(delimiter)
+    lines.append("package_needed<<__SPARKLE_PACKAGE_NEEDED__")
+    lines.append("true" if plan.get("package_needed", True) else "false")
+    lines.append("__SPARKLE_PACKAGE_NEEDED__")
     return "\n".join(lines) + "\n"
 
 
@@ -607,6 +641,9 @@ def main():
     emit.add_argument("--plan", type=Path, required=True)
     emit.add_argument("--changed-files", type=Path)
     emit.add_argument("--output", type=Path)
+
+    scope = subparsers.add_parser("needs-plan-validation")
+    scope.add_argument("--changed-files", type=Path)
 
     args = parser.parse_args()
     try:
@@ -645,6 +682,17 @@ def main():
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 with args.output.open("a", encoding="utf-8") as output:
                     output.write(content)
+        elif args.command == "needs-plan-validation":
+            if args.changed_files is None or not args.changed_files.exists():
+                needed = True
+            else:
+                changed_paths = [
+                    line.strip()
+                    for line in args.changed_files.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                needed = any(not is_documentation_path(path) for path in changed_paths)
+            print(f"configure_needed={'true' if needed else 'false'}")
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1
