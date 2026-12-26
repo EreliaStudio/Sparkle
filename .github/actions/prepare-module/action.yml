@@ -21,7 +21,7 @@ runs:
   using: composite
   steps:
     - if: inputs.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
+      uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: x64
 
@@ -34,7 +34,7 @@ runs:
 
     - name: Download module artifacts
       if: inputs.download_artifacts == 'true'
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      uses: actions/download-artifact@v4
       with:
         pattern: sparkle-modules-${{ inputs.preset }}-stage-*
         path: artifacts
