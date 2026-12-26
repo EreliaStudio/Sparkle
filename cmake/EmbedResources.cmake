@@ -82,7 +82,7 @@ function(sparkle_finalize_resources)
             list(APPEND resource_dependencies "${SPARKLE_RESOURCE_DIR}/${resource}")
         endforeach()
 
-        set(generated_dir "${CMAKE_CURRENT_BINARY_DIR}/generated/${identifier}")
+        set(generated_dir "${CMAKE_BINARY_DIR}/generated/${identifier}")
         set(generated_header "${generated_dir}/spk_${identifier}_resources.hpp")
         set(generated_source "${generated_dir}/spk_${identifier}_resources.cpp")
         add_custom_command(
