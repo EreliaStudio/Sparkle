@@ -3,8 +3,8 @@
 #include <functional>
 #include <string>
 
-#include "design_pattern/contract_provider.hpp"
-#include "type/orientation.hpp"
+#include "core/base/contract_provider.hpp"
+#include "core/base/orientation.hpp"
 #include "ui/widget/panel.hpp"
 
 namespace spk

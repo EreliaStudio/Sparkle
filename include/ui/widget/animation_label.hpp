@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <string>
 
-#include "graphics/sprite_sheet.hpp"
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 
 namespace spk
 {

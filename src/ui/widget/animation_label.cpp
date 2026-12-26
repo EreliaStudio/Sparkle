@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/context/update_context.hpp"
-#include "rendering/command/sprite_render_command.hpp"
+#include "gpu/rendering/command/sprite_render_command.hpp"
+#include "core/runtime/update_context.hpp"
 
 namespace spk
 {
@@ -35,7 +35,7 @@ namespace spk
 		{
 			return 0;
 		}
-		return static_cast<std::size_t>(_spriteSheet->nbSprite().x) * static_cast<std::size_t>(_spriteSheet->nbSprite().y);
+		return _spriteSheet->spriteCount();
 	}
 
 	void AnimationLabel::_advanceFrame()

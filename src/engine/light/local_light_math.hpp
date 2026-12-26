@@ -4,8 +4,8 @@
 #include <cmath>
 #include <limits>
 
-#include "exception.hpp"
-#include "math/vector3.hpp"
+#include "core/base/exception.hpp"
+#include "core/math/vector3.hpp"
 
 namespace spk::Light
 {

@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <string>
 
-#include "design_pattern/contract_provider.hpp"
-#include "type/orientation.hpp"
+#include "core/base/contract_provider.hpp"
+#include "core/base/orientation.hpp"
 #include "ui/widget/icon_button.hpp"
 #include "ui/widget/slider_bar.hpp"
 

@@ -47,6 +47,35 @@ namespace sparkle_test
 		std::size_t outOfBoundsPixelCount = 0;
 	};
 
+	// Saves an RGBA8 image as PNG, creating parent directories when needed.
+	void saveImagePng(
+		const std::filesystem::path &path,
+		int width,
+		int height,
+		const std::uint8_t *pixels);
+
+	// Compares two RGBA8 images entirely in memory.
+	[[nodiscard]] ImageComparisonResult compareImages(
+		const std::uint8_t *actualPixels,
+		int actualWidth,
+		int actualHeight,
+		const std::uint8_t *expectedPixels,
+		int expectedWidth,
+		int expectedHeight,
+		ImageComparisonOptions options = {});
+
+	// Compares an in-memory RGBA8 frame against a PNG reference. Actual and
+	// difference PNGs are only written on mismatch; they are removed on match.
+	[[nodiscard]] ImageComparisonResult compareFramebufferImage(
+		const std::uint8_t *actualPixels,
+		int actualWidth,
+		int actualHeight,
+		const std::filesystem::path &expectedPath,
+		const std::filesystem::path &actualPath,
+		const std::filesystem::path &differencePath,
+		ImageComparisonOptions options = {},
+		bool printDifferences = true);
+
 	[[nodiscard]] ImageComparisonResult compareImages(
 		const std::filesystem::path &actualPath,
 		const std::filesystem::path &expectedPath,

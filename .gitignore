@@ -2,3 +2,5 @@
 /install/
 /vcpkg_installed/
 .vscode
+__pycache__/
+*.pyc

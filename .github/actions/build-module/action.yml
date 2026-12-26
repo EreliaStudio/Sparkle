@@ -1,0 +1,81 @@
+name: Build Sparkle module
+description: Build one Sparkle module target and publish its archive and generated files as a stage artifact
+inputs:
+  stage:
+    description: CI dependency stage
+    required: true
+  preset:
+    description: CMake configure preset
+    required: true
+  platform:
+    description: Runner platform (linux or windows)
+    required: true
+  graphics:
+    description: Whether the graphics configuration is enabled
+    required: true
+  module:
+    description: CMake module target to build
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare-module
+      with:
+        stage: ${{ inputs.stage }}
+        preset: ${{ inputs.preset }}
+        platform: ${{ inputs.platform }}
+        graphics: ${{ inputs.graphics }}
+        download_artifacts: ${{ inputs.stage != '0' }}
+
+    - name: Build stage module
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        cmake --build 'build/${{ inputs.preset }}' --target '${{ inputs.module }}' --parallel 4 2>&1 | Tee-Object -FilePath build-${{ inputs.preset }}-stage-${{ inputs.stage }}-${{ inputs.module }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Check compiler warnings
+      shell: pwsh
+      run: |
+        $warnings = Select-String -Path "build-${{ inputs.preset }}-stage-${{ inputs.stage }}-${{ inputs.module }}.log" -Pattern 'warning:' -CaseSensitive:$false
+        if ($warnings) {
+          $warnings | Select-Object -First 50 | ForEach-Object {
+            Write-Output "::error title=Compiler warning::$($_.Line)"
+          }
+          throw "Compiler warnings found in build log"
+        }
+
+    - name: Package module library
+      shell: pwsh
+      run: |
+        $buildDir = Join-Path 'build' '${{ inputs.preset }}'
+        $artifactLib = Join-Path 'artifact' 'lib'
+        New-Item -ItemType Directory -Force -Path $artifactLib | Out-Null
+        $module = '${{ inputs.module }}'
+        $candidates = @(
+          (Join-Path $buildDir "lib$module.a"),
+          (Join-Path $buildDir "$module.lib"),
+          (Join-Path $buildDir "lib$module.dll.a")
+        )
+        $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $found) {
+          throw "Built library not found for module $module in $buildDir"
+        }
+        Copy-Item $found (Join-Path $artifactLib (Split-Path $found -Leaf)) -Force
+        $generated = Join-Path $buildDir 'generated'
+        if (Test-Path $generated) {
+          $artifactGenerated = Join-Path 'artifact' 'generated'
+          New-Item -ItemType Directory -Force -Path $artifactGenerated | Out-Null
+          Copy-Item -Path (Join-Path $generated '*') -Destination $artifactGenerated -Recurse -Force
+        }
+
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: sparkle-modules-${{ inputs.preset }}-stage-${{ inputs.stage }}-${{ inputs.module }}-a${{ github.run_attempt }}
+        path: artifact/
+        retention-days: 1
+        if-no-files-found: error
+
+    - if: failure()
+      uses: ./.github/actions/report-failure

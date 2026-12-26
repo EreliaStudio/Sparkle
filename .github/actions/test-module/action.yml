@@ -1,0 +1,122 @@
+name: Test Sparkle module
+description: Build and run one Sparkle test stage using artifacts from earlier stages
+inputs:
+  stage:
+    description: CI dependency stage
+    required: true
+  preset:
+    description: CMake configure preset
+    required: true
+  platform:
+    description: Runner platform (linux or windows)
+    required: true
+  graphics:
+    description: Whether the graphics configuration is enabled
+    required: true
+  test_targets:
+    description: Whitespace-separated test build targets
+    required: true
+  test_labels:
+    description: Whitespace-separated CTest labels to run
+    required: true
+  extra_targets:
+    description: Additional build targets for this stage
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare-module
+      with:
+        stage: ${{ inputs.stage }}
+        preset: ${{ inputs.preset }}
+        platform: ${{ inputs.platform }}
+        graphics: ${{ inputs.graphics }}
+        download_artifacts: 'true'
+
+    - name: Build stage tests
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $targets = @()
+        if ("${{ inputs.test_targets }}".Trim()) {
+          $targets += ("${{ inputs.test_targets }}" -split '\s+' | Where-Object { $_ })
+        }
+        if ("${{ inputs.extra_targets }}".Trim()) {
+          $targets += ("${{ inputs.extra_targets }}" -split '\s+' | Where-Object { $_ })
+        }
+        if ($targets.Count -eq 0) { throw "No test targets configured for stage ${{ inputs.stage }}" }
+        cmake --build 'build/${{ inputs.preset }}' --target $targets --parallel 4 2>&1 | Tee-Object -FilePath build-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Check compiler warnings
+      shell: pwsh
+      run: |
+        $warnings = Select-String -Path "build-${{ inputs.preset }}-stage-${{ inputs.stage }}.log" -Pattern 'warning:' -CaseSensitive:$false
+        if ($warnings) {
+          $warnings | Select-Object -First 50 | ForEach-Object {
+            Write-Output "::error title=Compiler warning::$($_.Line)"
+          }
+          throw "Compiler warnings found in build log"
+        }
+
+    - name: Install software OpenGL
+      if: inputs.platform == 'windows' && inputs.graphics == 'true'
+      shell: pwsh
+      run: |
+        ./.github/scripts/install-mesa.ps1 -Destination build/${{ inputs.preset }}/mesa
+        $mesa = (Resolve-Path 'build/${{ inputs.preset }}/mesa').Path
+        $dlls = Get-ChildItem $mesa -Filter *.dll
+        # Windows resolves opengl32.dll from the executable directory before PATH.
+        # Hard links avoid duplicating hundreds of megabytes into every test directory.
+        Get-ChildItem build/${{ inputs.preset }} -Recurse -Filter *.exe |
+          Select-Object -ExpandProperty DirectoryName -Unique |
+          ForEach-Object {
+            $directory = $_
+            foreach ($dll in $dlls) {
+              $link = Join-Path $directory $dll.Name
+              Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+              New-Item -ItemType HardLink -Path $link -Target $dll.FullName | Out-Null
+            }
+          }
+
+    - name: Test
+      if: inputs.platform == 'windows'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $labels = ("${{ inputs.test_labels }}" -split '\s+' | Where-Object { $_ })
+        if ($labels.Count -eq 0) {
+          if ("${{ inputs.extra_targets }}".Trim()) {
+            Write-Host "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+            exit 0
+          }
+          throw "No test labels configured for stage ${{ inputs.stage }}"
+        }
+        $pattern = '^(' + (($labels | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
+        ctest --test-dir build/${{ inputs.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" -L $pattern --no-tests=error 2>&1 | Tee-Object -FilePath test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Test
+      if: inputs.platform == 'linux'
+      shell: bash
+      run: |
+        labels=(${{ inputs.test_labels }})
+        if [ ${#labels[@]} -eq 0 ]; then
+          if [ -n "${{ inputs.extra_targets }}" ]; then
+            echo "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+            exit 0
+          fi
+          echo "No test labels configured for stage ${{ inputs.stage }}" >&2
+          exit 1
+        fi
+        pattern="^($(IFS='|'; echo "${labels[*]}"))$"
+        args=(--test-dir "build/${{ inputs.preset }}" -j8 --output-on-failure --timeout 120 -LE '^(Benchmark|Performance)$' -L "$pattern" --no-tests=error)
+        if [ "${{ inputs.graphics }}" = "true" ]; then
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" ctest "${args[@]}" 2>&1 | tee test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        else
+          ctest "${args[@]}" 2>&1 | tee test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        fi
+
+    - if: failure()
+      uses: ./.github/actions/report-failure

@@ -3,12 +3,13 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 
-#include "design_pattern/contract_provider.hpp"
-#include "type/alignment.hpp"
+#include "core/base/contract_provider.hpp"
+#include "core/base/alignment.hpp"
 #include "ui/widget/image_label.hpp"
 #include "ui/widget/panel.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {

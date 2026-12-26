@@ -4,8 +4,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "application/widget.hpp"
 #include "ui/layout/grid_layout.hpp"
-#include "ui/widget.hpp"
 
 namespace spk
 {

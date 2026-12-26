@@ -4,7 +4,7 @@
 #include <cmath>
 #include <vector>
 
-#include "type/orientation.hpp"
+#include "core/base/orientation.hpp"
 #include "ui/layout/layout.hpp"
 
 namespace spk

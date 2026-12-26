@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "graphics/opengl/texture.hpp"
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
+#include "gpu/opengl/texture.hpp"
 
 namespace spk
 {

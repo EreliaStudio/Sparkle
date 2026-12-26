@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "rendering/command/nine_slice_render_command.hpp"
+#include "gpu/rendering/command/nine_slice_render_command.hpp"
 
 namespace spk
 {

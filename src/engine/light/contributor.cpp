@@ -1,13 +1,13 @@
-#include "light/contributor.hpp"
+#include "engine/light/contributor.hpp"
 
 #include <cmath>
 #include <limits>
 #include <utility>
 
-#include "engine/entity3d.hpp"
-#include "engine/transform3d.hpp"
-#include "exception.hpp"
-#include "math/vector4.hpp"
+#include "core/base/exception.hpp"
+#include "core/math/vector4.hpp"
+#include "engine/ecs3d/entity3d.hpp"
+#include "engine/ecs3d/transform3d.hpp"
 
 namespace spk::Light
 {
@@ -15,7 +15,7 @@ namespace spk::Light
 	{
 		if (previous == std::numeric_limits<std::uint64_t>::max())
 		{
-			throw spk::Exception("EngineHeadless direct-light registration ordinal exhausted");
+			throw spk::Exception("Simulation direct-light registration ordinal exhausted");
 		}
 		return previous + 1;
 	}
@@ -25,7 +25,7 @@ namespace spk::Light
 		_castsShadows(castShadows)
 	{
 		_onContextEditionContract = subscribeToContextEdition(
-			[this](EngineHeadless *const &, EngineHeadless *const &newContext) {
+			[this](Simulation *const &, Simulation *const &newContext) {
 				if (newContext == nullptr)
 				{
 					_registrationOrder = 0;

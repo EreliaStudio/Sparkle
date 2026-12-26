@@ -6,11 +6,11 @@
 #include <string_view>
 #include <vector>
 
-#include "design_pattern/contract_provider.hpp"
+#include "core/base/contract_provider.hpp"
 #include "ui/layout/grid_layout.hpp"
 #include "ui/layout/linear_layout.hpp"
 #include "ui/widget/checkable_icon_button.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {
@@ -99,6 +99,7 @@ namespace spk
 		RadioButton *_selected = nullptr;
 		bool _allowNoSelection = false;
 		bool _synchronizing = false;
+		bool _restoringSelection = false;
 		unsigned int _spacing = 4;
 		Vector2UInt _indicatorSize{16, 16};
 		Vector2UInt _elementPadding{0, 0};

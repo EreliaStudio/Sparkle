@@ -2,9 +2,9 @@
 
 #include <string>
 
-#include "design_pattern/contract_provider.hpp"
-#include "type/alignment.hpp"
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
+#include "core/base/contract_provider.hpp"
+#include "core/base/alignment.hpp"
 
 namespace spk
 {

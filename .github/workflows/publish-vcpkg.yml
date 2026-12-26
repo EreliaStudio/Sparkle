@@ -1,0 +1,232 @@
+name: Publish vcpkg packages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-vcpkg-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VCPKG_PUBLIC_CACHE_URL: https://erelia-studio.com/vcpkg/{sha}.zip
+  VCPKG_REGISTRY_REPOSITORY: https://github.com/EreliaStudio/vcpkg-registry.git
+  VCPKG_BUILTIN_BASELINE: 0c2a9ace1964b818b15f7ae50ba1c42404918a7b
+
+jobs:
+  prepare-port:
+    name: Prepare vcpkg port
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.render.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Render standardized vcpkg port
+        id: render
+        shell: bash
+        run: |
+          version="$(python3 .github/scripts/vcpkg_port.py render --repo . --ref "$GITHUB_SHA" --output build/vcpkg-port/erelia-sparkle)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Upload port files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sparkle-vcpkg-port
+          path: build/vcpkg-port/erelia-sparkle
+          retention-days: 1
+          if-no-files-found: error
+
+  build-cache:
+    name: Cache / ${{ matrix.name }}
+    needs: [prepare-port]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-default, os: ubuntu-24.04, triplet: x64-linux, variant: default }
+          - { name: linux-graphics, os: ubuntu-24.04, triplet: x64-linux, variant: graphics }
+          - { name: linux-test-library, os: ubuntu-24.04, triplet: x64-linux, variant: test-library }
+          - { name: windows-default, os: windows-2022, triplet: x64-windows-static, variant: default }
+          - { name: windows-graphics, os: windows-2022, triplet: x64-windows-static, variant: graphics }
+          - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, variant: test-library }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
+        with:
+          arch: x64
+      - name: Install Linux graphics package dependencies
+        if: runner.os == 'Linux' && matrix.variant != 'default'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sparkle-vcpkg-port
+          path: build/vcpkg-port/erelia-sparkle
+      - name: Configure public files binary cache
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.vcpkg-cache"
+          touch "$GITHUB_WORKSPACE/.vcpkg-cache/.keep"
+          echo 'VCPKG_BINARY_SOURCES=clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read;files,'"$GITHUB_WORKSPACE"'/.vcpkg-cache,readwrite' >> "$GITHUB_ENV"
+      - name: Build package into public binary cache
+        shell: bash
+        run: |
+          python .github/scripts/vcpkg_consumer.py build-cache \
+            --variant "${{ matrix.variant }}" \
+            --triplet "${{ matrix.triplet }}" \
+            --overlay-ports build/vcpkg-port \
+            --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
+      - name: Upload public binary cache entries
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vcpkg-public-cache-${{ matrix.name }}
+          path: .vcpkg-cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  source-package:
+    name: Verify source package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/verify-source-package
+
+  publish-registry:
+    name: Publish registry
+    needs: [prepare-port, build-cache, source-package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      registry_sha: ${{ steps.publish.outputs.registry_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sparkle-vcpkg-port
+          path: build/vcpkg-port/erelia-sparkle
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: EreliaStudio/vcpkg-registry
+          ref: main
+          path: registry
+          ssh-key: ${{ secrets.VCPKG_REGISTRY_DEPLOY_KEY }}
+      - name: Update registry port and versions database
+        id: publish
+        shell: bash
+        env:
+          PORT_VERSION: ${{ needs.prepare-port.outputs.version }}
+        run: |
+          git -C registry config user.name "Sparkle CI"
+          git -C registry config user.email "sparkle-ci@erelia-studio.com"
+          git -C registry remote set-url origin git@github.com:EreliaStudio/vcpkg-registry.git
+          rm -rf registry/ports/erelia-sparkle
+          mkdir -p registry/ports
+          cp -R build/vcpkg-port/erelia-sparkle registry/ports/erelia-sparkle
+          git -C registry add ports/erelia-sparkle
+
+          created_port_commit=0
+          if ! git -C registry diff --cached --quiet; then
+            git -C registry commit -m "Update erelia-sparkle to ${PORT_VERSION}"
+            created_port_commit=1
+          fi
+
+          vcpkg_root="${VCPKG_INSTALLATION_ROOT:-$VCPKG_ROOT}"
+          vcpkg="$vcpkg_root/vcpkg"
+          if [ ! -x "$vcpkg" ]; then
+            vcpkg="$(command -v vcpkg)"
+          fi
+          cd registry
+          "$vcpkg" \
+            --x-builtin-ports-root=./ports \
+            --x-builtin-registry-versions-dir=./versions \
+            x-add-version erelia-sparkle --verbose
+
+          git add ports versions
+          if ! git diff --cached --quiet; then
+            if [ "$created_port_commit" = "1" ]; then
+              git commit --amend --no-edit
+            else
+              git commit -m "Update erelia-sparkle versions database to ${PORT_VERSION}"
+            fi
+          fi
+          git push origin HEAD:main
+          echo "registry_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy-public-cache:
+    name: Deploy public cache
+    needs: [publish-registry]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download public binary cache entries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: vcpkg-public-cache-*
+          path: deploy/vcpkg-cache
+          merge-multiple: true
+      - name: Publish HTTP binary cache
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_ROOT: ${{ secrets.VPS_ROOT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: bash .github/scripts/deploy-public-cache.sh
+
+  verify-consumers:
+    name: Verify consumer / ${{ matrix.name }}
+    needs: [publish-registry, deploy-public-cache]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-default, os: ubuntu-24.04, triplet: x64-linux, feature: '', fixture: CoreConsumer }
+          - { name: linux-graphics, os: ubuntu-24.04, triplet: x64-linux, feature: graphics, fixture: GraphicsConsumer }
+          - { name: linux-test-library, os: ubuntu-24.04, triplet: x64-linux, feature: test-library, fixture: TestLibraryConsumer }
+          - { name: windows-default, os: windows-2022, triplet: x64-windows-static, feature: '', fixture: CoreConsumer }
+          - { name: windows-graphics, os: windows-2022, triplet: x64-windows-static, feature: graphics, fixture: GraphicsConsumer }
+          - { name: windows-test-library, os: windows-2022, triplet: x64-windows-static, feature: test-library, fixture: TestLibraryConsumer }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
+        with:
+          arch: x64
+      - name: Install Linux package dependencies
+        if: runner.os == 'Linux' && matrix.feature != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+      - name: Verify registry consumer fixture (public HTTP cache)
+        shell: bash
+        run: |
+          export VCPKG_BINARY_SOURCES="clear;http,$VCPKG_PUBLIC_CACHE_URL,read"
+          python .github/scripts/vcpkg_consumer.py verify \
+            --fixture "${{ matrix.fixture }}" \
+            --triplet "${{ matrix.triplet }}" \
+            --feature "${{ matrix.feature }}" \
+            --registry-repository "$VCPKG_REGISTRY_REPOSITORY" \
+            --registry-baseline "${{ needs.publish-registry.outputs.registry_sha }}" \
+            --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
