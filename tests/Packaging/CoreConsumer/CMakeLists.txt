@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 project(SparkleCoreConsumer LANGUAGES CXX)
 
-find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)
+find_package(sparkle CONFIG REQUIRED COMPONENTS core engine kernel::network network core::base)
 
 if(NOT TARGET sparkle::core OR NOT TARGET sparkle::core::base)
     message(FATAL_ERROR "The Core component did not expose the core module targets")
 endif()
-if(NOT TARGET sparkle::kernel OR NOT TARGET sparkle::engine OR NOT TARGET sparkle::all OR NOT TARGET sparkle::no-gpu)
+if(NOT TARGET sparkle::kernel OR NOT TARGET sparkle::engine OR NOT TARGET sparkle::engine::network OR NOT TARGET sparkle::all OR NOT TARGET sparkle::no-gpu)
     message(FATAL_ERROR "The Engine component did not expose the headless engine targets")
 endif()
 if(TARGET sparkle::gpu OR TARGET sparkle::application OR TARGET sparkle::ui OR

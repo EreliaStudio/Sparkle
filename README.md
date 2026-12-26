@@ -41,7 +41,7 @@ Use `testDebug` for a Debug build with tests enabled. Both workflows configure w
 Consume the installed CMake package:
 
 ```cmake
-find_package(sparkle CONFIG REQUIRED)
+find_package(sparkle CONFIG REQUIRED COMPONENTS core engine)
 
 target_link_libraries(my_target
     PRIVATE
@@ -59,7 +59,7 @@ Linkable targets:
 - UI: `sparkle::ui::widget`, `sparkle::ui::layout`, `sparkle::ui::view`, `sparkle::ui::style`.
 - Umbrellas: `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui`, `sparkle::no-gpu`, `sparkle::graphics`, `sparkle::all`.
 
-`find_package(sparkle CONFIG REQUIRED COMPONENTS Core Engine)` limits the requested package components. Use `COMPONENTS Core Graphics` for a graphical installation or `COMPONENTS All` for every available layer.
+`find_package(sparkle CONFIG REQUIRED COMPONENTS ...)` accepts layer names (`core`, `kernel`, `gpu`, `application`, `engine`, `ui`, `graphics`, `all`, `no_gpu`), module targets (`core::base`, `kernel::network`, `engine::rendering`, etc.) and unique module short names (`network`, `base`, etc.). Legacy capitalized component names (`Core`, `Graphics`, `TestLibrary`) remain supported.
 
 Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
 
@@ -68,7 +68,7 @@ Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_
 Enable `SPARKLE_BUILD_TEST_LIBRARY` when building from source, or the `test-library` vcpkg feature, to install reusable test utilities:
 
 ```cmake
-find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics TestLibrary)
+find_package(sparkle CONFIG REQUIRED COMPONENTS core graphics TestLibrary)
 target_link_libraries(my_tests PRIVATE Sparkle::TestLibrary)
 ```
 
@@ -76,7 +76,7 @@ The TestLibrary does not require GoogleTest. Its OpenGL capture utilities requir
 
 ## vcpkg
 
-The vcpkg port name is `erelia-sparkle`. It is published in the Sparkle Git registry hosted at `https://erelia-studio.com/vcpkg-registry.git`. No overlay or local Sparkle checkout is required.
+The vcpkg port name is `erelia-sparkle`. It is published in the Erelia Studio enterprise Git registry hosted at `https://github.com/EreliaStudio/vcpkg-registry.git`. The port exposes the `graphics` and `test-library` features.
 
 ### Registry configuration
 
@@ -93,45 +93,43 @@ Declare the dependency in `vcpkg.json`:
 }
 ```
 
-Configure the registry in `vcpkg-configuration.json`:
+Configure the enterprise registry in `vcpkg-configuration.json`:
 
 ```json
 {
   "default-registry": {
     "kind": "builtin",
-    "baseline": "<vcpkg-builtin-baseline>"
+    "baseline": "0c2a9ace1964b818b15f7ae50ba1c42404918a7b"
   },
   "registries": [
     {
       "kind": "git",
-      "repository": "https://erelia-studio.com/vcpkg-registry.git",
+      "repository": "https://github.com/EreliaStudio/vcpkg-registry.git",
       "baseline": "<registry-commit-sha>",
-      "packages": ["erelia-sparkle"]
+      "packages": ["erelia-*"]
     }
   ]
 }
 ```
 
-`default-registry` is required by vcpkg whenever a custom registry is configured. Set its `baseline` to the builtin vcpkg baseline of your vcpkg checkout (`git -C <vcpkg-root> rev-parse HEAD`). Use the current Sparkle registry HEAD as `<registry-commit-sha>`:
+Use the current registry HEAD as `<registry-commit-sha>`:
 
 ```powershell
-git ls-remote https://erelia-studio.com/vcpkg-registry.git HEAD
+git ls-remote https://github.com/EreliaStudio/vcpkg-registry.git HEAD
 ```
 
 Or pin any previously published registry commit.
 
 ### Precompiled packages
 
-Validated CI runs on `v0.1.6` build and publish the precompiled packages and binary-cache entries to the VPS under `https://erelia-studio.com/vcpkg/`.
-
-Configure vcpkg to read the VPS binary cache (PowerShell), then install:
+Validated changes merged to `main` publish the port and its precompiled binary cache to GitHub Packages:
 
 ```powershell
-$env:VCPKG_BINARY_SOURCES = 'default,readwrite;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+$env:VCPKG_BINARY_SOURCES = 'clear;nuget,https://nuget.pkg.github.com/EreliaStudio/index.json,read'
 vcpkg install
 ```
 
-When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
+The GitHub Packages NuGet feed requires authentication with a GitHub token that has `read:packages` access; configure it as a NuGet source for vcpkg. When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
 
 Supported configurations:
 
@@ -141,8 +139,8 @@ Supported configurations:
 Use the installed package through the normal CMake interface:
 
 ```cmake
-find_package(sparkle CONFIG REQUIRED COMPONENTS Core Graphics)
-target_link_libraries(my_target PRIVATE sparkle::engine)
+find_package(sparkle CONFIG REQUIRED COMPONENTS core graphics kernel::network)
+target_link_libraries(my_target PRIVATE sparkle::engine sparkle::kernel::network)
 ```
 
 ## License

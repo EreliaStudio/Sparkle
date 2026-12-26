@@ -171,6 +171,49 @@ install(
     DESTINATION ${CMAKE_INSTALL_DATADIR}/sparkle
 )
 
+set(SPARKLE_CONFIG_COMPONENT_TARGETS "")
+set(SPARKLE_COMPONENT_KEYS "")
+set(SPARKLE_SHORT_COMPONENT_ALIASES "")
+foreach(_component_target IN LISTS SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TARGETS)
+    get_target_property(_export_name "${_component_target}" EXPORT_NAME)
+    string(TOLOWER "${_export_name}" _component_key)
+    string(REPLACE "::" "_" _component_key "${_component_key}")
+    string(REPLACE "-" "_" _component_key "${_component_key}")
+    if(NOT _component_key IN_LIST SPARKLE_COMPONENT_KEYS)
+        list(APPEND SPARKLE_COMPONENT_KEYS "${_component_key}")
+        string(APPEND SPARKLE_CONFIG_COMPONENT_TARGETS
+            "    \"${_component_key}=sparkle::${_export_name}\"\n"
+        )
+    endif()
+    get_target_property(_module_headers "${_component_target}" SPARKLE_MODULE_HEADERS)
+    if(_module_headers AND NOT _module_headers MATCHES "-NOTFOUND$")
+        if(_export_name MATCHES "^[^:]+::(.+)$")
+            string(TOLOWER "${CMAKE_MATCH_1}" _short_key)
+            string(REPLACE "-" "_" _short_key "${_short_key}")
+            if(NOT DEFINED SPARKLE_SHORT_TARGET_${_short_key})
+                set(SPARKLE_SHORT_TARGET_${_short_key} "${_component_target}")
+                list(APPEND SPARKLE_SHORT_COMPONENT_ALIASES "${_short_key}")
+            elseif(NOT "${SPARKLE_SHORT_TARGET_${_short_key}}" STREQUAL "${_component_target}")
+                set(SPARKLE_SHORT_TARGET_${_short_key} "AMBIGUOUS")
+            endif()
+        endif()
+    endif()
+endforeach()
+foreach(_short_key IN LISTS SPARKLE_SHORT_COMPONENT_ALIASES)
+    if(_short_key IN_LIST SPARKLE_COMPONENT_KEYS)
+        continue()
+    endif()
+    set(_short_target "${SPARKLE_SHORT_TARGET_${_short_key}}")
+    if(_short_target STREQUAL "AMBIGUOUS")
+        continue()
+    endif()
+    get_target_property(_short_export_name "${_short_target}" EXPORT_NAME)
+    list(APPEND SPARKLE_COMPONENT_KEYS "${_short_key}")
+    string(APPEND SPARKLE_CONFIG_COMPONENT_TARGETS
+        "    \"${_short_key}=sparkle::${_short_export_name}\"\n"
+    )
+endforeach()
+
 configure_package_config_file(
     cmake/sparkleConfig.cmake.in
     ${CMAKE_CURRENT_BINARY_DIR}/sparkleConfig.cmake

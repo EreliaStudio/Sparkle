@@ -13,6 +13,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import ci.cli as cli
+import vcpkg_consumer
+import vcpkg_port
 from ci.github import emit_github
 from ci.graph import (
     Module,
@@ -413,6 +415,55 @@ class CliTests(unittest.TestCase):
             self.assertEqual(outputs["plan_validation_needed"], "true")
             self.assertIn("build_0", outputs)
 
+
+
+class VcpkgToolingTests(unittest.TestCase):
+    def test_variant_features(self):
+        self.assertIsNone(vcpkg_consumer.VARIANT_FEATURES["default"])
+        self.assertEqual(vcpkg_consumer.VARIANT_FEATURES["graphics"], "graphics")
+        self.assertEqual(vcpkg_consumer.VARIANT_FEATURES["test-library"], "test-library")
+
+    def test_consumer_dependency_shape(self):
+        self.assertEqual(
+            vcpkg_consumer.dependency(None),
+            {"name": "erelia-sparkle", "default-features": False},
+        )
+        self.assertEqual(
+            vcpkg_consumer.dependency("graphics"),
+            {
+                "name": "erelia-sparkle",
+                "default-features": False,
+                "features": ["graphics"],
+            },
+        )
+
+    def test_render_port_uses_version_and_ref(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "vcpkg.json").write_text(
+                json.dumps({"name": "sparkle", "version": "1.2.3"}),
+                encoding="utf-8",
+            )
+            output = root / "port"
+            ref = "abcdef1234567890abcdef1234567890abcdef12"
+            version = vcpkg_port.render_port(
+                repo=repo,
+                ref=ref,
+                output=output,
+                sha512="0" * 128,
+            )
+            self.assertEqual(version, "1.2.3-gabcdef123456")
+            self.assertTrue((output / "portfile.cmake").is_file())
+            self.assertTrue((output / "vcpkg.json").is_file())
+            self.assertTrue((output / "usage").is_file())
+            portfile = (output / "portfile.cmake").read_text(encoding="utf-8")
+            self.assertIn(f"REF {ref}", portfile)
+            self.assertIn(f"SHA512 {'0' * 128}", portfile)
+            self.assertIn("HEAD_REF main", portfile)
+            manifest = json.loads((output / "vcpkg.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["version"], version)
 
 if __name__ == "__main__":
     unittest.main()

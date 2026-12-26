@@ -1,0 +1,68 @@
+name: Configure vcpkg NuGet binary cache
+inputs:
+  feed_url:
+    description: NuGet feed URL used as the vcpkg binary cache
+    required: true
+  mode:
+    description: vcpkg binary cache access mode (read or readwrite)
+    required: true
+  token:
+    description: Token with access to the NuGet feed
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Mono for NuGet on Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y mono-complete
+
+    - name: Configure NuGet binary cache on Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        FEED_URL: ${{ inputs.feed_url }}
+        CACHE_MODE: ${{ inputs.mode }}
+        TOKEN: ${{ inputs.token }}
+        USERNAME: ${{ github.repository_owner }}
+      run: |
+        vcpkg_root="${VCPKG_INSTALLATION_ROOT:-$VCPKG_ROOT}"
+        vcpkg="$vcpkg_root/vcpkg"
+        if [ ! -x "$vcpkg" ]; then
+          vcpkg="$(command -v vcpkg)"
+        fi
+        nuget="$("$vcpkg" fetch nuget | tail -n 1)"
+        mono "$nuget" sources add \
+          -Name EreliaGitHubPackages \
+          -Source "$FEED_URL" \
+          -StorePasswordInClearText \
+          -UserName "$USERNAME" \
+          -Password "$TOKEN"
+        mono "$nuget" setapikey "$TOKEN" -Source "$FEED_URL"
+        mono "$nuget" config -Set "defaultPushSource=$FEED_URL"
+        echo "VCPKG_BINARY_SOURCES=clear;nuget,$FEED_URL,$CACHE_MODE" >> "$GITHUB_ENV"
+
+    - name: Configure NuGet binary cache on Windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        FEED_URL: ${{ inputs.feed_url }}
+        CACHE_MODE: ${{ inputs.mode }}
+        TOKEN: ${{ inputs.token }}
+        USERNAME: ${{ github.repository_owner }}
+      run: |
+        $root = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+        $vcpkg = Join-Path $root 'vcpkg.exe'
+        if (-not (Test-Path $vcpkg)) { $vcpkg = 'vcpkg' }
+        $nuget = (& $vcpkg fetch nuget | Select-Object -Last 1).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $nuget) { throw 'Unable to locate vcpkg NuGet executable' }
+        & $nuget sources add -Name EreliaGitHubPackages -Source $env:FEED_URL -StorePasswordInClearText -UserName $env:USERNAME -Password $env:TOKEN
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to add NuGet source' }
+        & $nuget setapikey $env:TOKEN -Source $env:FEED_URL
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to set NuGet API key' }
+        & $nuget config -Set "defaultPushSource=$env:FEED_URL"
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to set NuGet default push source' }
+        "VCPKG_BINARY_SOURCES=clear;nuget,$env:FEED_URL,$env:CACHE_MODE" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
