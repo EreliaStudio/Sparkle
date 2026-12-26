@@ -1,20 +1,20 @@
 name: Build Sparkle module
 inputs:
   stage:
+    description: Required input
     required: true
-    type: string
   preset:
+    description: Required input
     required: true
-    type: string
   platform:
+    description: Required input
     required: true
-    type: string
   graphics:
+    description: Required input
     required: true
-    type: string
   module:
+    description: Required input
     required: true
-    type: string
 
 runs:
   using: composite

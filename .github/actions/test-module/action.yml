@@ -1,26 +1,26 @@
 name: Test Sparkle module
 inputs:
   stage:
+    description: Required input
     required: true
-    type: string
   preset:
+    description: Required input
     required: true
-    type: string
   platform:
+    description: Required input
     required: true
-    type: string
   graphics:
+    description: Required input
     required: true
-    type: string
   test_targets:
+    description: Required input
     required: true
-    type: string
   test_labels:
+    description: Required input
     required: true
-    type: string
   extra_targets:
+    description: Required input
     required: true
-    type: string
 
 runs:
   using: composite
