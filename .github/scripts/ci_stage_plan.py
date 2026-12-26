@@ -607,6 +607,26 @@ def compute_impact_plan(plan, changed_paths):
     return impacted
 
 
+def _platform_name(variant_name: str) -> str:
+    return "windows" if variant_name.startswith("windows") else "linux"
+
+
+def _platform_display(variant_name: str) -> str:
+    return variant_name.replace("-", " ")
+
+
+def _module_display(module: str) -> str:
+    if module.startswith("sparkle_"):
+        module = module[len("sparkle_"):]
+    return module
+
+
+def _test_display(label: str) -> str:
+    if label.startswith("module-"):
+        label = label[len("module-"):]
+    return label.replace("-", "_")
+
+
 def emit_github(plan):
     max_stages = max(len(variant["stages"]) for variant in plan["variants"].values())
     if max_stages > GITHUB_STAGE_COUNT:
@@ -625,24 +645,43 @@ def emit_github(plan):
             )
             if stage_plan is None:
                 continue
-            common = {key: variant[key] for key in ("name", "os", "preset", "graphics")}
-            if stage_plan["build_modules"]:
+            platform = _platform_name(variant["name"])
+            platform_display = _platform_display(variant["name"])
+            common = {
+                "platform": platform,
+                "os": variant["os"],
+                "preset": variant["preset"],
+                "graphics": variant["graphics"],
+            }
+            for module in stage_plan["build_modules"]:
                 build_entries.append(
                     {
                         **common,
-                        "modules": " ".join(stage_plan["build_modules"]),
+                        "module": module,
+                        "display_name": f"{_module_display(module)} - Build ({platform_display})",
                     }
                 )
-            test_targets = [entry["target"] for entry in stage_plan["tests"]]
-            test_labels = [entry["label"] for entry in stage_plan["tests"]]
             extra_targets = stage_plan.get("extra_build_targets", [])
-            if test_targets or extra_targets:
+            pending_extra = " ".join(extra_targets)
+            for test in stage_plan["tests"]:
                 test_entries.append(
                     {
                         **common,
-                        "test_targets": " ".join(test_targets),
-                        "test_labels": " ".join(test_labels),
-                        "extra_targets": " ".join(extra_targets),
+                        "test_targets": test["target"],
+                        "test_labels": test["label"],
+                        "extra_targets": pending_extra,
+                        "display_name": f"{_test_display(test['label'])} - Test ({platform_display})",
+                    }
+                )
+                pending_extra = ""
+            if pending_extra:
+                test_entries.append(
+                    {
+                        **common,
+                        "test_targets": "",
+                        "test_labels": "",
+                        "extra_targets": pending_extra,
+                        "display_name": f"public_headers - Build ({platform_display})",
                     }
                 )
         outputs = (
