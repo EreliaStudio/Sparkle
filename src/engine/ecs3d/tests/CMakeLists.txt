@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_ecs3d
     MODULE_LABEL module-engine-ecs3d
-    MODULE_TARGET sparkle_engine_ecs3d
     PREFIX Engine.Ecs3d
     SOURCES
         client_entity_hierarchy_test.cpp

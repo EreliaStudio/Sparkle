@@ -96,7 +96,16 @@ function(sparkle_configure_layer target export_name)
     endif()
 endfunction()
 
+function(_sparkle_export_layer export_name out_var)
+    if(export_name MATCHES "^([^:]+)::")
+        set(${out_var} "${CMAKE_MATCH_1}" PARENT_SCOPE)
+    else()
+        set(${out_var} "${export_name}" PARENT_SCOPE)
+    endif()
+endfunction()
+
 function(sparkle_add_static_module target export_name)
+    _sparkle_export_layer("${export_name}" _sparkle_layer)
     sparkle_find_prebuilt_archive(${target} _sparkle_prebuilt_archive)
     if(_sparkle_prebuilt_archive)
         add_library(${target} STATIC IMPORTED GLOBAL)
@@ -109,6 +118,7 @@ function(sparkle_add_static_module target export_name)
             SPARKLE_PREBUILT TRUE
             SPARKLE_MODULE_KIND "static"
             SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+            SPARKLE_MODULE_LAYER "${_sparkle_layer}"
         )
     else()
         add_library(${target} STATIC ${ARGN})
@@ -118,12 +128,14 @@ function(sparkle_add_static_module target export_name)
             SPARKLE_PREBUILT FALSE
             SPARKLE_MODULE_KIND "static"
             SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+            SPARKLE_MODULE_LAYER "${_sparkle_layer}"
         )
     endif()
     set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TARGETS "${target}")
 endfunction()
 
 function(sparkle_add_interface_module target export_name)
+    _sparkle_export_layer("${export_name}" _sparkle_layer)
     add_library(${target} INTERFACE)
     add_library(sparkle::${export_name} ALIAS ${target})
     sparkle_configure_layer(${target} ${export_name})
@@ -131,6 +143,7 @@ function(sparkle_add_interface_module target export_name)
         SPARKLE_PREBUILT FALSE
         SPARKLE_MODULE_KIND "interface"
         SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+        SPARKLE_MODULE_LAYER "${_sparkle_layer}"
     )
     set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TARGETS "${target}")
 endfunction()
@@ -225,9 +238,14 @@ function(sparkle_collect_install_targets compiled_out interface_out)
     set(${interface_out} "${interface_targets}" PARENT_SCOPE)
 endfunction()
 
-function(sparkle_register_module_tests)
+function(sparkle_register_module_tests module_target)
+    if(NOT TARGET "${module_target}")
+        message(FATAL_ERROR "sparkle_register_module_tests requires an existing module target: ${module_target}")
+    endif()
     if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")
-        set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TEST_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TEST_DIRS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests|${module_target}"
+        )
     endif()
 endfunction()
 

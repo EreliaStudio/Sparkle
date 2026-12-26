@@ -12,12 +12,18 @@ set(SPARKLE_TESTS_RESOURCES_DIR "${SPARKLE_TESTS_ROOT}/resources")
 
 function(sparkle_add_test_metadata target module_label prefix)
     set(module_target "")
-    if(ARGC GREATER 3)
-        set(module_target "${ARGV3}")
+    set(module_layer "support")
+    if(DEFINED SPARKLE_ACTIVE_MODULE_TARGET)
+        set(module_target "${SPARKLE_ACTIVE_MODULE_TARGET}")
+        get_target_property(module_layer "${module_target}" SPARKLE_MODULE_LAYER)
+        if(NOT module_layer OR module_layer MATCHES "-NOTFOUND$")
+            set(module_layer "support")
+        endif()
     endif()
     set_target_properties(${target} PROPERTIES
         SPARKLE_TEST_MODULE_LABEL "${module_label}"
         SPARKLE_TEST_MODULE_TARGET "${module_target}"
+        SPARKLE_TEST_MODULE_LAYER "${module_layer}"
         SPARKLE_TEST_PREFIX "${prefix}"
     )
 endfunction()
@@ -32,13 +38,9 @@ endfunction()
 
 function(sparkle_discover_category target prefix filter labels)
     get_target_property(module_label ${target} SPARKLE_TEST_MODULE_LABEL)
+    get_target_property(module_layer ${target} SPARKLE_TEST_MODULE_LAYER)
     if(module_label)
-        string(REGEX MATCH "^module-([a-z]+)-" _ "${module_label}")
-        set(layer_label "layer-${CMAKE_MATCH_1}")
-        if(CMAKE_MATCH_1 STREQUAL "test" OR CMAKE_MATCH_1 STREQUAL "public")
-            set(layer_label "layer-support")
-        endif()
-        set(labels "${labels};${module_label};${layer_label}")
+        set(labels "${labels};${module_label};layer-${module_layer}")
     endif()
     string(REPLACE ";" "\\;" escapedLabels "${labels}")
     gtest_discover_tests(${target}
@@ -49,7 +51,7 @@ function(sparkle_discover_category target prefix filter labels)
 endfunction()
 
 function(sparkle_add_core_test_suite target)
-    cmake_parse_arguments(ARG "" "MODULE_LABEL;MODULE_TARGET;PREFIX" "SOURCES;LINKS" ${ARGN})
+    cmake_parse_arguments(ARG "" "MODULE_LABEL;PREFIX" "SOURCES;LINKS" ${ARGN})
     add_executable(${target} ${ARG_SOURCES})
     target_compile_features(${target} PRIVATE cxx_std_23)
     target_compile_definitions(${target} PRIVATE
@@ -69,12 +71,12 @@ function(sparkle_add_core_test_suite target)
         CXX_EXTENSIONS OFF
         SPARKLE_TEST_DEPENDENCIES "${ARG_LINKS}"
     )
-    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}" "${ARG_MODULE_TARGET}")
+    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_CORE_TEST_TARGETS "${target}")
 endfunction()
 
 function(sparkle_add_graphics_test_suite target)
-    cmake_parse_arguments(ARG "NO_TEST_LIBRARY" "MAIN;MODULE_LABEL;MODULE_TARGET;PREFIX" "LINKS;SOURCES;INCLUDES" ${ARGN})
+    cmake_parse_arguments(ARG "NO_TEST_LIBRARY" "MAIN;MODULE_LABEL;PREFIX" "LINKS;SOURCES;INCLUDES" ${ARGN})
     if(ARG_MAIN)
         set(ARG_MAIN "${SPARKLE_TESTS_HELPERS_DIR}/${ARG_MAIN}")
     else()
@@ -134,7 +136,7 @@ function(sparkle_add_graphics_test_suite target)
         CXX_EXTENSIONS OFF
         SPARKLE_TEST_DEPENDENCIES "${test_dependency_modules}"
     )
-    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}" "${ARG_MODULE_TARGET}")
+    sparkle_add_test_metadata(${target} "${ARG_MODULE_LABEL}" "${ARG_PREFIX}")
     set_property(GLOBAL APPEND PROPERTY SPARKLE_GRAPHICS_TEST_TARGETS "${target}")
 endfunction()
 

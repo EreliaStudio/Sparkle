@@ -1,6 +1,5 @@
 sparkle_add_graphics_test_suite(sparkle_tests_engine_engine_widget
     MODULE_LABEL module-engine-engine-widget
-    MODULE_TARGET sparkle_engine_engine_widget
     PREFIX Engine.EngineWidget
     LINKS sparkle::engine::engine_widget sparkle::engine::rendering sparkle::ui::widget sparkle::engine::engine_runtime sparkle::core::geometry
     SOURCES

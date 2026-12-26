@@ -27,4 +27,4 @@ sparkle_add_resource("examples/hello.txt" ui style)
 
 sparkle_finalize_resources()
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_ui_style)

@@ -26,4 +26,4 @@ sparkle_add_module_headers(sparkle_engine_shadow
     "include/engine/shadow/rendering_system.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_shadow)

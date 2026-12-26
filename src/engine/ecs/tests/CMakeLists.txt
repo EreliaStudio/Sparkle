@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_ecs
     MODULE_LABEL module-engine-ecs
-    MODULE_TARGET sparkle_engine_ecs
     PREFIX Engine.Ecs
     SOURCES
         contextualizable_trait_test.cpp

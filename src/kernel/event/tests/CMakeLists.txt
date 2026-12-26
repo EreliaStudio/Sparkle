@@ -12,7 +12,6 @@ endif()
 
 sparkle_add_graphics_test_suite(sparkle_tests_kernel_event
     MODULE_LABEL module-kernel-event
-    MODULE_TARGET sparkle_kernel_event
     PREFIX Kernel.Event
     MAIN basic_main.cpp
     NO_TEST_LIBRARY

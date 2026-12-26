@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_physics
     MODULE_LABEL module-engine-physics
-    MODULE_TARGET sparkle_engine_physics
     PREFIX Engine.Physics
     SOURCES
         capsule_voxel_integration_test.cpp

@@ -40,4 +40,4 @@ sparkle_add_module_headers(sparkle_gpu_rendering
     "include/gpu/rendering/render_snapshot_contributor_trait.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_gpu_rendering)

@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_core_container
     MODULE_LABEL module-core-container
-    MODULE_TARGET sparkle_core_container
     PREFIX Core.Container
     SOURCES
         double_buffer_test.cpp

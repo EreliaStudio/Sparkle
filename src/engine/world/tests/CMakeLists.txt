@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_world
     MODULE_LABEL module-engine-world
-    MODULE_TARGET sparkle_engine_world
     PREFIX Engine.World
     SOURCES
         biome_generator_test.cpp

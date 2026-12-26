@@ -15,6 +15,12 @@ class Module:
 
 
 @dataclass(frozen=True)
+class ModuleFile:
+    module: str
+    kind: str
+
+
+@dataclass(frozen=True)
 class TestSuite:
     target: str
     label: str
@@ -26,7 +32,7 @@ class TestSuite:
 class ModuleGraph:
     modules: dict[str, Module]
     tests: list[TestSuite]
-    files: dict[str, str]
+    files: dict[str, ModuleFile]
     test_files: dict[str, str]
 
 
@@ -49,7 +55,7 @@ def normalize_dep(dependency: str) -> str:
 def parse_graph(path: Path) -> ModuleGraph:
     modules: dict[str, Module] = {}
     tests: list[TestSuite] = []
-    files: dict[str, str] = {}
+    files: dict[str, ModuleFile] = {}
     test_files: dict[str, str] = {}
 
     for raw_line in path.read_text(encoding="utf-8").splitlines():
@@ -78,9 +84,10 @@ def parse_graph(path: Path) -> ModuleGraph:
             )
         elif record_type in ("SOURCE", "HEADER", "RESOURCE"):
             _, file_path, target = parts[:3]
-            if file_path in files and files[file_path] != target:
-                raise ValueError(f"File {file_path} is assigned to multiple modules")
-            files[file_path] = target
+            file_record = ModuleFile(module=target, kind=record_type.lower())
+            if file_path in files and files[file_path] != file_record:
+                raise ValueError(f"File {file_path} is assigned to multiple modules or kinds")
+            files[file_path] = file_record
         elif record_type == "TEST_SOURCE":
             _, file_path, label = parts[:3]
             if file_path in test_files and test_files[file_path] != label:
@@ -153,9 +160,11 @@ def find_cycles(graph: ModuleGraph, include_graphics: bool) -> list[list[str]]:
 
 
 def validate_source_ownership(graph: ModuleGraph, root: Path = REPOSITORY_ROOT) -> None:
-    for file_path, target in sorted(graph.files.items()):
-        if target not in graph.modules:
-            raise ValueError(f"CI tree assigns {file_path} to unknown module {target}")
+    for file_path, file_record in sorted(graph.files.items()):
+        if file_record.module not in graph.modules:
+            raise ValueError(
+                f"CI tree assigns {file_path} to unknown module {file_record.module}"
+            )
         if not (root / file_path).is_file():
             raise ValueError(f"CI tree references missing file {file_path}")
 

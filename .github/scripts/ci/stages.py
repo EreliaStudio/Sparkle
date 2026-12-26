@@ -39,7 +39,7 @@ def build_variant(graph: ModuleGraph, include_graphics: bool) -> dict:
         for name, module in included.items()
     }
 
-    static_dependencies = {
+    static_dependency_closure = {
         name: sorted(
             dependency
             for dependency in _transitive_closure(direct_dependencies, direct_dependencies[name])
@@ -47,7 +47,7 @@ def build_variant(graph: ModuleGraph, include_graphics: bool) -> dict:
         )
         for name in static_modules
     }
-    components = strongly_connected_components(static_dependencies)
+    components = strongly_connected_components(static_dependency_closure)
     component_of = {
         module: component
         for component, group in enumerate(components)
@@ -55,7 +55,7 @@ def build_variant(graph: ModuleGraph, include_graphics: bool) -> dict:
     }
     component_dependencies: dict[int, set[int]] = defaultdict(set)
     for module in static_modules:
-        for dependency in static_dependencies[module]:
+        for dependency in static_dependency_closure[module]:
             if component_of[module] != component_of[dependency]:
                 component_dependencies[component_of[module]].add(component_of[dependency])
 
@@ -136,8 +136,8 @@ def generate_plan(graph: ModuleGraph) -> dict:
             )
 
     files_by_module: dict[str, list[str]] = defaultdict(list)
-    for file_path, target in sorted(graph.files.items()):
-        files_by_module[target].append(file_path)
+    for file_path, file_record in sorted(graph.files.items()):
+        files_by_module[file_record.module].append(file_path)
 
     module_tree = {}
     for target, module in sorted(graph.modules.items()):
@@ -171,10 +171,13 @@ def generate_plan(graph: ModuleGraph) -> dict:
         }
 
     return {
-        "schema": 2,
+        "schema": 3,
         "modules": module_tree,
         "tests": tests_by_target,
-        "files": dict(sorted(graph.files.items())),
+        "files": {
+            file_path: {"module": file_record.module, "kind": file_record.kind}
+            for file_path, file_record in sorted(graph.files.items())
+        },
         "test_files": dict(sorted(graph.test_files.items())),
         "variants": {
             variant_key: build_variant(graph, include_graphics)

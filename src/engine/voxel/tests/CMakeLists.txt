@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_voxel
     MODULE_LABEL module-engine-voxel
-    MODULE_TARGET sparkle_engine_voxel
     PREFIX Engine.Voxel
     SOURCES
         voxel_json_fixtures_test.cpp

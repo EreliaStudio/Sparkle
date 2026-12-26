@@ -1,17 +1,22 @@
 """Unit tests for the Sparkle CI planning components."""
 
+import contextlib
+import io
 import json
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import ci.cli as cli
 from ci.github import emit_github
 from ci.graph import (
     Module,
+    ModuleFile,
     ModuleGraph,
     TestSuite,
     find_cycles,
@@ -57,12 +62,12 @@ def build_graph() -> ModuleGraph:
         ),
     }
     files = {
-        "include/core/base.hpp": "sparkle_core_base",
-        "src/core/base.cpp": "sparkle_core_base",
-        "src/core/interface.cpp": "sparkle_core_interface",
-        "src/gpu/leaf.cpp": "sparkle_gpu_leaf",
-        "src/ui/style.cpp": "sparkle_ui_style",
-        "resources/shaders/test.glsl": "sparkle_resources_gpu",
+        "include/core/base.hpp": ModuleFile("sparkle_core_base", "header"),
+        "src/core/base.cpp": ModuleFile("sparkle_core_base", "source"),
+        "src/core/interface.cpp": ModuleFile("sparkle_core_interface", "source"),
+        "src/gpu/leaf.cpp": ModuleFile("sparkle_gpu_leaf", "source"),
+        "src/ui/style.cpp": ModuleFile("sparkle_ui_style", "source"),
+        "resources/shaders/test.glsl": ModuleFile("sparkle_resources_gpu", "resource"),
     }
     test_files = {
         "src/core/base/tests/base_test.cpp": "module-core-base",
@@ -122,7 +127,8 @@ class GraphTests(unittest.TestCase):
             )
             graph = parse_graph(graph_path)
         self.assertEqual(graph.tests[0].owner_module, "sparkle_core_base")
-        self.assertEqual(graph.files["src/core/base.cpp"], "sparkle_core_base")
+        self.assertEqual(graph.files["src/core/base.cpp"].module, "sparkle_core_base")
+        self.assertEqual(graph.files["src/core/base.cpp"].kind, "source")
         self.assertEqual(graph.test_files["src/core/base/tests/base_test.cpp"], "module-core-base")
 
     def test_find_cycles_detects_mutual_and_self_cycles(self):
@@ -184,6 +190,11 @@ class StagePlanTests(unittest.TestCase):
         self.assertEqual(
             plan["tests"]["sparkle_tests_core_base"]["owner_module"],
             "sparkle_core_base",
+        )
+        self.assertEqual(plan["schema"], 3)
+        self.assertEqual(
+            plan["files"]["include/core/base.hpp"],
+            {"module": "sparkle_core_base", "kind": "header"},
         )
         graphics_tests = [
             test["label"]
@@ -297,6 +308,14 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(outputs["plan_validation_needed"], "false")
         self.assertEqual(json.loads(outputs["build_0"]), {"include": []})
 
+    def test_emit_github_outputs_for_full_validation(self):
+        plan = generate_plan(build_graph())
+        impacted = compute_impact_plan(plan, ["CMakeLists.txt"])
+        outputs = parse_github_outputs(emit_github(impacted))
+        self.assertEqual(outputs["package_needed"], "true")
+        self.assertEqual(outputs["plan_validation_needed"], "true")
+        self.assertNotEqual(json.loads(outputs["build_0"]), {"include": []})
+
     def test_rendered_workflow_is_complete_and_deterministic(self):
         plan = generate_plan(build_graph())
         workflow = render_workflow(plan)
@@ -307,6 +326,92 @@ class OutputTests(unittest.TestCase):
         self.assertIn("needs.validate-plan.result == 'success'", workflow)
         self.assertIn("Run CI planning unit tests", workflow)
         self.assertNotIn("build-stage-3:", workflow)
+
+
+class CliTests(unittest.TestCase):
+    def _write_graph(self, directory: Path) -> Path:
+        graph_path = directory / "graph.tsv"
+        graph_path.write_text(
+            "\n".join(
+                [
+                    "MODULE\tsparkle_core_base\tstatic\tOFF\t",
+                    "TEST\tsparkle_tests_core_base\tmodule-core-base\tsparkle_core_base\tsparkle::core::base",
+                    "SOURCE\tsrc/core/base.cpp\tsparkle_core_base",
+                    "HEADER\tinclude/core/base.hpp\tsparkle_core_base",
+                    "TEST_SOURCE\tsrc/core/base/tests/base_test.cpp\tmodule-core-base",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return graph_path
+
+    def test_generate_verify_and_stale_plan_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            graph_path = self._write_graph(root)
+            plan_path = root / "plan.json"
+            workflow_path = root / "workflow.yml"
+            with mock.patch("ci.cli.validate_source_ownership"):
+                self.assertEqual(
+                    cli.main(["generate", str(graph_path), str(plan_path), str(workflow_path)]),
+                    0,
+                )
+                self.assertEqual(
+                    cli.main(["verify", str(graph_path), str(plan_path), str(workflow_path)]),
+                    0,
+                )
+                plan = json.loads(plan_path.read_text(encoding="utf-8"))
+                plan["schema"] = 0
+                plan_path.write_text(json.dumps(plan), encoding="utf-8")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(
+                        cli.main(["verify", str(graph_path), str(plan_path), str(workflow_path)]),
+                        1,
+                    )
+
+    def test_verify_detects_modified_workflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            graph_path = self._write_graph(root)
+            plan_path = root / "plan.json"
+            workflow_path = root / "workflow.yml"
+            with mock.patch("ci.cli.validate_source_ownership"):
+                self.assertEqual(
+                    cli.main(["generate", str(graph_path), str(plan_path), str(workflow_path)]),
+                    0,
+                )
+                workflow_path.write_text(
+                    workflow_path.read_text(encoding="utf-8") + "# manual edit\n",
+                    encoding="utf-8",
+                )
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(
+                        cli.main(["verify", str(graph_path), str(plan_path), str(workflow_path)]),
+                        1,
+                    )
+
+    def test_emit_github_writes_delimited_outputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            graph_path = self._write_graph(root)
+            plan_path = root / "plan.json"
+            workflow_path = root / "workflow.yml"
+            with mock.patch("ci.cli.validate_source_ownership"):
+                self.assertEqual(
+                    cli.main(["generate", str(graph_path), str(plan_path), str(workflow_path)]),
+                    0,
+                )
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(
+                    cli.main(["emit-github", "--plan", str(plan_path)]),
+                    0,
+                )
+            outputs = parse_github_outputs(stdout.getvalue())
+            self.assertEqual(outputs["package_needed"], "true")
+            self.assertEqual(outputs["plan_validation_needed"], "true")
+            self.assertIn("build_0", outputs)
 
 
 if __name__ == "__main__":

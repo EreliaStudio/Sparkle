@@ -25,4 +25,4 @@ sparkle_add_module_headers(sparkle_engine_light
     "include/engine/light/spot.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_light)

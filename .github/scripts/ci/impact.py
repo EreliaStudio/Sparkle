@@ -14,9 +14,14 @@ def classify_changed_path(path: str, plan: dict):
 
     if path in plan.get("test_files", {}):
         return set(), {plan["test_files"][path]}, False, False
-    module = plan.get("files", {}).get(path)
-    if module is not None:
-        return {module}, set(), path.startswith("include/"), False
+    file_record = plan.get("files", {}).get(path)
+    if file_record is not None:
+        return (
+            {file_record["module"]},
+            set(),
+            file_record["kind"] == "header",
+            False,
+        )
 
     if path in {"CMakeLists.txt", "CMakePresets.json", "vcpkg.json"} or path.startswith(
         ("cmake/", "tools/", ".github/")

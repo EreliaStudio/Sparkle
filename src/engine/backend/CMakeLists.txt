@@ -29,4 +29,4 @@ sparkle_add_module_headers(sparkle_engine_backend
     "include/engine/backend/command/execute_snapshot_render_command.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_backend)

@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_network
     MODULE_LABEL module-engine-network
-    MODULE_TARGET sparkle_engine_network
     PREFIX Engine.Network
     SOURCES
         client_session_integration_test.cpp

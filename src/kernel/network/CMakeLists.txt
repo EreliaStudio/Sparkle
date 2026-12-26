@@ -8,4 +8,4 @@ if(WIN32)
     sparkle_link_libraries(sparkle_kernel_network PRIVATE ws2_32)
 endif()
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_kernel_network)

@@ -11,7 +11,6 @@ endif()
 
 sparkle_add_graphics_test_suite(sparkle_tests_kernel_window
     MODULE_LABEL module-kernel-window
-    MODULE_TARGET sparkle_kernel_window
     PREFIX Kernel.Window
     MAIN basic_main.cpp
     NO_TEST_LIBRARY

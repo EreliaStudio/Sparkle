@@ -1,6 +1,5 @@
 sparkle_add_graphics_test_suite(sparkle_tests_gpu_rendering
     MODULE_LABEL module-gpu-rendering
-    MODULE_TARGET sparkle_gpu_rendering
     PREFIX Gpu.Rendering
     LINKS sparkle::gpu::rendering sparkle::gpu::opengl sparkle::gpu::resources sparkle::ui::style sparkle::application::widget sparkle::application::window sparkle::kernel::window
     SOURCES

@@ -1,6 +1,5 @@
 sparkle_add_graphics_test_suite(sparkle_tests_engine_lighting
     MODULE_LABEL module-engine-lighting
-    MODULE_TARGET sparkle_engine_lighting
     PREFIX Engine.Lighting
     LINKS sparkle::engine::lighting sparkle::engine::engine_runtime sparkle::engine::rendering
     SOURCES

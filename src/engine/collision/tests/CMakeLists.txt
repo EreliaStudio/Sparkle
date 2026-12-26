@@ -1,6 +1,5 @@
 sparkle_add_core_test_suite(sparkle_tests_engine_collision
     MODULE_LABEL module-engine-collision
-    MODULE_TARGET sparkle_engine_collision
     PREFIX Engine.Collision
     SOURCES
         angular_shape_cast_test.cpp

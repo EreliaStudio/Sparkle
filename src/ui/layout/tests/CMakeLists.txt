@@ -1,6 +1,5 @@
 sparkle_add_graphics_test_suite(sparkle_tests_ui_layout
     MODULE_LABEL module-ui-layout
-    MODULE_TARGET sparkle_ui_layout
     PREFIX Ui.Layout
     LINKS sparkle::ui::widget
     SOURCES
