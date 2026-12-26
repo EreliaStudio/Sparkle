@@ -80,9 +80,14 @@ endif()
 
 if(BUILD_TESTING)
     get_property(SPARKLE_MODULE_TEST_DIRS GLOBAL PROPERTY SPARKLE_MODULE_TEST_DIRS)
-    foreach(test_directory IN LISTS SPARKLE_MODULE_TEST_DIRS)
+    foreach(test_entry IN LISTS SPARKLE_MODULE_TEST_DIRS)
+        string(REPLACE "|" ";" test_fields "${test_entry}")
+        list(GET test_fields 0 test_directory)
+        list(GET test_fields 1 test_owner)
+        set(SPARKLE_ACTIVE_MODULE_TARGET "${test_owner}")
         add_subdirectory("${test_directory}")
     endforeach()
+    unset(SPARKLE_ACTIVE_MODULE_TARGET)
     add_subdirectory(tests)
 
     get_property(SPARKLE_CORE_TEST_TARGETS GLOBAL PROPERTY SPARKLE_CORE_TEST_TARGETS)
@@ -119,74 +124,7 @@ if(NOT SPARKLE_PREBUILT_DIR)
 # Installation
 # ---------------------------------------------------------------------------
 
-set(SPARKLE_COMPILED_TARGETS
-    sparkle_core_asset
-    sparkle_core_base
-    sparkle_core_cli
-    sparkle_core_container
-    sparkle_core_geometry
-    sparkle_core_math
-    sparkle_core_patterns
-    sparkle_core_runtime
-    sparkle_kernel_network
-    sparkle_engine_network
-    sparkle_engine_ecs
-    sparkle_engine_ecs2d
-    sparkle_engine_ecs3d
-    sparkle_engine_model3d
-    sparkle_engine_collision
-    sparkle_engine_physics
-    sparkle_engine_light
-    sparkle_engine_voxel
-    sparkle_engine_world
-    sparkle_engine_runtime
-)
-get_property(SPARKLE_RESOURCE_TARGETS GLOBAL PROPERTY SPARKLE_RESOURCE_TARGETS)
-list(APPEND SPARKLE_COMPILED_TARGETS ${SPARKLE_RESOURCE_TARGETS})
-
-set(SPARKLE_INTERFACE_TARGETS
-    sparkle_core
-    sparkle_core_threading
-    sparkle_kernel
-    sparkle_engine_headless
-    sparkle_engine
-    sparkle_no_gpu
-    sparkle_all
-)
-if(SPARKLE_BUILD_GRAPHICS)
-    list(APPEND SPARKLE_COMPILED_TARGETS
-        sparkle_kernel_window
-        sparkle_kernel_event
-        sparkle_kernel_opengl
-        sparkle_kernel_clipboard
-        sparkle_gpu_opengl
-        sparkle_gpu_resources
-        sparkle_gpu_rendering
-        sparkle_application_input
-        sparkle_application_event
-        sparkle_application_widget
-        sparkle_application_window
-        sparkle_application_runtime
-        sparkle_engine_lighting
-        sparkle_engine_backend
-        sparkle_engine_shadow
-        sparkle_engine_shadow_data
-        sparkle_engine_rendering
-        sparkle_engine_engine_runtime
-        sparkle_engine_engine_widget
-        sparkle_ui_layout
-        sparkle_ui_style
-        sparkle_ui_view
-        sparkle_ui_widget
-    )
-    list(APPEND SPARKLE_INTERFACE_TARGETS
-        sparkle_gpu
-        sparkle_application
-        sparkle_application_clipboard
-        sparkle_ui
-        sparkle_graphics
-    )
-endif()
+sparkle_collect_install_targets(SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TARGETS)
 
 install(
     TARGETS ${SPARKLE_COMPILED_TARGETS}

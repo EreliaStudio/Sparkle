@@ -1,6 +1,6 @@
 #include <sparkle.hpp>
-#include <spk_gpu_resources.hpp>
-#include <spk_ui_style_resources.hpp>
+#include <spk_resources_gpu.hpp>
+#include <spk_resources_ui_style.hpp>
 
 #include <chrono>
 #include <string_view>

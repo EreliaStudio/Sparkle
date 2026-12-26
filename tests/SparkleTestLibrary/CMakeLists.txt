@@ -25,6 +25,7 @@ set_target_properties(SparkleTestLibrary PROPERTIES
     OUTPUT_NAME SparkleTestLibrary
     EXPORT_NAME TestLibrary
     DEBUG_POSTFIX d
+    SPARKLE_TEST_LIBRARY_DEPENDENCIES "sparkle_application_window;sparkle_gpu_opengl;sparkle_gpu_rendering;sparkle_kernel_window"
 )
 
 if(NOT SPARKLE_PREBUILT_DIR AND SPARKLE_BUILD_TEST_LIBRARY)

@@ -31,4 +31,4 @@ sparkle_add_module_headers(sparkle_engine_collision
     "include/engine/collision/spatial_query_services.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_collision)

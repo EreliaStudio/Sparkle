@@ -6,4 +6,4 @@ sparkle_add_module_headers(sparkle_application_clipboard
     "include/application/clipboard.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_application_clipboard)

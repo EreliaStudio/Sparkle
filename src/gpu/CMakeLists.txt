@@ -2,7 +2,6 @@ set(SPARKLE_DEFINING_GRAPHICS_MODULES ON)
 
 add_subdirectory(opengl)
 add_subdirectory(resources)
-add_subdirectory(rendering)
 
 sparkle_add_resource("shaders/color_mesh_3d.frag.glsl" gpu)
 sparkle_add_resource("shaders/color_mesh_3d.vert.glsl" gpu)
@@ -29,8 +28,10 @@ sparkle_add_interface_module(sparkle_gpu gpu)
 sparkle_link_libraries(sparkle_gpu INTERFACE
     sparkle_gpu_opengl
     sparkle_gpu_resources
-    sparkle_gpu_rendering
 )
 
 sparkle_finalize_resources()
+
+add_subdirectory(rendering)
+sparkle_link_libraries(sparkle_gpu INTERFACE sparkle_gpu_rendering)
 

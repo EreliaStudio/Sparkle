@@ -33,4 +33,4 @@ sparkle_add_module_headers(sparkle_core_geometry
     "include/core/geometry/texture_mesh_3d.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_core_geometry)

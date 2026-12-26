@@ -12,7 +12,7 @@
 #include "gpu/opengl/uniform_buffer.hpp"
 #include "gpu/rendering/command/viewport_uniform_render_command.hpp"
 #include "core/asset/resources.hpp"
-#include "spk_gpu_resources.hpp"
+#include "spk_resources_gpu.hpp"
 
 namespace spk
 {

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('windows', 'windows-no-gpu', 'windows-test-library', 'linux', 'linux-graphics', 'linux-test-library')][string]$Variant = 'windows-no-gpu',
+    [ValidateSet('windows-default', 'windows-graphics', 'windows-test-library', 'linux-default', 'linux-graphics', 'linux-test-library')][string]$Variant = 'windows-default',
     [string]$Triplet = 'x64-windows-static'
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force $cache, $manifest | Out-Null
 & $python .github/scripts/vcpkg_registry.py generate-port --repo . --ref $env:GITHUB_SHA --output $overlay
 if ($LASTEXITCODE -ne 0) { throw 'Port generation failed' }
 
-$features = if ($Variant -in @('windows', 'linux-graphics')) {
+$features = if ($Variant -in @('windows-graphics', 'linux-graphics')) {
     ',"features":["graphics"]'
 } elseif ($Variant -like '*-test-library') {
     ',"features":["test-library"]'

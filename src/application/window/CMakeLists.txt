@@ -10,4 +10,4 @@ sparkle_add_module_headers(sparkle_application_window
     "include/application/window.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_application_window)

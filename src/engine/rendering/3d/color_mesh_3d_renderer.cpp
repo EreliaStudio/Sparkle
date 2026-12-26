@@ -14,7 +14,7 @@
 #include "gpu/rendering/render_command.hpp"
 #include "core/asset/resources.hpp"
 #include "engine/ecs3d/transform3d.hpp"
-#include "spk_gpu_resources.hpp"
+#include "spk_resources_gpu.hpp"
 
 namespace spk
 {

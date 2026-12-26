@@ -53,4 +53,4 @@ sparkle_add_module_headers(sparkle_engine_ecs
     "include/engine/ecs/system_collection.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_ecs)

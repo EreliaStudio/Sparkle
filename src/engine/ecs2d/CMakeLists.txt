@@ -16,4 +16,4 @@ sparkle_add_module_headers(sparkle_engine_ecs2d
     "include/engine/ecs2d/transform2d.hpp"
 )
 
-sparkle_register_module_tests()
+sparkle_register_module_tests(sparkle_engine_ecs2d)

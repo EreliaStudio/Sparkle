@@ -34,10 +34,11 @@ configure_and_install() {
 run_fixture() {
     local fixture="$1"
     local install_dir="$2"
+    local vcpkg_build="$3"
     local build_dir="$work_root/fixture-$fixture"
     local prefix_path="$install_dir"
-    if [ -d "$work_root/graphics-build/vcpkg_installed/$triplet" ]; then
-        prefix_path="$prefix_path;$work_root/graphics-build/vcpkg_installed/$triplet"
+    if [ -d "$work_root/$vcpkg_build/vcpkg_installed/$triplet" ]; then
+        prefix_path="$prefix_path;$work_root/$vcpkg_build/vcpkg_installed/$triplet"
     fi
     cmake -S "$root/tests/Packaging/$fixture" -B "$build_dir" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
@@ -64,6 +65,6 @@ cmake -S "$root" -B "$work_root/graphics-build" -G Ninja \
     -DSPARKLE_BUILD_TEST_LIBRARY=OFF
 cmake --install "$work_root/graphics-build"
 
-run_fixture CoreConsumer "$work_root/no-gpu-install"
-run_fixture GraphicsConsumer "$work_root/graphics-install"
-run_fixture TestLibraryConsumer "$work_root/graphics-test-library-install"
+run_fixture CoreConsumer "$work_root/no-gpu-install" no-gpu-build
+run_fixture GraphicsConsumer "$work_root/graphics-install" graphics-build
+run_fixture TestLibraryConsumer "$work_root/graphics-test-library-install" graphics-build
