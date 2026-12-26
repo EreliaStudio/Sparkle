@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
 
 namespace spk
 {

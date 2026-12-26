@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "graphics/sprite_sheet.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
 #include "ui/widget/panel.hpp"
 #include "ui/widget/push_button.hpp"
 

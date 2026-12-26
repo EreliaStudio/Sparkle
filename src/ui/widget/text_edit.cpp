@@ -4,11 +4,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/context/update_context.hpp"
-#include "geometry/color_mesh_2d.hpp"
-#include "rendering/command/draw_color_mesh_render_command.hpp"
-#include "rendering/command/nine_slice_render_command.hpp"
-#include "rendering/command/text_render_command.hpp"
+#include "core/geometry/color_mesh_2d.hpp"
+#include "gpu/rendering/command/draw_color_mesh_render_command.hpp"
+#include "gpu/rendering/command/nine_slice_render_command.hpp"
+#include "gpu/rendering/command/text_render_command.hpp"
+#include "core/runtime/update_context.hpp"
 
 namespace
 {

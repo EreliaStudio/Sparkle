@@ -37,9 +37,9 @@ namespace spk
 		{
 			_layout.addWidget(&_spacer, {Layout::SizePolicy::Extend, Layout::SizePolicy::Minimum});
 		}
-		for (const std::string &name : _buttonOrder)
+		for (const Button &entry : _buttons)
 		{
-			Layout::Element *element = _layout.addWidget(_buttons.at(name).get(), _sizePolicy);
+			Layout::Element *element = _layout.addWidget(entry.widget.get(), _sizePolicy);
 			element->setVerticalAlignment(Alignment::Vertical::Center);
 		}
 		_updateSizeHint();
@@ -55,18 +55,18 @@ namespace spk
 
 		Vector2 minimal{};
 		Vector2 preferred{};
-		for (const std::string &name : _buttonOrder)
+		for (const Button &entry : _buttons)
 		{
-			const PushButton &current = *_buttons.at(name);
+			const PushButton &current = *entry.widget;
 			minimal.x += current.minimalSize().x;
 			minimal.y = std::max(minimal.y, current.minimalSize().y);
 			preferred.x += current.preferredSize().x;
 			preferred.y = std::max(preferred.y, current.preferredSize().y);
 		}
 
-		if (_buttonOrder.size() > 1)
+		if (_buttons.size() > 1)
 		{
-			const float padding = static_cast<float>(_buttonOrder.size() - 1) * static_cast<float>(_layout.elementPadding().x);
+			const float padding = static_cast<float>(_buttons.size() - 1) * static_cast<float>(_layout.elementPadding().x);
 			minimal.x += padding;
 			preferred.x += padding;
 		}
@@ -88,7 +88,9 @@ namespace spk
 
 	PushButton &CommandPanel::addButton(std::string name, std::string_view label)
 	{
-		if (_buttons.contains(name))
+		if (std::ranges::any_of(_buttons, [&name](const Button &entry) {
+				return entry.name == name;
+			}))
 		{
 			throw std::invalid_argument("CommandPanel already contains a button named '" + name + "'");
 		}
@@ -97,50 +99,48 @@ namespace spk
 		newButton->setMaximalSize({Unlimited, Unlimited});
 		newButton->setText(label);
 		PushButton &result = *newButton;
-		_buttonOrder.push_back(name);
-		_buttons.emplace(std::move(name), std::move(newButton));
+		_buttons.push_back({std::move(name), std::move(newButton)});
 		_rebuildLayout();
 		return result;
 	}
 
 	PushButton &CommandPanel::button(std::string_view name)
 	{
-		const auto it = _buttons.find(std::string(name));
+		const auto it = std::ranges::find(_buttons, name, &Button::name);
 		if (it == _buttons.end())
 		{
 			throw std::out_of_range("CommandPanel has no button named '" + std::string(name) + "'");
 		}
-		return *it->second;
+		return *it->widget;
 	}
 
 	const PushButton &CommandPanel::button(std::string_view name) const
 	{
-		const auto it = _buttons.find(std::string(name));
+		const auto it = std::ranges::find(_buttons, name, &Button::name);
 		if (it == _buttons.end())
 		{
 			throw std::out_of_range("CommandPanel has no button named '" + std::string(name) + "'");
 		}
-		return *it->second;
+		return *it->widget;
 	}
 
 	void CommandPanel::removeButton(std::string_view name)
 	{
 		const std::string key(name);
-		const auto it = _buttons.find(key);
+		const auto it = std::ranges::find(_buttons, name, &Button::name);
 		if (it == _buttons.end())
 		{
 			throw std::out_of_range("CommandPanel has no button named '" + key + "'");
 		}
 
-		_layout.removeWidget(it->second.get());
-		_buttonOrder.erase(std::remove(_buttonOrder.begin(), _buttonOrder.end(), key), _buttonOrder.end());
+		_layout.removeWidget(it->widget.get());
 		_buttons.erase(it);
 		_rebuildLayout();
 	}
 
 	std::size_t CommandPanel::nbButton() const noexcept
 	{
-		return _buttonOrder.size();
+		return _buttons.size();
 	}
 
 	PushButton::ClickContract CommandPanel::subscribe(std::string_view name, PushButton::ClickCallback callback)

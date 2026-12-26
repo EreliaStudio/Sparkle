@@ -1,9 +1,9 @@
-#include "light/point.hpp"
+#include "engine/light/point.hpp"
 
 #include <cmath>
 
+#include "core/base/exception.hpp"
 #include "engine/light/local_light_math.hpp"
-#include "exception.hpp"
 
 namespace spk::Light
 {

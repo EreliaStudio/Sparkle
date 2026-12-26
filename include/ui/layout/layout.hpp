@@ -5,9 +5,9 @@
 #include <memory>
 #include <vector>
 
-#include "design_pattern/trait/resizeable_trait.hpp"
-#include "math/rect2d.hpp"
-#include "type/alignment.hpp"
+#include "core/patterns/trait/resizeable_trait.hpp"
+#include "core/math/rect2d.hpp"
+#include "core/base/alignment.hpp"
 
 namespace spk
 {

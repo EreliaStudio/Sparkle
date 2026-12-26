@@ -4,10 +4,10 @@
 #include <string_view>
 #include <vector>
 
-#include "graphics/color.hpp"
-#include "graphics/font.hpp"
-#include "type/alignment.hpp"
-#include "ui/widget.hpp"
+#include "application/widget.hpp"
+#include "gpu/resources/font.hpp"
+#include "core/base/alignment.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {

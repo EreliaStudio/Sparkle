@@ -6,12 +6,12 @@
 #include <string>
 #include <string_view>
 
-#include "core/platform/clipboard.hpp"
-#include "design_pattern/contract_provider.hpp"
-#include "graphics/color.hpp"
-#include "graphics/font.hpp"
-#include "graphics/sprite_sheet.hpp"
-#include "ui/widget.hpp"
+#include "application/clipboard.hpp"
+#include "application/widget.hpp"
+#include "core/base/contract_provider.hpp"
+#include "gpu/resources/font.hpp"
+#include "gpu/resources/sprite_sheet.hpp"
+#include "core/base/color.hpp"
 
 namespace spk
 {

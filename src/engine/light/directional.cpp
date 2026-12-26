@@ -1,8 +1,8 @@
-#include "light/directional.hpp"
+#include "engine/light/directional.hpp"
 
 #include <cmath>
 
-#include "exception.hpp"
+#include "core/base/exception.hpp"
 
 namespace spk::Light
 {

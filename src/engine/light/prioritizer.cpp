@@ -1,4 +1,4 @@
-#include "light/prioritizer.hpp"
+#include "engine/light/prioritizer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <ranges>
 #include <unordered_set>
 
-#include "exception.hpp"
+#include "core/base/exception.hpp"
 
 namespace spk::Light
 {

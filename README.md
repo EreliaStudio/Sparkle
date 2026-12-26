@@ -1,102 +1,150 @@
 # Sparkle
 
-Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources, and application runtime infrastructure.
-
-The current public release line is validated for x64 desktop Windows and uses OpenGL. Sparkle is developed in `EreliaStudio/Sparkle`. Sparkle's own source is licensed under the MIT License; bundled third-party material retains its own license.
+Sparkle is a C++23 static library for building graphical applications with a focus on UI, rendering, resources and application runtime infrastructure. Supported targets are x64 desktop Windows and Linux/X11 with OpenGL.
 
 ## Requirements
 
-- C++23 compiler
+- C++23 compiler (clang-cl/MSVC on Windows, GCC on Linux)
 - CMake 3.25 or newer
-- Windows desktop
-- OpenGL
-- GLEW
-- stb
+- Ninja
+- vcpkg, available through the `VCPKG_ROOT` environment variable
+- OpenGL, GLEW, stb and X11 development libraries (Linux) for graphical builds
 
-The project is currently developed and validated with clang-cl using the MSVC ABI.
+## Building from source
 
-## CMake package
+Sparkle uses CMake presets and the vcpkg manifest at the repository root. With `VCPKG_ROOT` set:
 
-Sparkle installs a standard CMake package.
+```sh
+cmake --preset release
+cmake --build --preset release
+cmake --install build/release
+```
+
+On Windows, configure with `-DCMAKE_CXX_COMPILER=clang-cl -DVCPKG_TARGET_TRIPLET=x64-windows-static`.
+
+Build options:
+
+- `SPARKLE_BUILD_GRAPHICS` (default `ON`) builds the graphical layers: GPU, application, UI and graphical engine. Set it to `OFF` for a headless `sparkle::no-gpu` build.
+- `SPARKLE_BUILD_TEST_LIBRARY` (default `OFF`) installs reusable test utilities.
+- `BUILD_TESTING` (default `OFF`) builds the unit test suites.
+
+The default install prefix is `install/<preset>` (`install/release` for the preset above).
+
+### Tests
+
+```powershell
+cmake --workflow --preset testRelease
+```
+
+Use `testDebug` for a Debug build with tests enabled. Both workflows configure with `BUILD_TESTING=ON` and the root manifest's `tests` feature, build, and run the suites.
+
+## Using Sparkle
+
+Consume the installed CMake package:
 
 ```cmake
-find_package(sparkle CONFIG REQUIRED)
+find_package(sparkle CONFIG REQUIRED COMPONENTS core engine)
 
 target_link_libraries(my_target
     PRIVATE
-        sparkle::sparkle
+        sparkle::engine   # graphical build; use sparkle::no-gpu for a headless build
 )
 ```
 
-Consumers should use the installed package rather than add Sparkle's source tree as a subdirectory.
+Linkable targets:
+
+- Core: `sparkle::core::base`, `sparkle::core::container`, `sparkle::core::math`, `sparkle::core::runtime`, `sparkle::core::patterns`, `sparkle::core::geometry`, `sparkle::core::threading`, `sparkle::core::asset`, `sparkle::core::cli`.
+- Kernel: `sparkle::kernel::window`, `sparkle::kernel::event`, `sparkle::kernel::opengl`, `sparkle::kernel::clipboard`, `sparkle::kernel::network`.
+- GPU: `sparkle::gpu::opengl`, `sparkle::gpu::resources`, `sparkle::gpu::rendering`.
+- Application: `sparkle::application::runtime`, `sparkle::application::window`, `sparkle::application::event`, `sparkle::application::input`, `sparkle::application::widget`, `sparkle::application::clipboard`.
+- Engine: `sparkle::engine::ecs`, `sparkle::engine::ecs2d`, `sparkle::engine::ecs3d`, `sparkle::engine::runtime`, `sparkle::engine::collision`, `sparkle::engine::physics`, `sparkle::engine::light`, `sparkle::engine::lighting`, `sparkle::engine::shadow`, `sparkle::engine::model3d`, `sparkle::engine::voxel`, `sparkle::engine::world`, `sparkle::engine::network`, `sparkle::engine::backend`, `sparkle::engine::rendering`, `sparkle::engine::engine_runtime`, `sparkle::engine::engine_widget`.
+- UI: `sparkle::ui::widget`, `sparkle::ui::layout`, `sparkle::ui::view`, `sparkle::ui::style`.
+- Umbrellas: `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui`, `sparkle::no-gpu`, `sparkle::graphics`, `sparkle::all`.
+
+`find_package(sparkle CONFIG REQUIRED COMPONENTS ...)` accepts layer names (`core`, `kernel`, `gpu`, `application`, `engine`, `ui`, `graphics`, `all`, `no_gpu`), module targets (`core::base`, `kernel::network`, `engine::rendering`, etc.) and unique module short names (`base`, `style`, etc.). Ambiguous short names must be qualified with their layer. Legacy capitalized component names (`Core`, `Graphics`, `TestLibrary`) remain supported.
+
+Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
+
+### TestLibrary
+
+Enable `SPARKLE_BUILD_TEST_LIBRARY` when building from source, or the `test-library` vcpkg feature, to install reusable test utilities:
+
+```cmake
+find_package(sparkle CONFIG REQUIRED COMPONENTS core graphics TestLibrary)
+target_link_libraries(my_tests PRIVATE Sparkle::TestLibrary)
+```
+
+The TestLibrary does not require GoogleTest. Its OpenGL capture utilities require a graphical Windows/WGL or Linux/X11/GLX context.
 
 ## vcpkg
 
-The vcpkg port name is `erelia-sparkle`. The distinct port name avoids ambiguity with other projects named Sparkle while preserving Sparkle's existing CMake package and target names.
+The vcpkg port name is `erelia-sparkle`. It is published in the public Erelia Studio Git registry hosted at `https://github.com/EreliaStudio/vcpkg-registry.git`. The port exposes the `graphics` and `test-library` features.
 
-The port is currently staged in this repository as an overlay while preparation for contribution to the official Microsoft vcpkg curated registry is completed. After upstream acceptance, consumers will be able to declare:
+### Registry configuration
+
+Declare the dependency in `vcpkg.json`:
 
 ```json
 {
   "dependencies": [
-    "erelia-sparkle"
+    {
+      "name": "erelia-sparkle",
+      "features": ["graphics"]
+    }
   ]
 }
 ```
 
-and continue using the normal CMake interface:
+Configure the registry in `vcpkg-configuration.json`:
 
-```cmake
-find_package(sparkle CONFIG REQUIRED)
-target_link_libraries(my_target PRIVATE sparkle::sparkle)
+```json
+{
+  "default-registry": {
+    "kind": "builtin",
+    "baseline": "0c2a9ace1964b818b15f7ae50ba1c42404918a7b"
+  },
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "https://github.com/EreliaStudio/vcpkg-registry.git",
+      "baseline": "<registry-commit-sha>",
+      "packages": ["erelia-*"]
+    }
+  ]
+}
 ```
 
-The staged overlay is located at `ports/erelia-sparkle`; CI validates the package using independent consumers.
-
-## Optional TestLibrary
-
-Sparkle can install reusable test utilities without building Sparkle's own test suite.
-
-With the vcpkg port, enable the `test-library` feature. The installed CMake component is then consumed with:
-
-```cmake
-find_package(sparkle CONFIG REQUIRED COMPONENTS TestLibrary)
-target_link_libraries(my_tests PRIVATE Sparkle::TestLibrary)
-```
-
-The TestLibrary remains independent from GoogleTest. Its OpenGL capture utilities currently require Windows/WGL.
-
-## Prebuilt Windows packages
-
-Sparkle also publishes revision-pinned Windows prebuilt packages for controlled downstream CI. These packages are separate from the public vcpkg distribution model and are useful for projects that want to avoid rebuilding Sparkle for every CI run.
-
-See [docs/prebuilt-windows-package.md](docs/prebuilt-windows-package.md).
-
-## Building Sparkle
-
-With vcpkg available through `VCPKG_ROOT`:
+Use the current registry HEAD as `<registry-commit-sha>`:
 
 ```powershell
-cmake -S . -B build -G Ninja `
-    -DCMAKE_CXX_COMPILER=clang-cl `
-    -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-
-cmake --build build
+git ls-remote https://github.com/EreliaStudio/vcpkg-registry.git HEAD
 ```
 
-To build the unit-test suite, enable `SPARKLE_BUILD_TESTS` and the root manifest's `tests` feature.
+Or pin any previously published registry commit.
 
-## Contributing
+### Precompiled packages
 
-See [AGENTS.md](AGENTS.md) for repository development instructions and [tests/README.md](tests/README.md) for test organization.
-Internal design records and historical plans are maintained separately by Erelia Studio.
+Validated changes merged to `main` publish the port and its precompiled binary cache to the public VPS HTTP cache. No authentication is required:
+
+```powershell
+$env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+vcpkg install
+```
+
+When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
+
+Supported configurations:
+
+- Windows x64 static (`x64-windows-static`): default (Core + Simulation), `graphics`, `test-library`.
+- Linux x64 (`x64-linux`): default (Core + Simulation), `graphics`, `test-library`.
+
+Use the installed package through the normal CMake interface:
+
+```cmake
+find_package(sparkle CONFIG REQUIRED COMPONENTS core graphics kernel::network)
+target_link_libraries(my_target PRIVATE sparkle::engine sparkle::kernel::network)
+```
 
 ## License
 
-Sparkle's own source is distributed under the [MIT License](LICENSE).
-
-The bundled Liberation Sans default font is distributed under the SIL Open Font License 1.1. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [resources/fonts/LICENSE-Liberation.txt](resources/fonts/LICENSE-Liberation.txt).
-
-## Network message subscriptions
-
-Clients, servers, and routed node endpoints expose typed `messageDispatcher()` subscriptions. Call `treatMessages()` from the owning update loop to process received messages. See [network message dispatch](docs/network-message-dispatch.md) for callbacks, reply routing, and lifetime rules.
+Sparkle's own source is distributed under the [MIT License](LICENSE). The bundled Liberation Sans font is distributed under the SIL Open Font License 1.1; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `resources/fonts/LICENSE-Liberation.txt`.

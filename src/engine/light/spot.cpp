@@ -1,13 +1,13 @@
-#include "light/spot.hpp"
+#include "engine/light/spot.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
 
-#include "engine/entity3d.hpp"
+#include "core/base/exception.hpp"
+#include "engine/ecs3d/entity3d.hpp"
 #include "engine/light/local_light_math.hpp"
-#include "exception.hpp"
 
 namespace spk::Light
 {

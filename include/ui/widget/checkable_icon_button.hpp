@@ -4,7 +4,7 @@
 #include <functional>
 #include <string>
 
-#include "design_pattern/contract_provider.hpp"
+#include "core/base/contract_provider.hpp"
 #include "ui/widget/icon_button.hpp"
 
 namespace spk

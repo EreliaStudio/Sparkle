@@ -1,10 +1,10 @@
-#include "light/frustum.hpp"
+#include "engine/light/frustum.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-#include "exception.hpp"
+#include "core/base/exception.hpp"
 
 namespace spk::Light
 {

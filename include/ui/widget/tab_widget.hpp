@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "design_pattern/contract_provider.hpp"
+#include "core/base/contract_provider.hpp"
 #include "ui/widget/push_button.hpp"
 
 namespace spk

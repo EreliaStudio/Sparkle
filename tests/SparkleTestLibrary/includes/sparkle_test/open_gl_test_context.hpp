@@ -5,10 +5,10 @@
 #include <memory>
 #include <vector>
 
-#include "core/context/render_context.hpp"
-#include "graphics/color.hpp"
-#include "graphics/opengl/texture.hpp"
-#include "math/vector2.hpp"
+#include "gpu/opengl/texture.hpp"
+#include "gpu/opengl/render_context.hpp"
+#include "core/math/vector2.hpp"
+#include "core/base/color.hpp"
 
 namespace sparkle_test
 {
@@ -24,7 +24,7 @@ namespace sparkle_test
 	 * Owns the hidden native window and OpenGL surface shared by GPU tests.
 	 *
 	 * The instance is created lazily, so CPU-only test runs do not initialize
-	 * OpenGL. Calls must be made from the test runner thread because a WGL
+	 * OpenGL. Calls must be made from the test runner thread because an OpenGL
 	 * context can only be current on one thread at a time.
 	 */
 	class OpenGLTestContext final
@@ -50,7 +50,7 @@ namespace sparkle_test
 		void setGeometry(const spk::Rect2D &geometry);
 
 		[[nodiscard]] spk::RenderContext &renderContext();
-		[[nodiscard]] spk::Window::Surface &surface();
+		[[nodiscard]] spk::WindowSurface &surface();
 		[[nodiscard]] FramebufferImage capture();
 		void save(const std::filesystem::path &path);
 		void requireNoErrors();
