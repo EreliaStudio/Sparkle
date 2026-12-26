@@ -45,5 +45,5 @@ endif()
 target_include_directories(SparkleBiomeShowcase PRIVATE
     ${SPARKLE_TESTS_HELPERS_DIR}/voxel
 )
-target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::all Sparkle::TestLibrary)
+target_link_libraries(SparkleBiomeShowcase PRIVATE sparkle::engine::backend sparkle::engine::ecs3d sparkle::engine::engine_runtime sparkle::engine::light sparkle::engine::rendering sparkle::engine::shadow sparkle::engine::world sparkle::gpu::rendering sparkle::ui::widget Sparkle::TestLibrary)
 sparkle_discover_graphics_suite(sparkle_tests_engine_rendering)

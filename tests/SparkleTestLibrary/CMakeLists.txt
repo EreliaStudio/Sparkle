@@ -9,7 +9,7 @@ add_library(SparkleTestLibrary STATIC
 add_library(Sparkle::TestLibrary ALIAS SparkleTestLibrary)
 
 target_compile_features(SparkleTestLibrary PUBLIC cxx_std_23)
-target_link_libraries(SparkleTestLibrary PUBLIC sparkle::application)
+target_link_libraries(SparkleTestLibrary PUBLIC sparkle::application::window sparkle::gpu::opengl sparkle::gpu::rendering sparkle::kernel::window)
 target_include_directories(SparkleTestLibrary
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/includes>
@@ -27,14 +27,16 @@ set_target_properties(SparkleTestLibrary PROPERTIES
     DEBUG_POSTFIX d
 )
 
-install(TARGETS SparkleTestLibrary
-    EXPORT sparkleTestTargets
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
-install(DIRECTORY includes/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(EXPORT sparkleTestTargets
-    FILE sparkleTestTargets.cmake
-    NAMESPACE Sparkle::
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/sparkle
-)
+if(NOT SPARKLE_PREBUILT_DIR)
+    install(TARGETS SparkleTestLibrary
+        EXPORT sparkleTestTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    install(DIRECTORY includes/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT sparkleTestTargets
+        FILE sparkleTestTargets.cmake
+        NAMESPACE Sparkle::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/sparkle
+    )
+endif()

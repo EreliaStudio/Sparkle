@@ -96,14 +96,21 @@ function(sparkle_finalize_resources)
             if(NOT TARGET "${target}")
                 message(FATAL_ERROR "Resource target does not exist: sparkle::${layer}::${module}")
             endif()
-            target_sources("${target}" PRIVATE
-                "${generated_header}"
-                "${generated_source}"
-                ${resource_dependencies}
-            )
-            target_include_directories("${target}" PUBLIC
-                $<BUILD_INTERFACE:${generated_dir}>
-            )
+            get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
+            if(target_prebuilt)
+                target_include_directories("${target}" INTERFACE
+                    $<BUILD_INTERFACE:${generated_dir}>
+                )
+            else()
+                target_sources("${target}" PRIVATE
+                    "${generated_header}"
+                    "${generated_source}"
+                    ${resource_dependencies}
+                )
+                target_include_directories("${target}" PUBLIC
+                    $<BUILD_INTERFACE:${generated_dir}>
+                )
+            endif()
         else()
             set(target "sparkle_resources_${layer}")
             if(NOT TARGET "${target}")
@@ -112,16 +119,26 @@ function(sparkle_finalize_resources)
                     "${generated_source}"
                     ${resource_dependencies}
                 )
-                target_link_libraries(${target} PUBLIC sparkle_core)
-                target_include_directories(${target} PUBLIC
-                    $<BUILD_INTERFACE:${generated_dir}>
-                )
+                if(layer STREQUAL "gpu")
+                    set_target_properties(${target} PROPERTIES SPARKLE_MODULE_GRAPHICS TRUE)
+                endif()
+                sparkle_link_libraries(${target} PUBLIC sparkle_core_asset)
+                get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
+                if(target_prebuilt)
+                    target_include_directories("${target}" INTERFACE
+                        $<BUILD_INTERFACE:${generated_dir}>
+                    )
+                else()
+                    target_include_directories("${target}" PUBLIC
+                        $<BUILD_INTERFACE:${generated_dir}>
+                    )
+                endif()
                 set_property(GLOBAL APPEND PROPERTY SPARKLE_RESOURCE_TARGETS "${target}")
                 if(TARGET "sparkle_${layer}")
-                    target_link_libraries("sparkle_${layer}" INTERFACE "${target}")
+                    sparkle_link_libraries("sparkle_${layer}" INTERFACE "${target}")
                 endif()
                 if(TARGET "sparkle_${layer}_resources")
-                    target_link_libraries("sparkle_${layer}_resources" PUBLIC "${target}")
+                    sparkle_link_libraries("sparkle_${layer}_resources" PUBLIC "${target}")
                 endif()
             endif()
         endif()

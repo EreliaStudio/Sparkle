@@ -1,0 +1,142 @@
+name: CI Build Stage
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        required: true
+        type: number
+      matrix:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  GALLIUM_DRIVER: llvmpipe
+  MESA_GL_VERSION_OVERRIDE: '4.6'
+  MESA_GLSL_VERSION_OVERRIDE: '460'
+
+jobs:
+  build:
+    name: Build / ${{ matrix.name }} / stage ${{ inputs.stage }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Linux graphics test dependencies
+        if: runner.os == 'Linux' && matrix.graphics
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+
+      - name: Download dependency artifacts
+        if: inputs.stage > 0
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sparkle-modules-${{ matrix.preset }}-stage-*-a${{ github.run_attempt }}
+          path: artifacts
+          merge-multiple: true
+
+      - name: Restore generated headers
+        shell: pwsh
+        run: |
+          $generated = Join-Path 'build' '${{ matrix.preset }}' 'generated'
+          New-Item -ItemType Directory -Force -Path $generated | Out-Null
+          if (Test-Path 'artifacts/generated') {
+            Copy-Item -Path 'artifacts/generated/*' -Destination $generated -Recurse -Force
+          }
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+          $prebuilt = Join-Path $PWD 'artifacts/lib'
+          cmake --preset ${{ matrix.preset }} "-DSPARKLE_PREBUILT_DIR=$prebuilt" 2>&1 | Tee-Object -FilePath configure-${{ matrix.preset }}-stage-${{ inputs.stage }}.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate CI stage plan
+        if: inputs.stage == 0 && matrix.name == 'linux'
+        shell: bash
+        run: |
+          python3 .github/scripts/ci_stage_plan.py verify build/${{ matrix.preset }}/sparkle-module-graph.tsv .github/ci/stage-plan.json
+
+      - name: Build stage modules
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $modules = ("${{ matrix.modules }}" -split '\s+' | Where-Object { $_ })
+          cmake --build 'build/${{ matrix.preset }}' --target $modules --parallel 4 2>&1 | Tee-Object -FilePath build-${{ matrix.preset }}-stage-${{ inputs.stage }}.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check compiler warnings
+        shell: pwsh
+        run: |
+          $warnings = Select-String -Path "build-${{ matrix.preset }}-stage-${{ inputs.stage }}.log" -Pattern 'warning:' -CaseSensitive:$false
+          if ($warnings) {
+            $warnings | Select-Object -First 50 | ForEach-Object {
+              Write-Output "::error title=Compiler warning::$($_.Line)"
+            }
+            throw "Compiler warnings found in build log"
+          }
+
+      - name: Package module libraries
+        shell: pwsh
+        run: |
+          $buildDir = Join-Path 'build' '${{ matrix.preset }}'
+          $artifactLib = Join-Path 'artifact' 'lib'
+          New-Item -ItemType Directory -Force -Path $artifactLib | Out-Null
+          $modules = ("${{ matrix.modules }}" -split '\s+' | Where-Object { $_ })
+          foreach ($module in $modules) {
+            $candidates = @(
+              (Join-Path $buildDir "lib$module.a"),
+              (Join-Path $buildDir "$module.lib"),
+              (Join-Path $buildDir "lib$module.dll.a")
+            )
+            $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $found) {
+              throw "Built library not found for module $module in $buildDir"
+            }
+            Copy-Item $found (Join-Path $artifactLib (Split-Path $found -Leaf)) -Force
+          }
+          $generated = Join-Path $buildDir 'generated'
+          if (Test-Path $generated) {
+            $artifactGenerated = Join-Path 'artifact' 'generated'
+            New-Item -ItemType Directory -Force -Path $artifactGenerated | Out-Null
+            Copy-Item -Path (Join-Path $generated '*') -Destination $artifactGenerated -Recurse -Force
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sparkle-modules-${{ matrix.preset }}-stage-${{ inputs.stage }}-a${{ github.run_attempt }}
+          path: artifact/
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Report failure logs
+        if: failure()
+        shell: pwsh
+        run: |
+          function Shorten([string]$line) {
+            if ($line.Length -gt 240) { return $line.Substring(0, 240) + '...' }
+            return $line
+          }
+          Get-ChildItem *.log -ErrorAction SilentlyContinue | ForEach-Object {
+            $lines = Get-Content $_.FullName
+            $errors = @($lines | Select-String -Pattern 'error:|fatal error:|FAILED:|undefined reference|ninja: build stopped|CMake Error|The following tests FAILED|\bFailed\b|different pixels|\(Timeout\)' | ForEach-Object { Shorten $_.Line } | Select-Object -Last 25)
+            $tail = @($lines | Select-Object -Last 12 | ForEach-Object { Shorten $_ })
+            $message = (($errors + $tail) | Select-Object -Unique) -join "`n"
+            if ([string]::IsNullOrWhiteSpace($message)) { $message = Shorten (($lines | Select-Object -Last 1) -join '') }
+            $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Failure log $($_.Name)::$escaped"
+          }
