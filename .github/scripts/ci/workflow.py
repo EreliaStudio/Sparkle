@@ -23,6 +23,8 @@ BUILD_JOB_TEMPLATE = """  build-stage-@@STAGE@@:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
+          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
+          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 """
 
 TEST_JOB_TEMPLATE = """  test-stage-@@STAGE@@:
@@ -44,6 +46,8 @@ TEST_JOB_TEMPLATE = """  test-stage-@@STAGE@@:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
+          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
+          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 """
 
 

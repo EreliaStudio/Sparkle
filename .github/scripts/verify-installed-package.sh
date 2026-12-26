@@ -14,7 +14,11 @@ cache="$work_root/vcpkg-cache"
 
 rm -rf "$work_root"
 mkdir -p "$work_root"
-export VCPKG_BINARY_SOURCES="clear;files,$cache,readwrite"
+if [ -n "${VCPKG_BINARY_SOURCES:-}" ]; then
+    export VCPKG_BINARY_SOURCES="${VCPKG_BINARY_SOURCES};files,$cache,readwrite"
+else
+    export VCPKG_BINARY_SOURCES="clear;files,$cache,readwrite"
+fi
 
 configure_and_install() {
     local build_dir="$1"

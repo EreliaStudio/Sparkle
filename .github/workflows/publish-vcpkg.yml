@@ -96,6 +96,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-vcpkg-nuget
+        with:
+          feed_url: ${{ env.VCPKG_FEED_URL }}
+          mode: read
+          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - uses: ./.github/actions/verify-source-package
 
   publish-registry:

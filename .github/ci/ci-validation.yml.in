@@ -6,10 +6,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  packages: read
 concurrency:
   group: ci-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
+  VCPKG_FEED_URL: https://nuget.pkg.github.com/EreliaStudio/index.json
   GALLIUM_DRIVER: llvmpipe
   MESA_GL_VERSION_OVERRIDE: '4.6'
   MESA_GLSL_VERSION_OVERRIDE: '460'
@@ -65,6 +67,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+      - uses: ./.github/actions/setup-vcpkg-nuget
+        if: needs.plan.outputs.plan_validation_needed == 'true'
+        with:
+          feed_url: ${{ env.VCPKG_FEED_URL }}
+          mode: read
+          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - name: Configure CMake module graph
         if: needs.plan.outputs.plan_validation_needed == 'true'
         shell: bash
@@ -85,4 +93,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-vcpkg-nuget
+        with:
+          feed_url: ${{ env.VCPKG_FEED_URL }}
+          mode: read
+          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - uses: ./.github/actions/verify-source-package
