@@ -14,12 +14,15 @@ known="$RUNNER_TEMP/sparkle_vps_known_hosts"
 umask 077
 printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$key"
 printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known"
-ssh_opts="-i $key -p $VPS_PORT -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes"
+ssh_opts=(-i "$key" -p "$VPS_PORT" -o "UserKnownHostsFile=$known" -o StrictHostKeyChecking=yes)
 
 flat=deploy/vcpkg-cache-flat
 rm -rf "$flat"
 mkdir -p "$flat"
 find deploy/vcpkg-cache -type f -name '*.zip' -exec cp {} "$flat/" \;
 
-ssh $ssh_opts "$VPS_USER@$VPS_HOST" "mkdir -p '$root/vcpkg'"
-rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh $ssh_opts" "$flat/" "$VPS_USER@$VPS_HOST:$root/vcpkg/"
+# shellcheck disable=SC2029 # $root is intentionally expanded to the remote path
+ssh "${ssh_opts[@]}" "$VPS_USER@$VPS_HOST" "mkdir -p '$root/vcpkg'"
+rsync -az --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+    -e "ssh -i $key -p $VPS_PORT -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" \
+    "$flat/" "$VPS_USER@$VPS_HOST:$root/vcpkg/"

@@ -14,11 +14,13 @@ Sparkle is a C++23 static library for building graphical applications with a foc
 
 Sparkle uses CMake presets and the vcpkg manifest at the repository root. With `VCPKG_ROOT` set:
 
-```powershell
-cmake --preset release -DCMAKE_CXX_COMPILER=clang-cl
+```sh
+cmake --preset release
 cmake --build --preset release
 cmake --install build/release
 ```
+
+On Windows, configure with `-DCMAKE_CXX_COMPILER=clang-cl -DVCPKG_TARGET_TRIPLET=x64-windows-static`.
 
 Build options:
 
@@ -59,7 +61,7 @@ Linkable targets:
 - UI: `sparkle::ui::widget`, `sparkle::ui::layout`, `sparkle::ui::view`, `sparkle::ui::style`.
 - Umbrellas: `sparkle::core`, `sparkle::kernel`, `sparkle::gpu`, `sparkle::application`, `sparkle::engine`, `sparkle::ui`, `sparkle::no-gpu`, `sparkle::graphics`, `sparkle::all`.
 
-`find_package(sparkle CONFIG REQUIRED COMPONENTS ...)` accepts layer names (`core`, `kernel`, `gpu`, `application`, `engine`, `ui`, `graphics`, `all`, `no_gpu`), module targets (`core::base`, `kernel::network`, `engine::rendering`, etc.) and unique module short names (`network`, `base`, etc.). Legacy capitalized component names (`Core`, `Graphics`, `TestLibrary`) remain supported.
+`find_package(sparkle CONFIG REQUIRED COMPONENTS ...)` accepts layer names (`core`, `kernel`, `gpu`, `application`, `engine`, `ui`, `graphics`, `all`, `no_gpu`), module targets (`core::base`, `kernel::network`, `engine::rendering`, etc.) and unique module short names (`base`, `style`, etc.). Ambiguous short names must be qualified with their layer. Legacy capitalized component names (`Core`, `Graphics`, `TestLibrary`) remain supported.
 
 Public umbrella headers: `sparkle_core.hpp`, `sparkle_simulation.hpp`, `sparkle_no_gpu.hpp`, `sparkle_graphics.hpp`, `sparkle.hpp`.
 
@@ -76,7 +78,7 @@ The TestLibrary does not require GoogleTest. Its OpenGL capture utilities requir
 
 ## vcpkg
 
-The vcpkg port name is `erelia-sparkle`. It is published in the Erelia Studio enterprise Git registry hosted at `https://github.com/EreliaStudio/vcpkg-registry.git`. The port exposes the `graphics` and `test-library` features.
+The vcpkg port name is `erelia-sparkle`. It is published in the public Erelia Studio Git registry hosted at `https://github.com/EreliaStudio/vcpkg-registry.git`. The port exposes the `graphics` and `test-library` features.
 
 ### Registry configuration
 
@@ -93,7 +95,7 @@ Declare the dependency in `vcpkg.json`:
 }
 ```
 
-Configure the enterprise registry in `vcpkg-configuration.json`:
+Configure the registry in `vcpkg-configuration.json`:
 
 ```json
 {

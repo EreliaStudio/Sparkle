@@ -31,4 +31,11 @@ sparkle_add_module_headers(sparkle_engine_collision
     "include/engine/collision/spatial_query_services.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_engine_collision private-header
+    "src/engine/collision/convex_contact.hpp"
+    "src/engine/collision/mesh_contact.hpp"
+    "src/engine/collision/primitive_bounds.hpp"
+    "src/engine/collision/shape_cast_algorithm.hpp"
+)
+
 sparkle_register_module_tests(sparkle_engine_collision)

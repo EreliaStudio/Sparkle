@@ -17,4 +17,8 @@ sparkle_add_module_headers(sparkle_kernel_opengl
     "include/kernel/context.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_kernel_opengl source
+    "src/kernel/opengl/win32/context.cpp"
+)
+
 sparkle_register_module_tests(sparkle_kernel_opengl)

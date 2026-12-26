@@ -15,7 +15,7 @@ BUILD_JOB_TEMPLATE = """  build-stage-@@STAGE@@:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.build_@@STAGE@@) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/build-module
         with:
           stage: "@@STAGE@@"
@@ -34,7 +34,7 @@ TEST_JOB_TEMPLATE = """  test-stage-@@STAGE@@:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.test_@@STAGE@@) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/test-module
         with:
           stage: "@@STAGE@@"

@@ -1,4 +1,5 @@
 name: Verify source package consumers
+description: Install Sparkle from source and verify the packaging consumer fixtures
 runs:
   using: composite
   steps:

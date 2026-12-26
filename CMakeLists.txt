@@ -47,9 +47,20 @@ sparkle_link_libraries(sparkle_no_gpu INTERFACE
     sparkle_kernel_network
     sparkle_engine_headless
 )
+sparkle_add_module_owned_files(sparkle_no_gpu header
+    "include/sparkle_no_gpu.hpp"
+    "include/sparkle_simulation.hpp"
+)
 
 sparkle_add_interface_module(sparkle_all all)
 sparkle_link_libraries(sparkle_all INTERFACE sparkle_no_gpu)
+sparkle_add_module_owned_files(sparkle_all header
+    "include/sparkle.hpp"
+)
+
+sparkle_add_module_owned_files(sparkle_core header
+    "include/sparkle_core.hpp"
+)
 
 if(SPARKLE_BUILD_GRAPHICS)
     set(SPARKLE_DEFINING_GRAPHICS_MODULES ON)
@@ -59,6 +70,9 @@ if(SPARKLE_BUILD_GRAPHICS)
         sparkle_engine
         sparkle_gpu
         sparkle_ui
+    )
+    sparkle_add_module_owned_files(sparkle_graphics header
+        "include/sparkle_graphics.hpp"
     )
     sparkle_link_libraries(sparkle_all INTERFACE sparkle_graphics)
 endif()
@@ -185,10 +199,10 @@ foreach(_component_target IN LISTS SPARKLE_COMPILED_TARGETS SPARKLE_INTERFACE_TA
             "    \"${_component_key}=sparkle::${_export_name}\"\n"
         )
     endif()
-    get_target_property(_module_headers "${_component_target}" SPARKLE_MODULE_HEADERS)
-    if(_module_headers AND NOT _module_headers MATCHES "-NOTFOUND$")
-        if(_export_name MATCHES "^[^:]+::(.+)$")
-            string(TOLOWER "${CMAKE_MATCH_1}" _short_key)
+    if(_export_name MATCHES "^[^:]+::(.+)$")
+        set(_module_suffix "${CMAKE_MATCH_1}")
+        if(NOT _export_name MATCHES "^resources::")
+            string(TOLOWER "${_module_suffix}" _short_key)
             string(REPLACE "-" "_" _short_key "${_short_key}")
             if(NOT DEFINED SPARKLE_SHORT_TARGET_${_short_key})
                 set(SPARKLE_SHORT_TARGET_${_short_key} "${_component_target}")

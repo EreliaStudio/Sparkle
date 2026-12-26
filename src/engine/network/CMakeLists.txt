@@ -55,4 +55,38 @@ sparkle_add_module_headers(sparkle_engine_network
     "include/engine/network/types.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_engine_network private-header
+    "src/engine/network/internal/acknowledgment_deadlines.hpp"
+    "src/engine/network/internal/client_handshake.hpp"
+    "src/engine/network/internal/client_reception.hpp"
+    "src/engine/network/internal/client_session.hpp"
+    "src/engine/network/internal/client_transmission.hpp"
+    "src/engine/network/internal/command_budget.hpp"
+    "src/engine/network/internal/connection_id.hpp"
+    "src/engine/network/internal/exception_reporting.hpp"
+    "src/engine/network/internal/frame.hpp"
+    "src/engine/network/internal/handshake.hpp"
+    "src/engine/network/internal/handshake_deadline.hpp"
+    "src/engine/network/internal/incoming_frame_validator.hpp"
+    "src/engine/network/internal/outgoing_message_validator.hpp"
+    "src/engine/network/internal/outgoing_reservation.hpp"
+    "src/engine/network/internal/page.hpp"
+    "src/engine/network/internal/page_failure_limiter.hpp"
+    "src/engine/network/internal/page_reassembler.hpp"
+    "src/engine/network/internal/page_reassembly_error.hpp"
+    "src/engine/network/internal/page_scheduler.hpp"
+    "src/engine/network/internal/reassembly_budget.hpp"
+    "src/engine/network/internal/remote_envelope.hpp"
+    "src/engine/network/internal/retired_transfer_ids.hpp"
+    "src/engine/network/internal/server_backend.hpp"
+    "src/engine/network/internal/server_handshake.hpp"
+    "src/engine/network/internal/server_send_admission.hpp"
+    "src/engine/network/internal/server_send_batch.hpp"
+    "src/engine/network/internal/transfer_completion.hpp"
+    "src/engine/network/internal/transfer_reception.hpp"
+    "src/engine/network/internal/transfer_response.hpp"
+    "src/engine/network/internal/transfer_sender.hpp"
+    "src/engine/network/internal/transmission_frame.hpp"
+)
+
 sparkle_register_module_tests(sparkle_engine_network)

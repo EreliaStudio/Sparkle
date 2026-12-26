@@ -1,4 +1,5 @@
 name: Report failure logs
+description: Publish concise error annotations from CI log files
 runs:
   using: composite
   steps:

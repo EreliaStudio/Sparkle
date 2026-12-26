@@ -2,11 +2,10 @@
 #
 #   sparkle_add_resource(<relative-path> <layer> [<module>])
 #
-# Resources are embedded into a generated header and source per layer
-# (spk_resources_<layer>.hpp, namespace spk::resources::<layer>) or per
-# module (spk_resources_<layer>_<module>.hpp,
-# namespace spk::resources::<layer>::<module>). Call
-# sparkle_finalize_resources() after all declarations.
+# Resources are embedded into a generated header and source per scope
+# (spk_resources_<scope>.hpp, namespace spk::resources::<scope>) and compiled
+# into a sparkle_resources_<scope> module target. Call sparkle_finalize_resources()
+# after all declarations.
 function(sparkle_add_resource path layer)
     if(ARGC LESS 2 OR ARGC GREATER 3)
         message(FATAL_ERROR "sparkle_add_resource expects <path> <layer> [<module>]")
@@ -99,47 +98,44 @@ function(sparkle_finalize_resources)
         )
         set_source_files_properties("${generated_header}" "${generated_source}" PROPERTIES GENERATED TRUE)
 
+        set(target "sparkle_resources_${identifier}")
+        set(owner_target "")
         if(module)
-            set(target "sparkle_${layer}_${module}")
-            if(NOT TARGET "${target}")
-                message(FATAL_ERROR "Resource target does not exist: sparkle::${layer}::${module}")
+            set(owner_target "sparkle_${layer}_${module}")
+            if(NOT TARGET "${owner_target}")
+                message(FATAL_ERROR "Resource owner target does not exist: ${owner_target}")
             endif()
+        elseif(TARGET "sparkle_${layer}")
+            set(owner_target "sparkle_${layer}")
+        endif()
+
+        if(NOT TARGET "${target}")
+            sparkle_add_static_module(${target} resources::${identifier}
+                "${generated_header}"
+                "${generated_source}"
+                ${resource_dependencies}
+            )
+            set_target_properties("${target}" PROPERTIES SPARKLE_MODULE_LAYER "${layer}")
+            sparkle_link_libraries("${target}" PUBLIC sparkle_core_asset)
             get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
             if(target_prebuilt)
                 target_include_directories("${target}" INTERFACE
                     $<BUILD_INTERFACE:${generated_dir}>
                 )
             else()
-                target_sources("${target}" PRIVATE
-                    "${generated_header}"
-                    "${generated_source}"
-                    ${resource_dependencies}
-                )
                 target_include_directories("${target}" PUBLIC
                     $<BUILD_INTERFACE:${generated_dir}>
                 )
             endif()
-        else()
-            set(target "sparkle_resources_${layer}")
-            if(NOT TARGET "${target}")
-                sparkle_add_static_module(${target} resources::${layer}
-                    "${generated_header}"
-                    "${generated_source}"
-                    ${resource_dependencies}
-                )
-                sparkle_link_libraries(${target} PUBLIC sparkle_core_asset)
-                get_target_property(target_prebuilt "${target}" SPARKLE_PREBUILT)
-                if(target_prebuilt)
-                    target_include_directories("${target}" INTERFACE
-                        $<BUILD_INTERFACE:${generated_dir}>
-                    )
+            if(owner_target)
+                get_target_property(owner_type "${owner_target}" TYPE)
+                if(owner_type STREQUAL "INTERFACE_LIBRARY")
+                    sparkle_link_libraries("${owner_target}" INTERFACE "${target}")
                 else()
-                    target_include_directories("${target}" PUBLIC
-                        $<BUILD_INTERFACE:${generated_dir}>
-                    )
-                endif()
-                if(TARGET "sparkle_${layer}")
-                    sparkle_link_libraries("sparkle_${layer}" INTERFACE "${target}")
+                    sparkle_link_libraries("${owner_target}" PUBLIC "${target}")
+                    if(NOT target_prebuilt)
+                        add_dependencies("${owner_target}" "${target}")
+                    endif()
                 endif()
             endif()
         endif()

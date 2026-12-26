@@ -15,4 +15,8 @@ sparkle_add_module_headers(sparkle_application_runtime
     "include/application/runtime/update_request.hpp"
 )
 
+sparkle_add_module_owned_files(sparkle_application_runtime private-header
+    "src/application/runtime/application_internal.hpp"
+)
+
 sparkle_register_module_tests(sparkle_application_runtime)
