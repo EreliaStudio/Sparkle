@@ -122,14 +122,23 @@ Or pin any previously published registry commit.
 
 ### Precompiled packages
 
-Validated changes merged to `main` publish the port and its precompiled binary cache to GitHub Packages:
+Validated changes merged to `main` publish the port and its precompiled binary cache both to the public VPS HTTP cache and to GitHub Packages NuGet.
+
+For public, unauthenticated consumption:
+
+```powershell
+$env:VCPKG_BINARY_SOURCES = 'clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read'
+vcpkg install
+```
+
+For authenticated enterprise consumption through GitHub Packages:
 
 ```powershell
 $env:VCPKG_BINARY_SOURCES = 'clear;nuget,https://nuget.pkg.github.com/EreliaStudio/index.json,read'
 vcpkg install
 ```
 
-The GitHub Packages NuGet feed requires authentication with a GitHub token that has `read:packages` access; configure it as a NuGet source for vcpkg. When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
+The GitHub Packages NuGet feed requires authentication with a GitHub token that has `read:packages` access, even for public packages; configure it as a NuGet source for vcpkg. The public HTTP cache requires no authentication. When the package ABI matches a published cache entry, vcpkg restores the precompiled libraries and headers without compiling Sparkle. On a cache miss or unsupported ABI, vcpkg builds Sparkle from the published source port.
 
 Supported configurations:
 

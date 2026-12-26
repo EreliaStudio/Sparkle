@@ -81,7 +81,13 @@ jobs:
           feed_url: ${{ env.VCPKG_FEED_URL }}
           mode: readwrite
           token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
-      - name: Build package into GitHub Packages binary cache
+      - name: Enable public files binary cache
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.vcpkg-cache"
+          touch "$GITHUB_WORKSPACE/.vcpkg-cache/.keep"
+          echo "VCPKG_BINARY_SOURCES=${VCPKG_BINARY_SOURCES};files,$GITHUB_WORKSPACE/.vcpkg-cache,readwrite" >> "$GITHUB_ENV"
+      - name: Build package into binary caches
         shell: bash
         run: |
           python .github/scripts/vcpkg_consumer.py build-cache \
@@ -89,6 +95,14 @@ jobs:
             --triplet "${{ matrix.triplet }}" \
             --overlay-ports build/vcpkg-port \
             --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
+      - name: Upload public binary cache entries
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-public-cache-${{ matrix.name }}
+          path: .vcpkg-cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   source-package:
     name: Verify source package
@@ -164,9 +178,32 @@ jobs:
           git push origin HEAD:main
           echo "registry_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  deploy-public-cache:
+    name: Deploy public cache
+    needs: [publish-registry]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download public binary cache entries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vcpkg-public-cache-*
+          path: deploy/vcpkg-cache
+          merge-multiple: true
+      - name: Publish HTTP binary cache
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_ROOT: ${{ secrets.VPS_ROOT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: bash .github/scripts/deploy-public-cache.sh
+
   verify-consumers:
     name: Verify consumer / ${{ matrix.name }}
-    needs: [publish-registry]
+    needs: [publish-registry, deploy-public-cache]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -198,9 +235,22 @@ jobs:
           feed_url: ${{ env.VCPKG_FEED_URL }}
           mode: read
           token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
-      - name: Verify registry consumer fixture
+      - name: Verify registry consumer fixture (NuGet cache)
         shell: bash
         run: |
+          python .github/scripts/vcpkg_consumer.py verify \
+            --fixture "${{ matrix.fixture }}" \
+            --triplet "${{ matrix.triplet }}" \
+            --feature "${{ matrix.feature }}" \
+            --registry-repository "$VCPKG_REGISTRY_REPOSITORY" \
+            --registry-baseline "${{ needs.publish-registry.outputs.registry_sha }}" \
+            --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
+      - name: Verify registry consumer fixture (public HTTP cache)
+        shell: bash
+        env:
+          VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
+        run: |
+          export VCPKG_BINARY_SOURCES="clear;http,${VPS_PUBLIC_URL%/}/vcpkg/{sha}.zip,read"
           python .github/scripts/vcpkg_consumer.py verify \
             --fixture "${{ matrix.fixture }}" \
             --triplet "${{ matrix.triplet }}" \
