@@ -1,21 +1,21 @@
 # Compile every public header in its own translation unit to verify that it
 # is self-contained and does not rely on transitive includes from other headers.
 set(SPARKLE_PUBLIC_HEADERS
+    "application/application.hpp"
     "application/clipboard.hpp"
     "application/event/event.hpp"
     "application/event/event_dispatcher.hpp"
-    "application/event/platform_request.hpp"
     "application/event/record.hpp"
-    "application/event/render_request.hpp"
-    "application/event/update_request.hpp"
     "application/input/controller.hpp"
     "application/input/device_context.hpp"
     "application/input/input_state.hpp"
     "application/input/keyboard.hpp"
     "application/input/mouse.hpp"
-    "application/application.hpp"
-    "application/widget.hpp"
+    "application/runtime/platform_request.hpp"
+    "application/runtime/render_request.hpp"
+    "application/runtime/update_request.hpp"
     "application/view_region.hpp"
+    "application/widget.hpp"
     "application/window.hpp"
     "core/asset/factory.hpp"
     "core/asset/manager.hpp"
@@ -108,7 +108,6 @@ set(SPARKLE_PUBLIC_HEADERS
     "core/threading/task.hpp"
     "core/threading/task_group.hpp"
     "core/threading/worker_pool.hpp"
-    "engine/backend/command/camera_uniform_render_command.hpp"
     "engine/backend/command/draw_engine_view_command.hpp"
     "engine/backend/command/engine_view_composition_command.hpp"
     "engine/backend/command/engine_view_pass_command.hpp"
@@ -182,7 +181,7 @@ set(SPARKLE_PUBLIC_HEADERS
     "engine/light/selection.hpp"
     "engine/light/shadow_filter.hpp"
     "engine/light/spot.hpp"
-    "engine/light/system.hpp"
+    "engine/lighting/system.hpp"
     "engine/model3d/animation.hpp"
     "engine/model3d/animator.hpp"
     "engine/model3d/blueprint.hpp"
@@ -221,6 +220,7 @@ set(SPARKLE_PUBLIC_HEADERS
     "engine/rendering/3d/transform_gizmo_3d.hpp"
     "engine/rendering/ambient_light.hpp"
     "engine/rendering/camera_component3d.hpp"
+    "engine/rendering/command/camera_uniform_render_command.hpp"
     "engine/rendering/engine_view.hpp"
     "engine/rendering/model3d/color_mesh_model.hpp"
     "engine/rendering/model3d/object.hpp"
@@ -237,14 +237,14 @@ set(SPARKLE_PUBLIC_HEADERS
     "engine/rendering/voxel/palette.hpp"
     "engine/rendering/voxel/renderer.hpp"
     "engine/rendering/voxel/rendering_system.hpp"
-    "engine/shadow/constants.hpp"
-    "engine/shadow/contributor.hpp"
-    "engine/shadow/mesh_filter.hpp"
     "engine/shadow/point_budget.hpp"
-    "engine/shadow/projection.hpp"
     "engine/shadow/rendering_system.hpp"
-    "engine/shadow/result.hpp"
-    "engine/shadow/result_collection.hpp"
+    "engine/shadow_data/constants.hpp"
+    "engine/shadow_data/contributor.hpp"
+    "engine/shadow_data/mesh_filter.hpp"
+    "engine/shadow_data/projection.hpp"
+    "engine/shadow_data/result.hpp"
+    "engine/shadow_data/result_collection.hpp"
     "engine/voxel/cell.hpp"
     "engine/voxel/chunk_coordinate.hpp"
     "engine/voxel/constants.hpp"
@@ -293,10 +293,12 @@ set(SPARKLE_PUBLIC_HEADERS
     "gpu/opengl/framebuffer.hpp"
     "gpu/opengl/gpu_resource.hpp"
     "gpu/opengl/gpu_resource_collection.hpp"
+    "gpu/opengl/image.hpp"
     "gpu/opengl/index_buffer.hpp"
     "gpu/opengl/mesh_buffer.hpp"
     "gpu/opengl/padding.hpp"
     "gpu/opengl/program.hpp"
+    "gpu/opengl/render_context.hpp"
     "gpu/opengl/sampler.hpp"
     "gpu/opengl/shader_storage_buffer.hpp"
     "gpu/opengl/state.hpp"
@@ -307,6 +309,8 @@ set(SPARKLE_PUBLIC_HEADERS
     "gpu/opengl/vertex_buffer.hpp"
     "gpu/opengl/vertex_layout.hpp"
     "gpu/opengl/vertex_layouts.hpp"
+    "gpu/opengl/window_surface.hpp"
+    "gpu/opengl/window_surface_render_target.hpp"
     "gpu/rendering/command/clear_render_command.hpp"
     "gpu/rendering/command/draw_color_mesh_render_command.hpp"
     "gpu/rendering/command/draw_font_render_command.hpp"
@@ -320,22 +324,17 @@ set(SPARKLE_PUBLIC_HEADERS
     "gpu/rendering/command/viewport_render_command.hpp"
     "gpu/rendering/command/viewport_uniform_render_command.hpp"
     "gpu/rendering/render_command.hpp"
-    "gpu/rendering/render_context.hpp"
     "gpu/rendering/render_pass.hpp"
     "gpu/rendering/render_snapshot.hpp"
     "gpu/rendering/render_snapshot_contributor_trait.hpp"
-    "gpu/rendering/window_surface.hpp"
-    "gpu/rendering/window_surface_render_target.hpp"
     "gpu/resources/font.hpp"
-    "gpu/resources/image.hpp"
     "gpu/resources/material.hpp"
     "gpu/resources/palette.hpp"
     "gpu/resources/sprite_sheet.hpp"
     "kernel/clipboard.hpp"
-    "kernel/event/event.hpp"
+    "kernel/context.hpp"
     "kernel/event/message_queue.hpp"
     "kernel/event/wake_event.hpp"
-    "kernel/context.hpp"
     "kernel/window.hpp"
     "kernel/window_types.hpp"
     "sparkle.hpp"
@@ -348,6 +347,7 @@ set(SPARKLE_PUBLIC_HEADERS
     "ui/layout/layout.hpp"
     "ui/layout/linear_layout.hpp"
     "ui/view/model_view.hpp"
+    "ui/view/text_label.hpp"
     "ui/view/text_model_view.hpp"
     "ui/widget/animation_label.hpp"
     "ui/widget/check_box.hpp"
@@ -379,15 +379,22 @@ set(SPARKLE_PUBLIC_HEADERS
     "ui/widget/tab_widget.hpp"
     "ui/widget/text_area.hpp"
     "ui/widget/text_edit.hpp"
-    "ui/widget/text_label.hpp"
     "ui/widget/toggle_switch.hpp"
     "ui/widget/tooltip.hpp"
     "ui/widget/workspace.hpp"
 )
 
+file(GLOB_RECURSE SPARKLE_ACTUAL_PUBLIC_HEADERS RELATIVE "${SPARKLE_INCLUDE_DIR}" "${SPARKLE_INCLUDE_DIR}/*.hpp")
+list(SORT SPARKLE_ACTUAL_PUBLIC_HEADERS)
+set(SPARKLE_LISTED_PUBLIC_HEADERS ${SPARKLE_PUBLIC_HEADERS})
+list(SORT SPARKLE_LISTED_PUBLIC_HEADERS)
+if(NOT SPARKLE_ACTUAL_PUBLIC_HEADERS STREQUAL SPARKLE_LISTED_PUBLIC_HEADERS)
+    message(FATAL_ERROR "tests/support/public-headers/CMakeLists.txt is out of date with include/")
+endif()
+
 if(NOT SPARKLE_BUILD_GRAPHICS)
     list(FILTER SPARKLE_PUBLIC_HEADERS EXCLUDE REGEX
-        "^(application/|ui/|gpu/|kernel/|engine/(backend|lighting|shadow|rendering|engine_runtime|engine_widget)/|engine/engine\\.hpp$|engine/engine_widget\\.hpp$|engine/light/system\\.hpp$|sparkle_graphics|sparkle(\\.hpp)?$)")
+        "^(application/|ui/|gpu/|kernel/|engine/(backend|lighting|shadow(_data)?|rendering|engine_runtime|engine_widget)/|engine/engine\\.hpp$|engine/engine_widget\\.hpp$|sparkle_graphics|sparkle(\\.hpp)?$)")
 endif()
 
 set(sparkle_header_check_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -404,6 +411,7 @@ endforeach()
 
 add_library(SparklePublicHeaderChecks OBJECT ${SPARKLE_HEADER_CHECK_SOURCES})
 target_compile_features(SparklePublicHeaderChecks PRIVATE cxx_std_23)
+target_compile_definitions(SparklePublicHeaderChecks PRIVATE SPARKLE_ENABLE_GENERATION_PROFILING)
 target_include_directories(SparklePublicHeaderChecks PRIVATE ${SPARKLE_INCLUDE_DIR})
 if(SPARKLE_BUILD_GRAPHICS)
     target_link_libraries(SparklePublicHeaderChecks PRIVATE GLEW::GLEW OpenGL::GL)

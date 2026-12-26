@@ -158,6 +158,20 @@
       }
     },
     {
+      "name": "testReleaseLinux",
+      "configurePreset": "testReleaseLinux",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "configurePreset": "testReleaseLinuxNoGpu",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "ci",
       "displayName": "CI tests (excluding benchmarks and performance)",
       "configurePreset": "testRelease",
@@ -210,6 +224,42 @@
         {
           "type": "test",
           "name": "testRelease"
+        }
+      ]
+    },
+    {
+      "name": "testReleaseLinux",
+      "displayName": "Configure, build, and run Release tests on Linux",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "testReleaseLinux"
+        },
+        {
+          "type": "build",
+          "name": "testReleaseLinux"
+        },
+        {
+          "type": "test",
+          "name": "testReleaseLinux"
+        }
+      ]
+    },
+    {
+      "name": "testReleaseLinuxNoGpu",
+      "displayName": "Configure, build, and run Release tests on Linux (no GPU)",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "testReleaseLinuxNoGpu"
+        },
+        {
+          "type": "build",
+          "name": "testReleaseLinuxNoGpu"
+        },
+        {
+          "type": "test",
+          "name": "testReleaseLinuxNoGpu"
         }
       ]
     }

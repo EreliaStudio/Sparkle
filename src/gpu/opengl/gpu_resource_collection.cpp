@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

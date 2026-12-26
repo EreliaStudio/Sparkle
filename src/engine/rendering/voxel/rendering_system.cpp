@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "core/base/exception.hpp"
-#include "engine/light/system.hpp"
-#include "engine/backend/command/camera_uniform_render_command.hpp"
+#include "engine/lighting/system.hpp"
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "engine/rendering/voxel/draw_voxel_command.hpp"
 #include "engine/rendering/voxel/model_3d.hpp"
 #include "engine/rendering/voxel/renderer.hpp"

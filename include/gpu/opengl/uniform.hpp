@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 #include "core/math/matrix.hpp"
 #include "core/math/vector2.hpp"
 #include "core/math/vector3.hpp"

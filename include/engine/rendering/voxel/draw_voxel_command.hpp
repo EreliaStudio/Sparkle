@@ -6,8 +6,8 @@
 #include <type_traits>
 #include <vector>
 
-#include "engine/light/system.hpp"
-#include "engine/backend/command/camera_uniform_render_command.hpp"
+#include "engine/lighting/system.hpp"
+#include "engine/rendering/command/camera_uniform_render_command.hpp"
 #include "gpu/opengl/mesh_buffer.hpp"
 #include "gpu/opengl/program.hpp"
 #include "gpu/opengl/sampler.hpp"

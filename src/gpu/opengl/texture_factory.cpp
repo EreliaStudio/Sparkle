@@ -5,7 +5,7 @@
 
 #include "core/base/exception.hpp"
 #include "core/container/json/reader.hpp"
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 
 namespace spk::Asset
 {

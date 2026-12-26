@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "gpu/rendering/render_command.hpp"
-#include "gpu/rendering/window_surface_render_target.hpp"
+#include "gpu/opengl/window_surface_render_target.hpp"
 
 namespace spk
 {

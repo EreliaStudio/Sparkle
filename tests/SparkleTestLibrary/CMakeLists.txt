@@ -27,7 +27,7 @@ set_target_properties(SparkleTestLibrary PROPERTIES
     DEBUG_POSTFIX d
 )
 
-if(NOT SPARKLE_PREBUILT_DIR)
+if(NOT SPARKLE_PREBUILT_DIR AND SPARKLE_BUILD_TEST_LIBRARY)
     install(TARGETS SparkleTestLibrary
         EXPORT sparkleTestTargets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}

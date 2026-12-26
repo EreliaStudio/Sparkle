@@ -1,4 +1,4 @@
-name: CI Validation
+name: CI
 on:
   pull_request:
   workflow_dispatch:
@@ -7,9 +7,13 @@ permissions:
 concurrency:
   group: ci-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+env:
+  GALLIUM_DRIVER: llvmpipe
+  MESA_GL_VERSION_OVERRIDE: '4.6'
+  MESA_GLSL_VERSION_OVERRIDE: '460'
 jobs:
   plan:
-    name: Plan dependency stages
+    name: Plan
     runs-on: ubuntu-24.04
     outputs:
       build_0: ${{ steps.plan.outputs.build_0 }}
@@ -98,198 +102,522 @@ jobs:
             python3 .github/scripts/ci_stage_plan.py emit-github --plan .github/ci/stage-plan.json >> "$GITHUB_OUTPUT"
           fi
   build-stage-0:
+    name: ${{ matrix.display_name }}
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_0 == 'true' }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 0
-      matrix: ${{ needs.plan.outputs.build_0 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_0) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "0"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-0:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-0]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_0 == 'true' && ((needs.plan.outputs.build_needed_0 == 'true' && needs['build-stage-0'].result == 'success') || (needs.plan.outputs.build_needed_0 == 'false' && needs['build-stage-0'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 0
-      matrix: ${{ needs.plan.outputs.test_0 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_0) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "0"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-1:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-0]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_1 == 'true' && ((needs.plan.outputs.build_needed_0 == 'true' && needs['build-stage-0'].result == 'success') || (needs.plan.outputs.build_needed_0 == 'false' && needs['build-stage-0'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 1
-      matrix: ${{ needs.plan.outputs.build_1 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_1) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "1"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-1:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-1]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_1 == 'true' && ((needs.plan.outputs.build_needed_1 == 'true' && needs['build-stage-1'].result == 'success') || (needs.plan.outputs.build_needed_1 == 'false' && needs['build-stage-1'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 1
-      matrix: ${{ needs.plan.outputs.test_1 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_1) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "1"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-2:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-1]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_2 == 'true' && ((needs.plan.outputs.build_needed_1 == 'true' && needs['build-stage-1'].result == 'success') || (needs.plan.outputs.build_needed_1 == 'false' && needs['build-stage-1'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 2
-      matrix: ${{ needs.plan.outputs.build_2 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_2) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "2"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-2:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-2]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_2 == 'true' && ((needs.plan.outputs.build_needed_2 == 'true' && needs['build-stage-2'].result == 'success') || (needs.plan.outputs.build_needed_2 == 'false' && needs['build-stage-2'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 2
-      matrix: ${{ needs.plan.outputs.test_2 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_2) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "2"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-3:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-2]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_3 == 'true' && ((needs.plan.outputs.build_needed_2 == 'true' && needs['build-stage-2'].result == 'success') || (needs.plan.outputs.build_needed_2 == 'false' && needs['build-stage-2'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 3
-      matrix: ${{ needs.plan.outputs.build_3 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_3) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "3"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-3:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-3]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_3 == 'true' && ((needs.plan.outputs.build_needed_3 == 'true' && needs['build-stage-3'].result == 'success') || (needs.plan.outputs.build_needed_3 == 'false' && needs['build-stage-3'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 3
-      matrix: ${{ needs.plan.outputs.test_3 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_3) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "3"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-4:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-3]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_4 == 'true' && ((needs.plan.outputs.build_needed_3 == 'true' && needs['build-stage-3'].result == 'success') || (needs.plan.outputs.build_needed_3 == 'false' && needs['build-stage-3'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 4
-      matrix: ${{ needs.plan.outputs.build_4 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_4) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "4"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-4:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-4]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_4 == 'true' && ((needs.plan.outputs.build_needed_4 == 'true' && needs['build-stage-4'].result == 'success') || (needs.plan.outputs.build_needed_4 == 'false' && needs['build-stage-4'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 4
-      matrix: ${{ needs.plan.outputs.test_4 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_4) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "4"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-5:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-4]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_5 == 'true' && ((needs.plan.outputs.build_needed_4 == 'true' && needs['build-stage-4'].result == 'success') || (needs.plan.outputs.build_needed_4 == 'false' && needs['build-stage-4'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 5
-      matrix: ${{ needs.plan.outputs.build_5 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_5) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "5"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-5:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-5]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_5 == 'true' && ((needs.plan.outputs.build_needed_5 == 'true' && needs['build-stage-5'].result == 'success') || (needs.plan.outputs.build_needed_5 == 'false' && needs['build-stage-5'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 5
-      matrix: ${{ needs.plan.outputs.test_5 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_5) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "5"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-6:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-5]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_6 == 'true' && ((needs.plan.outputs.build_needed_5 == 'true' && needs['build-stage-5'].result == 'success') || (needs.plan.outputs.build_needed_5 == 'false' && needs['build-stage-5'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 6
-      matrix: ${{ needs.plan.outputs.build_6 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_6) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "6"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-6:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-6]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_6 == 'true' && ((needs.plan.outputs.build_needed_6 == 'true' && needs['build-stage-6'].result == 'success') || (needs.plan.outputs.build_needed_6 == 'false' && needs['build-stage-6'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 6
-      matrix: ${{ needs.plan.outputs.test_6 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_6) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "6"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-7:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-6]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_7 == 'true' && ((needs.plan.outputs.build_needed_6 == 'true' && needs['build-stage-6'].result == 'success') || (needs.plan.outputs.build_needed_6 == 'false' && needs['build-stage-6'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 7
-      matrix: ${{ needs.plan.outputs.build_7 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_7) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "7"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-7:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-7]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_7 == 'true' && ((needs.plan.outputs.build_needed_7 == 'true' && needs['build-stage-7'].result == 'success') || (needs.plan.outputs.build_needed_7 == 'false' && needs['build-stage-7'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 7
-      matrix: ${{ needs.plan.outputs.test_7 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_7) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "7"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-8:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-7]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_8 == 'true' && ((needs.plan.outputs.build_needed_7 == 'true' && needs['build-stage-7'].result == 'success') || (needs.plan.outputs.build_needed_7 == 'false' && needs['build-stage-7'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 8
-      matrix: ${{ needs.plan.outputs.build_8 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_8) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "8"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-8:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-8]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_8 == 'true' && ((needs.plan.outputs.build_needed_8 == 'true' && needs['build-stage-8'].result == 'success') || (needs.plan.outputs.build_needed_8 == 'false' && needs['build-stage-8'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 8
-      matrix: ${{ needs.plan.outputs.test_8 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_8) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "8"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-9:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-8]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_9 == 'true' && ((needs.plan.outputs.build_needed_8 == 'true' && needs['build-stage-8'].result == 'success') || (needs.plan.outputs.build_needed_8 == 'false' && needs['build-stage-8'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 9
-      matrix: ${{ needs.plan.outputs.build_9 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_9) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "9"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-9:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-9]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_9 == 'true' && ((needs.plan.outputs.build_needed_9 == 'true' && needs['build-stage-9'].result == 'success') || (needs.plan.outputs.build_needed_9 == 'false' && needs['build-stage-9'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 9
-      matrix: ${{ needs.plan.outputs.test_9 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_9) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "9"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-10:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-9]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_10 == 'true' && ((needs.plan.outputs.build_needed_9 == 'true' && needs['build-stage-9'].result == 'success') || (needs.plan.outputs.build_needed_9 == 'false' && needs['build-stage-9'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 10
-      matrix: ${{ needs.plan.outputs.build_10 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_10) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "10"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-10:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-10]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_10 == 'true' && ((needs.plan.outputs.build_needed_10 == 'true' && needs['build-stage-10'].result == 'success') || (needs.plan.outputs.build_needed_10 == 'false' && needs['build-stage-10'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 10
-      matrix: ${{ needs.plan.outputs.test_10 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_10) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "10"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-11:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-10]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_11 == 'true' && ((needs.plan.outputs.build_needed_10 == 'true' && needs['build-stage-10'].result == 'success') || (needs.plan.outputs.build_needed_10 == 'false' && needs['build-stage-10'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 11
-      matrix: ${{ needs.plan.outputs.build_11 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_11) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "11"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-11:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-11]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_11 == 'true' && ((needs.plan.outputs.build_needed_11 == 'true' && needs['build-stage-11'].result == 'success') || (needs.plan.outputs.build_needed_11 == 'false' && needs['build-stage-11'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 11
-      matrix: ${{ needs.plan.outputs.test_11 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_11) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "11"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-12:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-11]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_12 == 'true' && ((needs.plan.outputs.build_needed_11 == 'true' && needs['build-stage-11'].result == 'success') || (needs.plan.outputs.build_needed_11 == 'false' && needs['build-stage-11'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 12
-      matrix: ${{ needs.plan.outputs.build_12 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_12) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "12"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-12:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-12]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_12 == 'true' && ((needs.plan.outputs.build_needed_12 == 'true' && needs['build-stage-12'].result == 'success') || (needs.plan.outputs.build_needed_12 == 'false' && needs['build-stage-12'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 12
-      matrix: ${{ needs.plan.outputs.test_12 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_12) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "12"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
   build-stage-13:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-12]
     if: ${{ !cancelled() && needs.plan.outputs.build_needed_13 == 'true' && ((needs.plan.outputs.build_needed_12 == 'true' && needs['build-stage-12'].result == 'success') || (needs.plan.outputs.build_needed_12 == 'false' && needs['build-stage-12'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-build-stage.yml
-    with:
-      stage: 13
-      matrix: ${{ needs.plan.outputs.build_13 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.build_13) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-module
+        with:
+          stage: "13"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          module: ${{ matrix.module }}
   test-stage-13:
+    name: ${{ matrix.display_name }}
     needs: [plan, build-stage-13]
     if: ${{ !cancelled() && needs.plan.outputs.test_needed_13 == 'true' && ((needs.plan.outputs.build_needed_13 == 'true' && needs['build-stage-13'].result == 'success') || (needs.plan.outputs.build_needed_13 == 'false' && needs['build-stage-13'].result == 'skipped')) }}
-    uses: ./.github/workflows/ci-test-stage.yml
-    with:
-      stage: 13
-      matrix: ${{ needs.plan.outputs.test_13 }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.test_13) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-module
+        with:
+          stage: "13"
+          preset: ${{ matrix.preset }}
+          platform: ${{ matrix.platform }}
+          graphics: ${{ matrix.graphics }}
+          test_targets: ${{ matrix.test_targets }}
+          test_labels: ${{ matrix.test_labels }}
+          extra_targets: ${{ matrix.extra_targets }}
+
+  package-consumers:
+    name: Packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux package dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+      - name: Verify installed package consumers
+        shell: bash
+        run: |
+          export VCPKG_ROOT="${VCPKG_INSTALLATION_ROOT:-$VCPKG_ROOT}"
+          bash .github/scripts/verify-installed-package.sh

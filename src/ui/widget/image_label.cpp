@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/resources/image.hpp"
+#include "gpu/opengl/image.hpp"
 #include "gpu/rendering/command/image_render_command.hpp"
 
 namespace spk

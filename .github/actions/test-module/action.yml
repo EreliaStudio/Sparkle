@@ -1,0 +1,165 @@
+name: Test Sparkle module
+inputs:
+  stage:
+    description: Required input
+    required: true
+  preset:
+    description: Required input
+    required: true
+  platform:
+    description: Required input
+    required: true
+  graphics:
+    description: Required input
+    required: true
+  test_targets:
+    description: Required input
+    required: true
+  test_labels:
+    description: Required input
+    required: true
+  extra_targets:
+    description: Required input
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.platform == 'windows'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Install Linux graphics test dependencies
+      if: inputs.platform == 'linux' && inputs.graphics == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
+
+    - name: Download module artifacts
+      uses: actions/download-artifact@v4
+      with:
+        pattern: sparkle-modules-${{ inputs.preset }}-stage-*
+        path: artifacts
+        merge-multiple: true
+
+    - name: Restore generated headers
+      shell: pwsh
+      run: |
+        $generated = Join-Path 'build' '${{ inputs.preset }}' 'generated'
+        New-Item -ItemType Directory -Force -Path $generated | Out-Null
+        if (Test-Path 'artifacts/generated') {
+          Copy-Item -Path 'artifacts/generated/*' -Destination $generated -Recurse -Force
+        }
+
+    - name: Configure
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $env:VCPKG_ROOT = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { $env:VCPKG_ROOT }
+        $prebuilt = Join-Path $PWD 'artifacts/lib'
+        cmake --preset ${{ inputs.preset }} "-DSPARKLE_PREBUILT_DIR=$prebuilt" 2>&1 | Tee-Object -FilePath configure-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Build stage tests
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $targets = @()
+        if ("${{ inputs.test_targets }}".Trim()) {
+          $targets += ("${{ inputs.test_targets }}" -split '\s+' | Where-Object { $_ })
+        }
+        if ("${{ inputs.extra_targets }}".Trim()) {
+          $targets += ("${{ inputs.extra_targets }}" -split '\s+' | Where-Object { $_ })
+        }
+        if ($targets.Count -eq 0) { throw "No test targets configured for stage ${{ inputs.stage }}" }
+        cmake --build 'build/${{ inputs.preset }}' --target $targets --parallel 4 2>&1 | Tee-Object -FilePath build-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Check compiler warnings
+      shell: pwsh
+      run: |
+        $warnings = Select-String -Path "build-${{ inputs.preset }}-stage-${{ inputs.stage }}.log" -Pattern 'warning:' -CaseSensitive:$false
+        if ($warnings) {
+          $warnings | Select-Object -First 50 | ForEach-Object {
+            Write-Output "::error title=Compiler warning::$($_.Line)"
+          }
+          throw "Compiler warnings found in build log"
+        }
+
+    - name: Install software OpenGL
+      if: inputs.platform == 'windows' && inputs.graphics == 'true'
+      shell: pwsh
+      run: |
+        ./.github/scripts/install-mesa.ps1 -Destination build/${{ inputs.preset }}/mesa
+        $mesa = (Resolve-Path 'build/${{ inputs.preset }}/mesa').Path
+        $dlls = Get-ChildItem $mesa -Filter *.dll
+        # Windows resolves opengl32.dll from the executable directory before PATH.
+        # Hard links avoid duplicating hundreds of megabytes into every test directory.
+        Get-ChildItem build/${{ inputs.preset }} -Recurse -Filter *.exe |
+          Select-Object -ExpandProperty DirectoryName -Unique |
+          ForEach-Object {
+            $directory = $_
+            foreach ($dll in $dlls) {
+              $link = Join-Path $directory $dll.Name
+              Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+              New-Item -ItemType HardLink -Path $link -Target $dll.FullName | Out-Null
+            }
+          }
+
+    - name: Test
+      if: inputs.platform == 'windows'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $labels = ("${{ inputs.test_labels }}" -split '\s+' | Where-Object { $_ })
+        if ($labels.Count -eq 0) {
+          if ("${{ inputs.extra_targets }}".Trim()) {
+            Write-Host "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+            exit 0
+          }
+          throw "No test labels configured for stage ${{ inputs.stage }}"
+        }
+        $pattern = '^(' + (($labels | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
+        ctest --test-dir build/${{ inputs.preset }} -j8 --output-on-failure --timeout 120 -LE "^(Benchmark|Performance)$" -L $pattern --no-tests=error 2>&1 | Tee-Object -FilePath test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Test
+      if: inputs.platform == 'linux'
+      shell: bash
+      run: |
+        labels=(${{ inputs.test_labels }})
+        if [ ${#labels[@]} -eq 0 ]; then
+          if [ -n "${{ inputs.extra_targets }}" ]; then
+            echo "No test labels for stage ${{ inputs.stage }}; extra build targets only."
+            exit 0
+          fi
+          echo "No test labels configured for stage ${{ inputs.stage }}" >&2
+          exit 1
+        fi
+        pattern="^($(IFS='|'; echo "${labels[*]}"))$"
+        args=(--test-dir "build/${{ inputs.preset }}" -j8 --output-on-failure --timeout 120 -LE '^(Benchmark|Performance)$' -L "$pattern" --no-tests=error)
+        if [ "${{ inputs.graphics }}" = "true" ]; then
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" ctest "${args[@]}" 2>&1 | tee test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        else
+          ctest "${args[@]}" 2>&1 | tee test-${{ inputs.preset }}-stage-${{ inputs.stage }}.log
+        fi
+
+    - name: Report failure logs
+      if: failure()
+      shell: pwsh
+      run: |
+        function Shorten([string]$line) {
+          if ($line.Length -gt 240) { return $line.Substring(0, 240) + '...' }
+          return $line
+        }
+        Get-ChildItem *.log -ErrorAction SilentlyContinue | ForEach-Object {
+          $lines = Get-Content $_.FullName
+          $errors = @($lines | Select-String -Pattern 'error:|fatal error:|FAILED:|undefined reference|ninja: build stopped|CMake Error|The following tests FAILED|\bFailed\b|different pixels|\(Timeout\)' | ForEach-Object { Shorten $_.Line } | Select-Object -Last 25)
+          $tail = @($lines | Select-Object -Last 12 | ForEach-Object { Shorten $_ })
+          $message = (($errors + $tail) | Select-Object -Unique) -join "`n"
+          if ([string]::IsNullOrWhiteSpace($message)) { $message = Shorten (($lines | Select-Object -Last 1) -join '') }
+          $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+          Write-Output "::error title=Failure log $($_.Name)::$escaped"
+        }

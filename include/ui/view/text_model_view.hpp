@@ -5,7 +5,7 @@
 #include "core/container/data_model.hpp"
 #include "gpu/resources/font.hpp"
 #include "ui/view/model_view.hpp"
-#include "ui/widget/text_label.hpp"
+#include "ui/view/text_label.hpp"
 
 namespace spk
 {

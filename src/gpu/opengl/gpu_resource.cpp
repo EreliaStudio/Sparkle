@@ -8,7 +8,7 @@
 
 #include "core/base/exception.hpp"
 #include "gpu/opengl/gpu_resource_collection.hpp"
-#include "gpu/rendering/render_context.hpp"
+#include "gpu/opengl/render_context.hpp"
 
 namespace spk
 {

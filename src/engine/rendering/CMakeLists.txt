@@ -1,0 +1,85 @@
+sparkle_add_static_module(sparkle_engine_rendering engine::rendering
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/command/camera_uniform_render_command.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/bounding_box_renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/collider_renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/color_mesh_3d_renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/draw_skybox_command.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/line_renderer_3d.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/ray_renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/shape_cast_renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/skybox.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/3d/transform_gizmo_3d.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/ambient_light.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/camera_component3d.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/engine_view.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/draw_voxel_command.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/graphics.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/model_3d.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/palette.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/renderer.cpp"
+    "${PROJECT_SOURCE_DIR}/src/engine/rendering/voxel/rendering_system.cpp"
+)
+
+sparkle_link_libraries(sparkle_engine_rendering
+    PUBLIC
+        sparkle_application_event
+        sparkle_core_asset
+        sparkle_core_base
+        sparkle_core_container
+        sparkle_core_geometry
+        sparkle_core_math
+        sparkle_core_patterns
+        sparkle_engine_collision
+        sparkle_engine_ecs
+        sparkle_engine_ecs2d
+        sparkle_engine_ecs3d
+        sparkle_engine_light
+        sparkle_engine_lighting
+        sparkle_engine_model3d
+        sparkle_engine_runtime
+        sparkle_engine_shadow_data
+        sparkle_engine_voxel
+        sparkle_engine_world
+        sparkle_gpu_opengl
+        sparkle_gpu_rendering
+        sparkle_gpu_resources
+)
+
+sparkle_add_module_headers(sparkle_engine_rendering
+    "include/engine/rendering/2d/rendering_behaviour.hpp"
+    "include/engine/rendering/2d/rendering_component.hpp"
+    "include/engine/rendering/2d/rendering_entity.hpp"
+    "include/engine/rendering/3d/bounding_box_renderer.hpp"
+    "include/engine/rendering/3d/collider_renderer.hpp"
+    "include/engine/rendering/3d/color_mesh_3d_renderer.hpp"
+    "include/engine/rendering/3d/draw_skybox_command.hpp"
+    "include/engine/rendering/3d/line_renderer_3d.hpp"
+    "include/engine/rendering/3d/ray_renderer.hpp"
+    "include/engine/rendering/3d/rendering_behaviour.hpp"
+    "include/engine/rendering/3d/rendering_component.hpp"
+    "include/engine/rendering/3d/rendering_entity.hpp"
+    "include/engine/rendering/3d/shape_cast_renderer.hpp"
+    "include/engine/rendering/3d/skybox.hpp"
+    "include/engine/rendering/3d/transform_gizmo_3d.hpp"
+    "include/engine/rendering/ambient_light.hpp"
+    "include/engine/rendering/camera_component3d.hpp"
+    "include/engine/rendering/command/camera_uniform_render_command.hpp"
+    "include/engine/rendering/engine_view.hpp"
+    "include/engine/rendering/model3d/color_mesh_model.hpp"
+    "include/engine/rendering/model3d/object.hpp"
+    "include/engine/rendering/model3d/renderer.hpp"
+    "include/engine/rendering/rendering_behaviour.hpp"
+    "include/engine/rendering/rendering_component.hpp"
+    "include/engine/rendering/rendering_entity.hpp"
+    "include/engine/rendering/rendering_object_trait.hpp"
+    "include/engine/rendering/rendering_system.hpp"
+    "include/engine/rendering/voxel/chunk_rendering_system.hpp"
+    "include/engine/rendering/voxel/draw_voxel_command.hpp"
+    "include/engine/rendering/voxel/graphics.hpp"
+    "include/engine/rendering/voxel/model_3d.hpp"
+    "include/engine/rendering/voxel/palette.hpp"
+    "include/engine/rendering/voxel/renderer.hpp"
+    "include/engine/rendering/voxel/rendering_system.hpp"
+)
+
+sparkle_register_module_tests()

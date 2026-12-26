@@ -7,7 +7,7 @@
 
 #include "core/math/rect2d.hpp"
 #include "core/math/vector2.hpp"
-#include "kernel/event/event.hpp"
+#include "kernel/window_types.hpp"
 
 namespace spk::Kernel
 {

@@ -1,0 +1,210 @@
+function(sparkle_find_prebuilt_archive target out_var)
+    set(_archive "")
+    if(SPARKLE_PREBUILT_DIR)
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            set(_postfixes "d" "")
+        else()
+            set(_postfixes "" "d")
+        endif()
+        foreach(_postfix IN LISTS _postfixes)
+            foreach(_candidate
+                "${SPARKLE_PREBUILT_DIR}/lib${target}${_postfix}.a"
+                "${SPARKLE_PREBUILT_DIR}/lib${target}${_postfix}.dll.a"
+                "${SPARKLE_PREBUILT_DIR}/${target}${_postfix}.lib"
+            )
+                if(EXISTS "${_candidate}")
+                    set(_archive "${_candidate}")
+                    break()
+                endif()
+            endforeach()
+            if(_archive)
+                break()
+            endif()
+        endforeach()
+    endif()
+    set(${out_var} "${_archive}" PARENT_SCOPE)
+endfunction()
+
+function(sparkle_link_libraries target)
+    set(_dependencies "")
+    foreach(_arg IN LISTS ARGN)
+        if(_arg MATCHES "^sparkle_[A-Za-z0-9_]+$")
+            list(APPEND _dependencies "${_arg}")
+        endif()
+    endforeach()
+    set_property(TARGET ${target} APPEND PROPERTY SPARKLE_MODULE_DEPENDENCIES ${_dependencies})
+
+    get_target_property(_is_prebuilt ${target} SPARKLE_PREBUILT)
+    if(_is_prebuilt)
+        set(_scope PUBLIC)
+        foreach(_arg IN LISTS ARGN)
+            if(_arg STREQUAL "PUBLIC" OR _arg STREQUAL "PRIVATE" OR _arg STREQUAL "INTERFACE")
+                set(_scope "${_arg}")
+            elseif(_scope STREQUAL "PRIVATE")
+                set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_LIBRARIES "$<LINK_ONLY:${_arg}>")
+            else()
+                set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_LIBRARIES "${_arg}")
+            endif()
+        endforeach()
+    else()
+        target_link_libraries(${target} ${ARGN})
+    endif()
+endfunction()
+
+function(sparkle_configure_layer target export_name)
+    set_target_properties(${target} PROPERTIES
+        EXPORT_NAME ${export_name}
+        OUTPUT_NAME ${target}
+        CXX_EXTENSIONS OFF
+        DEBUG_POSTFIX d
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    get_target_property(SPARKLE_TARGET_TYPE ${target} TYPE)
+    if(SPARKLE_TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
+        target_compile_features(${target} INTERFACE cxx_std_23)
+        target_include_directories(${target}
+            INTERFACE
+                $<BUILD_INTERFACE:${SPARKLE_INCLUDE_DIR}>
+                $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        )
+        return()
+    endif()
+
+    target_compile_features(${target} PUBLIC cxx_std_23)
+    target_include_directories(${target}
+        PUBLIC
+            $<BUILD_INTERFACE:${SPARKLE_INCLUDE_DIR}>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        PRIVATE
+            ${SPARKLE_SOURCE_DIR}
+    )
+    if(WIN32)
+        target_compile_definitions(${target} PRIVATE UNICODE _UNICODE NOMINMAX)
+    endif()
+    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(${target} PRIVATE
+            $<$<CONFIG:RelWithDebInfo>:-gcodeview>
+            $<$<CONFIG:Release>:-gcodeview>
+        )
+    elseif(MSVC)
+        target_compile_options(${target} PRIVATE
+            $<$<CONFIG:RelWithDebInfo>:/Z7>
+            $<$<CONFIG:Release>:/Z7>
+        )
+    endif()
+endfunction()
+
+function(sparkle_add_static_module target export_name)
+    sparkle_find_prebuilt_archive(${target} _sparkle_prebuilt_archive)
+    if(_sparkle_prebuilt_archive)
+        add_library(${target} STATIC IMPORTED GLOBAL)
+        add_library(sparkle::${export_name} ALIAS ${target})
+        set_target_properties(${target} PROPERTIES
+            IMPORTED_LOCATION "${_sparkle_prebuilt_archive}"
+            IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+            INTERFACE_INCLUDE_DIRECTORIES "${SPARKLE_INCLUDE_DIR}"
+            INTERFACE_COMPILE_FEATURES "cxx_std_23"
+            SPARKLE_PREBUILT TRUE
+            SPARKLE_MODULE_KIND "static"
+            SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+        )
+    else()
+        add_library(${target} STATIC ${ARGN})
+        add_library(sparkle::${export_name} ALIAS ${target})
+        sparkle_configure_layer(${target} ${export_name})
+        set_target_properties(${target} PROPERTIES
+            SPARKLE_PREBUILT FALSE
+            SPARKLE_MODULE_KIND "static"
+            SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+        )
+    endif()
+    set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TARGETS "${target}")
+endfunction()
+
+function(sparkle_add_interface_module target export_name)
+    add_library(${target} INTERFACE)
+    add_library(sparkle::${export_name} ALIAS ${target})
+    sparkle_configure_layer(${target} ${export_name})
+    set_target_properties(${target} PROPERTIES
+        SPARKLE_PREBUILT FALSE
+        SPARKLE_MODULE_KIND "interface"
+        SPARKLE_MODULE_GRAPHICS "${SPARKLE_DEFINING_GRAPHICS_MODULES}"
+    )
+    set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TARGETS "${target}")
+endfunction()
+
+function(sparkle_write_module_graph path)
+    get_property(module_targets GLOBAL PROPERTY SPARKLE_MODULE_TARGETS)
+    set(lines "")
+    foreach(target IN LISTS module_targets)
+        get_target_property(kind ${target} SPARKLE_MODULE_KIND)
+        get_target_property(graphics ${target} SPARKLE_MODULE_GRAPHICS)
+        get_target_property(dependencies ${target} SPARKLE_MODULE_DEPENDENCIES)
+        if(NOT dependencies OR dependencies MATCHES "-NOTFOUND$")
+            set(dependencies "")
+        endif()
+        string(REPLACE ";" " " dependencies "${dependencies}")
+        string(APPEND lines "MODULE\t${target}\t${kind}\t${graphics}\t${dependencies}\n")
+        get_target_property(module_sources ${target} SOURCES)
+        if(module_sources AND NOT module_sources MATCHES "-NOTFOUND$")
+            foreach(module_source IN LISTS module_sources)
+                if(IS_ABSOLUTE "${module_source}")
+                    set(source_path "${module_source}")
+                else()
+                    set(source_path "${CMAKE_CURRENT_SOURCE_DIR}/${module_source}")
+                endif()
+                file(RELATIVE_PATH relative_source "${CMAKE_CURRENT_SOURCE_DIR}" "${source_path}")
+                if(relative_source MATCHES "^src/.*\\.cpp$")
+                    string(APPEND lines "SOURCE\t${relative_source}\t${target}\n")
+                endif()
+            endforeach()
+        endif()
+        get_target_property(module_headers ${target} SPARKLE_MODULE_HEADERS)
+        if(module_headers AND NOT module_headers MATCHES "-NOTFOUND$")
+            foreach(module_header IN LISTS module_headers)
+                string(APPEND lines "HEADER\t${module_header}\t${target}\n")
+            endforeach()
+        endif()
+    endforeach()
+    foreach(collection SPARKLE_CORE_TEST_TARGETS SPARKLE_GRAPHICS_TEST_TARGETS)
+        get_property(test_targets GLOBAL PROPERTY ${collection})
+        foreach(target IN LISTS test_targets)
+            get_target_property(label ${target} SPARKLE_TEST_MODULE_LABEL)
+            get_target_property(dependencies ${target} SPARKLE_TEST_DEPENDENCIES)
+            if(NOT dependencies OR dependencies MATCHES "-NOTFOUND$")
+                set(dependencies "")
+            endif()
+            string(REPLACE ";" " " dependencies "${dependencies}")
+            string(APPEND lines "TEST\t${target}\t${label}\t${dependencies}\n")
+            get_target_property(test_source_dir ${target} SOURCE_DIR)
+            get_target_property(test_sources ${target} SOURCES)
+            if(test_source_dir AND test_sources AND NOT test_sources MATCHES "-NOTFOUND$")
+                foreach(test_source IN LISTS test_sources)
+                    if(IS_ABSOLUTE "${test_source}")
+                        set(test_source_path "${test_source}")
+                    else()
+                        set(test_source_path "${test_source_dir}/${test_source}")
+                    endif()
+                    file(RELATIVE_PATH relative_test_source "${CMAKE_CURRENT_SOURCE_DIR}" "${test_source_path}")
+                    if(relative_test_source MATCHES "^src/.*/tests/.*\\.(cpp|hpp|h)$" OR
+                       relative_test_source MATCHES "^tests/support/.*\\.(cpp|hpp|h)$")
+                        string(APPEND lines "TEST_SOURCE\t${relative_test_source}\t${label}\n")
+                    endif()
+                endforeach()
+            endif()
+        endforeach()
+    endforeach()
+    file(WRITE "${path}" "${lines}")
+endfunction()
+
+function(sparkle_register_module_tests)
+    if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")
+        set_property(GLOBAL APPEND PROPERTY SPARKLE_MODULE_TEST_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    endif()
+endfunction()
+
+function(sparkle_add_module_headers target)
+    set_property(TARGET ${target} APPEND PROPERTY SPARKLE_MODULE_HEADERS ${ARGN})
+endfunction()
