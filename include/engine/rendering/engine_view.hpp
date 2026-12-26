@@ -10,23 +10,23 @@
 #include <vector>
 
 #include "application/event/event_dispatcher.hpp"
+#include "core/base/color.hpp"
 #include "core/container/named_mask.hpp"
+#include "core/geometry/camera_3d.hpp"
+#include "core/math/matrix.hpp"
+#include "core/math/vector2.hpp"
 #include "core/patterns/trait/updatable_by_device_trait.hpp"
+#include "engine/collision/spatial_query_services.hpp"
+#include "engine/ecs/constants.hpp"
+#include "engine/ecs/simulation.hpp"
 #include "engine/light/channel.hpp"
 #include "engine/rendering/ambient_light.hpp"
 #include "engine/rendering/camera_component3d.hpp"
 #include "engine/shadow/result_collection.hpp"
-#include "core/geometry/camera_3d.hpp"
 #include "gpu/opengl/framebuffer.hpp"
 #include "gpu/opengl/texture.hpp"
 #include "gpu/rendering/render_snapshot.hpp"
 #include "gpu/rendering/window_surface.hpp"
-#include "core/math/matrix.hpp"
-#include "core/math/vector2.hpp"
-#include "engine/collision/spatial_query_services.hpp"
-#include "engine/ecs/constants.hpp"
-#include "engine/ecs/simulation.hpp"
-#include "core/base/color.hpp"
 
 namespace spk
 {
@@ -190,6 +190,7 @@ namespace spk
 		friend class Engine;
 
 		Simulation *_simulation;
+		Light::Scene *_channelScene;
 		const std::string _name;
 		const std::uint64_t _identity;
 		CameraComponent3D *_camera;
@@ -212,7 +213,7 @@ namespace spk
 
 		EngineView(
 			Simulation &simulation,
-			Light::ChannelHost &channelHost,
+			Light::Scene &lightScene,
 			std::function<void(EngineView &, std::optional<Order>)> setViewOrder,
 			std::string name,
 			std::uint64_t identity,
@@ -222,7 +223,7 @@ namespace spk
 		[[nodiscard]] CaptureContext _capture() const;
 
 	public:
-		~EngineView() = default;
+		~EngineView();
 
 		EngineView(const EngineView &) = delete;
 		EngineView &operator=(const EngineView &) = delete;

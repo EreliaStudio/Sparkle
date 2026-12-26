@@ -463,7 +463,7 @@ sparkle_add_static_module(sparkle_engine_collision engine::collision
     "src/engine/collision/angular_shape_cast_service.cpp"
     "src/engine/collision/collider.cpp"
     "src/engine/collision/collider_contacts.cpp"
-    "src/engine/collision/collider_query_service.cpp"
+    "src/engine/collision/collider_broad_phase_service.cpp"
     "src/engine/collision/composite_collider.cpp"
     "src/engine/collision/intersection_service.cpp"
     "src/engine/collision/mesh_collider.cpp"
@@ -494,6 +494,7 @@ sparkle_add_static_module(sparkle_engine_light engine::light
     "src/engine/light/frustum.cpp"
     "src/engine/light/point.cpp"
     "src/engine/light/prioritizer.cpp"
+    "src/engine/light/scene.cpp"
     "src/engine/light/spot.cpp"
 )
 sparkle_link_libraries(sparkle_engine_light PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d)
@@ -534,6 +535,10 @@ sparkle_link_libraries(sparkle_engine_runtime PUBLIC sparkle_core_base sparkle_c
 
 if(SPARKLE_BUILD_GRAPHICS)
     set(SPARKLE_DEFINING_GRAPHICS_MODULES ON)
+
+    # Image, WindowSurface and RenderContext are consumed by the OpenGL
+    # resource wrappers; keeping them in this lower target avoids a
+    # gpu_opengl <-> gpu_resources/gpu_rendering cycle.
     sparkle_add_static_module(sparkle_gpu_opengl gpu::opengl
         "src/gpu/opengl/buffer_gpu_resource.cpp"
         "src/gpu/opengl/framebuffer.cpp"
@@ -552,8 +557,18 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/opengl/vertex_buffer.cpp"
         "src/gpu/opengl/vertex_layout.cpp"
         "src/gpu/opengl/vertex_layouts.cpp"
+        "src/gpu/resources/image.cpp"
+        "src/gpu/rendering/window_surface.cpp"
+        "src/gpu/rendering/window_surface_render_target.cpp"
     )
-    sparkle_link_libraries(sparkle_gpu_opengl PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns sparkle_gpu_resources sparkle_gpu_rendering sparkle_kernel_opengl GLEW::GLEW OpenGL::GL)
+    sparkle_link_libraries(sparkle_gpu_opengl
+        PUBLIC
+            sparkle_core
+            sparkle_kernel_window
+            sparkle_kernel_opengl
+            GLEW::GLEW
+            OpenGL::GL
+    )
     get_target_property(_sparkle_prebuilt sparkle_gpu_opengl SPARKLE_PREBUILT)
     if(NOT _sparkle_prebuilt)
         target_include_directories(sparkle_gpu_opengl PRIVATE ${Stb_INCLUDE_DIR})
@@ -565,7 +580,6 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_static_module(sparkle_gpu_resources gpu::resources
         "src/gpu/resources/font.cpp"
         "src/gpu/resources/font_true_type.cpp"
-        "src/gpu/resources/image.cpp"
         "src/gpu/resources/material.cpp"
         "src/gpu/resources/material_factory.cpp"
         "src/gpu/resources/palette.cpp"
@@ -614,8 +628,6 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/gpu/rendering/command/viewport_uniform_render_command.cpp"
         "src/gpu/rendering/render_pass.cpp"
         "src/gpu/rendering/render_snapshot.cpp"
-        "src/gpu/rendering/window_surface.cpp"
-        "src/gpu/rendering/window_surface_render_target.cpp"
     )
     sparkle_link_libraries(sparkle_gpu_rendering PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_resources sparkle_kernel_window sparkle_kernel_opengl GLEW::GLEW OpenGL::GL)
     if(WIN32)
@@ -640,12 +652,29 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/application/event/event.cpp"
         "src/application/event/event_dispatcher.cpp"
     )
-    sparkle_link_libraries(sparkle_application_event PUBLIC sparkle_application_input sparkle_application_window sparkle_core_base sparkle_core_container sparkle_core_threading sparkle_gpu_rendering)
+    sparkle_link_libraries(sparkle_application_event
+        PUBLIC
+            sparkle_application_input
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_threading
+            sparkle_kernel_window
+    )
 
     sparkle_add_static_module(sparkle_application_widget application::widget
         "src/application/widget.cpp"
     )
-    sparkle_link_libraries(sparkle_application_widget PUBLIC sparkle_application_event sparkle_application_window sparkle_core_base sparkle_core_container sparkle_core_math sparkle_core_patterns sparkle_core_runtime sparkle_gpu_rendering sparkle_gpu_resources)
+    sparkle_link_libraries(sparkle_application_widget
+        PUBLIC
+            sparkle_application_event
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_math
+            sparkle_core_patterns
+            sparkle_core_runtime
+            sparkle_gpu_rendering
+            sparkle_gpu_resources
+    )
 
     sparkle_add_static_module(sparkle_application_window application::window
         "src/application/window/window.cpp"
@@ -676,35 +705,81 @@ if(SPARKLE_BUILD_GRAPHICS)
         sparkle_application_window
     )
 
+    # Shadow result/contributor/projection data is shared by lighting and
+    # rendering. The rendering system and its depth commands stay in
+    # engine::shadow, which depends on rendering/lighting without a cycle.
+    sparkle_add_static_module(sparkle_engine_shadow_data engine::shadow_data
+        "src/engine/shadow/contributor.cpp"
+        "src/engine/shadow/projection.cpp"
+        "src/engine/shadow/result_collection.cpp"
+    )
+    sparkle_link_libraries(sparkle_engine_shadow_data
+        PUBLIC
+            sparkle_core
+            sparkle_engine_ecs
+            sparkle_engine_ecs3d
+            sparkle_engine_light
+            sparkle_gpu_opengl
+            sparkle_gpu_rendering
+    )
+
     sparkle_add_static_module(sparkle_engine_lighting engine::lighting
         "src/engine/light/system.cpp"
     )
     sparkle_link_libraries(sparkle_engine_lighting
         PUBLIC
             sparkle_engine_light
-            sparkle_engine_shadow
+            sparkle_engine_shadow_data
             sparkle_gpu_opengl
             sparkle_gpu_rendering
     )
 
     sparkle_add_static_module(sparkle_engine_backend engine::backend
-        "src/engine/backend/command/camera_uniform_render_command.cpp"
         "src/engine/backend/command/draw_engine_view_command.cpp"
         "src/engine/backend/command/engine_view_composition_command.cpp"
         "src/engine/backend/command/engine_view_pass_command.cpp"
         "src/engine/backend/command/execute_engine_view_command.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_backend PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_rendering sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
+    sparkle_link_libraries(sparkle_engine_backend
+        PUBLIC
+            sparkle_core_asset
+            sparkle_core_base
+            sparkle_core_geometry
+            sparkle_core_math
+            sparkle_engine_ecs
+            sparkle_engine_ecs3d
+            sparkle_engine_rendering
+            sparkle_engine_shadow_data
+            sparkle_gpu_opengl
+            sparkle_gpu_rendering
+            sparkle_gpu_resources
+    )
 
     sparkle_add_static_module(sparkle_engine_shadow engine::shadow
-        "src/engine/shadow/contributor.cpp"
-        "src/engine/shadow/projection.cpp"
         "src/engine/shadow/rendering_system.cpp"
-        "src/engine/shadow/result_collection.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_shadow PUBLIC sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_light sparkle_engine_lighting sparkle_engine_rendering sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
+    sparkle_link_libraries(sparkle_engine_shadow
+        PUBLIC
+            sparkle_core_asset
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_geometry
+            sparkle_core_math
+            sparkle_engine_ecs
+            sparkle_engine_ecs3d
+            sparkle_engine_light
+            sparkle_engine_lighting
+            sparkle_engine_rendering
+            sparkle_engine_shadow_data
+            sparkle_gpu_opengl
+            sparkle_gpu_rendering
+            sparkle_gpu_resources
+    )
 
+    # Camera uniforms are a lower rendering command used by voxel rendering;
+    # backend commands that need EngineView stay in engine::backend.
     sparkle_add_static_module(sparkle_engine_rendering engine::rendering
+        "src/engine/backend/command/camera_uniform_render_command.cpp"
         "src/engine/rendering/3d/bounding_box_renderer.cpp"
         "src/engine/rendering/3d/collider_renderer.cpp"
         "src/engine/rendering/3d/color_mesh_3d_renderer.cpp"
@@ -724,12 +799,49 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/engine/rendering/voxel/renderer.cpp"
         "src/engine/rendering/voxel/rendering_system.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_rendering PUBLIC sparkle_application_event sparkle_core_asset sparkle_core_base sparkle_core_container sparkle_core_geometry sparkle_core_math sparkle_core_patterns sparkle_engine_backend sparkle_engine_collision sparkle_engine_ecs sparkle_engine_ecs2d sparkle_engine_ecs3d sparkle_engine_engine_runtime sparkle_engine_light sparkle_engine_lighting sparkle_engine_model3d sparkle_engine_shadow sparkle_engine_voxel sparkle_engine_world sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources)
+    sparkle_link_libraries(sparkle_engine_rendering
+        PUBLIC
+            sparkle_application_event
+            sparkle_core_asset
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_core_geometry
+            sparkle_core_math
+            sparkle_core_patterns
+            sparkle_engine_collision
+            sparkle_engine_ecs
+            sparkle_engine_ecs2d
+            sparkle_engine_ecs3d
+            sparkle_engine_light
+            sparkle_engine_lighting
+            sparkle_engine_model3d
+            sparkle_engine_runtime
+            sparkle_engine_shadow_data
+            sparkle_engine_voxel
+            sparkle_engine_world
+            sparkle_gpu_opengl
+            sparkle_gpu_rendering
+            sparkle_gpu_resources
+    )
 
     sparkle_add_static_module(sparkle_engine_engine_runtime engine::engine_runtime
         "src/engine/engine.cpp"
     )
-    sparkle_link_libraries(sparkle_engine_engine_runtime PUBLIC sparkle_core_base sparkle_core_container sparkle_engine_backend sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_light sparkle_engine_lighting sparkle_engine_rendering sparkle_engine_runtime sparkle_engine_shadow sparkle_gpu_rendering)
+    sparkle_link_libraries(sparkle_engine_engine_runtime
+        PUBLIC
+            sparkle_core_base
+            sparkle_core_container
+            sparkle_engine_backend
+            sparkle_engine_ecs
+            sparkle_engine_ecs3d
+            sparkle_engine_light
+            sparkle_engine_lighting
+            sparkle_engine_rendering
+            sparkle_engine_runtime
+            sparkle_engine_shadow
+            sparkle_engine_shadow_data
+            sparkle_gpu_rendering
+    )
 
     sparkle_add_static_module(sparkle_engine_engine_widget engine::engine_widget
         "src/engine/engine_widget.cpp"
@@ -768,10 +880,20 @@ if(SPARKLE_BUILD_GRAPHICS)
     sparkle_add_resource("textures/default_toggle_switch_thumb_nine_slice.png" ui style)
     sparkle_add_resource("examples/hello.txt" ui style)
 
+    # TextLabel is the concrete item rendered by TextModelView; it belongs to
+    # the lower view target so ComboBox in ui_widget can depend on ui_view.
     sparkle_add_static_module(sparkle_ui_view ui::view
         "src/ui/text_model_view.cpp"
+        "src/ui/widget/text_label.cpp"
     )
-    sparkle_link_libraries(sparkle_ui_view PUBLIC sparkle_application_widget sparkle_core_container sparkle_gpu_resources sparkle_ui_widget)
+    sparkle_link_libraries(sparkle_ui_view
+        PUBLIC
+            sparkle_application_widget
+            sparkle_core
+            sparkle_gpu_rendering
+            sparkle_gpu_resources
+            sparkle_ui_style
+    )
 
     sparkle_add_static_module(sparkle_ui_widget ui::widget
         "src/ui/widget/animation_label.cpp"
@@ -802,7 +924,6 @@ if(SPARKLE_BUILD_GRAPHICS)
         "src/ui/widget/tab_widget.cpp"
         "src/ui/widget/text_area.cpp"
         "src/ui/widget/text_edit.cpp"
-        "src/ui/widget/text_label.cpp"
         "src/ui/widget/toggle_switch.cpp"
         "src/ui/widget/tooltip.cpp"
     )
@@ -946,6 +1067,7 @@ if(SPARKLE_BUILD_GRAPHICS)
         sparkle_engine_lighting
         sparkle_engine_backend
         sparkle_engine_shadow
+        sparkle_engine_shadow_data
         sparkle_engine_rendering
         sparkle_engine_engine_runtime
         sparkle_engine_engine_widget

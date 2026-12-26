@@ -3,6 +3,7 @@
 #include "engine/collision/collider.hpp"
 #include "engine/ecs3d/transform3d.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -185,6 +186,38 @@ namespace spk
 		return _gravityEnabled || _stepHeight > 0;
 	}
 
+	bool PhysicsComponent3D::_isGroundCollider(const Collider &collider) noexcept
+	{
+		return !collider.isTrigger() && (PhysicsMask & collider.groupMask()).any();
+	}
+
+	bool PhysicsComponent3D::_hasGroundSupport() const noexcept
+	{
+		return _grounded._support != nullptr;
+	}
+
+	bool PhysicsComponent3D::_hasInvalidGroundSource(const Simulation *expectedContext) const noexcept
+	{
+		return std::ranges::any_of(_groundShapeEditions, [expectedContext](const GroundSource &source) {
+			return source.lifetime.expired() || source.collider->context() != expectedContext ||
+				   !source.collider->isEffectivelyActive() || !_isGroundCollider(*source.collider);
+		});
+	}
+
+	bool PhysicsComponent3D::_needsGroundProbe(bool beforeMotion, const Simulation *expectedContext) const noexcept
+	{
+		const auto *support = _grounded.support();
+		const bool invalidSupport = support == nullptr || support->context() != expectedContext ||
+									!support->isEffectivelyActive() || !_isGroundCollider(*support);
+		return _groundDirty || invalidSupport || _hasInvalidGroundSource(expectedContext) ||
+			   (!beforeMotion && _groundProbeAfterMotion);
+	}
+
+	void PhysicsComponent3D::_markGroundProbeAfterMotion(bool beforeMotion) noexcept
+	{
+		_groundProbeAfterMotion = beforeMotion && hasMotion();
+	}
+
 	void PhysicsComponent3D::_clearGrounding()
 	{
 		const bool hadSupport = _grounded._support != nullptr;
@@ -224,6 +257,75 @@ namespace spk
 		_supportEdition = std::move(edition);
 		_groundDirty = false;
 		_grounded._onGrounded.triggerAll(&support);
+	}
+
+	void PhysicsComponent3D::_updateGroundSources(std::span<const Collider *const> sources)
+	{
+		const auto sameSource = [](const Collider *source, const GroundSource &watch) {
+			return source == watch.collider && !watch.lifetime.expired();
+		};
+		const bool sameSources = sources.size() == _groundShapeEditions.size() &&
+								 std::ranges::equal(sources, _groundShapeEditions, sameSource);
+		if (sameSources && isGrounded())
+		{
+			_refreshRegistration();
+			return;
+		}
+
+		std::vector<GroundSource> next;
+		if (isGrounded())
+		{
+			next.reserve(sources.size());
+			for (const auto *source : sources)
+			{
+				if (source == nullptr)
+				{
+					continue;
+				}
+				auto edition = const_cast<Collider *>(source)->subscribeToEdition([this](const Collider &) {
+					_groundDirty = true;
+				});
+				next.push_back({source, source->_contactLifetime, std::move(edition)});
+			}
+		}
+		_groundShapeEditions = std::move(next);
+		_refreshRegistration();
+	}
+
+	void PhysicsComponent3D::_applyGrounding(
+		const Collider *support,
+		const Vector3 &normal,
+		std::span<const Collider *const> sources,
+		const Simulation *expectedContext)
+	{
+		const std::weak_ptr<int> lifetime = _lifetime;
+		const std::weak_ptr<int> supportLifetime = support == nullptr ? std::weak_ptr<int>{} : support->_contactLifetime;
+		const auto *rawPrevious = _grounded._support;
+		const auto *previous = _grounded.support();
+		const bool transition = rawPrevious != support || (rawPrevious != nullptr && previous == nullptr);
+
+		_groundDirty = false;
+		if (transition)
+		{
+			_clearGrounding();
+			if (lifetime.expired() || context() != expectedContext || owner() == nullptr)
+			{
+				return;
+			}
+			if (support != nullptr && !supportLifetime.expired())
+			{
+				_setGroundSupport(*support, normal);
+			}
+		}
+		else if (support != nullptr)
+		{
+			_setGroundSupport(*support, normal);
+		}
+		if (lifetime.expired() || context() != expectedContext)
+		{
+			return;
+		}
+		_updateGroundSources(sources);
 	}
 
 	const Vector3 &PhysicsComponent3D::velocity() const noexcept

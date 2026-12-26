@@ -3,37 +3,26 @@
 #include "core/base/exception.hpp"
 #include "core/runtime/update_context.hpp"
 #include "engine/collision/spatial_query_services.hpp"
-#include "engine/light/contributor.hpp"
 #include "engine/ecs/services.hpp"
-
-#include <mutex>
+#include "engine/light/scene.hpp"
 
 namespace spk
 {
 	struct SimulationRuntime
 	{
-		ColliderQueryService colliders;
+		ColliderBroadPhaseService colliders;
 		IntersectionService intersection;
 		RaycastService raycast;
 		ShapeCastService shapeCast;
-		mutable std::mutex lightRegistrationMutex;
-		std::uint64_t lastLightRegistrationOrder = 0;
-		Registry<Light::Contributor, Simulation *>::OnEditionContract lightAddition;
+		Light::Scene lightScene;
 
 		SimulationRuntime(Simulation &engine, Services::Data &services) :
 			colliders(*services.bvh),
 			intersection(colliders),
 			raycast(*services.bvh),
-			shapeCast(engine)
+			shapeCast(colliders, engine),
+			lightScene(engine)
 		{
-			lightAddition = Registry<Light::Contributor, Simulation *>::instance().subscribeToAddition(
-				&engine,
-				[this](Simulation *const &, Light::Contributor *light) {
-					const std::scoped_lock lock(lightRegistrationMutex);
-					const std::uint64_t nextOrder = Light::Contributor::nextRegistrationOrder(lastLightRegistrationOrder);
-					light->_setRegistrationOrder(nextOrder);
-					lastLightRegistrationOrder = nextOrder;
-				});
 		}
 	};
 
@@ -46,6 +35,7 @@ namespace spk
 		_services._data->intersection = &_runtime->intersection;
 		_services._data->raycast = &_runtime->raycast;
 		_services._data->shapeCast = &_runtime->shapeCast;
+		_services._data->lightScene = &_runtime->lightScene;
 		_root.changeContext(this);
 	}
 
@@ -55,6 +45,7 @@ namespace spk
 		_services._data->intersection = nullptr;
 		_services._data->raycast = nullptr;
 		_services._data->shapeCast = nullptr;
+		_services._data->lightScene = nullptr;
 		while (!_root.children().empty())
 		{
 			try

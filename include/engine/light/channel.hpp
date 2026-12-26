@@ -13,19 +13,7 @@
 
 namespace spk::Light
 {
-	class ChannelHost
-	{
-	protected:
-		ChannelHost() = default;
-
-	public:
-		virtual ~ChannelHost() = default;
-		ChannelHost(const ChannelHost &) = delete;
-		ChannelHost &operator=(const ChannelHost &) = delete;
-
-		[[nodiscard]] virtual std::mutex &viewMutex() noexcept = 0;
-		[[nodiscard]] virtual std::vector<Selection::Entry> captureLightCandidates(const Camera3D &camera) = 0;
-	};
+	class Scene;
 
 	// One Channel belongs to one EngineView. Its published Selection is never mutated.
 	// Source mutations use Sparkle's existing modify-then-notify contract: applications
@@ -55,6 +43,8 @@ namespace spk::Light
 		};
 
 	private:
+		friend class Scene;
+
 		struct SelectionSettings
 		{
 			std::size_t limit = 8;
@@ -75,7 +65,7 @@ namespace spk::Light
 			bool closed = false;
 		};
 
-		ChannelHost *_host;
+		Scene *_scene;
 		mutable std::mutex _mutex;
 		std::condition_variable _ready;
 		SelectionSettings _settings;
@@ -86,10 +76,8 @@ namespace spk::Light
 		void _invalidateLocked();
 
 	public:
-		template <typename THost>
-			requires std::derived_from<THost, ChannelHost>
-		explicit Channel(THost &host) noexcept :
-			_host(std::addressof(static_cast<ChannelHost &>(host)))
+		explicit Channel(Scene &scene) noexcept :
+			_scene(std::addressof(scene))
 		{
 		}
 		~Channel() = default;
@@ -117,9 +105,9 @@ namespace spk::Light
 		[[nodiscard]] ShadowAdmissionGuard lockShadowAdmissions() const;
 		[[nodiscard]] bool isClosed() const;
 
-		// Called by Engine's existing source-edition notifications; no immediate rebuild.
+		// Called by Scene's source-edition notifications; no immediate rebuild.
 		void invalidate();
-		// Called during Engine::removeView while Engine owns its view mutex.
+		// Closes the channel and detaches it from its scene.
 		void close() noexcept;
 	};
 }

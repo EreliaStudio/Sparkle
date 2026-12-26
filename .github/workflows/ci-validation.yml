@@ -56,6 +56,18 @@ jobs:
       test_needed_8: ${{ steps.plan.outputs.test_needed_8 }}
       test_needed_9: ${{ steps.plan.outputs.test_needed_9 }}
       test_needed_10: ${{ steps.plan.outputs.test_needed_10 }}
+      build_11: ${{ steps.plan.outputs.build_11 }}
+      build_12: ${{ steps.plan.outputs.build_12 }}
+      build_13: ${{ steps.plan.outputs.build_13 }}
+      test_11: ${{ steps.plan.outputs.test_11 }}
+      test_12: ${{ steps.plan.outputs.test_12 }}
+      test_13: ${{ steps.plan.outputs.test_13 }}
+      build_needed_11: ${{ steps.plan.outputs.build_needed_11 }}
+      build_needed_12: ${{ steps.plan.outputs.build_needed_12 }}
+      build_needed_13: ${{ steps.plan.outputs.build_needed_13 }}
+      test_needed_11: ${{ steps.plan.outputs.test_needed_11 }}
+      test_needed_12: ${{ steps.plan.outputs.test_needed_12 }}
+      test_needed_13: ${{ steps.plan.outputs.test_needed_13 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -239,3 +251,45 @@ jobs:
     with:
       stage: 10
       matrix: ${{ needs.plan.outputs.test_10 }}
+  build-stage-11:
+    needs: [plan, build-stage-10]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_11 == 'true' && ((needs.plan.outputs.build_needed_10 == 'true' && needs['build-stage-10'].result == 'success') || (needs.plan.outputs.build_needed_10 == 'false' && needs['build-stage-10'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 11
+      matrix: ${{ needs.plan.outputs.build_11 }}
+  test-stage-11:
+    needs: [plan, build-stage-11]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_11 == 'true' && ((needs.plan.outputs.build_needed_11 == 'true' && needs['build-stage-11'].result == 'success') || (needs.plan.outputs.build_needed_11 == 'false' && needs['build-stage-11'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 11
+      matrix: ${{ needs.plan.outputs.test_11 }}
+  build-stage-12:
+    needs: [plan, build-stage-11]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_12 == 'true' && ((needs.plan.outputs.build_needed_11 == 'true' && needs['build-stage-11'].result == 'success') || (needs.plan.outputs.build_needed_11 == 'false' && needs['build-stage-11'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 12
+      matrix: ${{ needs.plan.outputs.build_12 }}
+  test-stage-12:
+    needs: [plan, build-stage-12]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_12 == 'true' && ((needs.plan.outputs.build_needed_12 == 'true' && needs['build-stage-12'].result == 'success') || (needs.plan.outputs.build_needed_12 == 'false' && needs['build-stage-12'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 12
+      matrix: ${{ needs.plan.outputs.test_12 }}
+  build-stage-13:
+    needs: [plan, build-stage-12]
+    if: ${{ !cancelled() && needs.plan.outputs.build_needed_13 == 'true' && ((needs.plan.outputs.build_needed_12 == 'true' && needs['build-stage-12'].result == 'success') || (needs.plan.outputs.build_needed_12 == 'false' && needs['build-stage-12'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-build-stage.yml
+    with:
+      stage: 13
+      matrix: ${{ needs.plan.outputs.build_13 }}
+  test-stage-13:
+    needs: [plan, build-stage-13]
+    if: ${{ !cancelled() && needs.plan.outputs.test_needed_13 == 'true' && ((needs.plan.outputs.build_needed_13 == 'true' && needs['build-stage-13'].result == 'success') || (needs.plan.outputs.build_needed_13 == 'false' && needs['build-stage-13'].result == 'skipped')) }}
+    uses: ./.github/workflows/ci-test-stage.yml
+    with:
+      stage: 13
+      matrix: ${{ needs.plan.outputs.test_13 }}

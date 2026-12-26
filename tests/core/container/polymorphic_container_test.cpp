@@ -2,11 +2,91 @@
 
 #include "core/container/polymorphic_container.hpp"
 
+#include <atomic>
+#include <cstdlib>
 #include <memory>
+#include <new>
 #include <regex>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace
+{
+	std::atomic<int> allocationFailureCountdown{-1};
+
+	bool shouldFailAllocation() noexcept
+	{
+		int countdown = allocationFailureCountdown.load(std::memory_order_relaxed);
+		while (countdown >= 0)
+		{
+			if (countdown == 0)
+			{
+				allocationFailureCountdown.store(-1, std::memory_order_relaxed);
+				return true;
+			}
+			if (allocationFailureCountdown.compare_exchange_weak(
+					countdown, countdown - 1, std::memory_order_relaxed))
+			{
+				return false;
+			}
+		}
+		return false;
+	}
+
+	class AllocationFailureScope final
+	{
+	public:
+		explicit AllocationFailureScope(int failAt) noexcept
+		{
+			allocationFailureCountdown.store(failAt, std::memory_order_relaxed);
+		}
+
+		~AllocationFailureScope()
+		{
+			allocationFailureCountdown.store(-1, std::memory_order_relaxed);
+		}
+	};
+}
+
+void *operator new(std::size_t size)
+{
+	if (shouldFailAllocation())
+	{
+		throw std::bad_alloc();
+	}
+	if (void *memory = std::malloc(size == 0 ? 1 : size))
+	{
+		return memory;
+	}
+	throw std::bad_alloc();
+}
+
+void *operator new[](std::size_t size)
+{
+	return ::operator new(size);
+}
+
+void operator delete(void *memory) noexcept
+{
+	std::free(memory);
+}
+
+void operator delete[](void *memory) noexcept
+{
+	std::free(memory);
+}
+
+void operator delete(void *memory, std::size_t) noexcept
+{
+	std::free(memory);
+}
+
+void operator delete[](void *memory, std::size_t) noexcept
+{
+	std::free(memory);
+}
 
 namespace
 {
@@ -70,6 +150,14 @@ namespace
 		{
 			return emplaceElement<T>(
 				std::forward<TArguments>(arguments)...);
+		}
+
+		template <typename T>
+		T &registerPrepared(std::unique_ptr<T> element)
+		{
+			T &result = *element;
+			registerElement(std::move(element));
+			return result;
 		}
 
 		bool remove(Base &element)
@@ -398,4 +486,138 @@ TEST(PolymorphicContainerTest, ContainerDestructionDestroysRemainingOwnedElement
 		EXPECT_EQ(destructionCount, 0);
 	}
 	EXPECT_EQ(destructionCount, 2);
+}
+
+TEST(PolymorphicContainerTest, ReentrantRemovalQueuesSiblingAndIgnoresDuplicateRemoval)
+{
+	TestContainer container;
+	int destroyedA = 0;
+	int destroyedB = 0;
+	std::vector<std::string> removed;
+	Leaf &a = container.add<Leaf>("a", &destroyedA);
+	Leaf &b = container.add<Leaf>("b", &destroyedB);
+	bool duplicateRemovalResult = true;
+	bool siblingRemovalResult = false;
+	auto contract = container.onRemoval([&](Base &element) {
+		removed.push_back(element.name);
+		if (element.name == "a")
+		{
+			duplicateRemovalResult = container.remove(element);
+			siblingRemovalResult = container.remove(b);
+			EXPECT_EQ(destroyedA, 0);
+			EXPECT_EQ(destroyedB, 0);
+		}
+	});
+	(void)contract;
+
+	EXPECT_TRUE(container.remove(a));
+	EXPECT_FALSE(duplicateRemovalResult);
+	EXPECT_TRUE(siblingRemovalResult);
+	EXPECT_EQ(removed, (std::vector<std::string>{"a", "b"}));
+	EXPECT_EQ(destroyedA, 1);
+	EXPECT_EQ(destroyedB, 1);
+	EXPECT_EQ(container.size(), 0u);
+}
+
+TEST(PolymorphicContainerTest, RemovalObservationCompletesWhenAnObserverThrows)
+{
+	TestContainer container;
+	int destroyedA = 0;
+	int destroyedB = 0;
+	std::vector<std::string> observed;
+	Leaf &a = container.add<Leaf>("a", &destroyedA);
+	Leaf &b = container.add<Leaf>("b", &destroyedB);
+	auto first = container.onRemoval([&](Base &element) {
+		observed.push_back("first:" + element.name);
+		if (element.name == "a")
+		{
+			throw std::runtime_error("observer failure");
+		}
+	});
+	auto second = container.onRemoval([&](Base &element) {
+		observed.push_back("second:" + element.name);
+	});
+	(void)first;
+	(void)second;
+
+	EXPECT_THROW(container.remove(a), std::runtime_error);
+	EXPECT_EQ(destroyedA, 1);
+	EXPECT_EQ(container.size(), 1u);
+	EXPECT_EQ(container.one<Leaf>(), &b);
+	EXPECT_TRUE(container.remove(b));
+	EXPECT_EQ(destroyedB, 1);
+	EXPECT_EQ(container.size(), 0u);
+	EXPECT_EQ(observed, (std::vector<std::string>{"first:a", "second:a", "first:b", "second:b"}));
+}
+
+TEST(PolymorphicContainerTest, RegistrationAllocationFailureLeavesNoMetadataOrOwnedElement)
+{
+	int failures = 0;
+	for (int failAt = 0; failAt < 64; ++failAt)
+	{
+		TestContainer container;
+		int destroyed = 0;
+		Leaf &existing = container.add<Leaf>("existing", &destroyed);
+		auto candidate = std::make_unique<Leaf>("candidate", &destroyed);
+		bool succeeded = false;
+		try
+		{
+			AllocationFailureScope failure(failAt);
+			(void)container.registerPrepared(std::move(candidate));
+			succeeded = true;
+		} catch (const std::bad_alloc &)
+		{
+			++failures;
+			EXPECT_EQ(destroyed, 1);
+			EXPECT_EQ(container.size(), 1u);
+			EXPECT_EQ(container.one<Other>(), nullptr);
+			ASSERT_EQ(container.one<Leaf>(), &existing);
+			EXPECT_EQ(container.all<Leaf>().size(), 1u);
+			Leaf &retry = container.add<Leaf>("retry", &destroyed);
+			EXPECT_EQ(container.one<Leaf>([&](Leaf *leaf) {
+				return leaf->name == "retry";
+			}),
+					  &retry);
+		}
+		if (succeeded)
+		{
+			EXPECT_EQ(container.size(), 2u);
+			break;
+		}
+	}
+	EXPECT_GT(failures, 0);
+}
+
+TEST(PolymorphicContainerTest, QueryCacheAllocationFailureRollsBackAndRetriesCleanly)
+{
+	int failures = 0;
+	for (int failAt = 0; failAt < 64; ++failAt)
+	{
+		TestContainer container;
+		Leaf &leaf = container.add<Leaf>("leaf");
+		Other &other = container.add<Other>("other");
+		bool succeeded = false;
+		try
+		{
+			AllocationFailureScope failure(failAt);
+			const auto matches = container.all<Leaf>();
+			ASSERT_EQ(matches.size(), 1u);
+			EXPECT_EQ(matches.front(), &leaf);
+			succeeded = true;
+		} catch (const std::bad_alloc &)
+		{
+			++failures;
+			EXPECT_EQ(container.size(), 2u);
+			const auto matches = container.all<Leaf>();
+			ASSERT_EQ(matches.size(), 1u);
+			EXPECT_EQ(matches.front(), &leaf);
+			EXPECT_EQ(container.one<Other>(), &other);
+			EXPECT_EQ(container.one<Leaf>(), &leaf);
+		}
+		if (succeeded)
+		{
+			break;
+		}
+	}
+	EXPECT_GT(failures, 0);
 }

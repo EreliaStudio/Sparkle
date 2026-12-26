@@ -19,7 +19,7 @@ VARIANTS = [
 
 SUPPORT_LABEL_PREFIXES = ("module-public-", "module-test-")
 PUBLIC_HEADER_TARGET = "SparklePublicHeaderChecks"
-GITHUB_STAGE_COUNT = 11
+GITHUB_STAGE_COUNT = 14
 
 SOURCE_MODULE_RULES = [
     ("src/core/asset_manager.cpp", "sparkle_core_asset"),
@@ -46,14 +46,21 @@ SOURCE_MODULE_RULES = [
     ("src/engine/voxel/", "sparkle_engine_voxel"),
     ("src/engine/world/", "sparkle_engine_world"),
     ("src/engine/rendering/", "sparkle_engine_rendering"),
+    ("src/engine/backend/command/camera_uniform_render_command.cpp", "sparkle_engine_rendering"),
     ("src/engine/backend/", "sparkle_engine_backend"),
+    ("src/engine/shadow/contributor.cpp", "sparkle_engine_shadow_data"),
+    ("src/engine/shadow/projection.cpp", "sparkle_engine_shadow_data"),
+    ("src/engine/shadow/result_collection.cpp", "sparkle_engine_shadow_data"),
     ("src/engine/shadow/", "sparkle_engine_shadow"),
     ("src/engine/lighting/", "sparkle_engine_lighting"),
     ("src/engine/engine.cpp", "sparkle_engine_engine_runtime"),
     ("src/engine/engine_widget.cpp", "sparkle_engine_engine_widget"),
     ("src/engine/simulation_runtime.cpp", "sparkle_engine_runtime"),
     ("src/gpu/opengl/", "sparkle_gpu_opengl"),
+    ("src/gpu/resources/image.cpp", "sparkle_gpu_opengl"),
     ("src/gpu/resources/", "sparkle_gpu_resources"),
+    ("src/gpu/rendering/window_surface.cpp", "sparkle_gpu_opengl"),
+    ("src/gpu/rendering/window_surface_render_target.cpp", "sparkle_gpu_opengl"),
     ("src/gpu/rendering/", "sparkle_gpu_rendering"),
     ("src/application/input/", "sparkle_application_input"),
     ("src/application/event/", "sparkle_application_event"),
@@ -63,6 +70,7 @@ SOURCE_MODULE_RULES = [
     ("src/ui/layout/", "sparkle_ui_layout"),
     ("src/ui/widget_style.cpp", "sparkle_ui_style"),
     ("src/ui/text_model_view.cpp", "sparkle_ui_view"),
+    ("src/ui/widget/text_label.cpp", "sparkle_ui_view"),
     ("src/ui/widget/", "sparkle_ui_widget"),
 ]
 
@@ -88,10 +96,14 @@ INCLUDE_MODULE_RULES = [
     ("include/application/window.hpp", "sparkle_application_window"),
     ("include/application/view_region.hpp", "sparkle_application_widget"),
     ("include/gpu/opengl/", "sparkle_gpu_opengl"),
+    ("include/gpu/resources/image.hpp", "sparkle_gpu_opengl"),
     ("include/gpu/resources/", "sparkle_gpu_resources"),
+    ("include/gpu/rendering/window_surface.hpp", "sparkle_gpu_opengl"),
+    ("include/gpu/rendering/window_surface_render_target.hpp", "sparkle_gpu_opengl"),
     ("include/gpu/rendering/", "sparkle_gpu_rendering"),
     ("include/engine/engine.hpp", "sparkle_engine_engine_runtime"),
     ("include/engine/engine_widget.hpp", "sparkle_engine_engine_widget"),
+    ("include/engine/backend/command/camera_uniform_render_command.hpp", "sparkle_engine_rendering"),
     ("include/engine/backend/", "sparkle_engine_backend"),
     ("include/engine/collision/", "sparkle_engine_collision"),
     ("include/engine/ecs/", "sparkle_engine_ecs"),
@@ -103,11 +115,15 @@ INCLUDE_MODULE_RULES = [
     ("include/engine/network/", "sparkle_engine_network"),
     ("include/engine/physics/", "sparkle_engine_physics"),
     ("include/engine/rendering/", "sparkle_engine_rendering"),
+    ("include/engine/shadow/contributor.hpp", "sparkle_engine_shadow_data"),
+    ("include/engine/shadow/projection.hpp", "sparkle_engine_shadow_data"),
+    ("include/engine/shadow/result_collection.hpp", "sparkle_engine_shadow_data"),
     ("include/engine/shadow/", "sparkle_engine_shadow"),
     ("include/engine/voxel/", "sparkle_engine_voxel"),
     ("include/engine/world/", "sparkle_engine_world"),
     ("include/ui/layout/", "sparkle_ui_layout"),
     ("include/ui/view/", "sparkle_ui_view"),
+    ("include/ui/widget/text_label.hpp", "sparkle_ui_view"),
     ("include/ui/widget/", "sparkle_ui_widget"),
 ]
 

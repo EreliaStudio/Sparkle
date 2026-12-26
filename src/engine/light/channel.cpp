@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "core/base/exception.hpp"
+#include "engine/light/scene.hpp"
 
 namespace spk::Light
 {
@@ -285,6 +286,10 @@ namespace spk::Light
 				{
 					throw spk::Exception("Cannot acquire a closed Light::Channel");
 				}
+				if (_scene == nullptr)
+				{
+					throw spk::Exception("Cannot acquire a Light::Channel without an active scene");
+				}
 				if (_state.published && _state.published->generation == _state.generation)
 				{
 					return _state.published;
@@ -347,10 +352,10 @@ namespace spk::Light
 
 				std::vector<Selection::Entry> candidates;
 				{
-					// Protect the registry/camera copy against Engine's view registration.
+					// Protect the registry/camera copy against scene invalidation.
 					// Source setters retain the project's existing modify-then-notify policy.
-					std::lock_guard engineLock(_host->viewMutex());
-					candidates = _host->captureLightCandidates(camera);
+					std::lock_guard sceneLock(_scene->_mutex);
+					candidates = _scene->_captureCandidates(camera);
 				}
 
 				auto fresh = std::make_shared<Selection>();
@@ -374,8 +379,9 @@ namespace spk::Light
 					shadowSelectionHysteresis);
 
 				{
-					// Publication uses the order Engine -> Channel.
-					std::lock_guard engineLock(_host->viewMutex());
+					// Publication uses the order Scene -> Channel so source
+					// invalidation cannot race the committed generation.
+					std::lock_guard sceneLock(_scene->_mutex);
 					std::lock_guard channelLock(_mutex);
 					if (_state.closed)
 					{
@@ -509,9 +515,24 @@ namespace spk::Light
 
 	void Channel::close() noexcept
 	{
+		Scene *scene = nullptr;
 		{
 			std::lock_guard lock(_mutex);
+			if (_state.closed)
+			{
+				return;
+			}
 			_state.closed = true;
+			scene = _scene;
+		}
+		if (scene != nullptr)
+		{
+			scene->detachChannel(*this);
+			std::lock_guard lock(_mutex);
+			if (_scene == scene)
+			{
+				_scene = nullptr;
+			}
 		}
 		_ready.notify_all();
 	}

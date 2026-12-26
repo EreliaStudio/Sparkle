@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <concepts>
+#include <exception>
 #include <memory>
 #include <set>
 #include <type_traits>
@@ -28,6 +29,7 @@ namespace spk
 		struct ElementCache
 		{
 			std::size_t generation;
+			bool removing = false;
 			std::set<std::type_index> positiveHits;
 			std::set<std::type_index> negativeHits;
 		};
@@ -38,6 +40,8 @@ namespace spk
 		mutable std::unordered_map<TBase *, ElementCache> _typeidsPerElement;
 		OnElementEditionContractProvider _onElementAdditionContractProvider;
 		OnElementEditionContractProvider _onElementRemovalContractProvider;
+		std::vector<TBase *> _pendingRemovals;
+		bool _removalBatchActive = false;
 
 		void _cachePositiveHit(
 			TBase *element,
@@ -296,7 +300,7 @@ namespace spk
 			std::unique_ptr<TBase> owned = std::move(element);
 			TBase *elementPtr = owned.get();
 
-			_typeidsPerElement.emplace(elementPtr, ElementCache{++_nextElementGeneration, {}, {}});
+			_typeidsPerElement.emplace(elementPtr, ElementCache{++_nextElementGeneration, false, {}, {}});
 			try
 			{
 				_elements.push_back(std::move(owned));
@@ -325,16 +329,65 @@ namespace spk
 		[[nodiscard]] bool unregisterElement(TBase &elementToRemove)
 		{
 			TBase *element = &elementToRemove;
+			auto metadata = _typeidsPerElement.find(element);
 
-			if (_typeidsPerElement.contains(element) == false)
+			if (metadata == _typeidsPerElement.end() || metadata->second.removing)
 			{
 				return false;
 			}
 
-			_onElementRemovalContractProvider.trigger(elementToRemove);
-			_removeFromTypeCaches(element);
-			_removeFromElements(element);
+			// Removal observers keep observing a live element. Reentrant removals
+			// are queued until the current notification batch completes so that
+			// nested contract dispatch cannot outlive the owned object.
+			metadata->second.removing = true;
+			try
+			{
+				_pendingRemovals.push_back(element);
+			} catch (...)
+			{
+				metadata->second.removing = false;
+				throw;
+			}
+			if (_removalBatchActive)
+			{
+				return true;
+			}
 
+			_removalBatchActive = true;
+			std::exception_ptr failure;
+			try
+			{
+				while (!_pendingRemovals.empty())
+				{
+					TBase *current = _pendingRemovals.front();
+					_pendingRemovals.erase(_pendingRemovals.begin());
+					if (!_typeidsPerElement.contains(current))
+					{
+						continue;
+					}
+					try
+					{
+						_onElementRemovalContractProvider.triggerAll(*current);
+					} catch (...)
+					{
+						if (!failure)
+						{
+							failure = std::current_exception();
+						}
+					}
+					_removeFromTypeCaches(current);
+					_removeFromElements(current);
+				}
+			} catch (...)
+			{
+				_removalBatchActive = false;
+				throw;
+			}
+			_removalBatchActive = false;
+			if (failure)
+			{
+				std::rethrow_exception(failure);
+			}
 			return true;
 		}
 

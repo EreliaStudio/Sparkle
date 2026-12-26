@@ -162,6 +162,7 @@
         {
           "stage": 4,
           "build_modules": [
+            "sparkle_application_event",
             "sparkle_engine_ecs",
             "sparkle_engine_model3d",
             "sparkle_engine_voxel",
@@ -226,9 +227,7 @@
           "build_modules": [
             "sparkle_engine_ecs2d",
             "sparkle_engine_ecs3d",
-            "sparkle_gpu_opengl",
-            "sparkle_gpu_rendering",
-            "sparkle_gpu_resources"
+            "sparkle_gpu_opengl"
           ],
           "tests": [
             {
@@ -253,120 +252,21 @@
         {
           "stage": 6,
           "build_modules": [
-            "sparkle_application_event",
-            "sparkle_application_widget",
-            "sparkle_application_window",
             "sparkle_engine_collision",
-            "sparkle_engine_light"
+            "sparkle_engine_light",
+            "sparkle_gpu_resources"
           ],
-          "tests": [
-            {
-              "target": "sparkle_tests_application_event",
-              "label": "module-application-event",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu"
-              ]
-            },
-            {
-              "target": "sparkle_tests_application_widget",
-              "label": "module-application-widget",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu"
-              ]
-            },
-            {
-              "target": "sparkle_tests_application_window",
-              "label": "module-application-window",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu"
-              ]
-            }
-          ],
+          "tests": [],
           "extra_build_targets": []
         },
         {
           "stage": 7,
           "build_modules": [
-            "sparkle_application_runtime",
             "sparkle_engine_physics",
             "sparkle_engine_runtime",
-            "sparkle_ui_layout",
-            "sparkle_ui_style"
+            "sparkle_gpu_rendering"
           ],
           "tests": [
-            {
-              "target": "sparkle_tests_application_runtime",
-              "label": "module-application-runtime",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_runtime",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_event",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu"
-              ]
-            },
             {
               "target": "sparkle_tests_engine_collision",
               "label": "module-engine-collision",
@@ -468,54 +368,6 @@
                 "sparkle_engine_runtime",
                 "sparkle_kernel_network"
               ]
-            },
-            {
-              "target": "sparkle_tests_gpu_rendering",
-              "label": "module-gpu-rendering",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu",
-                "sparkle_ui_style"
-              ]
-            },
-            {
-              "target": "sparkle_tests_gpu_resources",
-              "label": "module-gpu-resources",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu",
-                "sparkle_ui_style"
-              ]
             }
           ],
           "extra_build_targets": []
@@ -523,11 +375,34 @@
         {
           "stage": 8,
           "build_modules": [
-            "sparkle_engine_world",
-            "sparkle_ui_view",
-            "sparkle_ui_widget"
+            "sparkle_application_widget",
+            "sparkle_engine_shadow_data",
+            "sparkle_engine_world"
           ],
           "tests": [
+            {
+              "target": "sparkle_tests_application_widget",
+              "label": "module-application-widget",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu"
+              ]
+            },
             {
               "target": "sparkle_tests_engine_physics",
               "label": "module-engine-physics",
@@ -573,10 +448,22 @@
                 "sparkle_engine_world",
                 "sparkle_kernel_network"
               ]
-            },
+            }
+          ],
+          "extra_build_targets": []
+        },
+        {
+          "stage": 9,
+          "build_modules": [
+            "sparkle_application_window",
+            "sparkle_engine_lighting",
+            "sparkle_ui_layout",
+            "sparkle_ui_style"
+          ],
+          "tests": [
             {
-              "target": "sparkle_tests_ui_layout",
-              "label": "module-ui-layout",
+              "target": "sparkle_tests_application_event",
+              "label": "module-application-event",
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
@@ -584,6 +471,190 @@
                 "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu"
+              ]
+            },
+            {
+              "target": "sparkle_tests_application_window",
+              "label": "module-application-window",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_application_window",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu"
+              ]
+            },
+            {
+              "target": "sparkle_tests_gpu_rendering",
+              "label": "module-gpu-rendering",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_application_window",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu",
+                "sparkle_ui_style"
+              ]
+            },
+            {
+              "target": "sparkle_tests_gpu_resources",
+              "label": "module-gpu-resources",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu",
+                "sparkle_ui_style"
+              ]
+            }
+          ],
+          "extra_build_targets": []
+        },
+        {
+          "stage": 10,
+          "build_modules": [
+            "sparkle_application_runtime",
+            "sparkle_engine_rendering",
+            "sparkle_ui_view"
+          ],
+          "tests": [
+            {
+              "target": "sparkle_tests_application_runtime",
+              "label": "module-application-runtime",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_runtime",
+                "sparkle_application_widget",
+                "sparkle_application_window",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_event",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu"
+              ]
+            },
+            {
+              "target": "sparkle_tests_gpu_opengl",
+              "label": "module-gpu-opengl",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_application_window",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
+                "sparkle_core_container",
+                "sparkle_core_geometry",
+                "sparkle_core_math",
+                "sparkle_core_patterns",
+                "sparkle_core_runtime",
+                "sparkle_engine_collision",
+                "sparkle_engine_ecs",
+                "sparkle_engine_ecs2d",
+                "sparkle_engine_ecs3d",
+                "sparkle_engine_light",
+                "sparkle_engine_lighting",
+                "sparkle_engine_model3d",
+                "sparkle_engine_network",
+                "sparkle_engine_physics",
+                "sparkle_engine_rendering",
+                "sparkle_engine_runtime",
+                "sparkle_engine_shadow_data",
+                "sparkle_engine_voxel",
+                "sparkle_engine_world",
+                "sparkle_gpu_opengl",
+                "sparkle_gpu_rendering",
+                "sparkle_gpu_resources",
+                "sparkle_kernel_network",
+                "sparkle_kernel_opengl",
+                "sparkle_kernel_window",
+                "sparkle_resources_gpu"
+              ]
+            }
+          ],
+          "extra_build_targets": []
+        },
+        {
+          "stage": 11,
+          "build_modules": [
+            "sparkle_engine_backend",
+            "sparkle_engine_shadow",
+            "sparkle_ui_widget"
+          ],
+          "tests": [
+            {
+              "target": "sparkle_tests_ui_layout",
+              "label": "module-ui-layout",
+              "modules": [
+                "sparkle_application_event",
+                "sparkle_application_input",
+                "sparkle_application_widget",
+                "sparkle_core_asset",
+                "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -609,9 +680,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -637,9 +708,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -665,9 +736,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -690,13 +761,9 @@
           "extra_build_targets": []
         },
         {
-          "stage": 9,
+          "stage": 12,
           "build_modules": [
-            "sparkle_engine_backend",
-            "sparkle_engine_engine_runtime",
-            "sparkle_engine_lighting",
-            "sparkle_engine_rendering",
-            "sparkle_engine_shadow"
+            "sparkle_engine_engine_runtime"
           ],
           "tests": [
             {
@@ -705,10 +772,9 @@
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -728,6 +794,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -746,9 +813,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -768,6 +835,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -790,10 +858,9 @@
               "modules": [
                 "sparkle_application_event",
                 "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -813,6 +880,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -831,9 +899,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -853,6 +921,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -864,52 +933,12 @@
                 "sparkle_resources_gpu",
                 "sparkle_ui_style"
               ]
-            },
-            {
-              "target": "sparkle_tests_gpu_opengl",
-              "label": "module-gpu-opengl",
-              "modules": [
-                "sparkle_application_event",
-                "sparkle_application_input",
-                "sparkle_application_widget",
-                "sparkle_application_window",
-                "sparkle_core_asset",
-                "sparkle_core_base",
-                "sparkle_core_container",
-                "sparkle_core_geometry",
-                "sparkle_core_math",
-                "sparkle_core_patterns",
-                "sparkle_core_runtime",
-                "sparkle_engine_backend",
-                "sparkle_engine_collision",
-                "sparkle_engine_ecs",
-                "sparkle_engine_ecs2d",
-                "sparkle_engine_ecs3d",
-                "sparkle_engine_engine_runtime",
-                "sparkle_engine_light",
-                "sparkle_engine_lighting",
-                "sparkle_engine_model3d",
-                "sparkle_engine_network",
-                "sparkle_engine_physics",
-                "sparkle_engine_rendering",
-                "sparkle_engine_runtime",
-                "sparkle_engine_shadow",
-                "sparkle_engine_voxel",
-                "sparkle_engine_world",
-                "sparkle_gpu_opengl",
-                "sparkle_gpu_rendering",
-                "sparkle_gpu_resources",
-                "sparkle_kernel_network",
-                "sparkle_kernel_opengl",
-                "sparkle_kernel_window",
-                "sparkle_resources_gpu"
-              ]
             }
           ],
           "extra_build_targets": []
         },
         {
-          "stage": 10,
+          "stage": 13,
           "build_modules": [
             "sparkle_engine_engine_widget"
           ],
@@ -921,9 +950,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -944,6 +973,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -967,9 +997,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",
@@ -990,6 +1020,7 @@
                 "sparkle_engine_rendering",
                 "sparkle_engine_runtime",
                 "sparkle_engine_shadow",
+                "sparkle_engine_shadow_data",
                 "sparkle_engine_voxel",
                 "sparkle_engine_world",
                 "sparkle_gpu_opengl",
@@ -1009,9 +1040,9 @@
                 "sparkle_application_event",
                 "sparkle_application_input",
                 "sparkle_application_widget",
-                "sparkle_application_window",
                 "sparkle_core_asset",
                 "sparkle_core_base",
+                "sparkle_core_cli",
                 "sparkle_core_container",
                 "sparkle_core_geometry",
                 "sparkle_core_math",

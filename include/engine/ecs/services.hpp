@@ -7,7 +7,7 @@
 
 namespace spk
 {
-	class ColliderQueryService;
+	class ColliderBroadPhaseService;
 	class CollisionContactTracker;
 	class IntersectionService;
 	class RaycastService;
@@ -18,6 +18,11 @@ namespace spk
 
 	// Copies share non-owning service pointers. Access and engine destruction must
 	// be externally serialized; copying a handle does not extend engine lifetime.
+	namespace Light
+	{
+		class Scene;
+	}
+
 	class Services final
 	{
 	private:
@@ -28,10 +33,11 @@ namespace spk
 		{
 			std::unique_ptr<Geometry::BVH::Instance> bvh = std::make_unique<Geometry::BVH::Instance>();
 			CollisionContactTracker *contactTracker = nullptr;
-			ColliderQueryService *colliders = nullptr;
+			ColliderBroadPhaseService *colliders = nullptr;
 			IntersectionService *intersection = nullptr;
 			RaycastService *raycast = nullptr;
 			ShapeCastService *shapeCast = nullptr;
+			Light::Scene *lightScene = nullptr;
 
 			[[nodiscard]] WorkerPool &workerPool() const;
 		};

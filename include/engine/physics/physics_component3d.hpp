@@ -1,11 +1,12 @@
 #pragma once
 
-#include "core/container/named_mask.hpp"
 #include "core/base/contract_provider.hpp"
+#include "core/container/named_mask.hpp"
 #include "core/math/vector3.hpp"
 #include "engine/ecs3d/component3d.hpp"
 
 #include <memory>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -29,7 +30,6 @@ namespace spk
 		class Grounded
 		{
 			friend class PhysicsComponent3D;
-			friend class PhysicsSystem3D;
 
 		private:
 			const Collider *_support = nullptr;
@@ -89,6 +89,17 @@ namespace spk
 		void _unregister() noexcept;
 		void _clearGrounding();
 		void _setGroundSupport(const Collider &support, const Vector3 &normal);
+		void _updateGroundSources(std::span<const Collider *const> sources);
+		void _applyGrounding(
+			const Collider *support,
+			const Vector3 &normal,
+			std::span<const Collider *const> sources,
+			const Simulation *expectedContext);
+		[[nodiscard]] bool _needsGroundProbe(bool beforeMotion, const Simulation *expectedContext) const noexcept;
+		void _markGroundProbeAfterMotion(bool beforeMotion) noexcept;
+		[[nodiscard]] bool _hasGroundSupport() const noexcept;
+		[[nodiscard]] bool _hasInvalidGroundSource(const Simulation *expectedContext) const noexcept;
+		[[nodiscard]] static bool _isGroundCollider(const Collider &collider) noexcept;
 		[[nodiscard]] bool _traversalEnabled() const noexcept;
 
 	public:

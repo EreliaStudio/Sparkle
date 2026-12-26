@@ -2,7 +2,7 @@
 
 namespace spk
 {
-	std::size_t ColliderQueryService::count() const
+	std::size_t ColliderBroadPhaseService::count() const
 	{
 		return _index.size();
 	}

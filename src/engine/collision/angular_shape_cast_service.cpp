@@ -1,5 +1,4 @@
 #include "engine/collision/spatial_query_services.hpp"
-#include "engine/ecs/services.hpp"
 
 namespace spk
 {
@@ -42,7 +41,7 @@ namespace spk
 				}
 				return true;
 			};
-			if (!services(&_engine)->colliders->query(swept, filter, visitCandidate))
+			if (!_colliders.query(swept, filter, visitCandidate))
 			{
 				return false;
 			}
