@@ -10,7 +10,7 @@ namespace spk
 {
 	struct SimulationRuntime
 	{
-		ColliderQueryService colliders;
+		ColliderBroadPhaseService colliders;
 		IntersectionService intersection;
 		RaycastService raycast;
 		ShapeCastService shapeCast;

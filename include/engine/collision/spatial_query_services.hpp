@@ -15,20 +15,20 @@ namespace spk
 	class Simulation;
 	struct SimulationRuntime;
 
-	class ColliderQueryService final
+	class ColliderBroadPhaseService final
 	{
 	private:
 		friend class Simulation;
 		friend struct SimulationRuntime;
 		const Geometry::BVH::Instance &_index;
-		explicit ColliderQueryService(const Geometry::BVH::Instance &index) noexcept :
+		explicit ColliderBroadPhaseService(const Geometry::BVH::Instance &index) noexcept :
 			_index(index)
 		{
 		}
 
 	public:
-		ColliderQueryService(const ColliderQueryService &) = delete;
-		ColliderQueryService &operator=(const ColliderQueryService &) = delete;
+		ColliderBroadPhaseService(const ColliderBroadPhaseService &) = delete;
+		ColliderBroadPhaseService &operator=(const ColliderBroadPhaseService &) = delete;
 		[[nodiscard]] std::size_t count() const;
 
 		template <typename TVisitor>
@@ -52,8 +52,8 @@ namespace spk
 	private:
 		friend class Simulation;
 		friend struct SimulationRuntime;
-		const ColliderQueryService &_colliders;
-		explicit IntersectionService(const ColliderQueryService &colliders) noexcept :
+		const ColliderBroadPhaseService &_colliders;
+		explicit IntersectionService(const ColliderBroadPhaseService &colliders) noexcept :
 			_colliders(colliders)
 		{
 		}
@@ -128,9 +128,9 @@ namespace spk
 	private:
 		friend class Simulation;
 		friend struct SimulationRuntime;
-		const ColliderQueryService &_colliders;
+		const ColliderBroadPhaseService &_colliders;
 		const Simulation *_context;
-		explicit ShapeCastService(const ColliderQueryService &colliders, const Simulation &context) noexcept :
+		explicit ShapeCastService(const ColliderBroadPhaseService &colliders, const Simulation &context) noexcept :
 			_colliders(colliders),
 			_context(&context)
 		{

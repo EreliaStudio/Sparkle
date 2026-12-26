@@ -7,7 +7,7 @@
 
 namespace spk
 {
-	class ColliderQueryService;
+	class ColliderBroadPhaseService;
 	class CollisionContactTracker;
 	class IntersectionService;
 	class RaycastService;
@@ -33,7 +33,7 @@ namespace spk
 		{
 			std::unique_ptr<Geometry::BVH::Instance> bvh = std::make_unique<Geometry::BVH::Instance>();
 			CollisionContactTracker *contactTracker = nullptr;
-			ColliderQueryService *colliders = nullptr;
+			ColliderBroadPhaseService *colliders = nullptr;
 			IntersectionService *intersection = nullptr;
 			RaycastService *raycast = nullptr;
 			ShapeCastService *shapeCast = nullptr;

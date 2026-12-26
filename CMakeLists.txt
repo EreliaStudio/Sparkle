@@ -375,7 +375,7 @@ sparkle_add_static_module(sparkle_engine_collision engine::collision
     "src/engine/collision/angular_shape_cast_service.cpp"
     "src/engine/collision/collider.cpp"
     "src/engine/collision/collider_contacts.cpp"
-    "src/engine/collision/collider_query_service.cpp"
+    "src/engine/collision/collider_broad_phase_service.cpp"
     "src/engine/collision/composite_collider.cpp"
     "src/engine/collision/intersection_service.cpp"
     "src/engine/collision/mesh_collider.cpp"
