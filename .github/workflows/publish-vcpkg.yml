@@ -7,14 +7,13 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: publish-vcpkg-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  VCPKG_FEED_URL: https://nuget.pkg.github.com/EreliaStudio/index.json
+  VCPKG_PUBLIC_CACHE_URL: https://erelia-studio.com/vcpkg/{sha}.zip
   VCPKG_REGISTRY_REPOSITORY: https://github.com/EreliaStudio/vcpkg-registry.git
   VCPKG_BUILTIN_BASELINE: 0c2a9ace1964b818b15f7ae50ba1c42404918a7b
 
@@ -76,18 +75,13 @@ jobs:
         with:
           name: sparkle-vcpkg-port
           path: build/vcpkg-port/erelia-sparkle
-      - uses: ./.github/actions/setup-vcpkg-nuget
-        with:
-          feed_url: ${{ env.VCPKG_FEED_URL }}
-          mode: readwrite
-          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
-      - name: Enable public files binary cache
+      - name: Configure public files binary cache
         shell: bash
         run: |
           mkdir -p "$GITHUB_WORKSPACE/.vcpkg-cache"
           touch "$GITHUB_WORKSPACE/.vcpkg-cache/.keep"
-          echo "VCPKG_BINARY_SOURCES=${VCPKG_BINARY_SOURCES};files,$GITHUB_WORKSPACE/.vcpkg-cache,readwrite" >> "$GITHUB_ENV"
-      - name: Build package into binary caches
+          echo "VCPKG_BINARY_SOURCES=clear;files,$GITHUB_WORKSPACE/.vcpkg-cache,readwrite" >> "$GITHUB_ENV"
+      - name: Build package into public binary cache
         shell: bash
         run: |
           python .github/scripts/vcpkg_consumer.py build-cache \
@@ -110,11 +104,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-vcpkg-nuget
-        with:
-          feed_url: ${{ env.VCPKG_FEED_URL }}
-          mode: read
-          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - uses: ./.github/actions/verify-source-package
 
   publish-registry:
@@ -230,27 +219,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-      - uses: ./.github/actions/setup-vcpkg-nuget
-        with:
-          feed_url: ${{ env.VCPKG_FEED_URL }}
-          mode: read
-          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
-      - name: Verify registry consumer fixture (NuGet cache)
-        shell: bash
-        run: |
-          python .github/scripts/vcpkg_consumer.py verify \
-            --fixture "${{ matrix.fixture }}" \
-            --triplet "${{ matrix.triplet }}" \
-            --feature "${{ matrix.feature }}" \
-            --registry-repository "$VCPKG_REGISTRY_REPOSITORY" \
-            --registry-baseline "${{ needs.publish-registry.outputs.registry_sha }}" \
-            --builtin-baseline "$VCPKG_BUILTIN_BASELINE"
       - name: Verify registry consumer fixture (public HTTP cache)
         shell: bash
-        env:
-          VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
         run: |
-          export VCPKG_BINARY_SOURCES="clear;http,${VPS_PUBLIC_URL%/}/vcpkg/{sha}.zip,read"
+          export VCPKG_BINARY_SOURCES="clear;http,$VCPKG_PUBLIC_CACHE_URL,read"
           python .github/scripts/vcpkg_consumer.py verify \
             --fixture "${{ matrix.fixture }}" \
             --triplet "${{ matrix.triplet }}" \

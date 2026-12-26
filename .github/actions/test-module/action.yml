@@ -21,12 +21,6 @@ inputs:
   extra_targets:
     description: Additional build targets for this stage
     required: true
-  vcpkg_feed_url:
-    description: NuGet feed URL for the enterprise vcpkg binary cache
-    required: true
-  vcpkg_cache_token:
-    description: Token with read access to the NuGet feed
-    required: true
 
 runs:
   using: composite
@@ -38,8 +32,6 @@ runs:
         platform: ${{ inputs.platform }}
         graphics: ${{ inputs.graphics }}
         download_artifacts: 'true'
-        vcpkg_feed_url: ${{ inputs.vcpkg_feed_url }}
-        vcpkg_cache_token: ${{ inputs.vcpkg_cache_token }}
 
     - name: Build stage tests
       shell: pwsh

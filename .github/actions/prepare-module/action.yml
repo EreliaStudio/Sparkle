@@ -15,12 +15,6 @@ inputs:
   download_artifacts:
     description: Whether to download artifacts from earlier stages
     required: true
-  vcpkg_feed_url:
-    description: NuGet feed URL for the enterprise vcpkg binary cache
-    required: true
-  vcpkg_cache_token:
-    description: Token with read access to the NuGet feed
-    required: true
 
 runs:
   using: composite
@@ -36,12 +30,6 @@ runs:
       run: |
         sudo apt-get update
         sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-
-    - uses: ./.github/actions/setup-vcpkg-nuget
-      with:
-        feed_url: ${{ inputs.vcpkg_feed_url }}
-        mode: read
-        token: ${{ inputs.vcpkg_cache_token }}
 
     - name: Download module artifacts
       if: inputs.download_artifacts == 'true'

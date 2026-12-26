@@ -6,12 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  packages: read
 concurrency:
   group: ci-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
-  VCPKG_FEED_URL: https://nuget.pkg.github.com/EreliaStudio/index.json
+  VCPKG_BINARY_SOURCES: "clear;http,https://erelia-studio.com/vcpkg/{sha}.zip,read"
   GALLIUM_DRIVER: llvmpipe
   MESA_GL_VERSION_OVERRIDE: '4.6'
   MESA_GLSL_VERSION_OVERRIDE: '460'
@@ -124,12 +123,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libglx-dev libgl-dev libx11-dev libxmu-dev libxi-dev
-      - uses: ./.github/actions/setup-vcpkg-nuget
-        if: needs.plan.outputs.plan_validation_needed == 'true'
-        with:
-          feed_url: ${{ env.VCPKG_FEED_URL }}
-          mode: read
-          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - name: Configure CMake module graph
         if: needs.plan.outputs.plan_validation_needed == 'true'
         shell: bash
@@ -158,8 +151,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-0:
     name: ${{ matrix.display_name }}
@@ -180,8 +171,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-1:
     name: ${{ matrix.display_name }}
@@ -200,8 +189,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-1:
     name: ${{ matrix.display_name }}
@@ -222,8 +209,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-2:
     name: ${{ matrix.display_name }}
@@ -242,8 +227,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-2:
     name: ${{ matrix.display_name }}
@@ -264,8 +247,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-3:
     name: ${{ matrix.display_name }}
@@ -284,8 +265,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-3:
     name: ${{ matrix.display_name }}
@@ -306,8 +285,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-4:
     name: ${{ matrix.display_name }}
@@ -326,8 +303,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-4:
     name: ${{ matrix.display_name }}
@@ -348,8 +323,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-5:
     name: ${{ matrix.display_name }}
@@ -368,8 +341,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-5:
     name: ${{ matrix.display_name }}
@@ -390,8 +361,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-6:
     name: ${{ matrix.display_name }}
@@ -410,8 +379,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-6:
     name: ${{ matrix.display_name }}
@@ -432,8 +399,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-7:
     name: ${{ matrix.display_name }}
@@ -452,8 +417,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-7:
     name: ${{ matrix.display_name }}
@@ -474,8 +437,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-8:
     name: ${{ matrix.display_name }}
@@ -494,8 +455,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-8:
     name: ${{ matrix.display_name }}
@@ -516,8 +475,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-9:
     name: ${{ matrix.display_name }}
@@ -536,8 +493,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-9:
     name: ${{ matrix.display_name }}
@@ -558,8 +513,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-10:
     name: ${{ matrix.display_name }}
@@ -578,8 +531,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-10:
     name: ${{ matrix.display_name }}
@@ -600,8 +551,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-11:
     name: ${{ matrix.display_name }}
@@ -620,8 +569,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-11:
     name: ${{ matrix.display_name }}
@@ -642,8 +589,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-12:
     name: ${{ matrix.display_name }}
@@ -662,8 +607,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-12:
     name: ${{ matrix.display_name }}
@@ -684,8 +627,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   build-stage-13:
     name: ${{ matrix.display_name }}
@@ -704,8 +645,6 @@ jobs:
           platform: ${{ matrix.platform }}
           graphics: ${{ matrix.graphics }}
           module: ${{ matrix.module }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   test-stage-13:
     name: ${{ matrix.display_name }}
@@ -726,8 +665,6 @@ jobs:
           test_targets: ${{ matrix.test_targets }}
           test_labels: ${{ matrix.test_labels }}
           extra_targets: ${{ matrix.extra_targets }}
-          vcpkg_feed_url: ${{ env.VCPKG_FEED_URL }}
-          vcpkg_cache_token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
 
   package-consumers:
     name: Packages
@@ -737,9 +674,4 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-vcpkg-nuget
-        with:
-          feed_url: ${{ env.VCPKG_FEED_URL }}
-          mode: read
-          token: ${{ secrets.VCPKG_PAT_TOKEN || github.token }}
       - uses: ./.github/actions/verify-source-package
