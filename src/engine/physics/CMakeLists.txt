@@ -10,4 +10,10 @@ sparkle_link_libraries(sparkle_engine_physics
         sparkle_engine_ecs3d
 )
 
+sparkle_add_module_headers(sparkle_engine_physics
+    "include/engine/physics/physics_component3d.hpp"
+    "include/engine/physics/physics_constants.hpp"
+    "include/engine/physics/physics_system3d.hpp"
+)
+
 sparkle_register_module_tests()

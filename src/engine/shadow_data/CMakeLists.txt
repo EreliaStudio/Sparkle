@@ -17,4 +17,13 @@ sparkle_link_libraries(sparkle_engine_shadow_data
         sparkle_gpu_rendering
 )
 
+sparkle_add_module_headers(sparkle_engine_shadow_data
+    "include/engine/shadow_data/constants.hpp"
+    "include/engine/shadow_data/contributor.hpp"
+    "include/engine/shadow_data/mesh_filter.hpp"
+    "include/engine/shadow_data/projection.hpp"
+    "include/engine/shadow_data/result.hpp"
+    "include/engine/shadow_data/result_collection.hpp"
+)
+
 sparkle_register_module_tests()

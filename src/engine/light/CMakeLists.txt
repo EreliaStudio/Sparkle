@@ -11,4 +11,18 @@ sparkle_add_static_module(sparkle_engine_light engine::light
 
 sparkle_link_libraries(sparkle_engine_light PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d)
 
+sparkle_add_module_headers(sparkle_engine_light
+    "include/engine/light/channel.hpp"
+    "include/engine/light/constants.hpp"
+    "include/engine/light/contributor.hpp"
+    "include/engine/light/directional.hpp"
+    "include/engine/light/frustum.hpp"
+    "include/engine/light/point.hpp"
+    "include/engine/light/prioritizer.hpp"
+    "include/engine/light/scene.hpp"
+    "include/engine/light/selection.hpp"
+    "include/engine/light/shadow_filter.hpp"
+    "include/engine/light/spot.hpp"
+)
+
 sparkle_register_module_tests()

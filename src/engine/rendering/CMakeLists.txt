@@ -45,4 +45,41 @@ sparkle_link_libraries(sparkle_engine_rendering
         sparkle_gpu_resources
 )
 
+sparkle_add_module_headers(sparkle_engine_rendering
+    "include/engine/rendering/2d/rendering_behaviour.hpp"
+    "include/engine/rendering/2d/rendering_component.hpp"
+    "include/engine/rendering/2d/rendering_entity.hpp"
+    "include/engine/rendering/3d/bounding_box_renderer.hpp"
+    "include/engine/rendering/3d/collider_renderer.hpp"
+    "include/engine/rendering/3d/color_mesh_3d_renderer.hpp"
+    "include/engine/rendering/3d/draw_skybox_command.hpp"
+    "include/engine/rendering/3d/line_renderer_3d.hpp"
+    "include/engine/rendering/3d/ray_renderer.hpp"
+    "include/engine/rendering/3d/rendering_behaviour.hpp"
+    "include/engine/rendering/3d/rendering_component.hpp"
+    "include/engine/rendering/3d/rendering_entity.hpp"
+    "include/engine/rendering/3d/shape_cast_renderer.hpp"
+    "include/engine/rendering/3d/skybox.hpp"
+    "include/engine/rendering/3d/transform_gizmo_3d.hpp"
+    "include/engine/rendering/ambient_light.hpp"
+    "include/engine/rendering/camera_component3d.hpp"
+    "include/engine/rendering/command/camera_uniform_render_command.hpp"
+    "include/engine/rendering/engine_view.hpp"
+    "include/engine/rendering/model3d/color_mesh_model.hpp"
+    "include/engine/rendering/model3d/object.hpp"
+    "include/engine/rendering/model3d/renderer.hpp"
+    "include/engine/rendering/rendering_behaviour.hpp"
+    "include/engine/rendering/rendering_component.hpp"
+    "include/engine/rendering/rendering_entity.hpp"
+    "include/engine/rendering/rendering_object_trait.hpp"
+    "include/engine/rendering/rendering_system.hpp"
+    "include/engine/rendering/voxel/chunk_rendering_system.hpp"
+    "include/engine/rendering/voxel/draw_voxel_command.hpp"
+    "include/engine/rendering/voxel/graphics.hpp"
+    "include/engine/rendering/voxel/model_3d.hpp"
+    "include/engine/rendering/voxel/palette.hpp"
+    "include/engine/rendering/voxel/renderer.hpp"
+    "include/engine/rendering/voxel/rendering_system.hpp"
+)
+
 sparkle_register_module_tests()

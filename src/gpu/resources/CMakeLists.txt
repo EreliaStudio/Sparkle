@@ -15,4 +15,11 @@ if(NOT _sparkle_prebuilt)
     target_include_directories(sparkle_gpu_resources PRIVATE ${Stb_INCLUDE_DIR})
 endif()
 
+sparkle_add_module_headers(sparkle_gpu_resources
+    "include/gpu/resources/font.hpp"
+    "include/gpu/resources/material.hpp"
+    "include/gpu/resources/palette.hpp"
+    "include/gpu/resources/sprite_sheet.hpp"
+)
+
 sparkle_register_module_tests()

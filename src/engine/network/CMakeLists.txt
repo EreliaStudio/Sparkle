@@ -38,4 +38,21 @@ if(WIN32)
     sparkle_link_libraries(sparkle_engine_network PRIVATE ws2_32)
 endif()
 
+sparkle_add_module_headers(sparkle_engine_network
+    "include/engine/network/client.hpp"
+    "include/engine/network/connection.hpp"
+    "include/engine/network/constants.hpp"
+    "include/engine/network/local_node.hpp"
+    "include/engine/network/message.hpp"
+    "include/engine/network/message_dispatcher.hpp"
+    "include/engine/network/network.hpp"
+    "include/engine/network/node.hpp"
+    "include/engine/network/node_router.hpp"
+    "include/engine/network/page_failure_limits.hpp"
+    "include/engine/network/remote_node.hpp"
+    "include/engine/network/server.hpp"
+    "include/engine/network/transfer.hpp"
+    "include/engine/network/types.hpp"
+)
+
 sparkle_register_module_tests()

@@ -13,4 +13,9 @@ elseif(UNIX AND NOT APPLE)
     sparkle_link_libraries(sparkle_kernel_event PRIVATE sparkle_kernel_window X11::X11)
 endif()
 
+sparkle_add_module_headers(sparkle_kernel_event
+    "include/kernel/event/message_queue.hpp"
+    "include/kernel/event/wake_event.hpp"
+)
+
 sparkle_register_module_tests()

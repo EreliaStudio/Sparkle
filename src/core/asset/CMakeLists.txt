@@ -4,4 +4,10 @@ sparkle_add_static_module(sparkle_core_asset core::asset
 
 sparkle_link_libraries(sparkle_core_asset PUBLIC sparkle_core_base sparkle_core_container)
 
+sparkle_add_module_headers(sparkle_core_asset
+    "include/core/asset/factory.hpp"
+    "include/core/asset/manager.hpp"
+    "include/core/asset/resources.hpp"
+)
+
 sparkle_register_module_tests()

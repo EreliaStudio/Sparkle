@@ -14,4 +14,9 @@ sparkle_link_libraries(sparkle_application_widget
         sparkle_gpu_resources
 )
 
+sparkle_add_module_headers(sparkle_application_widget
+    "include/application/view_region.hpp"
+    "include/application/widget.hpp"
+)
+
 sparkle_register_module_tests()

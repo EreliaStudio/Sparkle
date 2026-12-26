@@ -20,4 +20,9 @@ sparkle_link_libraries(sparkle_engine_shadow
         sparkle_gpu_resources
 )
 
+sparkle_add_module_headers(sparkle_engine_shadow
+    "include/engine/shadow/point_budget.hpp"
+    "include/engine/shadow/rendering_system.hpp"
+)
+
 sparkle_register_module_tests()

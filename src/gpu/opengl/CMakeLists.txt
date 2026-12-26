@@ -44,4 +44,30 @@ if(WIN32)
     sparkle_link_libraries(sparkle_gpu_opengl PRIVATE user32)
 endif()
 
+sparkle_add_module_headers(sparkle_gpu_opengl
+    "include/gpu/opengl/buffer_gpu_resource.hpp"
+    "include/gpu/opengl/cube_map.hpp"
+    "include/gpu/opengl/framebuffer.hpp"
+    "include/gpu/opengl/gpu_resource.hpp"
+    "include/gpu/opengl/gpu_resource_collection.hpp"
+    "include/gpu/opengl/image.hpp"
+    "include/gpu/opengl/index_buffer.hpp"
+    "include/gpu/opengl/mesh_buffer.hpp"
+    "include/gpu/opengl/padding.hpp"
+    "include/gpu/opengl/program.hpp"
+    "include/gpu/opengl/render_context.hpp"
+    "include/gpu/opengl/sampler.hpp"
+    "include/gpu/opengl/shader_storage_buffer.hpp"
+    "include/gpu/opengl/state.hpp"
+    "include/gpu/opengl/texture.hpp"
+    "include/gpu/opengl/uniform.hpp"
+    "include/gpu/opengl/uniform_buffer.hpp"
+    "include/gpu/opengl/vertex_array.hpp"
+    "include/gpu/opengl/vertex_buffer.hpp"
+    "include/gpu/opengl/vertex_layout.hpp"
+    "include/gpu/opengl/vertex_layouts.hpp"
+    "include/gpu/opengl/window_surface.hpp"
+    "include/gpu/opengl/window_surface_render_target.hpp"
+)
+
 sparkle_register_module_tests()

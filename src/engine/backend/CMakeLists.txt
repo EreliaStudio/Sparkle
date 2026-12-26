@@ -20,4 +20,12 @@ sparkle_link_libraries(sparkle_engine_backend
         sparkle_gpu_resources
 )
 
+sparkle_add_module_headers(sparkle_engine_backend
+    "include/engine/backend/command/draw_engine_view_command.hpp"
+    "include/engine/backend/command/engine_view_composition_command.hpp"
+    "include/engine/backend/command/engine_view_pass_command.hpp"
+    "include/engine/backend/command/execute_engine_view_command.hpp"
+    "include/engine/backend/command/execute_snapshot_render_command.hpp"
+)
+
 sparkle_register_module_tests()

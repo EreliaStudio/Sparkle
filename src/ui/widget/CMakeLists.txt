@@ -33,4 +33,40 @@ sparkle_add_static_module(sparkle_ui_widget ui::widget
 
 sparkle_link_libraries(sparkle_ui_widget PUBLIC sparkle_application_clipboard sparkle_application_input sparkle_application_widget sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_core_runtime sparkle_gpu_opengl sparkle_gpu_rendering sparkle_gpu_resources sparkle_ui_layout sparkle_ui_style sparkle_ui_view)
 
+sparkle_add_module_headers(sparkle_ui_widget
+    "include/ui/widget/animation_label.hpp"
+    "include/ui/widget/check_box.hpp"
+    "include/ui/widget/checkable_icon_button.hpp"
+    "include/ui/widget/combo_box.hpp"
+    "include/ui/widget/command_panel.hpp"
+    "include/ui/widget/container_widget.hpp"
+    "include/ui/widget/debug_overlay.hpp"
+    "include/ui/widget/dynamic_text_label.hpp"
+    "include/ui/widget/icon_button.hpp"
+    "include/ui/widget/image_label.hpp"
+    "include/ui/widget/interface_window.hpp"
+    "include/ui/widget/menu_bar.hpp"
+    "include/ui/widget/message_box.hpp"
+    "include/ui/widget/numeric_spin_box.hpp"
+    "include/ui/widget/panel.hpp"
+    "include/ui/widget/popup_widget.hpp"
+    "include/ui/widget/progress_bar.hpp"
+    "include/ui/widget/prompt_panel.hpp"
+    "include/ui/widget/push_button.hpp"
+    "include/ui/widget/radio_button.hpp"
+    "include/ui/widget/scalable_widget.hpp"
+    "include/ui/widget/screen.hpp"
+    "include/ui/widget/scroll_area.hpp"
+    "include/ui/widget/scroll_bar.hpp"
+    "include/ui/widget/slider_bar.hpp"
+    "include/ui/widget/spacer_widget.hpp"
+    "include/ui/widget/spin_box.hpp"
+    "include/ui/widget/tab_widget.hpp"
+    "include/ui/widget/text_area.hpp"
+    "include/ui/widget/text_edit.hpp"
+    "include/ui/widget/toggle_switch.hpp"
+    "include/ui/widget/tooltip.hpp"
+    "include/ui/widget/workspace.hpp"
+)
+
 sparkle_register_module_tests()

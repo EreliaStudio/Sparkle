@@ -13,4 +13,8 @@ elseif(UNIX AND NOT APPLE)
     sparkle_link_libraries(sparkle_kernel_opengl PRIVATE X11::X11)
 endif()
 
+sparkle_add_module_headers(sparkle_kernel_opengl
+    "include/kernel/context.hpp"
+)
+
 sparkle_register_module_tests()

@@ -13,4 +13,9 @@ elseif(UNIX AND NOT APPLE)
     sparkle_link_libraries(sparkle_kernel_window PRIVATE X11::X11)
 endif()
 
+sparkle_add_module_headers(sparkle_kernel_window
+    "include/kernel/window.hpp"
+    "include/kernel/window_types.hpp"
+)
+
 sparkle_register_module_tests()

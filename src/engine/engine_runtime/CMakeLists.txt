@@ -18,4 +18,8 @@ sparkle_link_libraries(sparkle_engine_engine_runtime
         sparkle_gpu_rendering
 )
 
+sparkle_add_module_headers(sparkle_engine_engine_runtime
+    "include/engine/engine.hpp"
+)
+
 sparkle_register_module_tests()

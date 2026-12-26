@@ -17,4 +17,18 @@ sparkle_add_static_module(sparkle_engine_collision engine::collision
 
 sparkle_link_libraries(sparkle_engine_collision PUBLIC sparkle_core_base sparkle_core_geometry sparkle_core_math sparkle_engine_ecs sparkle_engine_ecs3d sparkle_engine_model3d)
 
+sparkle_add_module_headers(sparkle_engine_collision
+    "include/engine/collision/collider.hpp"
+    "include/engine/collision/composite_collider.hpp"
+    "include/engine/collision/constants.hpp"
+    "include/engine/collision/contact_tracker.hpp"
+    "include/engine/collision/hit.hpp"
+    "include/engine/collision/mesh_collider.hpp"
+    "include/engine/collision/mesh_intersection.hpp"
+    "include/engine/collision/model_3d_collider.hpp"
+    "include/engine/collision/penetration_solver.hpp"
+    "include/engine/collision/shape_cast.hpp"
+    "include/engine/collision/spatial_query_services.hpp"
+)
+
 sparkle_register_module_tests()

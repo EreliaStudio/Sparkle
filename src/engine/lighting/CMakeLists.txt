@@ -10,4 +10,8 @@ sparkle_link_libraries(sparkle_engine_lighting
         sparkle_gpu_rendering
 )
 
+sparkle_add_module_headers(sparkle_engine_lighting
+    "include/engine/lighting/system.hpp"
+)
+
 sparkle_register_module_tests()

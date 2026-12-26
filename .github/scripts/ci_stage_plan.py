@@ -123,7 +123,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 def parse_graph(path: Path):
     modules = {}
     tests = []
-    sources = {}
+    files = {}
+    test_files = {}
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         if not raw_line:
             continue
@@ -138,10 +139,17 @@ def parse_graph(path: Path):
         elif parts[0] == "TEST":
             _, target, label, dependencies = parts[:4]
             tests.append({"target": target, "label": label, "deps": dependencies.split()})
-        elif parts[0] == "SOURCE":
-            _, source_path, target = parts[:3]
-            sources[source_path] = target
-    return modules, tests, sources
+        elif parts[0] in ("SOURCE", "HEADER"):
+            _, file_path, target = parts[:3]
+            if file_path in files and files[file_path] != target:
+                raise ValueError(f"File {file_path} is assigned to multiple modules")
+            files[file_path] = target
+        elif parts[0] == "TEST_SOURCE":
+            _, file_path, label = parts[:3]
+            if file_path in test_files and test_files[file_path] != label:
+                raise ValueError(f"Test file {file_path} is assigned to multiple test suites")
+            test_files[file_path] = label
+    return modules, tests, files, test_files
 
 
 def find_module_cycles(modules, include_graphics: bool):
@@ -192,22 +200,18 @@ def find_module_cycles(modules, include_graphics: bool):
     return components
 
 
-def validate_source_ownership(sources, modules):
-    for source_path, target in sorted(sources.items()):
-        modules_for_source, _, _, full = classify_changed_path(source_path)
-        if full or target not in modules_for_source or target not in modules:
+def validate_source_ownership(files, test_files, modules, tests):
+    for file_path, target in sorted(files.items()):
+        if target not in modules:
             raise ValueError(
-                f"CI source classification mismatch for {source_path}: "
-                f"CMake target {target}, classifier {sorted(modules_for_source)}"
+                f"CI tree assigns {file_path} to unknown module {target}"
             )
-        header_path = "include/" + source_path[len("src/"):].replace(".cpp", ".hpp")
-        if (REPOSITORY_ROOT / header_path).exists():
-            header_modules, _, _, header_full = classify_changed_path(header_path)
-            if header_full or target not in header_modules:
-                raise ValueError(
-                    f"CI header classification mismatch for {header_path}: "
-                    f"CMake target {target}, classifier {sorted(header_modules)}"
-                )
+    labels = {test["label"] for test in tests}
+    for file_path, label in sorted(test_files.items()):
+        if label not in labels:
+            raise ValueError(
+                f"CI tree assigns test file {file_path} to unknown suite {label}"
+            )
     umbrellas = {
         "include/sparkle.hpp",
         "include/sparkle_core.hpp",
@@ -217,18 +221,9 @@ def validate_source_ownership(sources, modules):
     }
     for header in sorted((REPOSITORY_ROOT / "include").rglob("*.hpp")):
         relative = header.relative_to(REPOSITORY_ROOT).as_posix()
-        header_modules, _, _, header_full = classify_changed_path(relative)
-        if header_full:
-            if relative not in umbrellas:
-                raise ValueError(
-                    f"CI header classification falls back to full validation for {relative}"
-                )
-            continue
-        missing = header_modules - set(modules)
-        if not header_modules or missing:
+        if relative not in umbrellas and relative not in files:
             raise ValueError(
-                f"CI header classification references unknown modules for {relative}: "
-                f"{sorted(missing or header_modules)}"
+                f"Public header {relative} is not declared by any module CMakeLists"
             )
 
 
@@ -405,7 +400,7 @@ def build_variant(modules, tests, include_graphics: bool):
     return {"stages": stages}
 
 
-def generate_plan(modules, tests):
+def generate_plan(modules, tests, files, test_files):
     for include_graphics in (True, False):
         cycles = find_module_cycles(modules, include_graphics)
         if cycles:
@@ -413,8 +408,40 @@ def generate_plan(modules, tests):
                 "CMake module dependency cycles are not allowed: "
                 + "; ".join(" -> ".join(cycle) for cycle in cycles)
             )
+    module_tree = {}
+    files_by_module = defaultdict(list)
+    for file_path, target in sorted(files.items()):
+        files_by_module[target].append(file_path)
+    for target, info in sorted(modules.items()):
+        dependencies = sorted({
+            dependency for raw in info["deps"]
+            if (dependency := normalize_dep(raw)) in modules
+        })
+        module_tree[target] = {
+            "kind": info["kind"],
+            "graphics": info["graphics"],
+            "dependencies": dependencies,
+            "files": sorted(files_by_module.get(target, [])),
+        }
+    tests_by_target = {}
+    files_by_test_target = defaultdict(list)
+    for file_path, label in sorted(test_files.items()):
+        files_by_test_target[label].append(file_path)
+    for test in sorted(tests, key=lambda item: item["target"]):
+        tests_by_target[test["target"]] = {
+            "label": test["label"],
+            "dependencies": sorted({
+                dependency for raw in test["deps"]
+                if (dependency := normalize_dep(raw)) in modules
+            }),
+            "files": sorted(files_by_test_target.get(test["label"], [])),
+        }
     plan = {
-        "schema": 1,
+        "schema": 2,
+        "modules": module_tree,
+        "tests": tests_by_target,
+        "files": dict(sorted(files.items())),
+        "test_files": dict(sorted(test_files.items())),
         "variants": {
             "graphics": build_variant(modules, tests, True),
             "no-gpu": build_variant(modules, tests, False),
@@ -434,10 +461,16 @@ def module_label(module: str) -> str:
     return "module-" + module[len("sparkle_") :].replace("_", "-")
 
 
-def classify_changed_path(path: str):
+def classify_changed_path(path: str, plan=None):
     path = path.strip().replace("\\", "/")
     if not path:
         return set(), set(), False, False
+    if plan is not None:
+        if path in plan.get("test_files", {}):
+            return set(), {plan["test_files"][path]}, False, False
+        module = plan.get("files", {}).get(path)
+        if module is not None:
+            return {module}, set(), path.startswith("include/"), False
     if path in {"CMakeLists.txt", "CMakePresets.json", "vcpkg.json"} or path.startswith(
         ("cmake/", "tools/", ".github/")
     ):
@@ -473,6 +506,8 @@ def classify_changed_path(path: str):
     if path.startswith("include/sparkle"):
         return set(), set(), False, True
     if path.startswith("src/"):
+        if path.endswith("CMakeLists.txt"):
+            return set(), set(), False, True
         module_test = re.match(r"^src/(core|kernel|engine|application|gpu|ui)/([^/]+)/tests/", path)
         if module_test:
             layer, module = module_test.groups()
@@ -496,7 +531,7 @@ def compute_impact_plan(plan, changed_paths):
     public_header_changed = False
     full_validation = False
     for path in changed_paths:
-        modules, labels, is_public_header, is_full = classify_changed_path(path)
+        modules, labels, is_public_header, is_full = classify_changed_path(path, plan)
         changed_modules |= modules
         if is_public_header:
             public_header_modules |= modules
@@ -644,14 +679,15 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "generate":
-            modules, tests, _ = parse_graph(args.graph)
-            plan = generate_plan(modules, tests)
+            modules, tests, files, test_files = parse_graph(args.graph)
+            validate_source_ownership(files, test_files, modules, tests)
+            plan = generate_plan(modules, tests, files, test_files)
             args.plan.parent.mkdir(parents=True, exist_ok=True)
             args.plan.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
         elif args.command == "verify":
-            modules, tests, sources = parse_graph(args.graph)
-            validate_source_ownership(sources, modules)
-            generated = generate_plan(modules, tests)
+            modules, tests, files, test_files = parse_graph(args.graph)
+            validate_source_ownership(files, test_files, modules, tests)
+            generated = generate_plan(modules, tests, files, test_files)
             committed = json.loads(args.plan.read_text(encoding="utf-8"))
             validate_workflow(committed)
             if generated != committed:

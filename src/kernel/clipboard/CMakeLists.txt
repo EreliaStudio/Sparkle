@@ -12,4 +12,8 @@ elseif(UNIX AND NOT APPLE)
     sparkle_link_libraries(sparkle_kernel_clipboard PRIVATE X11::X11)
 endif()
 
+sparkle_add_module_headers(sparkle_kernel_clipboard
+    "include/kernel/clipboard.hpp"
+)
+
 sparkle_register_module_tests()

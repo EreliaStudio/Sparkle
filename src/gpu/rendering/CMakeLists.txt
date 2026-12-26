@@ -21,4 +21,23 @@ if(WIN32)
     sparkle_link_libraries(sparkle_gpu_rendering PRIVATE user32)
 endif()
 
+sparkle_add_module_headers(sparkle_gpu_rendering
+    "include/gpu/rendering/command/clear_render_command.hpp"
+    "include/gpu/rendering/command/draw_color_mesh_render_command.hpp"
+    "include/gpu/rendering/command/draw_font_render_command.hpp"
+    "include/gpu/rendering/command/draw_texture_mesh_render_command.hpp"
+    "include/gpu/rendering/command/image_render_command.hpp"
+    "include/gpu/rendering/command/nine_slice_render_command.hpp"
+    "include/gpu/rendering/command/render_to_framebuffer_command.hpp"
+    "include/gpu/rendering/command/scissor_render_command.hpp"
+    "include/gpu/rendering/command/sprite_render_command.hpp"
+    "include/gpu/rendering/command/text_render_command.hpp"
+    "include/gpu/rendering/command/viewport_render_command.hpp"
+    "include/gpu/rendering/command/viewport_uniform_render_command.hpp"
+    "include/gpu/rendering/render_command.hpp"
+    "include/gpu/rendering/render_pass.hpp"
+    "include/gpu/rendering/render_snapshot.hpp"
+    "include/gpu/rendering/render_snapshot_contributor_trait.hpp"
+)
+
 sparkle_register_module_tests()

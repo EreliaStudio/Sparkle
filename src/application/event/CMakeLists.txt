@@ -12,4 +12,10 @@ sparkle_link_libraries(sparkle_application_event
         sparkle_kernel_window
 )
 
+sparkle_add_module_headers(sparkle_application_event
+    "include/application/event/event.hpp"
+    "include/application/event/event_dispatcher.hpp"
+    "include/application/event/record.hpp"
+)
+
 sparkle_register_module_tests()
